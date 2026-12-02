@@ -16,6 +16,7 @@ import '@/styles/bgremove-sections.css';
 import '@/styles/docs.css';
 import '@/styles/leaderboard.css';
 import '@/styles/generation-overlay.css';
+import '@/styles/ai-studio.css';
 
 const SITE_URL = 'https://pixelify.me';
 

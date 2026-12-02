@@ -86,8 +86,9 @@ const OVERLAY_FADE_MS = GENERATION_FADE_MS;
 export interface GenerationOverlayProps {
   /** Image pool before the final result exists: [previousResult] on re-runs. */
   images: string[];
-  /** Final result — the churn fades out the moment this arrives. */
-  revealUrl: string | null;
+  /** Final result — the churn fades out the moment this arrives. Tools that
+      produce a canvas instead of a URL pass `true` once the result exists. */
+  revealUrl: string | boolean | null;
   /** Status text for the bottom-right pill. */
   label: string;
   /** 0–100 progress; null/undefined renders a label-only pill. */

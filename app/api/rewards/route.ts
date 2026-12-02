@@ -4,7 +4,13 @@ import { verifiedVisitorId } from '@/lib/visitor-auth';
 
 export const dynamic = 'force-dynamic';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const ACTIONS = new Set(['background_removal', 'upscale']);
+const ACTIONS = new Set([
+  'background_removal',
+  'upscale',
+  'object_removal',
+  'face_enhancement',
+  'photo_colorization',
+]);
 
 export async function POST(request: NextRequest) {
   try {

@@ -3,6 +3,12 @@ import { useTranslation } from "@/locales";
 
 interface UploadAreaProps {
   onFile: (file: File) => void;
+  /** When present, receives the full selection (paste or multi-file picker). */
+  onFiles?: (files: FileList | File[]) => void;
+  /** Allow selecting more than one image at once. */
+  multiple?: boolean;
+  /** Override the accepted MIME list for the hidden input. */
+  accept?: string;
   isLoading: boolean;
   fileName?: string;
   fileSize?: number;
@@ -26,6 +32,9 @@ function formatSize(bytes: number): string {
 
 export default function UploadArea({
   onFile,
+  onFiles,
+  multiple = false,
+  accept = "image/png,image/jpeg,image/webp",
   isLoading,
   fileName,
   fileSize,
@@ -34,7 +43,7 @@ export default function UploadArea({
   description,
   beforeImage,
   afterImage,
-  previewImage = "/spiderman3.jpeg",
+  previewImage,
   maxSizeMB = 15,
 }: UploadAreaProps) {
   const { t } = useTranslation();
@@ -54,10 +63,15 @@ export default function UploadArea({
 
       if (!files || files.length === 0) return;
 
-      const file = files[0];
+      const images = Array.from(files).filter((file) =>
+        file.type.startsWith("image/")
+      );
+      if (images.length === 0) return;
 
-      if (file.type.startsWith("image/")) {
-        onFile(file);
+      if (onFiles) {
+        onFiles(images);
+      } else if (images[0]) {
+        onFile(images[0]);
       }
     };
 
@@ -66,7 +80,7 @@ export default function UploadArea({
     return () => {
       window.removeEventListener("paste", handlePaste);
     };
-  }, [onFile]);
+  }, [onFile, onFiles]);
 
   // --------------------------------------------------
   // File selection
@@ -78,10 +92,14 @@ export default function UploadArea({
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const files = e.target.files;
 
-    if (file) {
-      onFile(file);
+    if (files && files.length > 0) {
+      if (onFiles) {
+        onFiles(files);
+      } else if (files[0]) {
+        onFile(files[0]);
+      }
     }
 
     // Allows selecting the same file again.
@@ -115,7 +133,19 @@ export default function UploadArea({
 
     if (isLoading) return;
 
-    const file = e.dataTransfer.files?.[0];
+    const files = e.dataTransfer.files;
+
+    if (!files || files.length === 0) return;
+
+    if (onFiles) {
+      const images = Array.from(files).filter((file) =>
+        file.type.startsWith("image/")
+      );
+      if (images.length > 0) onFiles(images);
+      return;
+    }
+
+    const file = files[0];
 
     if (file && file.type.startsWith("image/")) {
       onFile(file);
@@ -139,8 +169,10 @@ export default function UploadArea({
     setSlider(Number(e.target.value));
   };
 
-  const leftImage = beforeImage || previewImage;
-  const rightImage = afterImage || previewImage;
+  const hasComparison = Boolean(beforeImage && afterImage);
+  const fallbackPreview = afterImage || beforeImage || previewImage;
+  const leftImage = beforeImage || fallbackPreview;
+  const rightImage = afterImage || fallbackPreview;
 
   return (
     <section className="w-full px-1">
@@ -184,7 +216,8 @@ export default function UploadArea({
         <input
           ref={inputRef}
           type="file"
-          accept="image/png,image/jpeg,image/webp"
+          accept={accept}
+          multiple={multiple}
           onChange={handleChange}
           className="hidden"
           aria-hidden="true"
@@ -226,8 +259,9 @@ export default function UploadArea({
           "
         >
           {/* =================================================
-              BEFORE / AFTER PREVIEW
+              BEFORE / AFTER PREVIEW (or a single still)
              ================================================= */}
+          {rightImage ? (
           <div
             className="
               group
@@ -258,6 +292,7 @@ export default function UploadArea({
             />
 
             {/* BEFORE side: show the original image only over the left portion of the frame */}
+            {hasComparison ? (
             <div
               className="absolute inset-0 overflow-hidden"
               style={{
@@ -277,8 +312,10 @@ export default function UploadArea({
                 "
               />
             </div>
+            ) : null}
 
             {/* Divider */}
+            {hasComparison ? (
             <div
               className="
                 pointer-events-none
@@ -294,8 +331,10 @@ export default function UploadArea({
                 left: `${slider}%`,
               }}
             />
+            ) : null}
 
             {/* Slider handle */}
+            {hasComparison ? (
             <div
               className="
                 pointer-events-none
@@ -350,8 +389,10 @@ export default function UploadArea({
                 </svg>
               </div>
             </div>
+            ) : null}
 
             {/* Actual invisible slider */}
+            {hasComparison ? (
             <input
               type="range"
               min="0"
@@ -370,7 +411,9 @@ export default function UploadArea({
                 opacity-0
               "
             />
+            ) : null}
           </div>
+          ) : null}
 
           {/* =================================================
               TITLE

@@ -10,7 +10,7 @@ const SIZE = {
     sm: "text-[2.4rem]",
     md: "text-[4rem]",
     lg: "text-[6rem]",
-    xl: "text-[8rem]",
+    xl: "text-[4rem]",
 };
 
 const letters = [

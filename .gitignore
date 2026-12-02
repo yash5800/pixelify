@@ -15,6 +15,10 @@ out/
 .env*.local
 .env.example
 
+# LiteRT WASM binaries are copied from @litertjs/core by scripts/copy-litert.js
+# during postinstall/predev/prebuild; they are generated artifacts, not source.
+public/litert/wasm/*.wasm
+
 # Local blog archive for staggered daily rollout (not in git)
 data/blog_archive/
 blog_stash/

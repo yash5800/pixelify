@@ -8,7 +8,7 @@ export async function GET(request: NextRequest) {
   const visitorId = verifiedVisitorId(request);
   if (!visitorId) return NextResponse.json({ error: 'Visitor identity is unavailable.' }, { status: 401 });
   const params = request.nextUrl.searchParams;
-  const type = ['all', 'background_removal', 'upscale'].includes(params.get('type') || '') ? params.get('type')! : 'all';
+  const type = ['all', 'background_removal', 'upscale', 'object_removal', 'face_enhancement', 'photo_colorization'].includes(params.get('type') || '') ? params.get('type')! : 'all';
   const period = ['all', 'today', 'week', 'month'].includes(params.get('period') || '') ? params.get('period')! : 'all';
   const page = Math.max(1, Number(params.get('page')) || 1);
   try {

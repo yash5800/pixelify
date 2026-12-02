@@ -12,6 +12,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
+    "test:model-parts": "node --import ./scripts/ts-resolve-hooks.mjs --test scripts/model-parts-core.test.mjs scripts/model-parts-writer.test.mjs",
     "migrations": "node scripts/run-migrations.js",
     "db:clear": "node scripts/clear-db.js"
   },

@@ -4,12 +4,12 @@ import { useCallback, useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { motion, useReducedMotion } from 'framer-motion';
-import { ArrowLeft, ArrowRight, ArrowUpRight, CheckCircle2, Clock3, ImageMinus, RefreshCw, Sparkles, Trophy, WandSparkles } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUpRight, CheckCircle2, Clock3, Eraser, ImageMinus, Palette, RefreshCw, ScanFace, Sparkles, Trophy, WandSparkles } from 'lucide-react';
 import { syncVisitorIdentity } from '@/lib/visitor';
 import { getSavedDisplayName } from '@/lib/visitor-profile';
 import { useTranslation } from '@/locales';
 
-type ActivityType = 'all' | 'background_removal' | 'upscale';
+type ActivityType = 'all' | 'background_removal' | 'upscale' | 'object_removal' | 'face_enhancement' | 'photo_colorization';
 type Period = 'all' | 'today' | 'week' | 'month';
 type Activity = { id: number; action: Exclude<ActivityType, 'all'>; points: number; created_at: string };
 type Data = { activities: Activity[]; totalFiltered: number; summary: { points: number; total: number; backgrounds: number; upscales: number }; position: { rank: number; score: number } | null };
@@ -44,6 +44,9 @@ export default function MyActivityPage() {
     all: act?.types?.all || 'All activities',
     background_removal: act?.types?.bg || 'Background removal',
     upscale: act?.types?.upscale || 'AI upscaling',
+    object_removal: act?.types?.objectRemoval || 'Object removal',
+    face_enhancement: act?.types?.faceEnhancement || 'Face enhancement',
+    photo_colorization: act?.types?.photoColorization || 'Photo colorization',
   };
 
   const periodLabels: Record<Period, string> = {
@@ -126,8 +129,14 @@ export default function MyActivityPage() {
 
         {error ? <div className="activity-message error" role="alert"><strong>{act?.errorTitle || 'Could not load your activity.'}</strong><p>{error}</p><button onClick={() => void load()}><RefreshCw size={15} /> {act?.retry || 'Retry'}</button></div> : loading && !data ? <div className="activity-skeleton" aria-label="Loading your activity">{Array.from({ length: 4 }, (_, i) => <div key={i}><i /><span /><b /></div>)}</div> : noHistory ? <div className="activity-empty"><div className="empty-art"><span /><span /><Sparkles /></div><h3>{act?.emptyTitle || 'Your journey starts here.'}</h3><p>{act?.emptyText || 'Improve your first image with Pixelify and earn your first points.'}</p><div><Link href="/bg_remove/" className="activity-cta">{act?.tryBg || 'Try BG Remover'} <ArrowRight size={15} /></Link><Link href="/upscaler/" className="activity-cta secondary">{act?.tryUpscaler || 'Try AI Upscaler'} <ArrowRight size={15} /></Link></div></div> : data && data.activities.length === 0 ? <div className="activity-message"><strong>{act?.noMatchTitle || 'No activity matches these filters.'}</strong><p>{act?.noMatchText || 'Choose another activity type or time period to see your history.'}</p></div> : <>
           <div className="activity-timeline">{data?.activities.map((item, index) => {
-            const isBg = item.action === 'background_removal';
-            return <motion.article key={item.id} className="activity-item" initial={reduced ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .38, delay: reduced ? 0 : Math.min(index * .035, .3) }}><div className={`activity-icon ${isBg ? 'bg' : 'up'}`}>{isBg ? <ImageMinus size={17} /> : <ArrowUpRight size={18} />}</div><div className="activity-item-copy"><strong>{isBg ? (act?.itemBgTitle || 'Background removed') : (act?.itemUpTitle || 'AI image upscaled')}</strong><p>{isBg ? (act?.itemBgText || 'Successfully removed an image background.') : (act?.itemUpText || 'Successfully enhanced an image with AI upscaling.')}</p><time dateTime={item.created_at}>{formatDate(item.created_at)}</time></div><div className="activity-item-status"><span><CheckCircle2 size={14} /> {act?.success || 'Success'}</span><b>+{item.points} PT</b></div></motion.article>;
+            const appearance = {
+              background_removal: { icon: <ImageMinus size={17} />, tone: 'bg', title: act?.itemBgTitle || 'Background removed', text: act?.itemBgText || 'Successfully removed an image background.' },
+              upscale: { icon: <ArrowUpRight size={18} />, tone: 'up', title: act?.itemUpTitle || 'AI image upscaled', text: act?.itemUpText || 'Successfully enhanced an image with AI upscaling.' },
+              object_removal: { icon: <Eraser size={17} />, tone: 'bg', title: act?.itemObjectTitle || 'Object removed', text: act?.itemObjectText || 'Successfully removed an object from the image.' },
+              face_enhancement: { icon: <ScanFace size={17} />, tone: 'up', title: act?.itemFaceTitle || 'Face enhanced', text: act?.itemFaceText || 'Successfully restored detail and clarity to faces.' },
+              photo_colorization: { icon: <Palette size={17} />, tone: 'bg', title: act?.itemColorTitle || 'Photo colorized', text: act?.itemColorText || 'Successfully added natural color to the photo.' },
+            }[item.action];
+            return <motion.article key={item.id} className="activity-item" initial={reduced ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .38, delay: reduced ? 0 : Math.min(index * .035, .3) }}><div className={`activity-icon ${appearance.tone}`}>{appearance.icon}</div><div className="activity-item-copy"><strong>{appearance.title}</strong><p>{appearance.text}</p><time dateTime={item.created_at}>{formatDate(item.created_at)}</time></div><div className="activity-item-status"><span><CheckCircle2 size={14} /> {act?.success || 'Success'}</span><b>+{item.points} PT</b></div></motion.article>;
           })}</div>
           <div className="activity-pagination"><span>{act?.pageIndicator?.replace('{page}', String(page)).replace('{total}', String(totalPages)) || `Page ${page} of ${totalPages}`}</span><div><button disabled={page <= 1 || loading} onClick={() => setPage((value) => Math.max(1, value - 1))}><ArrowLeft size={14} /> {act?.prev || 'Previous'}</button><button disabled={page >= totalPages || loading} onClick={() => setPage((value) => value + 1)}>{act?.next || 'Next'} <ArrowRight size={14} /></button></div></div>
         </>}

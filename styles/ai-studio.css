@@ -1,0 +1,276 @@
+/* ============================================================
+   AI STUDIO — framer.com theme, scoped to /enhance, /inpaint,
+   /colorize. Every token below mirrors DESIGN.md; nothing here
+   is allowed to leak into the other tool pages.
+   ============================================================ */
+
+.ai-studio {
+  --ai-canvas: #090909;
+  --ai-surface-1: #141414;
+  --ai-surface-2: #1c1c1c;
+  --ai-hairline: #262626;
+  --ai-hairline-soft: #1a1a1a;
+  --ai-ink: #ffffff;
+  --ai-ink-muted: #999999;
+  --ai-accent: #0099ff;
+  --ai-success: #22c55e;
+  --ai-coral: #ff5577;
+  --generation-blue: #0099ff;
+
+  position: relative;
+  isolation: isolate;
+  min-height: 100vh;
+  background: var(--ai-canvas);
+  color: var(--ai-ink);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-feature-settings:
+    'cv01' 1,
+    'cv05' 1,
+    'cv09' 1,
+    'cv11' 1,
+    'ss03' 1,
+    'ss07' 1,
+    'dlig' 1;
+  font-variant-ligatures: discretionary-ligatures;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  color-scheme: dark;
+}
+
+/* A fixed canvas behind the whole viewport, including the strip behind the
+   transparent shared navbar — the AI studio is dark-only. */
+.ai-studio::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--ai-canvas);
+  pointer-events: none;
+}
+
+.ai-studio ::selection {
+  background: rgba(0, 153, 255, 0.32);
+  color: #ffffff;
+}
+
+.ai-studio :where(button, a, input, [role='slider']):focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--ai-canvas),
+    0 0 0 4px rgba(0, 153, 255, 0.6);
+}
+
+/* ------------------------------------------------------------
+   Range inputs (rail sliders only — the upload comparison uses
+   an invisible full-size range and must keep its own box).
+   ------------------------------------------------------------ */
+.ai-studio input.ai-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 100px;
+  background: var(--ai-hairline);
+  outline: none;
+  cursor: pointer;
+}
+
+.ai-studio input.ai-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 100px;
+  background: var(--ai-hairline);
+}
+
+.ai-studio input.ai-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--ai-ink);
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.08);
+  transition:
+    transform 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.ai-studio input.ai-range:hover::-webkit-slider-thumb {
+  transform: scale(1.1);
+}
+
+.ai-studio input.ai-range:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px rgba(0, 153, 255, 0.25);
+}
+
+.ai-studio input.ai-range::-moz-range-track {
+  height: 4px;
+  border-radius: 100px;
+  background: var(--ai-hairline);
+}
+
+.ai-studio input.ai-range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--ai-ink);
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.08);
+}
+
+.ai-studio input.ai-range:disabled {
+  cursor: wait;
+  opacity: 0.4;
+}
+
+/* ------------------------------------------------------------
+   Object Remover brush sparks — golden dust that trails the paint
+   stroke. The overlay is separate from the mask canvas so the
+   inference input never picks up decorative pixels.
+   ------------------------------------------------------------ */
+.ai-brush-spark {
+  position: absolute;
+  transform-origin: center;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at 50% 45%,
+    #fffdf2 0%,
+    #ffe9a3 34%,
+    #ffc247 64%,
+    #ff9d1f 100%
+  );
+  animation-name: ai-brush-spark;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  animation-fill-mode: both;
+  filter: drop-shadow(0 0 3px rgba(255, 198, 74, 0.9))
+    drop-shadow(0 0 8px rgba(255, 157, 31, 0.45));
+  will-change: transform, opacity;
+}
+
+@keyframes ai-brush-spark {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.2) rotate(0deg);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, -50%)
+      translate(calc(var(--spark-dx) * 0.2), calc(var(--spark-dy) * 0.2))
+      scale(1) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) translate(var(--spark-dx), var(--spark-dy))
+      scale(0.15) rotate(var(--spark-rot));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-brush-spark {
+    display: none;
+  }
+}
+
+/* ------------------------------------------------------------
+   Shared footer, kept intact but pulled onto the new canvas.
+   ------------------------------------------------------------ */
+.ai-studio footer {
+  background: var(--ai-canvas);
+  border-color: var(--ai-hairline-soft);
+}
+
+.ai-studio footer .text-muted {
+  color: var(--ai-ink-muted);
+}
+
+.ai-studio footer h2 {
+  font-size: 32px;
+  font-weight: 500;
+  line-height: 1.13;
+  letter-spacing: -1px;
+}
+
+.ai-studio footer h3,
+.ai-studio footer h4 {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.13px;
+  text-transform: none;
+}
+
+.ai-studio footer nav a,
+.ai-studio footer nav button {
+  font-size: 13px;
+  letter-spacing: -0.13px;
+  color: var(--ai-ink-muted);
+}
+
+.ai-studio footer nav a:hover,
+.ai-studio footer nav button:hover {
+  color: var(--ai-ink);
+}
+
+.ai-studio footer .footer-giant-title {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.05em;
+}
+
+/* ------------------------------------------------------------
+   Generation churn — same effect, framer gradient family.
+   ------------------------------------------------------------ */
+.ai-studio .generation-fallback {
+  background: var(--ai-canvas);
+}
+
+.ai-studio .generation-fallback-blob-a {
+  background: radial-gradient(circle, rgba(106, 76, 245, 0.85), transparent 68%);
+}
+
+.ai-studio .generation-fallback-blob-b {
+  background: radial-gradient(circle, rgba(212, 77, 240, 0.6), transparent 68%);
+}
+
+.ai-studio .generation-fallback-blob-c {
+  background: radial-gradient(circle, rgba(255, 122, 61, 0.5), transparent 68%);
+}
+
+.ai-studio .generation-fallback-sweep {
+  background: linear-gradient(
+    115deg,
+    transparent 36%,
+    rgba(255, 255, 255, 0.12) 48%,
+    rgba(0, 153, 255, 0.18) 51%,
+    transparent 64%
+  );
+}
+
+/* ------------------------------------------------------------
+   Light mode stays off inside the studio (DESIGN.md: no light
+   marketing mode). The global html.light helpers below would
+   otherwise flip the shared footer and inherited utilities.
+   ------------------------------------------------------------ */
+html.light .ai-studio .text-white {
+  color: #ffffff !important;
+}
+
+html.light .ai-studio .text-muted {
+  color: #999999 !important;
+}
+
+html.light .ai-studio .border-white\/5,
+html.light .ai-studio .border-white\/10,
+html.light .ai-studio .border-white\/20 {
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+html.light .ai-studio .bg-white\/5,
+html.light .ai-studio .bg-white\/10 {
+  background-color: rgba(255, 255, 255, 0.06) !important;
+}
+
+html.light .ai-studio .bg-neutral-950 {
+  background-color: #090909 !important;
+}

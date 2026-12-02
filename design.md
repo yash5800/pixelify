@@ -248,6 +248,41 @@ progress: { percent: number, text: string }
 
 ---
 
+## Current Model Hosting and AI Studio (December 2026)
+
+The upscaler described above now sits alongside Pixelify's AI Studio tools. Model delivery for those tools works as follows.
+
+### Hugging Face-hosted ONNX weights
+
+Object Remover, Face Enhancer, and Photo Colorizer use these fixed `resolve/main` URLs from `lib/aiTools.ts`:
+
+- `https://huggingface.co/Joker5800/pixelify/resolve/main/Eren.onnx` — Object Remover, 101 MB
+- `https://huggingface.co/Joker5800/pixelify/resolve/main/Visage.onnx` — Face Enhancer, 162 MB
+- `https://huggingface.co/Joker5800/pixelify/resolve/main/face_detection.onnx` — Face Enhancer detector, 228 KB
+- `https://huggingface.co/Joker5800/pixelify/resolve/main/Mjolnir.onnx` — Photo Colorizer, 110 MB
+
+There are no local-path or environment-variable fallbacks for these four tools. `workers/aiTool.worker.ts` streams each file into the `onnx-models` Cache API and emits byte progress, which the workspace overlays render as a real percentage. Downloads start when a tool page mounts; the overlay itself appears only when a run begins. Both Face Enhancer models warm on mount, and the overlay prefers Visage while either model is downloading.
+
+### Cache behavior
+
+- Cached weights are reused across visits and route changes.
+- `public/sw.js` detects Hugging Face and `.onnx`/`.tflite` requests and lets them bypass the `pixelify-cache-v2` app shell.
+- `utils/modelCache.ts` deletes the model caches and purges legacy Hugging Face/ONNX responses from `pixelify-cache-v2` when the user clears downloaded models. Non-model `/models/` assets (Chopper configs) are preserved.
+
+### Rewards
+
+Each successful run awards one point with a fresh `crypto.randomUUID()` operation ID:
+
+- `background_removal`
+- `upscale`
+- `object_removal`
+- `face_enhancement`
+- `photo_colorization`
+
+The rewards API validates the action, and `supabase/migrations/202612020000_ai_studio_rewards.sql` updates the `score_transactions` action check, `award_operation_point`, and `get_activity_data` for the three new actions. Apply that migration before the new actions can score. The activity page filters and labels all five actions.
+
+---
+
 ## Backend Detection Logic
 
 ```typescript

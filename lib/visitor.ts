@@ -3,8 +3,20 @@ const PENDING_REWARDS_KEY = 'pixelify_pending_rewards_v1';
 const REWARD_EVENT = 'pixelify:reward-update';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-type RewardAction = 'background_removal' | 'upscale';
+type RewardAction =
+  | 'background_removal'
+  | 'upscale'
+  | 'object_removal'
+  | 'face_enhancement'
+  | 'photo_colorization';
 type PendingReward = { visitorId: string; operationId: string; action: RewardAction };
+const REWARD_ACTIONS = new Set<RewardAction>([
+  'background_removal',
+  'upscale',
+  'object_removal',
+  'face_enhancement',
+  'photo_colorization',
+]);
 export type RewardUpdate =
   | { type: 'earned'; operationId: string; amount: number; pendingCount: number }
   | { type: 'pending'; pendingCount: number }
@@ -49,7 +61,7 @@ function readPendingRewards(): PendingReward[] {
     return stored.filter((item): item is PendingReward =>
       item && typeof item === 'object' &&
       UUID.test(item.visitorId || '') && UUID.test(item.operationId || '') &&
-      (item.action === 'background_removal' || item.action === 'upscale')
+      REWARD_ACTIONS.has(item.action as RewardAction)
     );
   } catch {
     return [];

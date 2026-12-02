@@ -29,10 +29,12 @@ import type {
   ModelDownloadItem,
 } from '../types';
 import { makeId } from '../lib/bgUtils';
+import { AI_TOOLS, AI_TOOL_BY_PATH } from '../lib/aiTools';
 import { useLiteRT } from '../hooks/useLiteRT';
 import { isUpscalerModelCached } from '../utils/upscale';
 import { useUpscale, cancelUpscale } from '../hooks/useUpscale';
 import { bgRemoverService } from '../services/bgRemoverService';
+import { getAiToolClient, resetAiToolClients } from '../services/aiToolService';
 import { clearDownloadedModelCaches, requestPersistentModelStorage, subscribeToModelCacheCleared } from '../utils/modelCache';
 import { buildPresetOptions, getDefaultPreset, MAX_OUTPUT_DIM, MODELS } from '../lib/constants';
 import {
@@ -53,6 +55,9 @@ const MAX_UPSCALER_FILE_SIZE = 15 * 1024 * 1024; // 15 MB
 const MAX_BG_FILE_SIZE = 20 * 1024 * 1024;       // 20 MB
 
 export type SelectSampleHandler = (sampleUrl: string, type: 'upscale' | 'bg_remove') => Promise<void>;
+
+/** Live execution engine per studio tool (`null` until that model is loaded). */
+export type AiStudioEngines = Record<'objectRemover' | 'faceEnhancer' | 'photoColorizer', 'wasm' | 'webgpu' | null>;
 
 interface AppContextValue {
   activeTab: ViewTab;
@@ -96,6 +101,8 @@ interface AppContextValue {
   /* model cache / navbar state */
   webgpuAvailable: boolean | null;
   modelStatus: string;
+  /** Live engine of Object Remover / Face Enhancer / Photo Colorizer (null until first load). */
+  aiStudioEngines: AiStudioEngines;
   isClearingModelCache: boolean;
   canClearModelCache: boolean;
   onClearModelCache: () => Promise<void>;
@@ -134,6 +141,10 @@ export default function AppProvider({ children }: { children: React.ReactNode })
 
     if (path === '') {
       return 'home';
+    }
+    const studioTab = AI_TOOL_BY_PATH[path];
+    if (studioTab) {
+      return studioTab;
     }
     if (path === 'upscaler' || path === 'bg_remove') {
       return path as ViewTab;
@@ -252,6 +263,9 @@ export default function AppProvider({ children }: { children: React.ReactNode })
       } else if (tab === 'blog') {
         const langCode = langPrefix ? langPrefix.replace('/', '') : (currentLang || DEFAULT_LANGUAGE);
         targetPath = langCode === 'en' ? '/blog/' : `/blog/${langCode}/`;
+      } else if (tab === 'objectRemover' || tab === 'faceEnhancer' || tab === 'photoColorizer') {
+        const route = AI_TOOLS[tab].route;
+        targetPath = langPrefix ? `${langPrefix}${route}` : route;
       } else {
         targetPath = langPrefix ? `${langPrefix}/${tab}/` : `/${tab}/`;
       }
@@ -307,6 +321,13 @@ export default function AppProvider({ children }: { children: React.ReactNode })
   const [bgModelPhase, setBgModelPhase] = useState<'idle' | 'detecting' | 'downloading' | 'preparing' | 'ready' | 'error'>('idle');
   const [bgModelProgress, setBgModelProgress] = useState(0);
   const [bgFallbackReason, setBgFallbackReason] = useState<string | null>(null);
+  // Studio tools (Object Remover / Face Enhancer / Photo Colorizer) report their live engine
+  // through the shared AI worker; `null` means the model is not loaded yet.
+  const [aiStudioEngines, setAiStudioEngines] = useState<AiStudioEngines>({
+    objectRemover: null,
+    faceEnhancer: null,
+    photoColorizer: null,
+  });
   const [upscalerPreloadError, setUpscalerPreloadError] = useState(false);
   const [modelsCleared, setModelsCleared] = useState(false);
   const [isClearingModelCache, setIsClearingModelCache] = useState(false);
@@ -493,6 +514,7 @@ export default function AppProvider({ children }: { children: React.ReactNode })
     const unsubscribeCacheClear = subscribeToModelCacheCleared(() => {
       preloadCancelledRef.current = true;
       bgRemoverService.reset();
+      resetAiToolClients();
       void unloadModel();
       setBgEngine(null);
       setBgModelPhase('idle');
@@ -601,12 +623,32 @@ export default function AppProvider({ children }: { children: React.ReactNode })
     };
   }, [addToast, initLiteRT, loadModel, unloadModel, pathname]);
 
+  /* Mirror the shared AI worker's per-model engine into React state so the
+     settings panel can show what Object Remover / Face Enhancer / Photo Colorizer actually run
+     on (WebGPU vs CPU/WASM) without opening each workspace. Subscribing is
+     cheap: it does not start the worker or download any weights. */
+  useEffect(() => {
+    const models = ['objectRemover', 'faceEnhancer', 'photoColorizer'] as const;
+    const unsubs = models.map((model) =>
+      getAiToolClient(model).subscribe((state) => {
+        const engine = state.engine;
+        setAiStudioEngines((prev) =>
+          prev[model] === engine ? prev : { ...prev, [model]: engine }
+        );
+      })
+    );
+    return () => {
+      for (const unsubscribe of unsubs) unsubscribe();
+    };
+  }, []);
+
   const handleClearModelCache = useCallback(async () => {
     if (isClearingModelCache) return;
     preloadCancelledRef.current = true;
     setIsClearingModelCache(true);
     try {
       bgRemoverService.reset();
+      resetAiToolClients();
       await unloadModel();
       await clearDownloadedModelCaches();
       setBgEngine(null);
@@ -1235,6 +1277,7 @@ export default function AppProvider({ children }: { children: React.ReactNode })
 
     webgpuAvailable: webgpuAvailable ?? null,
     modelStatus,
+    aiStudioEngines,
     isClearingModelCache,
     canClearModelCache,
     onClearModelCache: handleClearModelCache,
@@ -1254,6 +1297,7 @@ export default function AppProvider({ children }: { children: React.ReactNode })
     handleUpscaleItem, handleCancelUpscale, handleDownloadItem,
     handleRemoveItem, handleClearAll, handleExitWorkspace,
     webgpuAvailable, modelStatus, isClearingModelCache, canClearModelCache,
+    aiStudioEngines,
     handleClearModelCache, onOpenMobileSidebar, mobileHidden,
     isOnline, isOfflineBannerOpen, justReconnected, setIsOfflineBannerOpen,
     currentLang, setCurrentLang,
@@ -1293,6 +1337,7 @@ export default function AppProvider({ children }: { children: React.ReactNode })
             modelDownloads={modelDownloads}
             upscalerEngine={execEngine}
             bgEngine={bgEngine}
+            aiStudioEngines={aiStudioEngines}
             webgpuAvailable={webgpuAvailable ?? (bgWebgpuAvailable ? true : null)}
             modelStatus={modelStatus}
             isClearingModelCache={isClearingModelCache}
@@ -1316,14 +1361,9 @@ export default function AppProvider({ children }: { children: React.ReactNode })
               setIsMobileNavOpen(false);
               navigateTo(tab);
             }}
-            upscalerEngine={execEngine}
-            bgEngine={bgEngine}
-            webgpuAvailable={webgpuAvailable ?? (bgWebgpuAvailable ? true : null)}
-            modelStatus={modelStatus}
             isClearingModelCache={isClearingModelCache}
             canClearModelCache={canClearModelCache}
             onClearModelCache={handleClearModelCache}
-            isOnline={isOnline}
           />
         )}
 

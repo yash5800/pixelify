@@ -1,6 +1,37 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   trailingSlash: true,
+  async redirects() {
+    return [
+      // Renamed features: keep bookmarks and search results working.
+      { source: '/colorize', destination: '/photo-colorizer/', permanent: true },
+      { source: '/colorize/:path*', destination: '/photo-colorizer/:path*', permanent: true },
+      { source: '/inpaint', destination: '/object-remover/', permanent: true },
+      { source: '/inpaint/:path*', destination: '/object-remover/:path*', permanent: true },
+      { source: '/enhance', destination: '/face-enhancer/', permanent: true },
+      { source: '/enhance/:path*', destination: '/face-enhancer/:path*', permanent: true },
+      // Localized variants, e.g. /es/colorize/ -> /es/photo-colorizer/.
+      { source: '/:lang/colorize', destination: '/:lang/photo-colorizer/', permanent: true },
+      { source: '/:lang/colorize/:path*', destination: '/:lang/photo-colorizer/:path*', permanent: true },
+      { source: '/:lang/inpaint', destination: '/:lang/object-remover/', permanent: true },
+      { source: '/:lang/inpaint/:path*', destination: '/:lang/object-remover/:path*', permanent: true },
+      { source: '/:lang/enhance', destination: '/:lang/face-enhancer/', permanent: true },
+      { source: '/:lang/enhance/:path*', destination: '/:lang/face-enhancer/:path*', permanent: true },
+      // Previous tool names, renamed to Object Remover, Face Enhancer and Photo Colorizer.
+      { source: '/vanisher', destination: '/object-remover/', permanent: true },
+      { source: '/vanisher/:path*', destination: '/object-remover/:path*', permanent: true },
+      { source: '/trueface', destination: '/face-enhancer/', permanent: true },
+      { source: '/trueface/:path*', destination: '/face-enhancer/:path*', permanent: true },
+      { source: '/colorizer', destination: '/photo-colorizer/', permanent: true },
+      { source: '/colorizer/:path*', destination: '/photo-colorizer/:path*', permanent: true },
+      { source: '/:lang/vanisher', destination: '/:lang/object-remover/', permanent: true },
+      { source: '/:lang/vanisher/:path*', destination: '/:lang/object-remover/:path*', permanent: true },
+      { source: '/:lang/trueface', destination: '/:lang/face-enhancer/', permanent: true },
+      { source: '/:lang/trueface/:path*', destination: '/:lang/face-enhancer/:path*', permanent: true },
+      { source: '/:lang/colorizer', destination: '/:lang/photo-colorizer/', permanent: true },
+      { source: '/:lang/colorizer/:path*', destination: '/:lang/photo-colorizer/:path*', permanent: true },
+    ];
+  },
   images: {
     unoptimized: true,
   },

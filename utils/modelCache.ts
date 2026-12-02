@@ -1,9 +1,12 @@
+import { clearModelParts } from './modelParts';
 import { RUNTIME_CACHE } from './runtime';
 
 // 'litert-upscaler-models' → upscaler LiteRT weights (Vitality/Pixel-Dance/Alpha-Satoru)
 // 'transformers-cache' → BG remover weights (Chopper) + transformers.js artifacts
 // 'ort-runtime' → legacy runtime blobs; cleared during model reset
-const MODEL_CACHE_NAMES = ['litert-upscaler-models-v2', 'litert-upscaler-models', 'onnx-models', 'transformers-cache', RUNTIME_CACHE] as const;
+const MODEL_CACHE_NAMES = ['litert-upscaler-models-v2', 'litert-upscaler-models', 'onnx-models', 'transformers-cache', 'ort-runtime-v1', RUNTIME_CACHE] as const;
+const APP_CACHE_NAME = 'pixelify-cache-v2';
+const MODEL_REQUEST_PATTERN = /\.(onnx|tflite)(?:$|\?)/i;
 const MODEL_CACHE_CHANNEL = 'pixelify-model-cache';
 const CACHE_CLIENT_ID = `${Date.now()}-${Math.random()}`;
 const modelCacheSubscribers = new Set<() => void>();
@@ -21,7 +24,19 @@ export function subscribeToModelCacheCleared(subscriber: () => void): () => void
   return () => modelCacheSubscribers.delete(subscriber);
 }
 
+function isModelRequestUrl(url: URL): boolean {
+  return (
+    MODEL_REQUEST_PATTERN.test(url.pathname) ||
+    url.hostname === 'huggingface.co' ||
+    url.hostname.endsWith('.huggingface.co') ||
+    url.hostname === 'hf.co' ||
+    url.hostname.endsWith('.hf.co')
+  );
+}
+
 export async function clearDownloadedModelCaches(): Promise<void> {
+  await clearModelParts().catch(() => undefined);
+
   if (typeof caches === 'undefined') {
     throw new Error('This browser does not support clearing model storage.');
   }
@@ -33,6 +48,19 @@ export async function clearDownloadedModelCaches(): Promise<void> {
   ]);
 
   await Promise.all(Array.from(toDelete).map((name) => caches.delete(name).catch(() => false)));
+
+  // Older service-worker versions cached model responses in the app shell
+  // cache. Remove only those entries; keep pages and other offline assets.
+  const appCache = await caches.open(APP_CACHE_NAME).catch(() => null);
+  if (appCache) {
+    const requests = await appCache.keys();
+    await Promise.all(
+      requests
+        .filter((request) => isModelRequestUrl(new URL(request.url)))
+        .map((request) => appCache.delete(request).catch(() => false))
+    );
+  }
+
   console.log('[Pixelify Model Cache] 🧹 Purged model caches:', Array.from(toDelete).join(', '));
   modelCacheChannel?.postMessage({ type: 'cleared', source: CACHE_CLIENT_ID });
 }

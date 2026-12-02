@@ -1,5 +1,17 @@
 // public/sw.js - Pixelify Service Worker for offline resilience
 const CACHE_NAME = 'pixelify-cache-v2';
+const MODEL_CACHE_PATTERN = /model|onnx|litert|transformer|runtime/i;
+const MODEL_URL_PATTERN = /\.(onnx|tflite)(?:$|\?)/i;
+
+function isModelRequest(url) {
+  return (
+    MODEL_URL_PATTERN.test(url.pathname) ||
+    url.hostname === 'huggingface.co' ||
+    url.hostname.endsWith('.huggingface.co') ||
+    url.hostname === 'hf.co' ||
+    url.hostname.endsWith('.hf.co')
+  );
+}
 
 // Static resources to cache on install for core offline availability
 const PRECACHE_ASSETS = [
@@ -40,7 +52,7 @@ self.addEventListener('activate', (event) => {
       .then((keys) =>
         Promise.all(
           keys.map((key) => {
-            if (key !== CACHE_NAME) {
+            if (key !== CACHE_NAME && !MODEL_CACHE_PATTERN.test(key)) {
               return caches.delete(key);
             }
           })
@@ -58,6 +70,9 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET' || !url.protocol.startsWith('http')) {
     return;
   }
+
+  // Model weights are cached by the workers in their own Cache API stores.
+  if (isModelRequest(url)) return;
 
   // 1. Navigation requests (HTML pages): Network-first with smart cache fallback
   if (request.mode === 'navigate') {
@@ -112,8 +127,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 2. Next.js static assets, fonts, and scripts: Cache-first
+  // 2. Next.js static assets, fonts, scripts, and immutable ORT CDN runtime: Cache-first
   if (
+    (url.hostname === 'cdn.jsdelivr.net' &&
+      url.pathname.includes('/onnxruntime-web@')) ||
     url.pathname.startsWith('/_next/static/') ||
     url.pathname.startsWith('/fonts/') ||
     url.pathname.endsWith('.woff2') ||
