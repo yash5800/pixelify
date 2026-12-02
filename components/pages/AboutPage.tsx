@@ -151,17 +151,15 @@ export default function AboutPage({ onTabChange }: Props) {
 
       <Section id="contact" num={7} title="Contact">
         <P>
-          Pixelify is run by a small team and lives on GitHub. The most reliable way to reach us,
-          whether for bugs, privacy questions or data requests, is to open an issue:
+          Pixelify is run by a small independent team. The most reliable way to reach us — whether
+          for bug reports, feature requests, or privacy questions — is through our contact page:
         </P>
         <Callout title="Get in touch">
           <p>
-            <a href="https://github.com/yash5800/pixelify" target="_blank" rel="noreferrer">
-              github.com/yash5800/pixelify
-            </a>
+            <a href="/contact">Contact the Pixelify team</a>
             {'. '}
-            Open an issue for bug reports, feature requests, or anything privacy-related. We read
-            every one.
+            Send us a note for bug reports, feature requests, or anything privacy-related. We read
+            every message.
           </p>
         </Callout>
         <P>

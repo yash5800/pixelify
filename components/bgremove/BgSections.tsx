@@ -66,7 +66,7 @@ export const BgShowcase: React.FC = () => {
           <h2 className="bgr-display pb-reveal" style={{ '--rv-i': '0.06s' } as React.CSSProperties}>
             {t.bgSections?.showcaseTitleLead || "The background"}
             <br />
-            {t.bgSections?.showcaseTitleGone || <>is <em>gone</em>.</>}<br />
+            <em>{t.bgSections?.showcaseTitleGone || "is gone."}</em><br />
             {t.bgSections?.showcaseTitleSubject || "The subject"} <span className="grn">{t.bgSections?.showcaseTitleStays || "stays."}</span>
           </h2>
           <p className="bgr-lede pb-reveal" style={{ '--rv-i': '0.12s' } as React.CSSProperties}>
@@ -313,9 +313,9 @@ export const BgSampleGallery: React.FC<{ onLoadSample: (src: string, name: strin
   const previewImgRef = useRef<HTMLImageElement>(null);
 
   const samples: SampleDef[] = useMemo(() => [
-    { src: IMG_S1, name: t.bgSections?.sample1Name || 'Street Portrait', tag: t.bgSections?.sample1Tag || 'Portrait' },
-    { src: IMG_S2, name: t.bgSections?.sample2Name || 'Studio Subject', tag: t.bgSections?.sample2Tag || 'Studio' },
-    { src: IMG_S3, name: t.bgSections?.sample3Name || 'Wildlife Shot', tag: t.bgSections?.sample3Tag || 'Wildlife' },
+    { src: IMG_S1, name: t.bgSections?.sample1Name || 'Street Portrait', tag: 'Try' },
+    { src: IMG_S2, name: t.bgSections?.sample2Name || 'Studio Subject', tag: 'Try' },
+    { src: IMG_S3, name: t.bgSections?.sample3Name || 'Wildlife Shot', tag: 'Try' },
   ], [t]);
 
   const showPreview = useCallback((src: string, x: number, y: number) => {
@@ -400,8 +400,8 @@ const FAQ_ITEMS = [
     a: 'Chopper is ideal for everyday e-commerce product photos, logos, and general cutouts where speed is paramount. Use Diablo when maximum detail is needed: studio portraits with complex hair, furry animals, semi-transparent fabrics, jewelry, or high-resolution marketing assets.',
   },
   {
-    q: 'How do I activate the Diablo Ultra Precision model?',
-    a: 'Once your cutout is generated, you will see a "Refine with Diablo Ultra Precision" option right inside the Cutout tools sidebar. Clicking it instantly switches to Diablo\'s high-definition matting pipeline. You can also re-process any image with Diablo whenever you need the highest fidelity.',
+    q: 'How do I activate the Diablo model?',
+    a: 'Once your cutout is generated, you will see a "Refine with Diablo Model" option right inside the Cutout tools sidebar. Clicking it instantly switches to Diablo\'s high-definition matting pipeline. You can also re-process any image with Diablo whenever you need the highest fidelity.',
   },
   {
     q: 'Does Diablo run locally and work offline?',
@@ -456,9 +456,9 @@ export const BgFaq: React.FC = () => {
       <div className="uc-faq-inner">
         <header className="uc-faq-head">
           <h2 className="uc-faq-title pb-reveal" style={{ '--rv-i': 1 } as React.CSSProperties}>
-            <span className='text-[#00ff85]'>{t.homeFaq?.titlePrefix || 'Frequently'}</span>{' '}
-            <span className='text-[#00ff85]'>{t.homeFaq?.titleMiddle || 'Asked'}</span>{' '}
-            <span className='text-[#00ff85]'>{t.homeFaq?.titleSuffix || 'Questions'}</span>
+            <span>{t.homeFaq?.titlePrefix || 'Frequently'}</span>{' '}
+            <span>{t.homeFaq?.titleMiddle || 'Asked'}</span>{' '}
+            <span className="text-[#999999]">{t.homeFaq?.titleSuffix || 'Questions'}</span>
           </h2>
         </header>
 

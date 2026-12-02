@@ -236,7 +236,7 @@ export const UpscaleCapabilities: React.FC = () => {
       <header className="uc-capab-head">
         <h2 className="uc-capab-title pb-reveal" style={{ '--rv-i': 1 } as React.CSSProperties}>
           {t.upscaleCapabilities?.titleLead || "A studio-grade"}{' '}
-          <span className='text-[#00FF88]'>{t.upscaleCapabilities?.titleAccent || "toolkit,"}</span>
+          <span className="text-white">{t.upscaleCapabilities?.titleAccent || "toolkit,"}</span>
           <br />
           <em>{t.upscaleCapabilities?.titleTail || "hiding in your browser tab."}</em>
         </h2>

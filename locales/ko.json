@@ -42,6 +42,7 @@
     "clearModels": "모델 캐시 삭제",
     "clearing": "삭제 중…",
     "clearModelsDesc": "브라우저에 다운로드된 AI 모델 데이터를 삭제합니다",
+    "noModelsCached": "현재 캐시된 모델이 없습니다",
     "learnWebgpu": "WebGPU 자세히 알아보기",
     "selectLanguage": "언어 선택"
   },
@@ -257,7 +258,7 @@
     "dropzoneTitle": "이미지를 드롭하여 배경 제거 시작",
     "dropzoneSubtitle": "또는 내 기기에서 사진 찾기",
     "dropzoneLimits": "PNG, JPG, WebP 최대 20 MB",
-    "refineDiablo": "Diablo 초정밀 모드로 다듬기",
+    "refineDiablo": "Diablo 모델로 다듬기",
     "diabloActive": "Diablo 초정밀 모드 활성화됨",
     "brushErase": "지우개",
     "brushRestore": "복원 브러시",
@@ -691,6 +692,17 @@
     "btnEnhancing": "처리 중…",
     "btnDownload": "다운로드",
     "btnReEnhance": "다시 개선",
+    "btnDownloadWebp": "WebP 다운로드",
+    "btnPreparing": "준비 중…",
+    "downloadFormat": "다운로드 형식",
+    "fmtWebp": "WebP",
+    "fmtJpeg": "JPEG",
+    "fmtPng": "PNG",
+    "fmtRecommended": "권장",
+    "fmtSmallest": "최소 용량",
+    "fmtLossless": "무손실",
+    "fmtWebpHint": "약 7배 작음 · 눈에 띄는 손실 없음",
+    "fmtJpegHint": "투명도 없음 · 사진 전용",
     "btnCancel": "취소",
     "btnReset": "재설정",
     "btnAdd": "추가",
@@ -1267,5 +1279,42 @@
     "next": "다음",
     "returnLeaderboard": "공개 리더보드로 돌아가기",
     "footerNote": "비공개 활동 내역 · 현재 브라우저 프로필에만 안전하게 표시됩니다"
+  },
+  "upscaleSamples": {
+    "titleLead": "작은",
+    "titleAccent": "디테일 차이가 만드는 결과.",
+    "subtitle": "이미지를 업로드하지 않고도 바로 체험할 수 있습니다. 샘플을 선택해 Pixelify 업스케일링을 확인해 보세요.",
+    "trySample": "샘플 체험하기",
+    "loadingSample": "샘플 불러오는 중",
+    "explorePrefix": "살펴보기",
+    "loadError": "지금 이 샘플을 불러올 수 없습니다. 다시 시도해 주세요.",
+    "fetchError": "샘플을 불러오지 못했습니다.",
+    "items": {
+      "portrait": {
+        "title": "인물 디테일",
+        "description": "섬세한 얼굴 표정과 머리카락 디테일을 살려냅니다.",
+        "category": "인물"
+      },
+      "nature": {
+        "title": "자연과 질감",
+        "description": "풍경과 표면의 미세한 질감을 선명하게 복원합니다.",
+        "category": "사진"
+      },
+      "product": {
+        "title": "제품 사진",
+        "description": "제품 이미지를 더욱 또렷하고 깔끔하게 보정합니다.",
+        "category": "제품"
+      },
+      "artwork": {
+        "title": "디지털 아트워크",
+        "description": "일러스트와 크리에이티브 그래픽의 선명도를 높입니다.",
+        "category": "일러스트"
+      },
+      "political": {
+        "title": "에디토리얼 포스터",
+        "description": "출판 및 인쇄용 포스터 품질을 향상시킵니다.",
+        "category": "포스터"
+      }
+    }
   }
 }

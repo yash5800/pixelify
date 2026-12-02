@@ -42,6 +42,7 @@
     "clearModels": "Effacer les modèles",
     "clearing": "Suppression…",
     "clearModelsDesc": "Supprimer les modèles IA téléchargés de ce navigateur",
+    "noModelsCached": "Aucun modèle en cache actuellement",
     "learnWebgpu": "En savoir plus sur WebGPU",
     "selectLanguage": "Choisir la langue"
   },
@@ -257,7 +258,7 @@
     "dropzoneTitle": "Déposez une image pour commencer",
     "dropzoneSubtitle": "ou sélectionnez un fichier",
     "dropzoneLimits": "PNG, JPG, WebP jusqu'à 20 Mo",
-    "refineDiablo": "Affiner avec Diablo Ultra Précision",
+    "refineDiablo": "Affiner avec le modèle Diablo",
     "diabloActive": "Diablo Ultra Précision actif",
     "brushErase": "Gommer",
     "brushRestore": "Restaurar",
@@ -691,6 +692,17 @@
     "btnEnhancing": "Amélioration…",
     "btnDownload": "Télécharger",
     "btnReEnhance": "Ré-améliorer",
+    "btnDownloadWebp": "Télécharger WebP",
+    "btnPreparing": "Préparation…",
+    "downloadFormat": "Format de téléchargement",
+    "fmtWebp": "WebP",
+    "fmtJpeg": "JPEG",
+    "fmtPng": "PNG",
+    "fmtRecommended": "Recommandé",
+    "fmtSmallest": "Plus léger",
+    "fmtLossless": "Sans perte",
+    "fmtWebpHint": "~7× plus léger · aucune perte visible",
+    "fmtJpegHint": "Sans transparence · photos uniquement",
     "btnCancel": "Annuler",
     "btnReset": "Réinitialiser",
     "btnAdd": "Ajouter",
@@ -1267,5 +1279,42 @@
     "next": "Suivant",
     "returnLeaderboard": "Retour au classement public",
     "footerNote": "Activité privée · Visible uniquement sur ce profil de navigateur"
+  },
+  "upscaleSamples": {
+    "titleLead": "Découvrez ce qu’un peu plus de",
+    "titleAccent": "détails peut changer.",
+    "subtitle": "Aucun import requis pour explorer. Choisissez un exemple et testez le moteur d’agrandissement Pixelify.",
+    "trySample": "Essayer l’exemple",
+    "loadingSample": "Chargement",
+    "explorePrefix": "Explorer",
+    "loadError": "Impossible de charger cet exemple pour le moment. Veuillez réessayer.",
+    "fetchError": "Échec du chargement de l’exemple.",
+    "items": {
+      "portrait": {
+        "title": "Détails du portrait",
+        "description": "Révélez la finesse du visage et des cheveux.",
+        "category": "PORTRAIT"
+      },
+      "nature": {
+        "title": "Nature et textures",
+        "description": "Restaurez les textures naturelles et les paysages.",
+        "category": "PHOTOGRAPHIE"
+      },
+      "product": {
+        "title": "Photo de produit",
+        "description": "Rendez vos visuels produit plus nets et propres.",
+        "category": "PRODUIT"
+      },
+      "artwork": {
+        "title": "Art numérique",
+        "description": "Sublimez vos illustrations et créations visuelles.",
+        "category": "ILLUSTRATION"
+      },
+      "political": {
+        "title": "Affiches éditoriales",
+        "description": "Améliorez vos affiches pour l’édition.",
+        "category": "ÉDITORIAL"
+      }
+    }
   }
 }

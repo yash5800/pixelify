@@ -161,12 +161,14 @@ const ParameterSlider: React.FC<ParameterSliderProps> = ({
           overflow-hidden
           rounded-[10px]
           border
-          border-white/[0.035]
-          bg-[#101010]
+          border-[#262626]
+          bg-[#141414]
           cursor-ew-resize
           touch-none
           select-none
-          ${dragging ? "cursor-grabbing" : ""}
+          transition-colors duration-150
+          hover:border-[#383838]
+          ${dragging ? "cursor-grabbing border-[#0099ff]/60" : ""}
         `}
       >
         {/* ==================================================
@@ -174,12 +176,13 @@ const ParameterSlider: React.FC<ParameterSliderProps> = ({
            ================================================== */}
 
         <div
-          className="
+          className={`
             absolute
             inset-y-0
             left-0
-            bg-[#242424]
-          "
+            transition-colors duration-150
+            ${dragging ? "bg-[#262626]" : "bg-[#1c1c1c]"}
+          `}
           style={{
             width: `${percentage}%`,
           }}

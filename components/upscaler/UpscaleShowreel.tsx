@@ -119,7 +119,7 @@ export const UpscaleShowreel: React.FC = () => {
       <header className="uc-reel-head">
         <h2 className="uc-reel-title pb-reveal" style={{ '--rv-i': 1 } as React.CSSProperties}>
           {t.upscaleShowreel?.titleStraight || "Straight out of the"}{' '}
-          <span className="text-[#00FF85]">{t.upscaleShowreel?.titleEngine || "engine."}</span>
+          <span className="text-white">{t.upscaleShowreel?.titleEngine || "engine."}</span>
           <br />
           <em>{t.upscaleShowreel?.subtitle || "No retouching. No Photoshop."}</em>
         </h2>

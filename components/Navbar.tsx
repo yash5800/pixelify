@@ -8,7 +8,7 @@ import Logo from './Logo';
 import ModelDownloadIndicator from './ModelDownloadIndicator';
 import { useApp } from './AppProvider';
 import type { AiStudioEngines } from './AppProvider';
-import { SITE_LANGUAGES } from '../lib/i18n';
+import { SITE_LANGUAGES, DEFAULT_LANGUAGE } from '../lib/i18n';
 import { useTranslation } from '../locales';
 import { getSavedDisplayName, requestDisplayNameEdit, VISITOR_PROFILE_UPDATED_EVENT } from '@/lib/visitor-profile';
 import Link from 'next/link';
@@ -273,7 +273,15 @@ export default function Navbar({
     }
 
     const restPath = segments.join('/');
-    const target = restPath ? `/${newLang}/${restPath}/` : `/${newLang}/`;
+    // English lives at the unprefixed routes: `/`, `/upscaler/`, not `/en/...`.
+    const target =
+      newLang === DEFAULT_LANGUAGE
+        ? restPath
+          ? `/${restPath}/`
+          : '/'
+        : restPath
+          ? `/${newLang}/${restPath}/`
+          : `/${newLang}/`;
     router.push(target);
   }, [pathname, router, setCurrentLang]);
 
@@ -1232,7 +1240,7 @@ export default function Navbar({
                       onClick={onClearModelCache}
                       disabled={isClearingModelCache || !canClearModelCache}
                       className="flex items-center justify-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.04] px-2 py-2 text-center text-[11px] font-medium text-white/70 hover:bg-white/[0.08] hover:text-white transition-colors disabled:cursor-not-allowed disabled:opacity-40"
-                      title={t.nav.clearModelsDesc}
+                      title={!canClearModelCache && !isClearingModelCache ? (t.nav?.noModelsCached || 'No models currently cached') : t.nav.clearModelsDesc}
                     >
                       <Trash2 size={13} className="shrink-0 text-white/50" />
                       <span className="truncate">{isClearingModelCache ? t.nav.clearing : t.nav.clearModels}</span>

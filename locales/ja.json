@@ -42,6 +42,7 @@
     "clearModels": "モデルキャッシュの削除",
     "clearing": "削除中…",
     "clearModelsDesc": "ブラウザ内に保存された AI モデルデータを削除します",
+    "noModelsCached": "キャッシュにモデルはありません",
     "learnWebgpu": "WebGPU について詳しく知る",
     "selectLanguage": "表示言語を選択"
   },
@@ -257,7 +258,7 @@
     "dropzoneTitle": "画像をドロップして切り抜き開始",
     "dropzoneSubtitle": "またはファイルを選択",
     "dropzoneLimits": "PNG, JPG, WebP（最大 20 MB まで）",
-    "refineDiablo": "Diablo 超高精度モードで再処理",
+    "refineDiablo": "Diablo モデルで精細化",
     "diabloActive": "Diablo 超高精度モード稼働中",
     "brushErase": "消しゴム",
     "brushRestore": "復元ブラシ",
@@ -691,6 +692,17 @@
     "btnEnhancing": "処理中…",
     "btnDownload": "ダウンロード",
     "btnReEnhance": "再処理",
+    "btnDownloadWebp": "WebP をダウンロード",
+    "btnPreparing": "準備中…",
+    "downloadFormat": "ダウンロード形式",
+    "fmtWebp": "WebP",
+    "fmtJpeg": "JPEG",
+    "fmtPng": "PNG",
+    "fmtRecommended": "おすすめ",
+    "fmtSmallest": "最小",
+    "fmtLossless": "可逆圧縮",
+    "fmtWebpHint": "約7倍軽量 · 見た目の劣化なし",
+    "fmtJpegHint": "透過なし · 写真向け",
     "btnCancel": "キャンセル",
     "btnReset": "リセット",
     "btnAdd": "追加",
@@ -1267,5 +1279,42 @@
     "next": "次へ",
     "returnLeaderboard": "公開リーダーボードに戻る",
     "footerNote": "非公開アクティビティ · このブラウザプロファイルのみに表示"
+  },
+  "upscaleSamples": {
+    "titleLead": "わずかな",
+    "titleAccent": "ディテール強化の違いを体感。",
+    "subtitle": "画像のアップロードは不要です。サンプルを選んで Pixelify の高画質化ワークフローをお試しください。",
+    "trySample": "サンプルを試す",
+    "loadingSample": "読み込み中",
+    "explorePrefix": "表示",
+    "loadError": "現在このサンプルを読み込めません。もう一度お試しください。",
+    "fetchError": "サンプルを読み込めませんでした。",
+    "items": {
+      "portrait": {
+        "title": "ポートレートの質感",
+        "description": "表情や髪の細かなディテールを鮮明に引き出します。",
+        "category": "ポートレート"
+      },
+      "nature": {
+        "title": "自然・テクスチャ",
+        "description": "風景や素材の細部までくっきり復元します。",
+        "category": "写真"
+      },
+      "product": {
+        "title": "商品写真",
+        "description": "プロダクト写真をよりシャープでクリーンに仕上げます。",
+        "category": "プロダクト"
+      },
+      "artwork": {
+        "title": "デジタルアート",
+        "description": "イラストやクリエイティブ素材を高精細に仕上げます。",
+        "category": "イラスト"
+      },
+      "political": {
+        "title": "エディトリアルポスター",
+        "description": "誌面・印刷向けポスターの解像感を向上させます。",
+        "category": "ポスター"
+      }
+    }
   }
 }

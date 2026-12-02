@@ -87,6 +87,9 @@ const STEPS: JourneyStep[] = [
 export const UpscaleJourney: React.FC = () => {
   const rootRef = useRef<HTMLElement>(null);
   const [active, setActive] = useState(0);
+  const activeRef = useRef(0);
+  const targetIdxRef = useRef(0);
+  const stepTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { t } = useTranslation();
 
   const meterInputLocked = t.upscaleJourney?.meterInputLocked || 'Input locked';
@@ -183,22 +186,84 @@ export const UpscaleJourney: React.FC = () => {
     const root = rootRef.current;
     if (!root) return;
 
-    /* --- step sync while scrolling the steps column --- */
     const sections = Array.from(root.querySelectorAll<HTMLElement>('.uj-step'));
-    const io = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((e) => {
-          if (e.isIntersecting) {
-            const idx = Number((e.target as HTMLElement).dataset.idx ?? 0);
-            setActive(idx);
-          }
-        });
-      },
-      { rootMargin: '-25% 0px -25% 0px' }
-    );
-    sections.forEach((s) => io.observe(s));
+    if (sections.length === 0) return;
 
-    return () => io.disconnect();
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const stepOneTowardTarget = () => {
+      const current = activeRef.current;
+      const target = targetIdxRef.current;
+      if (current === target) {
+        stepTimerRef.current = null;
+        return;
+      }
+
+      const next = prefersReducedMotion
+        ? target
+        : current + (target > current ? 1 : -1);
+
+      activeRef.current = next;
+      setActive(next);
+
+      if (prefersReducedMotion) {
+        stepTimerRef.current = null;
+        return;
+      }
+
+      stepTimerRef.current = setTimeout(() => {
+        stepTimerRef.current = null;
+        if (activeRef.current !== targetIdxRef.current) {
+          stepOneTowardTarget();
+        }
+      }, 170);
+    };
+
+    const syncFromScroll = () => {
+      const focusY = window.innerHeight * 0.48;
+      let bestIdx = 0;
+      let bestDist = Infinity;
+
+      for (let i = 0; i < sections.length; i++) {
+        const rect = sections[i].getBoundingClientRect();
+        const center = rect.top + rect.height / 2;
+        const dist = Math.abs(center - focusY);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestIdx = i;
+        }
+      }
+
+      targetIdxRef.current = bestIdx;
+      if (activeRef.current !== bestIdx && stepTimerRef.current === null) {
+        stepOneTowardTarget();
+      }
+    };
+
+    let rafId = 0;
+    const onScrollOrResize = () => {
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        syncFromScroll();
+      });
+    };
+
+    syncFromScroll();
+    window.addEventListener('scroll', onScrollOrResize, { passive: true });
+    window.addEventListener('resize', onScrollOrResize, { passive: true });
+
+    return () => {
+      window.removeEventListener('scroll', onScrollOrResize);
+      window.removeEventListener('resize', onScrollOrResize);
+      if (rafId) window.cancelAnimationFrame(rafId);
+      if (stepTimerRef.current !== null) {
+        clearTimeout(stepTimerRef.current);
+        stepTimerRef.current = null;
+      }
+    };
   }, []);
 
   const step = steps[active] || steps[0];

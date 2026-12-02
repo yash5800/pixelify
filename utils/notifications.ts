@@ -146,7 +146,7 @@ export function sendDesktopNotification(
     try {
       const notification = new Notification(title, {
         body,
-        icon: iconUrl || '/favicon.ico',
+        icon: iconUrl || '/pixelify-p-favicon.png',
         badge: '/image-circle.svg',
         silent: true, // We already play our synthesized Web Audio chime
       });

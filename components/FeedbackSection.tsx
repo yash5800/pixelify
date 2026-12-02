@@ -9,6 +9,7 @@ import React, {
 import {
   motion,
   AnimatePresence,
+  useReducedMotion,
 } from "framer-motion";
 import emailjs from "@emailjs/browser";
 import {
@@ -41,7 +42,7 @@ export function Card({
 }: CardProps) {
   return (
     <div
-      className={`rounded-2xl bg-[#111114] ${className}`}
+      className={`rounded-[20px] border border-[#262626] bg-[#141414] ${className}`}
       {...props}
     >
       {children}
@@ -63,23 +64,23 @@ export function Button({
   ...props
 }: ButtonProps) {
   const base =
-    "inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/60 disabled:cursor-not-allowed disabled:opacity-50";
+    "inline-flex items-center justify-center gap-2 rounded-full font-medium tracking-[-0.14px] transition-[transform,background-color,border-color,color,opacity] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#0099ff] disabled:cursor-not-allowed disabled:opacity-50";
 
   const sizes = {
-    sm: "px-3 py-2 text-xs",
-    default: "px-4 py-2.5 text-sm",
-    lg: "px-5 py-3 text-sm",
+    sm: "min-h-[38px] px-4 py-2 text-[13px]",
+    default: "min-h-[44px] px-5 py-2.5 text-[14px]",
+    lg: "min-h-[44px] px-6 py-3 text-[14px]",
   };
 
   const variants = {
     default:
-      "bg-violet-500 text-white hover:bg-violet-400 active:scale-[0.98]",
+      "bg-white text-black hover:bg-[#ededed]",
     outline:
-      "bg-white/[0.04] text-neutral-300 hover:bg-white/[0.08] hover:text-white",
+      "border border-[#262626] bg-[#141414] text-white hover:bg-[#1c1c1c] hover:border-[#363636]",
     secondary:
-      "bg-white/[0.08] text-neutral-200 hover:bg-white/[0.12]",
+      "bg-[#1c1c1c] text-white hover:bg-[#262626]",
     ghost:
-      "bg-transparent text-neutral-400 hover:bg-white/[0.06] hover:text-white",
+      "bg-transparent text-[#999999] hover:bg-[#1c1c1c] hover:text-white",
   };
 
   return (
@@ -140,6 +141,22 @@ export function removeToast(id: string) {
   publishToasts(activeToasts.filter((item) => item.id !== id));
 }
 
+export function pauseToast(id: string) {
+  const timer = toastTimers.get(id);
+  if (timer) {
+    clearTimeout(timer);
+    toastTimers.delete(id);
+  }
+}
+
+export function resumeToast(id: string, delay = 2400) {
+  pauseToast(id);
+  const timer = setTimeout(() => {
+    removeToast(id);
+  }, delay);
+  toastTimers.set(id, timer);
+}
+
 export function useToast() {
   const [toasts, setToasts] = useState<ToastItem[]>(activeToasts);
 
@@ -164,6 +181,7 @@ let hasToastContainer = false;
 export function ToastContainer() {
   const { toasts, removeToast } = useToast();
   const [isPrimary, setIsPrimary] = useState(false);
+  const reduceMotion = useReducedMotion();
 
   useEffect(() => {
     if (hasToastContainer) return;
@@ -179,8 +197,13 @@ export function ToastContainer() {
   if (!isPrimary || !toasts.length) return null;
 
   return (
-    <div className="pointer-events-none fixed bottom-5 right-5 z-[99999] flex w-[calc(100vw-2.5rem)] max-w-sm flex-col gap-2.5">
-      <AnimatePresence>
+    <div
+      role="region"
+      aria-label="Notifications"
+      aria-live="polite"
+      className="pointer-events-none fixed top-[76px] right-5 z-[99999] flex w-[calc(100vw-2rem)] max-w-[360px] flex-col gap-2.5 max-sm:top-[72px] max-sm:right-4"
+    >
+      <AnimatePresence initial={false}>
         {toasts.map((toast) => {
           const success = toast.type === "success";
           const error = toast.type === "error";
@@ -188,30 +211,34 @@ export function ToastContainer() {
           return (
             <motion.div
               key={toast.id}
-              initial={{ opacity: 0, y: 12, scale: 0.98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 8, scale: 0.98 }}
-              className="pointer-events-auto flex items-start gap-3 rounded-xl bg-[#19191E] p-4 shadow-2xl shadow-black/30"
+              layout
+              initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -14, scale: 0.96 }}
+              animate={reduceMotion ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
+              exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -10, scale: 0.96 }}
+              transition={{ duration: 0.32, ease: [0.23, 1, 0.32, 1] }}
+              onMouseEnter={() => pauseToast(toast.id)}
+              onMouseLeave={() => resumeToast(toast.id, 2400)}
+              className="pointer-events-auto flex items-start gap-3 rounded-[15px] border border-[#262626] bg-[#141414] p-4 shadow-[0_16px_40px_rgba(0,0,0,0.55)]"
             >
-              <div className="mt-0.5 shrink-0 text-violet-400">
+              <div className="mt-0.5 shrink-0">
                 {success ? (
-                  <CheckCircle2 className="h-5 w-5" />
+                  <CheckCircle2 className="h-[18px] w-[18px] text-[#22c55e]" />
                 ) : error ? (
-                  <AlertCircle className="h-5 w-5 text-red-400" />
+                  <AlertCircle className="h-[18px] w-[18px] text-[#ff5577]" />
                 ) : (
-                  <MessageSquare className="h-5 w-5" />
+                  <MessageSquare className="h-[18px] w-[18px] text-[#0099ff]" />
                 )}
               </div>
 
               <div className="min-w-0 flex-1">
                 {toast.title && (
-                  <p className="text-sm font-semibold text-white">
+                  <p className="text-[13.5px] font-medium leading-snug text-white">
                     {toast.title}
                   </p>
                 )}
 
                 {toast.description && (
-                  <p className="mt-1 break-words text-xs leading-relaxed text-neutral-400">
+                  <p className="mt-1 break-words text-[12.5px] leading-relaxed text-[#999999]">
                     {toast.description}
                   </p>
                 )}
@@ -221,9 +248,9 @@ export function ToastContainer() {
                 type="button"
                 aria-label="Dismiss notification"
                 onClick={() => removeToast(toast.id)}
-                className="text-neutral-500 transition-colors hover:text-white"
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[#999999] transition-[color,background-color,transform] duration-150 hover:bg-[#1c1c1c] hover:text-white active:scale-95"
               >
-                <X className="h-4 w-4" />
+                <X className="h-3.5 w-3.5" />
               </button>
             </motion.div>
           );
@@ -282,16 +309,16 @@ function FeedbackCard({
       <NoticeSection />
 
       <div className="mt-4 sm:mt-5 space-y-3.5 text-center">
-        <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-violet-500/10 text-violet-400">
+        <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full border border-[#262626] bg-[#1c1c1c] text-white">
           <MessageSquare className="h-5 w-5" />
         </div>
 
         <div>
-          <h3 className="text-2xl font-semibold tracking-tight text-white">
+          <h3 className="text-2xl font-medium tracking-[-0.03em] text-white">
             Love PIXELIFY?
           </h3>
 
-          <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-neutral-400">
+          <p className="mx-auto mt-2 max-w-md text-[15px] leading-[1.35] text-[#999999]">
             Have an idea, found a bug, or want to suggest an improvement?
             We&apos;d love to hear from you.
           </p>
@@ -310,7 +337,7 @@ function FeedbackCard({
           {showFullContactLink && (
             <Link
               href="/contact"
-              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2.5 text-xs text-neutral-400 transition-colors hover:bg-white/[0.04] hover:text-white"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-4 py-2.5 text-[14px] font-medium text-[#999999] transition-colors hover:bg-[#1c1c1c] hover:text-white"
             >
               Contact us <span aria-hidden="true">→</span>
             </Link>
@@ -323,7 +350,7 @@ function FeedbackCard({
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: "auto" }}
               exit={{ opacity: 0, height: 0 }}
-              transition={{ duration: 0.25 }}
+              transition={{ duration: 0.22, ease: [0.23, 1, 0.32, 1] }}
               className="overflow-hidden pt-3 text-left"
             >
               <FeedbackForm onClose={onToggleOpen} />
@@ -331,7 +358,7 @@ function FeedbackCard({
           )}
         </AnimatePresence>
 
-        <p className="pt-2 text-xs text-neutral-600">
+        <p className="pt-2 text-xs text-[#999999]">
           Made with care by indie developers.
         </p>
       </div>
@@ -341,16 +368,16 @@ function FeedbackCard({
 
 function NoticeSection() {
   return (
-    <div className="rounded-xl bg-white/[0.035] p-4">
+    <div className="rounded-[15px] border border-[#262626] bg-[#1c1c1c] p-4">
       <div className="flex items-start gap-3">
-        <Clock className="mt-0.5 h-4 w-4 shrink-0 text-neutral-400" />
+        <Clock className="mt-0.5 h-4 w-4 shrink-0 text-[#999999]" />
 
         <div>
-          <p className="text-sm font-medium text-neutral-200">
+          <p className="text-sm font-medium text-white">
             About processing speed
           </p>
 
-          <p className="mt-1 text-xs leading-relaxed text-neutral-400">
+          <p className="mt-1 text-xs leading-relaxed text-[#999999]">
             PIXELIFY processes images locally in your browser. Speed depends
             on your device, GPU, and selected model.
           </p>
@@ -486,15 +513,15 @@ export function FeedbackForm({
   if (isSubmitted) {
     return (
       <div className="py-8 text-center">
-        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-violet-500/10 text-violet-400">
+        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full border border-[#262626] bg-[#1c1c1c] text-[#22c55e]">
           <CheckCircle2 className="h-6 w-6" />
         </div>
 
-        <h3 className="text-lg font-semibold text-white">
+        <h3 className="text-lg font-medium text-white">
           Message sent successfully
         </h3>
 
-        <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-neutral-400">
+        <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-[#999999]">
           Thanks for reaching out. We&apos;ll review your message and respond
           if follow-up is needed.
         </p>
@@ -538,7 +565,7 @@ export function FeedbackForm({
         >
           {/* Category */}
           <fieldset>
-            <legend className="mb-2.5 text-xs font-medium text-neutral-400">
+            <legend className="mb-2.5 text-[13px] font-medium text-[#999999]">
               What&apos;s this about?
             </legend>
 
@@ -553,10 +580,10 @@ export function FeedbackForm({
                     type="button"
                     aria-pressed={selected}
                     onClick={() => setCategory(item.id)}
-                    className={`flex min-h-10 items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs transition-colors ${
+                    className={`flex min-h-[42px] items-center justify-center gap-2 rounded-full border px-3.5 py-2 text-[13px] font-medium transition-[transform,background-color,border-color,color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] ${
                       selected
-                        ? "bg-violet-500/15 text-violet-300"
-                        : "bg-white/[0.035] text-neutral-400 hover:bg-white/[0.07] hover:text-neutral-200"
+                        ? "border-[#3a3a3a] bg-[#1c1c1c] text-white shadow-[0_0_0_1px_rgba(0,153,255,0.18)]"
+                        : "border-[#262626] bg-[#090909] text-[#999999] hover:border-[#363636] hover:text-white"
                     }`}
                   >
                     <Icon className="h-3.5 w-3.5 shrink-0" />
@@ -572,13 +599,13 @@ export function FeedbackForm({
             <div>
               <label
                 htmlFor={standalone ? "contact-name" : "feedback-name"}
-                className="mb-2 block text-xs font-medium text-neutral-400"
+                className="mb-2 block text-[13px] font-medium text-[#999999]"
               >
                 Your name
               </label>
 
               <div className="relative">
-                <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-500" />
+                <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#999999]" />
 
                 <input
                   type="text"
@@ -587,7 +614,7 @@ export function FeedbackForm({
                   autoComplete="name"
                   maxLength={100}
                   required
-                  className="w-full rounded-lg bg-white/[0.035] py-3 pl-10 pr-3 text-sm text-neutral-100 outline-none transition-colors placeholder:text-neutral-600 focus:bg-white/[0.055] focus:ring-1 focus:ring-violet-400/50"
+                  className="w-full rounded-[10px] border border-[#262626] bg-[#090909] py-3 pl-10 pr-3.5 text-[15px] text-white outline-none transition-[border-color,box-shadow,background-color] duration-150 placeholder:text-[#666666] focus:border-[#0099ff]/60 focus:bg-[#141414] focus:shadow-[0_0_0_1px_rgba(0,153,255,0.15)]"
                   placeholder="Your name"
                 />
               </div>
@@ -596,13 +623,13 @@ export function FeedbackForm({
             <div>
               <label
                 htmlFor={standalone ? "contact-email" : "feedback-email"}
-                className="mb-2 block text-xs font-medium text-neutral-400"
+                className="mb-2 block text-[13px] font-medium text-[#999999]"
               >
                 Email address
               </label>
 
               <div className="relative">
-                <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-500" />
+                <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#999999]" />
 
                 <input
                   type="email"
@@ -611,7 +638,7 @@ export function FeedbackForm({
                   autoComplete="email"
                   maxLength={254}
                   required
-                  className="w-full rounded-lg bg-white/[0.035] py-3 pl-10 pr-3 text-sm text-neutral-100 outline-none transition-colors placeholder:text-neutral-600 focus:bg-white/[0.055] focus:ring-1 focus:ring-violet-400/50"
+                  className="w-full rounded-[10px] border border-[#262626] bg-[#090909] py-3 pl-10 pr-3.5 text-[15px] text-white outline-none transition-[border-color,box-shadow,background-color] duration-150 placeholder:text-[#666666] focus:border-[#0099ff]/60 focus:bg-[#141414] focus:shadow-[0_0_0_1px_rgba(0,153,255,0.15)]"
                   placeholder="you@example.com"
                 />
               </div>
@@ -623,12 +650,12 @@ export function FeedbackForm({
             <div className="mb-2 flex items-center justify-between gap-3">
               <label
                 htmlFor={standalone ? "contact-message" : "feedback-message"}
-                className="text-xs font-medium text-neutral-400"
+                className="text-[13px] font-medium text-[#999999]"
               >
                 Your message
               </label>
 
-              <span className="text-[10px] text-neutral-600">
+              <span className="text-[12px] text-[#999999]">
                 Max. 5,000 characters
               </span>
             </div>
@@ -639,14 +666,14 @@ export function FeedbackForm({
               required
               rows={4}
               maxLength={5000}
-              className="w-full resize-y rounded-lg bg-white/[0.035] px-3.5 py-3 text-sm leading-relaxed text-neutral-100 outline-none transition-colors placeholder:text-neutral-600 focus:bg-white/[0.055] focus:ring-1 focus:ring-violet-400/50"
+              className="w-full resize-y rounded-[10px] border border-[#262626] bg-[#090909] px-3.5 py-3 text-[15px] leading-relaxed text-white outline-none transition-[border-color,box-shadow,background-color] duration-150 placeholder:text-[#666666] focus:border-[#0099ff]/60 focus:bg-[#141414] focus:shadow-[0_0_0_1px_rgba(0,153,255,0.15)]"
               placeholder="Tell us what you think, describe a problem, or share an idea..."
             />
           </div>
 
           {/* Actions */}
-          <div className="flex items-center justify-between gap-3 pt-1">
-            <p className="text-[11px] leading-relaxed text-neutral-600">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <p className="text-[12px] leading-relaxed text-[#999999]">
               Your message is sent securely through our email provider.
             </p>
 

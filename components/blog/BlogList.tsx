@@ -29,7 +29,7 @@ interface BlogListProps {
 function MetaLine({ post, className = '' }: { post: Post; className?: string }) {
   return (
     <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[12px] text-muted ${className}`}>
-      <span className="text-[#A4D641]">{formatDate(post.date)}</span>
+      <span className="text-[#999999]">{formatDate(post.date)}</span>
       <span className="text-white/20">/</span>
       <span>{getReadTime(post)} min read</span>
       <span className="text-white/20">/</span>
@@ -112,23 +112,23 @@ export default function BlogList({ onTabChange, initialLang }: BlogListProps) {
   };
 
   return (
-    <div className="w-full">
+    <div className="px-design-page w-full min-h-screen bg-[#090909] text-white">
       {/* ============================================================
           PAGE HEADER
           ============================================================ */}
-      <header className="w-full border-b border-white/10 bg-[#08080B]">
+      <header className="w-full border-b border-[#1a1a1a] bg-[#090909]">
         <div className="w-full px-4 pb-10 pt-8 sm:px-6 lg:px-10">
           <h1 className="max-w-4xl text-4xl font-black leading-[1.04] tracking-tight text-white sm:text-6xl">
             {t.blog.title}
           </h1>
 
-          <p className="mt-5 max-w-3xl text-[15px] leading-relaxed text-muted">
+          <p className="mt-5 max-w-3xl text-[15px] leading-relaxed text-[#999999]">
             {t.blog.subtitle}
           </p>
 
           {/* SEARCH */}
           <div className="relative mt-9 w-full sm:max-w-xl">
-            <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4 text-muted">
+            <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4 text-[#999999]">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <circle cx="11" cy="11" r="7" />
                 <line x1="21" y1="21" x2="16.65" y2="16.65" />
@@ -143,16 +143,16 @@ export default function BlogList({ onTabChange, initialLang }: BlogListProps) {
               }}
               placeholder={t.blog.searchPlaceholder}
               aria-label={t.blog.searchPlaceholder}
-              className="w-full rounded-2xl border border-white/10 bg-[#0E0E12] py-3.5 pl-12 pr-4 text-sm text-white placeholder:text-white/35 focus:border-[#A4D641]/50 focus:outline-none focus:ring-2 focus:ring-[#A4D641]/20"
+              className="w-full rounded-xl border border-[#262626] bg-[#141414] py-3.5 pl-12 pr-4 text-sm text-white placeholder:text-[#737373] transition-[border-color,box-shadow] duration-150 focus:border-[#0099ff] focus:outline-none focus:ring-2 focus:ring-[#0099ff]/25"
             />
           </div>
 
           {/* ACTIVE LANGUAGE INDICATOR (strictly matches top nav selection) */}
           <div className="mt-5 flex items-center gap-2">
-            <span className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-white/40">
+            <span className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#999999]">
               {t.blog.filterLang}:
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-transparent bg-[#A4D641] px-3.5 py-1 text-[13px] font-bold text-[#0E0E12]">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1 text-[13px] font-semibold text-black">
               {langLabel(langFilter)}
             </span>
           </div>
@@ -166,25 +166,25 @@ export default function BlogList({ onTabChange, initialLang }: BlogListProps) {
         <section className="w-full px-4 pt-14 sm:px-6 lg:px-10">
           <Link
             href={postPath(featured)}
-            className="group grid overflow-hidden rounded-3xl border border-white/10 bg-[#0B0B0F] transition-all duration-300 hover:border-[#A4D641]/40 lg:grid-cols-[1.15fr_1fr]"
+            className="group grid overflow-hidden rounded-[24px] border border-[#262626] bg-[#141414] transition-[border-color,transform] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] hover:border-[#404040] lg:grid-cols-[1.15fr_1fr]"
           >
-            <div className="relative aspect-[16/10] overflow-hidden bg-white/5 lg:aspect-auto lg:min-h-[360px]">
+            <div className="relative aspect-[16/10] overflow-hidden bg-[#1c1c1c] lg:aspect-auto lg:min-h-[360px]">
               <img
                 src={featured.cover}
                 alt={featured.coverAlt}
                 {...getBlogImageDims(featured.cover)}
-                className="absolute inset-0 h-full w-full object-cover opacity-90 transition-transform duration-700 group-hover:scale-[1.03]"
+                className="absolute inset-0 h-full w-full object-cover opacity-90 transition-transform duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:scale-[1.03]"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#0B0B0F] via-transparent to-transparent lg:bg-gradient-to-r lg:from-transparent lg:via-transparent lg:to-[#0B0B0F]" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#141414] via-transparent to-transparent lg:bg-gradient-to-r lg:from-transparent lg:via-transparent lg:to-[#141414]" />
             </div>
 
             <div className="flex flex-col justify-center p-6 sm:p-9">
               <div className="flex flex-wrap gap-2">
                 <span
-                  className={`rounded-md px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-widest ${
+                  className={`rounded-full px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-widest ${
                     featured.lang === 'en'
-                      ? 'bg-white/10 text-white/70'
-                      : 'bg-[#A4D641]/15 text-[#A4D641]'
+                      ? 'border border-[#262626] bg-[#1c1c1c] text-[#999999]'
+                      : 'border border-[#0099ff]/40 bg-[#0099ff]/10 text-[#0099ff]'
                   }`}
                   title={`${featured.lang.toUpperCase()} article`}
                 >
@@ -193,14 +193,14 @@ export default function BlogList({ onTabChange, initialLang }: BlogListProps) {
                 {featured.tags.slice(0, 3).map((tag) => (
                   <span
                     key={tag}
-                    className="rounded-md bg-[#A4D641]/10 px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-widest text-[#A4D641]"
+                    className="rounded-full border border-[#262626] bg-[#1c1c1c] px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-widest text-white/85"
                   >
                     {tag}
                   </span>
                 ))}
               </div>
 
-              <span className="mt-6 font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-white/40">
+              <span className="mt-6 font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#999999]">
                 Featured
                 {featured.lang !== 'en' && ` · ${langLabel(featured.lang)}`}
               </span>
@@ -209,15 +209,15 @@ export default function BlogList({ onTabChange, initialLang }: BlogListProps) {
                 {featured.title}
               </h2>
 
-              <p className="mt-4 text-[15px] leading-relaxed text-muted line-clamp-3">
+              <p className="mt-4 text-[15px] leading-relaxed text-[#999999] line-clamp-3">
                 {featured.description}
               </p>
 
               <MetaLine post={featured} className="mt-6" />
 
-              <span className="mt-7 inline-flex items-center gap-2 text-sm font-bold text-[#A4D641]">
+              <span className="mt-7 inline-flex items-center gap-2 text-sm font-semibold text-[#0099ff]">
                 Read article
-                <span className="transition-transform duration-300 group-hover:translate-x-1.5">→</span>
+                <span className="transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:translate-x-1">→</span>
               </span>
             </div>
           </Link>
@@ -234,9 +234,9 @@ export default function BlogList({ onTabChange, initialLang }: BlogListProps) {
           </h2>
 
           {isSearching ? (
-            <p className="font-mono text-[12px] text-muted">
+            <p className="font-mono text-[12px] text-[#999999]">
               {results.length} result{results.length === 1 ? '' : 's'} for “{query}”{' '}
-              <button onClick={clearSearch} className="ml-1 text-[#A4D641] underline underline-offset-2 hover:text-white">
+              <button onClick={clearSearch} className="ml-1 text-[#0099ff] underline underline-offset-2 hover:text-white">
                 clear
               </button>
             </p>
@@ -261,7 +261,7 @@ export default function BlogList({ onTabChange, initialLang }: BlogListProps) {
             </p>
             <button
               onClick={clearSearch}
-              className="mt-6 rounded-xl bg-[#A4D641] px-6 py-3 text-sm font-bold text-[#0E0E12] transition hover:bg-[#B9EB50]"
+              className="mt-6 inline-flex min-h-[44px] items-center rounded-full bg-white px-6 py-3 text-sm font-semibold text-black transition-[background-color,transform] duration-150 hover:bg-[#ededed] active:scale-[0.97]"
             >
               Show all articles
             </button>
@@ -278,7 +278,7 @@ export default function BlogList({ onTabChange, initialLang }: BlogListProps) {
             <button
               onClick={() => goTo(currentPage - 1)}
               disabled={currentPage === 1}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-[#121218] text-white transition hover:border-[#A4D641]/40 hover:text-[#A4D641] disabled:opacity-30 disabled:hover:border-white/10 disabled:hover:text-white sm:h-11 sm:w-11"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#262626] bg-[#141414] text-white transition-[border-color,color,transform] duration-150 hover:border-[#404040] hover:bg-[#1c1c1c] active:scale-95 disabled:opacity-30 sm:h-11 sm:w-11"
               aria-label="Previous page"
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -289,10 +289,11 @@ export default function BlogList({ onTabChange, initialLang }: BlogListProps) {
             {Array.from({ length: totalPages }, (_, i) => i + 1).map((n) => (
               <button
                 key={n}
-                onClick={() => goTo(n)}                  className={`inline-flex h-10 w-10 items-center justify-center rounded-full font-mono text-sm transition sm:h-11 sm:w-11 ${
+                onClick={() => goTo(n)}
+                className={`inline-flex h-10 w-10 items-center justify-center rounded-full font-mono text-sm transition-[border-color,background-color,color,transform] duration-150 active:scale-95 sm:h-11 sm:w-11 ${
                     n === currentPage
-                      ? 'bg-[#A4D641] font-bold text-[#0E0E12]'
-                      : 'border border-white/10 bg-[#121218] text-[#BDBDBD] hover:border-[#A4D641]/40 hover:text-white'
+                      ? 'bg-white font-semibold text-black'
+                      : 'border border-[#262626] bg-[#141414] text-[#999999] hover:border-[#404040] hover:text-white'
                   }`}
               >
                 {n}
@@ -302,7 +303,7 @@ export default function BlogList({ onTabChange, initialLang }: BlogListProps) {
             <button
               onClick={() => goTo(currentPage + 1)}
               disabled={currentPage === totalPages}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-[#121218] text-white transition hover:border-[#A4D641]/40 hover:text-[#A4D641] disabled:opacity-30 disabled:hover:border-white/10 disabled:hover:text-white sm:h-11 sm:w-11"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#262626] bg-[#141414] text-white transition-[border-color,color,transform] duration-150 hover:border-[#404040] hover:bg-[#1c1c1c] active:scale-95 disabled:opacity-30 sm:h-11 sm:w-11"
               aria-label="Next page"
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

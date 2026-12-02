@@ -42,6 +42,7 @@
     "clearModels": "Clear models",
     "clearing": "Clearing…",
     "clearModelsDesc": "Remove downloaded AI models from this browser",
+    "noModelsCached": "No models currently cached",
     "learnWebgpu": "Learn about WebGPU",
     "selectLanguage": "Select Language"
   },
@@ -257,7 +258,7 @@
     "dropzoneTitle": "Drop an image to start",
     "dropzoneSubtitle": "or browse from your files",
     "dropzoneLimits": "PNG, JPG, WebP up to 20 MB",
-    "refineDiablo": "Refine with Diablo Ultra Precision",
+    "refineDiablo": "Refine with Diablo Model",
     "diabloActive": "Diablo Ultra Precision Active",
     "brushErase": "Erase",
     "brushRestore": "Restore",
@@ -313,8 +314,8 @@
         "a": "Chopper is ideal for everyday e-commerce product photos, logos, and general cutouts where speed is paramount. Use Diablo when maximum detail is needed: studio portraits with complex hair, furry animals, semi-transparent fabrics, jewelry, or high-resolution marketing assets."
       },
       {
-        "q": "How do I activate the Diablo Ultra Precision model?",
-        "a": "Once your cutout is generated, you will see a 'Refine with Diablo Ultra Precision' option right inside the Cutout tools sidebar. Clicking it instantly switches to Diablo's high-definition matting pipeline. You can also re-process any image with Diablo whenever you need the highest fidelity."
+        "q": "How do I activate the Diablo model?",
+        "a": "Once your cutout is generated, you will see a 'Refine with Diablo Model' option right inside the Cutout tools sidebar. Clicking it instantly switches to Diablo's high-definition matting pipeline. You can also re-process any image with Diablo whenever you need the highest fidelity."
       },
       {
         "q": "Does Diablo run locally and work offline?",
@@ -691,6 +692,17 @@
     "btnEnhancing": "Enhancing…",
     "btnDownload": "Download",
     "btnReEnhance": "Re-enhance",
+    "btnDownloadWebp": "Download WebP",
+    "btnPreparing": "Preparing…",
+    "downloadFormat": "Download format",
+    "fmtWebp": "WebP",
+    "fmtJpeg": "JPEG",
+    "fmtPng": "PNG",
+    "fmtRecommended": "Recommended",
+    "fmtSmallest": "Smallest",
+    "fmtLossless": "Lossless",
+    "fmtWebpHint": "~7× smaller · no visible loss",
+    "fmtJpegHint": "No transparency · photos only",
     "btnCancel": "Cancel",
     "btnReset": "Reset",
     "btnAdd": "Add",
@@ -1267,5 +1279,42 @@
     "next": "Next",
     "returnLeaderboard": "Return to public leaderboard",
     "footerNote": "Private activity · Visible only to this browser profile"
+  },
+  "upscaleSamples": {
+    "titleLead": "See what a little",
+    "titleAccent": "extra detail can do.",
+    "subtitle": "No upload required to explore. Pick a sample and experience Pixelify's upscaling workflow.",
+    "trySample": "Try sample",
+    "loadingSample": "Loading sample",
+    "explorePrefix": "Explore",
+    "loadError": "Unable to load this sample right now. Please try again.",
+    "fetchError": "Could not load sample.",
+    "items": {
+      "portrait": {
+        "title": "Portrait detail",
+        "description": "Bring out fine facial and hair details.",
+        "category": "PORTRAIT"
+      },
+      "nature": {
+        "title": "Nature & textures",
+        "description": "Recover detail in textures and landscapes.",
+        "category": "PHOTOGRAPHY"
+      },
+      "product": {
+        "title": "Product photography",
+        "description": "Make product images sharper and cleaner.",
+        "category": "PRODUCT"
+      },
+      "artwork": {
+        "title": "Digital artwork",
+        "description": "Enhance illustrations and creative assets.",
+        "category": "ILLUSTRATION"
+      },
+      "political": {
+        "title": "Political posters",
+        "description": "Enhance posters for editorial use.",
+        "category": "POLITICAL"
+      }
+    }
   }
 }

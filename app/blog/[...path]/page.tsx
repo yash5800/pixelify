@@ -4,23 +4,24 @@ import BlogPostView from '@/components/BlogPostView';
 import BlogListView from '@/components/BlogListView';
 import NotFound from '@/components/NotFound';
 import { getAllPosts, getPostBySlug, postPath, isSupportedLang, langLabel, LANGUAGES } from '@/data/posts';
-import { SITE_URL } from '@/lib/seo';
+import { SITE_URL, blogIndexAlternates, blogIndexHref } from '@/lib/seo';
+
+// Every valid blog URL is enumerated in generateStaticParams; unknown paths
+// should 404 rather than render a soft-not-found page under an arbitrary URL.
+export const dynamicParams = false;
+
+/** English blog URLs are unprefixed (`/blog/`), so never generate `/blog/en/`. */
+const PREFIXED_BLOG_LANGUAGES = LANGUAGES.filter((lang) => lang.code !== 'en');
 
 export function generateStaticParams() {
   return [
-    // /blog/<lang> - localized index pages (plus /blog/en/ as a permalink)
-    ...LANGUAGES.map((lang) => ({ path: [lang.code] })),
+    // /blog/<lang> - localized index pages (English lives at /blog/)
+    ...PREFIXED_BLOG_LANGUAGES.map((lang) => ({ path: [lang.code] })),
     // /blog/<slug> - English articles
     ...getAllPosts('en').map((post) => ({ path: [post.slug] })),
-    // /blog/<lang>/<slug> - translations (plus /blog/en/<slug> for legacy links)
-    ...LANGUAGES.flatMap((l) =>
-      getAllPosts(l.code).flatMap((post) => {
-        const segments = [{ path: [post.lang, post.slug] }];
-        if (post.lang === 'en') {
-          segments.push({ path: ['en', post.slug] });
-        }
-        return segments;
-      })
+    // /blog/<lang>/<slug> - translated articles
+    ...PREFIXED_BLOG_LANGUAGES.flatMap((l) =>
+      getAllPosts(l.code).map((post) => ({ path: [post.lang, post.slug] }))
     ),
   ];
 }
@@ -44,10 +45,6 @@ function resolve(params: { path: string[] }): Resolved {
   return { post: getPostBySlug(path[1], lang), path, lang };
 }
 
-function langIndexHref(lang: string): string {
-  return isSupportedLang(lang) ? `/blog/${lang}/` : '/blog/';
-}
-
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const resolved = resolve(params);
 
@@ -58,14 +55,14 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
       title: `${langLabel(lang)} blog | Pixelify`,
       description: `In-depth articles about on-device AI, covering background removal, upscaling and privacy-first image tools, in ${langLabel(lang)}: no cloud, no uploads, no tracking.`,
       alternates: {
-        canonical: langIndexHref(lang),
-        languages: Object.fromEntries(LANGUAGES.map((l) => [l.code, langIndexHref(l.code)])),
+        canonical: blogIndexHref(lang),
+        languages: blogIndexAlternates(),
       },
       openGraph: {
         type: 'website',
         title: `${langLabel(lang)} blog | Pixelify`,
         description: `On-device AI articles in ${langLabel(lang)}: no cloud, no uploads, no tracking.`,
-        url: `${SITE_URL}${langIndexHref(lang)}`,
+        url: `${SITE_URL}${blogIndexHref(lang)}`,
         locale: lang,
         images: [{ url: '/blog/settings-engine.jpg', alt: 'Pixelify blog cover' }],
       },
@@ -149,7 +146,7 @@ export default function BlogCatchAll({ params }: Params) {
             publisher: {
               '@type': 'Organization',
               name: 'Pixelify',
-              logo: { '@type': 'ImageObject', url: `${SITE_URL}/favicon.svg` },
+              logo: { '@type': 'ImageObject', url: `${SITE_URL}/pixelify-p-favicon.png` },
             },
           }),
         }}

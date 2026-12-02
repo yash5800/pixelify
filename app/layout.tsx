@@ -6,6 +6,7 @@ import LeaderboardRewardFeedback from '@/components/LeaderboardRewardFeedback';
 import VisitorNameDialog from '@/components/VisitorNameDialog';
 import TopProgressBar from '@/components/TopProgressBar';
 import { Analytics } from '@vercel/analytics/next';
+import { SITE_URL } from '@/lib/seo';
 
 import '@/styles/index.css';
 import '@/styles/app.css';
@@ -18,7 +19,7 @@ import '@/styles/leaderboard.css';
 import '@/styles/generation-overlay.css';
 import '@/styles/ai-studio.css';
 
-const SITE_URL = 'https://pixelify.me';
+import '@/styles/UpscalerSampleGallery.css';
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -42,9 +43,6 @@ export const metadata: Metadata = {
   other: {
     'mobile-web-app-capable': 'yes',
   },
-  alternates: {
-    canonical: '/',
-  },
   robots: {
     index: true,
     follow: true,
@@ -57,11 +55,9 @@ export const metadata: Metadata = {
     },
   },
   icons: {
-    icon: [
-      { url: '/favicon.svg', type: 'image/svg+xml' },
-      { url: '/favicon-192.png', type: 'image/png', sizes: '192x192' },
-    ],
-    apple: [{ url: '/apple-touch-icon.png', sizes: '180x180' }],
+    icon: [{ url: '/pixelify-p-favicon.png', type: 'image/png' }],
+    shortcut: [{ url: '/pixelify-p-favicon.png', type: 'image/png' }],
+    apple: [{ url: '/pixelify-p-favicon.png', type: 'image/png' }],
   },
   openGraph: {
     type: 'website',
@@ -100,25 +96,25 @@ const structuredData = {
   '@graph': [
     {
       '@type': 'WebSite',
-      '@id': 'https://pixelify.me/#website',
-      url: 'https://pixelify.me/',
+      '@id': `${SITE_URL}/#website`,
+      url: `${SITE_URL}/`,
       name: 'Pixelify',
       description: 'Free on-device AI image upscaler and background remover running privately in the browser.',
       inLanguage: 'en-US',
       publisher: {
         '@type': 'Organization',
         name: 'Pixelify',
-        url: 'https://pixelify.me/',
+        url: `${SITE_URL}/`,
         logo: {
           '@type': 'ImageObject',
-          url: 'https://pixelify.me/favicon.svg',
+          url: `${SITE_URL}/pixelify-p-favicon.png`,
         },
       },
     },
     {
       '@type': 'WebApplication',
-      '@id': 'https://pixelify.me/#webapp',
-      url: 'https://pixelify.me/',
+      '@id': `${SITE_URL}/#webapp`,
+      url: `${SITE_URL}/`,
       name: 'Pixelify AI Photo Editor',
       applicationCategory: 'MultimediaApplication',
       operatingSystem: 'All modern browsers (Chrome, Edge, Firefox, Safari)',
@@ -135,7 +131,7 @@ const structuredData = {
         'Zero Cloud Uploads & Absolute Privacy',
         'Side-by-side Before/After Comparison Slider',
       ],
-      image: 'https://pixelify.me/og-image.jpg',
+      image: `${SITE_URL}/og-image.jpg`,
     },
   ],
 };

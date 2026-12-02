@@ -270,15 +270,14 @@ export default function PrivacyPage({ onTabChange }: Props) {
       <Section id="contact" num={10} title="Contact">
         <P>
           Questions about privacy, or requests for clarification about anything above, are welcome.
-          The fastest route is a GitHub issue:
+          The fastest way to reach us is through our contact page:
         </P>
         <Callout title="Privacy contact">
           <p>
-            <a href="https://github.com/yash5800/pixelify/issues" target="_blank" rel="noreferrer">
-              github.com/yash5800/pixelify/issues
-            </a>
-            {'. '}Open an issue labelled "privacy" and we will respond. If your question is
-            sensitive, say so in the issue title and we will suggest a private channel.
+            <a href="/contact">pixelify.app/contact</a>
+            {'. '}Send us a message through the{' '}
+            <a href="/contact">Contact page</a> and our team will respond. If your question is
+            sensitive, mention that in your message and we will follow up privately.
           </p>
         </Callout>
       </Section>

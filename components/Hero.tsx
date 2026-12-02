@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { SplitText } from 'gsap/SplitText';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -8,7 +8,12 @@ import Link from 'next/link';
 import { useApp } from './AppProvider';
 import { useTranslation } from '@/locales';
 import { MetalBadge } from '@/components/MetalBadge';
-// import Celebration500 from './Celebration500';
+import CelebrationCard from './CelebrationCard';
+import {
+  fetchPublicStats,
+  getLatestPublicStats,
+  subscribePublicStats,
+} from '@/lib/visitorStats';
 
 gsap.registerPlugin(SplitText, ScrollTrigger);
 
@@ -24,6 +29,64 @@ export default function PixelifyHero({
   const rootRef = useRef<HTMLElement>(null);
   const { warmup } = useApp();
   const { t } = useTranslation();
+  const [milestoneExpiresAt, setMilestoneExpiresAt] = useState<string | null>(() => {
+    const m = getLatestPublicStats()?.milestone1000;
+    return m?.active ? m.expiresAt : null;
+  });
+  const [showCelebration, setShowCelebration] = useState<boolean>(() => {
+    const m = getLatestPublicStats()?.milestone1000;
+    return Boolean(m?.active);
+  });
+
+  useEffect(() => {
+    const isPreview =
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).get('preview_milestone') === '1000';
+
+    if (isPreview) {
+      setMilestoneExpiresAt(null);
+      setShowCelebration(true);
+    }
+
+    const applyMilestone = (active?: boolean, expiresAt?: string | null) => {
+      if (isPreview) return;
+      if (active && expiresAt) {
+        const remaining = Date.parse(expiresAt) - Date.now();
+        if (remaining > 0) {
+          setMilestoneExpiresAt(expiresAt);
+          setShowCelebration(true);
+          return;
+        }
+      }
+      setShowCelebration(false);
+    };
+
+    const unsubscribe = subscribePublicStats((stats) => {
+      applyMilestone(stats.milestone1000?.active, stats.milestone1000?.expiresAt);
+    });
+
+    // Fallback fetch only if VisitorTracker hasn't populated stats yet
+    if (!getLatestPublicStats()) {
+      void fetchPublicStats().then((stats) => {
+        if (stats) applyMilestone(stats.milestone1000?.active, stats.milestone1000?.expiresAt);
+      });
+    }
+
+    return unsubscribe;
+  }, []);
+
+  useEffect(() => {
+    if (!showCelebration || !milestoneExpiresAt) return;
+    const remaining = Date.parse(milestoneExpiresAt) - Date.now();
+    if (!Number.isFinite(remaining) || remaining <= 0) {
+      setShowCelebration(false);
+      return;
+    }
+    const expiryTimer = window.setTimeout(() => {
+      setShowCelebration(false);
+    }, Math.min(remaining, 2_147_483_647));
+    return () => window.clearTimeout(expiryTimer);
+  }, [showCelebration, milestoneExpiresAt]);
 
   useEffect(() => {
     const root = rootRef.current;
@@ -321,7 +384,7 @@ export default function PixelifyHero({
 
         </div>
 
-        {/* <Celebration500 /> */}
+        {showCelebration && <CelebrationCard />}
       </section>
     </>
   );

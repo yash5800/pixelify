@@ -42,6 +42,7 @@
     "clearModels": "Borrar modelos",
     "clearing": "Borrando…",
     "clearModelsDesc": "Eliminar modelos de IA descargados en este navegador",
+    "noModelsCached": "No hay modelos en caché actualmente",
     "learnWebgpu": "Más sobre WebGPU",
     "selectLanguage": "Seleccionar idioma"
   },
@@ -257,7 +258,7 @@
     "dropzoneTitle": "Suelta una imagen para empezar",
     "dropzoneSubtitle": "o selecciona desde tu dispositivo",
     "dropzoneLimits": "PNG, JPG, WebP de hasta 20 MB",
-    "refineDiablo": "Refinar con Diablo Ultra Precisión",
+    "refineDiablo": "Refinar con el modelo Diablo",
     "diabloActive": "Diablo Ultra Precisión activo",
     "brushErase": "Borrar",
     "brushRestore": "Restaurar",
@@ -313,8 +314,8 @@
         "a": "Chopper es ideal para productos de comercio electrónico, logos e imágenes cotidianas. Utiliza Diablo cuando requieras el máximo detalle: retratos con pelo suelto, animales o joyas."
       },
       {
-        "q": "¿Cómo activo el modelo Diablo Ultra Precisión?",
-        "a": "Una vez obtenido tu recorte inicial, verás el botón «Refinar con Diablo Ultra Precisión» en las herramientas de recorte para procesar con máxima definición."
+        "q": "¿Cómo activo el modelo Diablo?",
+        "a": "Una vez obtenido tu recorte inicial, verás el botón «Refinar con el modelo Diablo» en las herramientas de recorte para procesar con máxima definición."
       },
       {
         "q": "¿Funciona Diablo de forma local y sin conexión?",
@@ -691,6 +692,17 @@
     "btnEnhancing": "Mejorando…",
     "btnDownload": "Descargar",
     "btnReEnhance": "Re-mejorar",
+    "btnDownloadWebp": "Descargar WebP",
+    "btnPreparing": "Preparando…",
+    "downloadFormat": "Formato de descarga",
+    "fmtWebp": "WebP",
+    "fmtJpeg": "JPEG",
+    "fmtPng": "PNG",
+    "fmtRecommended": "Recomendado",
+    "fmtSmallest": "Más pequeño",
+    "fmtLossless": "Sin pérdida",
+    "fmtWebpHint": "~7× más pequeño · sin pérdida visible",
+    "fmtJpegHint": "Sin transparencia · solo fotos",
     "btnCancel": "Cancelar",
     "btnReset": "Restablecer",
     "btnAdd": "Añadir",
@@ -1267,5 +1279,42 @@
     "next": "Siguiente",
     "returnLeaderboard": "Volver a la clasificación pública",
     "footerNote": "Actividad privada · Visible solo para este perfil del navegador"
+  },
+  "upscaleSamples": {
+    "titleLead": "Mira lo que un poco de",
+    "titleAccent": "detalle extra puede lograr.",
+    "subtitle": "No hace falta subir ninguna foto para probar. Elige una muestra y descubre el flujo de escalado de Pixelify.",
+    "trySample": "Probar muestra",
+    "loadingSample": "Cargando muestra",
+    "explorePrefix": "Explorar",
+    "loadError": "No pudimos cargar esta muestra ahora mismo. Inténtalo de nuevo.",
+    "fetchError": "No se pudo cargar la muestra.",
+    "items": {
+      "portrait": {
+        "title": "Detalle en retratos",
+        "description": "Realza los rasgos finos del rostro y el cabello.",
+        "category": "RETRATO"
+      },
+      "nature": {
+        "title": "Naturaleza y texturas",
+        "description": "Recupera nitidez en texturas y paisajes.",
+        "category": "FOTOGRAFÍA"
+      },
+      "product": {
+        "title": "Fotografía de producto",
+        "description": "Consigue fotos de producto más definidas y limpias.",
+        "category": "PRODUCTO"
+      },
+      "artwork": {
+        "title": "Arte digital",
+        "description": "Mejora ilustraciones y recursos creativos.",
+        "category": "ILUSTRACIÓN"
+      },
+      "political": {
+        "title": "Carteles editoriales",
+        "description": "Optimiza carteles para uso editorial e impresión.",
+        "category": "EDITORIAL"
+      }
+    }
   }
 }

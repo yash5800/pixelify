@@ -118,12 +118,12 @@ export function FontSizeControl({ value, onChange }: FontSizeControlProps) {
   }, [isDropdownOpen]);
 
   return (
-    <div className="relative flex items-center rounded-xl border border-slate-300 bg-white p-1 dark:border-white/15 dark:bg-[#111319]" ref={dropdownRef}>
+    <div className="relative flex items-center rounded-[12px] border border-[#262626] bg-[#141414] p-1" ref={dropdownRef}>
       {/* Decrease Button with Hold-to-repeat */}
       <button
         type="button"
         {...buttonHandlers(-1)}
-        className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-700 transition hover:bg-slate-100 active:scale-95 active:bg-[#00FF85]/20 dark:text-white/80 dark:hover:bg-white/10"
+        className="flex h-7 w-7 items-center justify-center rounded-lg text-white/80 transition-[background-color,transform] duration-150 hover:bg-[#1c1c1c] active:scale-95"
         title="Decrease font size by 1 (hold to rapidly decrease)"
         aria-label="Decrease font size"
       >
@@ -143,29 +143,29 @@ export function FontSizeControl({ value, onChange }: FontSizeControlProps) {
               onChange(Math.max(1, Math.min(1000, parsed)));
             }
           }}
-          className="w-12 bg-transparent text-center font-mono text-xs font-black text-slate-900 outline-none dark:text-white [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+          className="w-12 bg-transparent text-center font-mono text-xs font-medium text-white outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
           title="Directly enter font size (1 - 1000)"
           aria-label="Font size value"
         />
-        <span className="text-[10px] font-bold text-slate-400 dark:text-white/40">px</span>
+        <span className="text-[10px] font-medium text-[#999999]">px</span>
       </div>
 
       {/* Preset Dropdown Trigger */}
       <button
         type="button"
         onClick={() => setIsDropdownOpen((prev) => !prev)}
-        className="flex h-7 w-5 items-center justify-center rounded-md text-slate-500 transition hover:bg-slate-100 dark:text-white/50 dark:hover:bg-white/10"
+        className="flex h-7 w-5 items-center justify-center rounded-md text-[#999999] transition-colors hover:bg-[#1c1c1c] hover:text-white"
         title="Choose from preset font sizes"
         aria-label="Font size presets"
       >
-        <ChevronDown className={`h-3 w-3 transition-transform ${isDropdownOpen ? 'rotate-180' : ''}`} />
+        <ChevronDown className={`h-3 w-3 transition-transform duration-150 ${isDropdownOpen ? 'rotate-180' : ''}`} />
       </button>
 
       {/* Increase Button with Hold-to-repeat */}
       <button
         type="button"
         {...buttonHandlers(1)}
-        className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-700 transition hover:bg-slate-100 active:scale-95 active:bg-[#00FF85]/20 dark:text-white/80 dark:hover:bg-white/10"
+        className="flex h-7 w-7 items-center justify-center rounded-lg text-white/80 transition-[background-color,transform] duration-150 hover:bg-[#1c1c1c] active:scale-95"
         title="Increase font size by 1 (hold to rapidly increase)"
         aria-label="Increase font size"
       >
@@ -174,8 +174,8 @@ export function FontSizeControl({ value, onChange }: FontSizeControlProps) {
 
       {/* Presets Popover Menu */}
       {isDropdownOpen && (
-        <div className="absolute right-0 top-full z-50 mt-1 max-h-56 w-36 overflow-y-auto rounded-xl border border-slate-200 bg-white/95 p-1 shadow-2xl backdrop-blur-xl dark:border-white/15 dark:bg-[#12131A]/95">
-          <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-white/40">
+        <div className="absolute right-0 top-full z-50 mt-1.5 max-h-56 w-36 origin-top-right overflow-y-auto rounded-[15px] border border-[#262626] bg-[#141414] p-1.5 shadow-[0_16px_40px_rgba(0,0,0,0.65)]">
+          <div className="px-2 py-1 text-[10px] font-medium uppercase tracking-wider text-[#999999]">
             Presets (1 - 1000)
           </div>
           <div className="grid grid-cols-2 gap-0.5">
@@ -187,10 +187,10 @@ export function FontSizeControl({ value, onChange }: FontSizeControlProps) {
                   onChange(sz);
                   setIsDropdownOpen(false);
                 }}
-                className={`flex items-center justify-between rounded-lg px-2 py-1.5 text-xs font-bold transition ${
+                className={`flex items-center justify-between rounded-[8px] px-2 py-1.5 text-xs font-medium transition-colors ${
                   safeValue === sz
-                    ? 'bg-[#00FF85] text-[#050507]'
-                    : 'text-slate-700 hover:bg-slate-100 dark:text-white/80 dark:hover:bg-white/10'
+                    ? 'bg-white text-black'
+                    : 'text-white/80 hover:bg-[#1c1c1c]'
                 }`}
               >
                 <span>{sz}px</span>
@@ -271,42 +271,42 @@ export function ModernFontPicker({
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        className="flex w-full items-center justify-between gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2 text-left transition hover:border-[#00B96B] dark:border-white/15 dark:bg-[#111319]"
+        className="flex w-full items-center justify-between gap-2 rounded-[12px] border border-[#262626] bg-[#141414] px-3 py-2 text-left transition-colors hover:border-[#363636]"
         aria-label="Font family selector"
       >
         <div className="flex min-w-0 items-center gap-2">
           <span
-            className="truncate text-sm font-bold text-slate-900 dark:text-white"
+            className="truncate text-sm font-medium text-white"
             style={{ fontFamily: currentPreset?.id }}
           >
             {currentPreset?.label || selectedFontId}
           </span>
           {currentPreset?.isCustom && (
-            <span className="rounded-md bg-[#00FF85]/20 px-1.5 py-0.5 text-[9px] font-black text-[#00FF85]">
+            <span className="rounded-md bg-[#1c1c1c] border border-[#262626] px-1.5 py-0.5 text-[9px] font-medium text-[#0099ff]">
               CUSTOM
             </span>
           )}
         </div>
         <ChevronDown
-          className={`h-4 w-4 shrink-0 text-slate-500 transition-transform dark:text-white/60 ${
-            isOpen ? 'rotate-180 text-[#00FF85]' : ''
+          className={`h-4 w-4 shrink-0 text-[#999999] transition-transform duration-150 ${
+            isOpen ? 'rotate-180 text-[#0099ff]' : ''
           }`}
         />
       </button>
 
       {/* Popover Dropdown Panel */}
       {isOpen && (
-        <div className="absolute left-0 top-full z-50 mt-1.5 w-full min-w-[280px] rounded-2xl border border-slate-200 bg-white/95 p-2 shadow-2xl backdrop-blur-2xl dark:border-white/15 dark:bg-[#0E0E14]/95">
+        <div className="absolute left-0 top-full z-50 mt-1.5 w-full min-w-[280px] origin-top rounded-[15px] border border-[#262626] bg-[#141414] p-2 shadow-[0_16px_40px_rgba(0,0,0,0.65)]">
           {/* Search Bar & Upload CTA */}
           <div className="flex items-center gap-1.5 pb-2">
             <div className="relative flex flex-1 items-center">
-              <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-slate-400 dark:text-white/40" />
+              <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-[#999999]" />
               <input
                 type="text"
                 placeholder="Search font family..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-2.5 text-xs font-semibold text-slate-800 outline-none transition focus:border-[#00B96B] dark:border-white/10 dark:bg-white/5 dark:text-white"
+                className="w-full rounded-[10px] border border-[#262626] bg-[#090909] py-1.5 pl-8 pr-2.5 text-xs font-medium text-white outline-none transition-colors focus:border-[#0099ff]/60 focus:shadow-[0_0_0_1px_rgba(0,153,255,0.15)]"
                 autoFocus
               />
             </div>
@@ -316,25 +316,25 @@ export function ModernFontPicker({
                 onUploadClick();
                 setIsOpen(false);
               }}
-              className="flex items-center gap-1 rounded-lg border border-[#00FF85]/40 bg-[#00FF85]/10 px-2.5 py-1.5 text-xs font-bold text-[#087847] transition hover:bg-[#00FF85]/20 dark:text-[#00FF85]"
+              className="flex items-center gap-1 rounded-full border border-[#262626] bg-[#1c1c1c] px-2.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#262626]"
               title="Upload custom font (.ttf, .otf, .woff)"
             >
-              <Upload className="h-3.5 w-3.5" />
+              <Upload className="h-3.5 w-3.5 text-[#0099ff]" />
               <span>Upload</span>
             </button>
           </div>
 
           {/* Category Tabs */}
-          <div className="flex items-center gap-1 overflow-x-auto border-b border-slate-200 pb-2 dark:border-white/10">
+          <div className="flex items-center gap-1 overflow-x-auto border-b border-[#262626] pb-2">
             {categories.map((cat) => (
               <button
                 key={cat.id}
                 type="button"
                 onClick={() => setActiveCategory(cat.id)}
-                className={`rounded-md px-2 py-1 text-[11px] font-bold capitalize transition ${
+                className={`rounded-full px-2.5 py-1 text-[11px] font-medium capitalize transition-colors ${
                   activeCategory === cat.id
-                    ? 'bg-[#00FF85] text-[#050507]'
-                    : 'text-slate-600 hover:bg-slate-100 dark:text-white/60 dark:hover:bg-white/10'
+                    ? 'bg-white text-black'
+                    : 'text-[#999999] hover:bg-[#1c1c1c] hover:text-white'
                 }`}
               >
                 {cat.label}
@@ -345,7 +345,7 @@ export function ModernFontPicker({
           {/* Fonts List */}
           <div className="mt-1.5 max-h-60 overflow-y-auto space-y-0.5 pr-0.5">
             {filteredFonts.length === 0 ? (
-              <div className="py-6 text-center text-xs text-slate-400 dark:text-white/40">
+              <div className="py-6 text-center text-xs text-[#999999]">
                 No fonts match &quot;{searchQuery}&quot;
               </div>
             ) : (
@@ -359,32 +359,32 @@ export function ModernFontPicker({
                       onSelectFont(font.id);
                       setIsOpen(false);
                     }}
-                    className={`flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left transition ${
+                    className={`flex w-full items-center justify-between rounded-[10px] px-2.5 py-2 text-left transition-colors ${
                       isSelected
-                        ? 'border border-[#00FF85]/40 bg-[#00FF85]/15 text-[#00FF85]'
-                        : 'text-slate-800 hover:bg-slate-100 dark:text-white/90 dark:hover:bg-white/10'
+                        ? 'border border-[#0099ff]/50 bg-[#1c1c1c] text-white'
+                        : 'text-white/90 hover:bg-[#1c1c1c]'
                     }`}
                   >
                     <div className="flex min-w-0 flex-1 items-center justify-between gap-2 pr-2">
                       <span
-                        className="truncate text-sm font-semibold"
+                        className="truncate text-sm font-medium"
                         style={{ fontFamily: font.id }}
                       >
                         {font.label}
                       </span>
                       <div className="flex items-center gap-1.5 shrink-0">
                         {font.isCustom ? (
-                          <span className="rounded bg-[#00FF85]/20 px-1.5 py-0.5 text-[9px] font-black text-[#087847] dark:text-[#00FF85]">
+                          <span className="rounded bg-[#141414] border border-[#262626] px-1.5 py-0.5 text-[9px] font-medium text-[#0099ff]">
                             UPLOADED
                           </span>
                         ) : (
-                          <span className="text-[10px] font-medium uppercase tracking-wider text-slate-400 dark:text-white/30">
+                          <span className="text-[10px] font-medium uppercase tracking-wider text-[#999999]">
                             {font.category}
                           </span>
                         )}
                       </div>
                     </div>
-                    {isSelected && <Check className="h-4 w-4 shrink-0 text-[#00FF85]" />}
+                    {isSelected && <Check className="h-4 w-4 shrink-0 text-[#0099ff]" />}
                   </button>
                 );
               })
@@ -419,11 +419,11 @@ export function ModernTextInspector({
   const [showAdvanced, setShowAdvanced] = useState(false);
 
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-slate-50/80 p-3.5 shadow-sm dark:border-white/10 dark:bg-white/[0.03]">
+    <div className="flex flex-col gap-3 rounded-[15px] border border-[#262626] bg-[#1c1c1c] p-3.5">
       {/* Header bar: Title & Actions */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-1.5">
-          <span className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-white">
+          <span className="text-xs font-medium uppercase tracking-wider text-white">
             Typography
           </span>
         </div>
@@ -431,7 +431,7 @@ export function ModernTextInspector({
           <button
             type="button"
             onClick={onDuplicate}
-            className="flex h-7 items-center gap-1 rounded-lg px-2 text-[11px] font-bold text-slate-600 transition hover:bg-slate-200/60 hover:text-slate-900 dark:text-white/60 dark:hover:bg-white/10 dark:hover:text-white"
+            className="flex h-7 items-center gap-1 rounded-lg px-2 text-[11px] font-medium text-[#999999] transition-colors hover:bg-[#262626] hover:text-white"
             title="Duplicate text layer"
           >
             <Copy className="h-3 w-3" />
@@ -440,7 +440,7 @@ export function ModernTextInspector({
           <button
             type="button"
             onClick={onDelete}
-            className="flex h-7 items-center gap-1 rounded-lg px-2 text-[11px] font-bold text-rose-500 transition hover:bg-rose-500/10 hover:text-rose-600"
+            className="flex h-7 items-center gap-1 rounded-lg px-2 text-[11px] font-medium text-[#ff5577] transition-colors hover:bg-[#ff5577]/15"
             title="Delete text layer"
           >
             <Trash2 className="h-3 w-3" />
@@ -455,14 +455,14 @@ export function ModernTextInspector({
         rows={Math.min(4, Math.max(2, layer.text.split('\n').length))}
         value={layer.text}
         onChange={(e) => onUpdate({ text: e.target.value })}
-        className="w-full resize-y rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-900 outline-none transition focus:border-[#00B96B] dark:border-white/15 dark:bg-[#111319] dark:text-white"
+        className="w-full resize-y rounded-[10px] border border-[#262626] bg-[#141414] px-3 py-2 text-sm font-medium text-white outline-none transition-colors focus:border-[#0099ff]/60 focus:shadow-[0_0_0_1px_rgba(0,153,255,0.15)]"
         placeholder="Type your text (Enter for new line)"
         aria-label="Text box content"
       />
 
       {/* Font Family Dropdown */}
       <div>
-        <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-white/50">
+        <label className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-[#999999]">
           Font Family
         </label>
         <ModernFontPicker
@@ -475,7 +475,7 @@ export function ModernTextInspector({
 
       {/* Font Size (1 - 1000 with hold repeat & input) */}
       <div>
-        <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-white/50">
+        <label className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-[#999999]">
           Font Size (Max 1000)
         </label>
         <FontSizeControl
@@ -492,10 +492,10 @@ export function ModernTextInspector({
           onClick={() =>
             onUpdate({ fontWeight: layer.fontWeight === 'normal' ? 'bold' : 'normal' })
           }
-          className={`flex h-8 w-8 items-center justify-center rounded-xl border text-sm font-black transition ${
+          className={`flex h-8 w-8 items-center justify-center rounded-[10px] border text-sm font-bold transition-colors ${
             layer.fontWeight !== 'normal'
-              ? 'border-[#00B96B]/50 bg-[#00FF85]/20 text-[#087847] shadow-[0_0_12px_rgba(0,255,133,0.2)] dark:text-[#00FF85]'
-              : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-white/70 dark:hover:bg-white/10'
+              ? 'border-[#0099ff]/60 bg-[#141414] text-[#0099ff]'
+              : 'border-[#262626] bg-[#141414] text-[#999999] hover:text-white'
           }`}
           title="Bold (B)"
           aria-label="Toggle Bold"
@@ -507,10 +507,10 @@ export function ModernTextInspector({
         <button
           type="button"
           onClick={() => onUpdate({ italic: !layer.italic })}
-          className={`flex h-8 w-8 items-center justify-center rounded-xl border text-sm font-black transition ${
+          className={`flex h-8 w-8 items-center justify-center rounded-[10px] border text-sm font-bold transition-colors ${
             layer.italic
-              ? 'border-[#00B96B]/50 bg-[#00FF85]/20 text-[#087847] shadow-[0_0_12px_rgba(0,255,133,0.2)] dark:text-[#00FF85]'
-              : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-white/70 dark:hover:bg-white/10'
+              ? 'border-[#0099ff]/60 bg-[#141414] text-[#0099ff]'
+              : 'border-[#262626] bg-[#141414] text-[#999999] hover:text-white'
           }`}
           title="Italic (I)"
           aria-label="Toggle Italic"
@@ -522,10 +522,10 @@ export function ModernTextInspector({
         <button
           type="button"
           onClick={() => onUpdate({ underline: !layer.underline })}
-          className={`flex h-8 w-8 items-center justify-center rounded-xl border text-sm font-black transition ${
+          className={`flex h-8 w-8 items-center justify-center rounded-[10px] border text-sm font-bold transition-colors ${
             layer.underline
-              ? 'border-[#00B96B]/50 bg-[#00FF85]/20 text-[#087847] shadow-[0_0_12px_rgba(0,255,133,0.2)] dark:text-[#00FF85]'
-              : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-white/70 dark:hover:bg-white/10'
+              ? 'border-[#0099ff]/60 bg-[#141414] text-[#0099ff]'
+              : 'border-[#262626] bg-[#141414] text-[#999999] hover:text-white'
           }`}
           title="Underline (U)"
           aria-label="Toggle Underline"
@@ -537,10 +537,10 @@ export function ModernTextInspector({
         <button
           type="button"
           onClick={() => onUpdate({ uppercase: !layer.uppercase })}
-          className={`flex h-8 px-2.5 items-center justify-center rounded-xl border text-xs font-black transition ${
+          className={`flex h-8 px-2.5 items-center justify-center rounded-[10px] border text-xs font-medium transition-colors ${
             layer.uppercase
-              ? 'border-[#00B96B]/50 bg-[#00FF85]/20 text-[#087847] shadow-[0_0_12px_rgba(0,255,133,0.2)] dark:text-[#00FF85]'
-              : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-white/70 dark:hover:bg-white/10'
+              ? 'border-[#0099ff]/60 bg-[#141414] text-[#0099ff]'
+              : 'border-[#262626] bg-[#141414] text-[#999999] hover:text-white'
           }`}
           title="Uppercase (Aa)"
           aria-label="Toggle Uppercase"
@@ -548,17 +548,17 @@ export function ModernTextInspector({
           Aa
         </button>
 
-        <span className="h-5 w-px bg-slate-300 dark:bg-white/10" />
+        <span className="h-5 w-px bg-[#262626]" />
 
         {/* Text Alignments */}
-        <div className="flex items-center rounded-xl border border-slate-300 bg-white p-0.5 dark:border-white/15 dark:bg-[#111319]">
+        <div className="flex items-center rounded-[10px] border border-[#262626] bg-[#141414] p-0.5">
           <button
             type="button"
             onClick={() => onUpdate({ align: 'left' })}
-            className={`flex h-7 w-7 items-center justify-center rounded-lg transition ${
+            className={`flex h-7 w-7 items-center justify-center rounded-[8px] transition-colors ${
               layer.align === 'left'
-                ? 'bg-[#00FF85] text-[#050507]'
-                : 'text-slate-600 hover:bg-slate-100 dark:text-white/60 dark:hover:bg-white/10'
+                ? 'bg-white text-black'
+                : 'text-[#999999] hover:bg-[#1c1c1c] hover:text-white'
             }`}
             title="Align Left"
             aria-label="Align Left"
@@ -568,10 +568,10 @@ export function ModernTextInspector({
           <button
             type="button"
             onClick={() => onUpdate({ align: 'center' })}
-            className={`flex h-7 w-7 items-center justify-center rounded-lg transition ${
+            className={`flex h-7 w-7 items-center justify-center rounded-[8px] transition-colors ${
               layer.align === 'center'
-                ? 'bg-[#00FF85] text-[#050507]'
-                : 'text-slate-600 hover:bg-slate-100 dark:text-white/60 dark:hover:bg-white/10'
+                ? 'bg-white text-black'
+                : 'text-[#999999] hover:bg-[#1c1c1c] hover:text-white'
             }`}
             title="Align Center"
             aria-label="Align Center"
@@ -581,10 +581,10 @@ export function ModernTextInspector({
           <button
             type="button"
             onClick={() => onUpdate({ align: 'right' })}
-            className={`flex h-7 w-7 items-center justify-center rounded-lg transition ${
+            className={`flex h-7 w-7 items-center justify-center rounded-[8px] transition-colors ${
               layer.align === 'right'
-                ? 'bg-[#00FF85] text-[#050507]'
-                : 'text-slate-600 hover:bg-slate-100 dark:text-white/60 dark:hover:bg-white/10'
+                ? 'bg-white text-black'
+                : 'text-[#999999] hover:bg-[#1c1c1c] hover:text-white'
             }`}
             title="Align Right"
             aria-label="Align Right"
@@ -597,10 +597,10 @@ export function ModernTextInspector({
         <button
           type="button"
           onClick={() => onUpdate({ glow: !layer.glow })}
-          className={`flex h-8 px-2 items-center gap-1 rounded-xl border text-xs font-bold transition ${
+          className={`flex h-8 px-2.5 items-center gap-1 rounded-[10px] border text-xs font-medium transition-colors ${
             layer.glow
-              ? 'border-[#00FF85] bg-[#00FF85]/20 text-[#00FF85] shadow-[0_0_15px_rgba(0,255,133,0.3)]'
-              : 'border-slate-300 bg-white text-slate-700 hover:bg-[#00FF85]/10 dark:border-white/10 dark:bg-white/5 dark:text-white/70'
+              ? 'border-[#0099ff]/60 bg-[#141414] text-[#0099ff]'
+              : 'border-[#262626] bg-[#141414] text-[#999999] hover:text-white'
           }`}
           title="Toggle Neon Glow"
         >
@@ -611,10 +611,9 @@ export function ModernTextInspector({
 
       {/* Font Color Picker */}
       <div className="flex flex-col gap-1.5 pt-1">
-        {/* Swatches with Rainbow Custom button on the LEFT */}
         <div className="flex flex-wrap items-center gap-1.5">
           <label
-            className="relative flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg border border-slate-300 bg-gradient-to-tr from-rose-500 via-amber-400 via-emerald-400 to-indigo-500 text-white shadow-sm transition hover:scale-110 dark:border-white/20"
+            className="relative flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg border border-[#262626] bg-gradient-to-tr from-rose-500 via-amber-400 via-emerald-400 to-indigo-500 text-white shadow-sm transition-transform hover:scale-110"
             title="Pick custom color"
           >
             <Plus className="h-3.5 w-3.5 stroke-[3] text-white drop-shadow" />
@@ -630,9 +629,9 @@ export function ModernTextInspector({
               key={col}
               type="button"
               onClick={() => onUpdate({ color: col })}
-              className={`h-6 w-6 rounded-lg border border-black/20 transition hover:scale-110 ${
+              className={`h-6 w-6 rounded-lg border border-[#262626] transition-transform hover:scale-110 ${
                 layer.color.toLowerCase() === col.toLowerCase()
-                  ? 'ring-2 ring-[#00FF85] ring-offset-2 dark:ring-offset-[#111319]'
+                  ? 'ring-2 ring-[#0099ff] ring-offset-2 ring-offset-[#1c1c1c]'
                   : ''
               }`}
               style={{ backgroundColor: col }}
@@ -644,10 +643,63 @@ export function ModernTextInspector({
 
       {/* Background Pill Selector */}
       <div className="flex flex-col gap-1.5 pt-1">
-        <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-white/50">
-          Background Fill
-        </label>
-        <div className="grid grid-cols-4 gap-1.5">
+        <div className="flex items-center justify-between">
+          <label className="text-[10px] font-medium uppercase tracking-wider text-[#999999]">
+            Background Fill
+          </label>
+          {typeof layer.bgPill === 'string' && layer.bgPill.startsWith('#') && (
+            <span className="flex items-center gap-1 rounded-full border border-[#262626] bg-[#141414] px-2 py-0.5 font-mono text-[10px] text-white uppercase">
+              <span
+                className="h-2.5 w-2.5 rounded-full border border-white/20"
+                style={{ backgroundColor: layer.bgPill }}
+              />
+              {layer.bgPill}
+            </span>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <label
+            className={`relative flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg border border-[#262626] bg-gradient-to-tr from-rose-500 via-amber-400 via-emerald-400 to-indigo-500 text-white shadow-sm transition-transform hover:scale-110 ${
+              typeof layer.bgPill === 'string' && layer.bgPill.startsWith('#')
+                ? 'ring-2 ring-[#0099ff] ring-offset-2 ring-offset-[#1c1c1c]'
+                : ''
+            }`}
+            title="Pick custom background fill color"
+          >
+            <Plus className="h-3.5 w-3.5 stroke-[3] text-white drop-shadow" />
+            <input
+              type="color"
+              value={typeof layer.bgPill === 'string' && layer.bgPill.startsWith('#') ? layer.bgPill : '#A855F7'}
+              onChange={(e) => onUpdate({ bgPill: e.target.value })}
+              aria-label="Pick custom background fill color"
+              className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+            />
+          </label>
+          {[
+            { id: 'black', hex: '#09090D' },
+            { id: 'white', hex: '#FFFFFF' },
+            { id: 'mint', hex: '#00FF85' },
+            { id: 'crimson', hex: '#F43F5E' },
+            { id: 'sky', hex: '#38BDF8' },
+            { id: 'amber', hex: '#F59E0B' },
+            { id: 'purple', hex: '#A855F7' },
+          ].map((sw) => (
+            <button
+              key={sw.id}
+              type="button"
+              onClick={() => onUpdate({ bgPill: sw.id as TextLayer['bgPill'] })}
+              className={`h-6 w-6 rounded-lg border border-[#262626] transition-transform hover:scale-110 cursor-pointer ${
+                layer.bgPill === sw.id
+                  ? 'ring-2 ring-[#0099ff] ring-offset-2 ring-offset-[#1c1c1c]'
+                  : ''
+              }`}
+              style={{ backgroundColor: sw.hex }}
+              title={sw.hex}
+              aria-label={`Use ${sw.hex} background fill`}
+            />
+          ))}
+        </div>
+        <div className="grid grid-cols-4 gap-1.5 pt-1">
           {[
             { id: 'none', label: 'None' },
             { id: 'black', label: 'Dark Glass' },
@@ -662,10 +714,10 @@ export function ModernTextInspector({
               key={pill.id}
               type="button"
               onClick={() => onUpdate({ bgPill: pill.id as TextLayer['bgPill'] })}
-              className={`rounded-lg border px-2 py-1.5 text-center text-[10px] font-bold transition ${
+              className={`rounded-full border px-2 py-1.5 text-center text-[10px] font-medium transition-colors cursor-pointer ${
                 (layer.bgPill || 'none') === pill.id
-                  ? 'border-[#00FF85] bg-[#00FF85]/20 text-[#087847] dark:text-[#00FF85]'
-                  : 'border-slate-300 bg-white text-slate-700 hover:bg-[#00FF85]/10 dark:border-white/10 dark:bg-white/5 dark:text-white/70'
+                  ? 'border-white bg-white text-black font-semibold'
+                  : 'border-[#262626] bg-[#141414] text-[#999999] hover:text-white'
               }`}
             >
               {pill.label}
@@ -675,21 +727,21 @@ export function ModernTextInspector({
       </div>
 
       {/* Advanced Drawer: Spacing & Line Height */}
-      <div className="pt-2 dark:border-white/10">
+      <div className="pt-2 border-t border-[#262626]">
         <button
           type="button"
           onClick={() => setShowAdvanced((prev) => !prev)}
-          className="flex w-full items-center justify-between text-[11px] font-bold text-slate-600 dark:text-white/60"
+          className="flex w-full items-center justify-between text-[11px] font-medium text-[#999999] hover:text-white transition-colors"
         >
           <span>Advanced Spacing & Shadows</span>
-          <ChevronDown className={`h-3.5 w-3.5 transition-transform ${showAdvanced ? 'rotate-180' : ''}`} />
+          <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-150 ${showAdvanced ? 'rotate-180' : ''}`} />
         </button>
 
         {showAdvanced && (
-          <div className="mt-2.5 flex flex-col gap-2.5 rounded-xl border border-slate-200 bg-white/50 p-2.5 dark:border-white/5 dark:bg-black/20">
+          <div className="mt-2.5 flex flex-col gap-2.5 rounded-[12px] border border-[#262626] bg-[#141414] p-2.5">
             {/* Letter Spacing */}
             <div>
-              <div className="flex justify-between text-[10px] font-bold text-slate-500 dark:text-white/50">
+              <div className="flex justify-between text-[10px] font-medium text-[#999999]">
                 <span>Letter Spacing</span>
                 <span>{layer.letterSpacing || 0}px</span>
               </div>
@@ -700,13 +752,13 @@ export function ModernTextInspector({
                 step={1}
                 value={layer.letterSpacing || 0}
                 onChange={(e) => onUpdate({ letterSpacing: Number(e.target.value) })}
-                className="w-full accent-[#00FF85]"
+                className="w-full accent-[#0099ff]"
               />
             </div>
 
             {/* Line Height */}
             <div>
-              <div className="flex justify-between text-[10px] font-bold text-slate-500 dark:text-white/50">
+              <div className="flex justify-between text-[10px] font-medium text-[#999999]">
                 <span>Line Height</span>
                 <span>{layer.lineHeight || 1.25}x</span>
               </div>
@@ -717,20 +769,20 @@ export function ModernTextInspector({
                 step={0.05}
                 value={layer.lineHeight || 1.25}
                 onChange={(e) => onUpdate({ lineHeight: Number(e.target.value) })}
-                className="w-full accent-[#00FF85]"
+                className="w-full accent-[#0099ff]"
               />
             </div>
 
             {/* Shadow Toggle */}
             <div className="flex items-center justify-between pt-1">
-              <span className="text-xs font-bold text-slate-700 dark:text-white/75">
+              <span className="text-xs font-medium text-white/85">
                 Drop Shadow
               </span>
               <input
                 type="checkbox"
                 checked={!!layer.shadow}
                 onChange={(e) => onUpdate({ shadow: e.target.checked })}
-                className="h-4 w-4 rounded accent-[#00FF85]"
+                className="h-4 w-4 rounded accent-[#0099ff]"
               />
             </div>
           </div>
@@ -757,12 +809,11 @@ export function ModernElementInspector({
   onDuplicate,
 }: ModernElementInspectorProps) {
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-slate-50/80 p-3.5 shadow-sm dark:border-white/10 dark:bg-white/[0.03]">
+    <div id="sidebar-element-layer-inspector" className="flex flex-col gap-3 rounded-[15px] border border-[#262626] bg-[#1c1c1c] p-3.5">
       {/* Header bar */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-[#38BDF8]" />
-          <span className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-white">
+          <span className="text-xs font-medium uppercase tracking-wider text-white">
             {layer.name} ({layer.type})
           </span>
         </div>
@@ -770,7 +821,7 @@ export function ModernElementInspector({
           <button
             type="button"
             onClick={onDuplicate}
-            className="flex h-7 items-center gap-1 rounded-lg px-2 text-[11px] font-bold text-slate-600 transition hover:bg-slate-200/60 hover:text-slate-900 dark:text-white/60 dark:hover:bg-white/10 dark:hover:text-white"
+            className="flex h-7 items-center gap-1 rounded-lg px-2 text-[11px] font-medium text-[#999999] transition-colors hover:bg-[#262626] hover:text-white"
             title="Duplicate element"
           >
             <Copy className="h-3 w-3" />
@@ -779,7 +830,7 @@ export function ModernElementInspector({
           <button
             type="button"
             onClick={onDelete}
-            className="flex h-7 items-center gap-1 rounded-lg px-2 text-[11px] font-bold text-rose-500 transition hover:bg-rose-500/10 hover:text-rose-600"
+            className="flex h-7 items-center gap-1 rounded-lg px-2 text-[11px] font-medium text-[#ff5577] transition-colors hover:bg-[#ff5577]/15"
             title="Delete element"
           >
             <Trash2 className="h-3 w-3" />
@@ -791,21 +842,22 @@ export function ModernElementInspector({
       {/* Badge Text (if Badge type) */}
       {layer.type === 'badge' && (
         <div>
-          <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-white/50">
+          <label className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-[#999999]">
             Badge Label Text
           </label>
           <input
+            id="sidebar-element-badge-input"
             type="text"
             value={layer.badgeText || layer.name}
             onChange={(e) => onUpdate({ badgeText: e.target.value })}
-            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-900 outline-none transition focus:border-[#38BDF8] dark:border-white/15 dark:bg-[#111319] dark:text-white"
+            className="w-full rounded-[10px] border border-[#262626] bg-[#141414] px-3 py-2 text-sm font-medium text-white outline-none transition-colors focus:border-[#0099ff]/60 focus:shadow-[0_0_0_1px_rgba(0,153,255,0.15)]"
           />
         </div>
       )}
 
       {/* Size Stepper (Hold-repeat) */}
       <div>
-        <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-white/50">
+        <label className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-[#999999]">
           Element Size (px)
         </label>
         <FontSizeControl
@@ -816,7 +868,7 @@ export function ModernElementInspector({
 
       {/* Rotation Slider */}
       <div>
-        <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-white/50">
+        <div className="flex items-center justify-between text-[10px] font-medium uppercase tracking-wider text-[#999999]">
           <span>Rotation</span>
           <span>{layer.rotation || 0}°</span>
         </div>
@@ -827,12 +879,12 @@ export function ModernElementInspector({
             max={360}
             value={layer.rotation || 0}
             onChange={(e) => onUpdate({ rotation: Number(e.target.value) })}
-            className="w-full accent-[#38BDF8] cursor-pointer"
+            className="w-full accent-[#0099ff] cursor-pointer"
           />
           <button
             type="button"
             onClick={() => onUpdate({ rotation: ((layer.rotation || 0) + 90) % 360 })}
-            className="rounded-lg border border-slate-300 bg-[#00FF85]/10 px-2 py-1 text-[10px] font-bold text-[#00FF85] hover:bg-[#00FF85]/20 dark:border-white/10 dark:bg-white/5 dark:text-white/80"
+            className="rounded-full border border-[#262626] bg-[#141414] px-2.5 py-1 text-[10px] font-medium text-white hover:bg-[#262626] transition-colors"
             title="+90° Rotate"
           >
             +90°
@@ -842,7 +894,7 @@ export function ModernElementInspector({
 
       {/* Opacity Slider */}
       <div>
-        <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-white/50">
+        <div className="flex items-center justify-between text-[10px] font-medium uppercase tracking-wider text-[#999999]">
           <span>Opacity</span>
           <span>{Math.round((layer.opacity ?? 1) * 100)}%</span>
         </div>
@@ -853,7 +905,7 @@ export function ModernElementInspector({
           step={0.05}
           value={layer.opacity ?? 1}
           onChange={(e) => onUpdate({ opacity: Number(e.target.value) })}
-          className="w-full accent-[#38BDF8] cursor-pointer"
+          className="w-full accent-[#0099ff] cursor-pointer"
         />
       </div>
 
@@ -861,7 +913,7 @@ export function ModernElementInspector({
       <div className="flex flex-col gap-1.5 pt-1">
         <div className="flex flex-wrap items-center gap-1.5">
           <label
-            className="relative flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg border border-slate-300 bg-gradient-to-tr from-rose-500 via-amber-400 via-emerald-400 to-indigo-500 text-white shadow-sm transition hover:scale-110 dark:border-white/20"
+            className="relative flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg border border-[#262626] bg-gradient-to-tr from-rose-500 via-amber-400 via-emerald-400 to-indigo-500 text-white shadow-sm transition-transform hover:scale-110"
             title="Pick custom color"
           >
             <Plus className="h-3.5 w-3.5 stroke-[3] text-white drop-shadow" />
@@ -877,9 +929,9 @@ export function ModernElementInspector({
               key={col}
               type="button"
               onClick={() => onUpdate({ color: col })}
-              className={`h-6 w-6 rounded-lg border border-black/20 transition hover:scale-110 ${
+              className={`h-6 w-6 rounded-lg border border-[#262626] transition-transform hover:scale-110 ${
                 layer.color.toLowerCase() === col.toLowerCase()
-                  ? 'ring-2 ring-[#38BDF8] ring-offset-2 dark:ring-offset-[#111319]'
+                  ? 'ring-2 ring-[#0099ff] ring-offset-2 ring-offset-[#1c1c1c]'
                   : ''
               }`}
               style={{ backgroundColor: col }}

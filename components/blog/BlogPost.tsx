@@ -98,16 +98,16 @@ export default function BlogPost({ slug, lang, onTabChange }: BlogPostProps) {
 
   if (!post) {
     return (
-      <div className="w-full">
+      <div className="px-design-page w-full min-h-screen bg-[#090909]">
         <div className="w-full px-4 py-24 text-center sm:px-6 lg:px-10">
-          <span className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#A4D641]">
+          <span className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#0099ff]">
             404
           </span>
           <h1 className="mt-4 text-3xl font-bold text-white sm:text-4xl">{t.blog.notFound}</h1>
-          <p className="mt-3 text-[15px] text-muted">{t.blog.notFoundDesc}</p>
+          <p className="mt-3 text-[15px] text-[#999999]">{t.blog.notFoundDesc}</p>
           <Link
             href="/blog"
-            className="mt-8 inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-semibold text-[#0A0A0A] transition hover:bg-white/90"
+            className="mt-8 inline-flex min-h-[44px] items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-semibold text-black transition-[background-color,transform] duration-150 hover:bg-[#ededed] active:scale-[0.97]"
           >
             ← {t.blog.backToBlogs}
           </Link>
@@ -121,7 +121,7 @@ export default function BlogPost({ slug, lang, onTabChange }: BlogPostProps) {
   const tagList = [...new Map(post.tags.map((t) => [t.toLowerCase(), t] as [string, string])).values()];
 
   return (
-    <div className="w-full bg-[#0A0A0A]">
+    <div className="px-design-page w-full min-h-screen bg-[#090909]">
       {/* ============================================================
          ARTICLE HEADER - centered 720px column, Medium-style
          tags → title → author row → action bar → hero image
@@ -201,7 +201,7 @@ export default function BlogPost({ slug, lang, onTabChange }: BlogPostProps) {
         </div>
 
         {/* AUTHOR CARD */}
-        <div className="mt-10 rounded-2xl border border-white/10 bg-[#141414] p-6">
+        <div className="mt-10 rounded-[20px] border border-[#262626] bg-[#141414] p-6">
           <div className="flex flex-wrap items-center gap-4">
             <div className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-gradient-to-br from-white/25 to-white/5 text-lg font-bold text-white ring-1 ring-white/15">
               P
@@ -243,7 +243,7 @@ export default function BlogPost({ slug, lang, onTabChange }: BlogPostProps) {
          RELATED ARTICLES
          ============================================================ */}
       {related.length > 0 && (
-        <section className="w-full border-t border-white/10 bg-[#0F0F0F]">
+        <section className="w-full border-t border-[#1a1a1a] bg-[#090909]">
           <div className="mx-auto w-full max-w-[1092px] px-4 py-14 sm:px-6">
             <h2 className="font-sans text-[20px] font-bold tracking-tight text-white">{t.blog.moreFrom}</h2>
 

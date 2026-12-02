@@ -580,8 +580,8 @@ export const BG_ADVANTAGES: AdvantageItem[] = [
     icon: '🛡️'
   },
   {
-    title: 'Email & GitHub Support',
-    desc: 'Hit a problem? Reach the team through the support links in the footer and get help fast.',
+    title: 'Direct Support',
+    desc: 'Hit a problem? Reach the team directly through the Contact page and get help fast.',
     icon: '📮'
   }
 ];

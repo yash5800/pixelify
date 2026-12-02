@@ -14,7 +14,7 @@ export default function BlogCard({ post }: BlogCardProps) {
   return (
     <Link
       href={postPath(post)}
-      className="group flex h-full flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#141414] transition-all duration-300 hover:-translate-y-1 hover:border-white/25"
+      className="group flex h-full flex-col overflow-hidden rounded-[20px] border border-[#262626] bg-[#141414] transition-[border-color,transform] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] hover:-translate-y-0.5 hover:border-[#404040]"
     >
       {/* COVER */}
       <div className="relative aspect-[16/9] overflow-hidden bg-white/5">
@@ -33,8 +33,8 @@ export default function BlogCard({ post }: BlogCardProps) {
         <div className="flex flex-wrap gap-1.5">
           <span
             className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide ${post.lang === 'en'
-                ? 'border-white/10 bg-white/5 text-white/55'
-                : 'border-[#A4D641]/45 bg-[#A4D641]/10 text-[#A4D641]'
+                ? 'border-[#262626] bg-[#1c1c1c] text-[#999999]'
+                : 'border-[#0099ff]/40 bg-[#0099ff]/10 text-[#0099ff]'
               }`}
             title={`${post.lang.toUpperCase()} article`}
           >
@@ -62,7 +62,7 @@ export default function BlogCard({ post }: BlogCardProps) {
           <span>{formatDate(post.date)}</span>
           <span className="text-white/25">·</span>
           <span>{readTime} min read</span>
-          <span className="ml-auto text-[#A4D641] transition-transform duration-300 group-hover:translate-x-1.5">
+          <span className="ml-auto text-[#0099ff] transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:translate-x-1">
             →
           </span>
         </div>

@@ -42,6 +42,7 @@
     "clearModels": "清理模型缓存",
     "clearing": "清理中…",
     "clearModelsDesc": "从当前浏览器中移除已下载的 AI 模型权重文件",
+    "noModelsCached": "当前缓存中没有模型",
     "learnWebgpu": "深入了解 WebGPU",
     "selectLanguage": "选择界面语言"
   },
@@ -257,7 +258,7 @@
     "dropzoneTitle": "拖入图片以开始抠图",
     "dropzoneSubtitle": "或从本地浏览文件",
     "dropzoneLimits": "支持最大 20 MB 的 PNG、JPG、WebP",
-    "refineDiablo": "启用 Diablo 极致精度精修",
+    "refineDiablo": "使用 Diablo 模型精修",
     "diabloActive": "Diablo 极致精度模式已激活",
     "brushErase": "擦除",
     "brushRestore": "恢复",
@@ -691,6 +692,17 @@
     "btnEnhancing": "正在处理…",
     "btnDownload": "下载结果",
     "btnReEnhance": "重新处理",
+    "btnDownloadWebp": "下载 WebP",
+    "btnPreparing": "准备中…",
+    "downloadFormat": "下载格式",
+    "fmtWebp": "WebP",
+    "fmtJpeg": "JPEG",
+    "fmtPng": "PNG",
+    "fmtRecommended": "推荐",
+    "fmtSmallest": "最小",
+    "fmtLossless": "无损",
+    "fmtWebpHint": "体积约小 7 倍 · 无明显画质损失",
+    "fmtJpegHint": "不支持透明 · 仅限照片",
     "btnCancel": "取消",
     "btnReset": "重置",
     "btnAdd": "添加",
@@ -1267,5 +1279,42 @@
     "next": "下一页",
     "returnLeaderboard": "返回公开社区榜单",
     "footerNote": "私密足迹 · 仅在当前浏览器中安全呈现"
+  },
+  "upscaleSamples": {
+    "titleLead": "看看多一点",
+    "titleAccent": "细节还原能带来什么。",
+    "subtitle": "无需上传图片即可体验。选择下方任意示例，亲自感受 Pixelify 的超分增强流程。",
+    "trySample": "试用示例",
+    "loadingSample": "正在加载",
+    "explorePrefix": "查看",
+    "loadError": "暂时无法加载该示例，请重试。",
+    "fetchError": "无法加载示例。",
+    "items": {
+      "portrait": {
+        "title": "人像细节",
+        "description": "还原清晰的面部纹理与发丝细节。",
+        "category": "人像"
+      },
+      "nature": {
+        "title": "自然与质感",
+        "description": "恢复风景与材质表面的丰富层次。",
+        "category": "摄影"
+      },
+      "product": {
+        "title": "产品摄影",
+        "description": "让商品展示图更加锐利通透。",
+        "category": "产品"
+      },
+      "artwork": {
+        "title": "数字插画",
+        "description": "优化插画线条与创意视觉资产。",
+        "category": "插画"
+      },
+      "political": {
+        "title": "编辑海报",
+        "description": "增强印刷与编辑用途海报的清晰度。",
+        "category": "海报"
+      }
+    }
   }
 }

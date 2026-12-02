@@ -99,7 +99,7 @@ export default function BlogContent({ blocks }: BlogContentProps) {
             return (
               <div
                 key={idx}
-                className="mb-10 mt-12 rounded-xl border border-white/10 bg-[#141414] px-6 py-6"
+                className="mb-10 mt-12 rounded-[20px] border border-[#262626] bg-[#141414] px-6 py-6"
               >
                 <div className="mb-2 text-[15px] font-bold text-white">{block.title}</div>
                 <p className="m-0 leading-[1.7] text-[#D9D9DE]">{block.text}</p>

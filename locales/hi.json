@@ -42,6 +42,7 @@
     "clearModels": "मॉडल हटाएं",
     "clearing": "हटाया जा रहा है…",
     "clearModelsDesc": "इस ब्राउज़र से डाउनलोड किए गए AI मॉडल हटाएं",
+    "noModelsCached": "वर्तमान में कोई मॉडल कैश में नहीं है",
     "learnWebgpu": "WebGPU के बारे में जानें",
     "selectLanguage": "भाषा चुनें"
   },
@@ -257,7 +258,7 @@
     "dropzoneTitle": "शुरू करने के लिए एक छवि ड्रॉप करें",
     "dropzoneSubtitle": "या अपनी फ़ाइलों से चुनें",
     "dropzoneLimits": "PNG, JPG, WebP 20 MB तक",
-    "refineDiablo": "Diablo अल्ट्रा प्रिसिजन से परिष्कृत करें",
+    "refineDiablo": "Diablo मॉडल से परिष्कृत करें",
     "diabloActive": "Diablo अल्ट्रा प्रिसिजन सक्रिय है",
     "brushErase": "मिटाएं",
     "brushRestore": "पुनर्स्थापित करें",
@@ -691,6 +692,17 @@
     "btnEnhancing": "प्रोसेसिंग जारी…",
     "btnDownload": "डाउनलोड करें",
     "btnReEnhance": "पुनः सुधारें",
+    "btnDownloadWebp": "WebP डाउनलोड करें",
+    "btnPreparing": "तैयार हो रहा है…",
+    "downloadFormat": "डाउनलोड प्रारूप",
+    "fmtWebp": "WebP",
+    "fmtJpeg": "JPEG",
+    "fmtPng": "PNG",
+    "fmtRecommended": "अनुशंसित",
+    "fmtSmallest": "सबसे छोटा",
+    "fmtLossless": "लॉसलेस",
+    "fmtWebpHint": "~7× छोटा · कोई दिखने वाली हानि नहीं",
+    "fmtJpegHint": "पारदर्शिता नहीं · केवल फ़ोटो",
     "btnCancel": "रद्द करें",
     "btnReset": "रीसेट करें",
     "btnAdd": "जोड़ें",
@@ -1267,5 +1279,42 @@
     "next": "अगला",
     "returnLeaderboard": "सार्वजनिक लीडरबोर्ड पर लौटें",
     "footerNote": "निजी गतिविधि · केवल इस ब्राउज़र प्रोफ़ाइल में दिखाई देती है"
+  },
+  "upscaleSamples": {
+    "titleLead": "देखें कि थोड़ी",
+    "titleAccent": "अतिरिक्त डिटेल क्या कर सकती है।",
+    "subtitle": "आज़माने के लिए कुछ भी अपलोड करने की ज़रूरत नहीं। एक सैंपल चुनें और Pixelify का अपस्केलिंग अनुभव करें।",
+    "trySample": "सैंपल आज़माएँ",
+    "loadingSample": "लोड हो रहा है",
+    "explorePrefix": "देखें",
+    "loadError": "अभी यह सैंपल लोड नहीं हो सका। कृपया फिर प्रयास करें।",
+    "fetchError": "सैंपल लोड नहीं हो सका।",
+    "items": {
+      "portrait": {
+        "title": "पोर्ट्रेट डिटेल",
+        "description": "चेहरे और बालों की बारीक डिटेल को उभारें।",
+        "category": "पोर्ट्रेट"
+      },
+      "nature": {
+        "title": "प्रकृति और टेक्सचर",
+        "description": "टेक्सचर और लैंडस्केप में स्पष्टता वापस लाएँ।",
+        "category": "फ़ोटोग्राफ़ी"
+      },
+      "product": {
+        "title": "प्रोडक्ट फ़ोटोग्राफ़ी",
+        "description": "प्रोडक्ट की तस्वीरों को अधिक शार्प और साफ़ बनाएँ।",
+        "category": "प्रोडक्ट"
+      },
+      "artwork": {
+        "title": "डिजिटल आर्टवर्क",
+        "description": "इलस्ट्रेशन और क्रिएटिव डिज़ाइन को निखारें।",
+        "category": "इलस्ट्रेशन"
+      },
+      "political": {
+        "title": "एडिटोरियल पोस्टर",
+        "description": "प्रकाशन उपयोग के लिए पोस्टर की गुणवत्ता बढ़ाएँ।",
+        "category": "एडिटोरियल"
+      }
+    }
   }
 }

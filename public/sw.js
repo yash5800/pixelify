@@ -1,17 +1,5 @@
 // public/sw.js - Pixelify Service Worker for offline resilience
-const CACHE_NAME = 'pixelify-cache-v2';
-const MODEL_CACHE_PATTERN = /model|onnx|litert|transformer|runtime/i;
-const MODEL_URL_PATTERN = /\.(onnx|tflite)(?:$|\?)/i;
-
-function isModelRequest(url) {
-  return (
-    MODEL_URL_PATTERN.test(url.pathname) ||
-    url.hostname === 'huggingface.co' ||
-    url.hostname.endsWith('.huggingface.co') ||
-    url.hostname === 'hf.co' ||
-    url.hostname.endsWith('.hf.co')
-  );
-}
+const CACHE_NAME = 'pixelify-cache-v4';
 
 // Static resources to cache on install for core offline availability
 const PRECACHE_ASSETS = [
@@ -27,9 +15,7 @@ const PRECACHE_ASSETS = [
   '/story/',
   '/docs/',
   '/offline.html',
-  '/favicon.svg',
-  '/favicon-192.png',
-  '/apple-touch-icon.png',
+  '/pixelify-p-favicon.png',
   '/fonts/Minecrafter.Reg.ttf',
 ];
 
@@ -45,6 +31,24 @@ self.addEventListener('install', (event) => {
   );
 });
 
+// Model weights are persisted by the app in dedicated Cache Storage buckets
+// (litert-upscaler-models-v2, transformers-cache, onnx-models). This service
+// worker must never cache or serve them: the catch-all below used to store
+// every 200 response in CACHE_NAME, so "Clear downloaded models" deleted the
+// app buckets while the SW kept handing the same weights back from
+// pixelify-cache-*, and the model never re-downloaded.
+const MODEL_FILE_PATTERN = /\.(tflite|onnx|onnx_data|safetensors|bin)$/i;
+
+function isModelAsset(url) {
+  if (url.pathname.startsWith('/models/')) return true;
+  if (MODEL_FILE_PATTERN.test(url.pathname)) return true;
+  return (
+    /(^|\.)huggingface\.co$/i.test(url.hostname) &&
+    url.pathname.includes('/resolve/') &&
+    MODEL_FILE_PATTERN.test(url.pathname)
+  );
+}
+
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
@@ -52,7 +56,9 @@ self.addEventListener('activate', (event) => {
       .then((keys) =>
         Promise.all(
           keys.map((key) => {
-            if (key !== CACHE_NAME && !MODEL_CACHE_PATTERN.test(key)) {
+            // Retire only previous app-shell caches. LiteRT/ONNX model caches
+            // live in Cache Storage too and must survive worker activation.
+            if (key.startsWith('pixelify-cache-') && key !== CACHE_NAME) {
               return caches.delete(key);
             }
           })
@@ -71,8 +77,20 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Model weights are cached by the workers in their own Cache API stores.
-  if (isModelRequest(url)) return;
+  // Model weights belong to the app's own cache buckets, never to this SW's
+  // app-shell cache. Let the request go straight to the network so clearing
+  // downloaded models actually forces a fresh download.
+  if (isModelAsset(url)) {
+    return;
+  }
+
+  // Dynamic API responses (leaderboard, activity, rewards, identity) must
+  // always come from the network. The stale-while-revalidate branch below used
+  // to store them in the app-shell cache, so the leaderboard rendered the
+  // previous visit's ranking until a reload picked up the background refresh.
+  if (url.pathname.startsWith('/api/')) {
+    return;
+  }
 
   // 1. Navigation requests (HTML pages): Network-first with smart cache fallback
   if (request.mode === 'navigate') {

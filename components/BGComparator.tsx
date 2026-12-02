@@ -11,7 +11,7 @@ import FabricImageEditor, {
 } from '../components/bgremove/FabricImageEditor';
 import type { BGJob } from '../types';
 import type { TextLayer, ElementLayer } from '../components/bgremove/DesignAssets';
-import { ELEMENT_PRESETS } from '../components/bgremove/DesignAssets';
+import { ELEMENT_PRESETS, resolveTextBgPillColor } from '../components/bgremove/DesignAssets';
 
 export interface ImageAdjustments {
   brightness: number;
@@ -75,7 +75,7 @@ export interface BGComparatorProps {
   textLayers?: TextLayer[];
   elementLayers?: ElementLayer[];
   selectedLayerId?: string | null;
-  onSelectLayer?: (id: string | null) => void;
+  onSelectLayer?: (id: string | null, openEditor?: boolean) => void;
   onUpdateTextLayerPosition?: (id: string, x: number, y: number) => void;
   onUpdateElementLayerPosition?: (id: string, x: number, y: number) => void;
   onUpdateTextLayer?: (id: string, changes: Partial<TextLayer>) => void;
@@ -455,6 +455,9 @@ export default function BGComparator({
     x: 0,
     y: 0,
   });
+  // Each snapshot is a full 2048² RGBA ImageData (~16 MB). Keep the history
+  // shallow so a long brushing session cannot hold hundreds of MB of pixels.
+  const MAX_BRUSH_HISTORY = 8;
   const [undoStack, setUndoStack] = useState<ImageData[]>([]);
   const [redoStack, setRedoStack] = useState<ImageData[]>([]);
 
@@ -462,6 +465,21 @@ export default function BGComparator({
   useEffect(() => {
     onHistoryChange?.(undoStack.length > 0, redoStack.length > 0);
   }, [undoStack.length, redoStack.length, onHistoryChange]);
+
+  // Give back the stage's pixel buffers when it unmounts (tab switch, workspace
+  // clear, route change). Zeroing the backing stores matters: a detached canvas
+  // can keep its full-resolution buffer alive long after the element is gone.
+  useEffect(() => {
+    return () => {
+      baseImgCanvasRef.current = null;
+      lastDrawnCanvasRef.current = null;
+      const canvas = brushCanvasRef.current;
+      if (canvas) {
+        canvas.width = 0;
+        canvas.height = 0;
+      }
+    };
+  }, []);
 
   const activeJobUrlRef = useRef<string | null>(null);
   const lastPaintedUrlRef = useRef<string | null>(null);
@@ -541,8 +559,11 @@ export default function BGComparator({
 
     activeJobUrlRef.current = resultUrl;
 
+    // The retry below must die with this effect: when the cutout tab unmounts
+    // before the canvas exists, an un-cancelled rAF loop would spin forever.
+    let cancelled = false;
     const paint = () => {
-      if (activeJobUrlRef.current !== resultUrl) return;
+      if (cancelled || activeJobUrlRef.current !== resultUrl) return;
       const c = brushCanvasRef.current;
       if (!c) {
         // If canvas is not yet mounted in the DOM, retry on next frame
@@ -561,17 +582,18 @@ export default function BGComparator({
       }
 
       img.onload = () => {
-        if (activeJobUrlRef.current !== resultUrl) return;
+        if (cancelled || activeJobUrlRef.current !== resultUrl) return;
         const targetCanvas = brushCanvasRef.current;
         if (!targetCanvas) return;
         drawCutoutImageToCanvas(targetCanvas, img, resultUrl);
       };
 
       img.onerror = () => {
+        if (cancelled) return;
         if (img.crossOrigin) {
           const fallback = new Image();
           fallback.onload = () => {
-            if (activeJobUrlRef.current !== resultUrl) return;
+            if (cancelled || activeJobUrlRef.current !== resultUrl) return;
             const targetCanvas = brushCanvasRef.current;
             if (!targetCanvas) return;
             drawCutoutImageToCanvas(targetCanvas, fallback, resultUrl);
@@ -584,6 +606,9 @@ export default function BGComparator({
     };
 
     paint();
+    return () => {
+      cancelled = true;
+    };
   }, [job?.id, job?.resultUrl, job?.sourceUrl, isCutoutActive, drawCutoutImageToCanvas]);
 
   // Handle Undo trigger
@@ -598,7 +623,7 @@ export default function BGComparator({
       const ctx = canvas.getContext('2d', { willReadFrequently: true });
       if (ctx && prev) {
         const snap = ctx.getImageData(0, 0, canvas.width, canvas.height);
-        setRedoStack((s) => [...s, snap]);
+        setRedoStack((s) => [...s.slice(-(MAX_BRUSH_HISTORY - 1)), snap]);
         ctx.putImageData(prev, 0, 0);
         canvas.toBlob((blob) => {
           if (blob && onBrushStroke) {
@@ -623,7 +648,7 @@ export default function BGComparator({
       const ctx = canvas.getContext('2d', { willReadFrequently: true });
       if (ctx && next) {
         const snap = ctx.getImageData(0, 0, canvas.width, canvas.height);
-        setUndoStack((s) => [...s, snap]);
+        setUndoStack((s) => [...s.slice(-(MAX_BRUSH_HISTORY - 1)), snap]);
         ctx.putImageData(next, 0, 0);
         canvas.toBlob((blob) => {
           if (blob && onBrushStroke) {
@@ -733,7 +758,7 @@ export default function BGComparator({
     if (canvas) {
       const ctx = canvas.getContext('2d', { willReadFrequently: true });
       if (ctx) {
-        setUndoStack((s) => [...s.slice(-15), ctx.getImageData(0, 0, canvas.width, canvas.height)]);
+        setUndoStack((s) => [...s.slice(-(MAX_BRUSH_HISTORY - 1)), ctx.getImageData(0, 0, canvas.width, canvas.height)]);
         setRedoStack([]);
       }
     }
@@ -888,7 +913,7 @@ export default function BGComparator({
 
     if (!drag.hasMoved && Math.hypot(dx, dy) > 3) {
       drag.hasMoved = true;
-      onSelectLayer?.(drag.id);
+      onSelectLayer?.(drag.id, false);
     }
 
     if (drag.hasMoved) {
@@ -938,7 +963,7 @@ export default function BGComparator({
         }
       }
     } else {
-      onSelectLayer?.(drag.id);
+      onSelectLayer?.(drag.id, true);
     }
 
     dragStartRef.current = null;
@@ -981,45 +1006,48 @@ export default function BGComparator({
             STAGE FLOATING STATUS & CONTROLS PILL
            ========================================================= */}
         <div className="absolute top-4 left-4 right-4 z-40 flex items-center justify-between pointer-events-none">
-          {/* Active Mode Pill Indicator */}
-          <div className="pointer-events-auto flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/60 backdrop-blur-xl border border-white/10 text-xs font-semibold text-white shadow-lg">
-            {isCutoutSection && isSpaceHeld ? (
-              <span className="flex items-center gap-1.5 text-blue-400">
-                <span>✋</span> Pan Mode (Space held)
-              </span>
-            ) : isCutoutActive ? (
-              cutoutTool === 'move' ? (
+          {/* Active Mode Pill Indicator — the generation overlay owns the
+              stage while a run is in flight, so mode hints stay out of the way. */}
+          {!isProcessing && (
+            <div className="pointer-events-auto flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/60 backdrop-blur-xl border border-white/10 text-xs font-semibold text-white shadow-lg">
+              {isCutoutSection && isSpaceHeld ? (
                 <span className="flex items-center gap-1.5 text-blue-400">
-                  <span>✋</span> Cutout Move / Pan Active
+                  <span>✋</span> Pan Mode (Space held)
+                </span>
+              ) : isCutoutActive ? (
+                cutoutTool === 'move' ? (
+                  <span className="flex items-center gap-1.5 text-[#0099ff]">
+                    <span>✋</span> Cutout Move / Pan Active
+                  </span>
+                ) : (
+                  <span className={`flex items-center gap-1.5 ${cutoutTool === 'erase' ? 'text-[#ff5577]' : 'text-[#22c55e]'}`}>
+                    <span className={`h-2 w-2 rounded-full animate-pulse ${cutoutTool === 'erase' ? 'bg-[#ff5577]' : 'bg-[#22c55e]'}`} />
+                    {cutoutTool === 'erase' ? '✂️ Erase Brush Active' : '✦ Restore Brush Active'}
+                  </span>
+                )
+              ) : isCompareMode ? (
+                <span className="flex items-center gap-1.5 text-[#0099ff]">
+                  <span>[|]</span> Split Compare Active
+                </span>
+              ) : selectedLayerId ? (
+                <span className="flex items-center gap-1.5 text-[#0099ff]">
+                  <span>✨</span> Design Element Selected
+                </span>
+              ) : isCropMode ? (
+                <span className="flex items-center gap-1.5 text-[#0099ff]">
+                  <span><CropIcon /></span> Crop frame active · {cropRatio}
+                </span>
+              ) : (fabricEditMode === 'transform' || activeTab === 'adjust') ? (
+                <span className="flex items-center gap-1.5 text-[#0099ff]">
+                  <span>✋</span> Transform active
                 </span>
               ) : (
-                <span className="flex items-center gap-1.5 text-rose-400">
-                  <span className="h-2 w-2 rounded-full bg-rose-500 animate-pulse" />
-                  {cutoutTool === 'erase' ? '✂️ Erase Brush Active' : '✦ Restore Brush Active'}
+                <span className="flex items-center gap-1.5 text-[#999999]">
+                  <span>✋</span> Move & Canvas Active
                 </span>
-              )
-            ) : isCompareMode ? (
-              <span className="flex items-center gap-1.5 text-blue-400">
-                <span>[|]</span> Split Compare Active
-              </span>
-            ) : selectedLayerId ? (
-              <span className="flex items-center gap-1.5 text-[#00FF85]">
-                <span>✨</span> Design Element Selected
-              </span>
-            ) : isCropMode ? (
-              <span className="flex items-center gap-1.5 text-[#00FF85]">
-                <span><CropIcon /></span> Crop frame active · {cropRatio}
-              </span>
-            ) : (fabricEditMode === 'transform' || activeTab === 'adjust') ? (
-              <span className="flex items-center gap-1.5 text-[#00FF85]">
-                <span>✋</span> Transform active
-              </span>
-            ) : (
-              <span className="flex items-center gap-1.5 text-neutral-300">
-                <span>✋</span> Move & Canvas Active
-              </span>
-            )}
-          </div>
+              )}
+            </div>
+          )}
 
           {/* Quick Stage Controls */}
           <div className="pointer-events-auto flex items-center gap-2">
@@ -1031,7 +1059,7 @@ export default function BGComparator({
                   onApplyTransform?.(DEFAULT_SUBJECT_TRANSFORM);
                   onResetSubjectPosition?.();
                 }}
-                className="px-3 py-1.5 rounded-full bg-black/60 hover:bg-black/80 backdrop-blur-xl border border-white/10 text-[11px] font-bold text-neutral-300 hover:text-white transition shadow-lg flex items-center gap-1.5 cursor-pointer"
+                className="px-3.5 py-1.5 rounded-full bg-[#141414]/90 hover:bg-[#1c1c1c] active:scale-[0.97] backdrop-blur-xl border border-[#262626] text-[11px] font-medium text-[#999999] hover:text-white transition-[background-color,color,transform] duration-150 shadow-lg flex items-center gap-1.5 cursor-pointer"
                 title="Reset Subject Position"
               >
                 <span>↺</span> Reset Center
@@ -1045,7 +1073,7 @@ export default function BGComparator({
            ========================================================= */}
         {job.status === 'error' ? (
           <div
-            className="absolute inset-0 z-30 bg-slate-950/90 backdrop-blur-2xl flex flex-col items-center justify-center p-8 text-center gap-5 select-none"
+            className="absolute inset-0 z-30 bg-[#090909]/92 backdrop-blur-2xl flex flex-col items-center justify-center p-8 text-center gap-5 select-none"
             onPointerDown={(e) => e.stopPropagation()}
             onPointerMove={(e) => e.stopPropagation()}
             onPointerUp={(e) => e.stopPropagation()}
@@ -1056,19 +1084,19 @@ export default function BGComparator({
               alt="Source preview"
               className="absolute inset-0 w-full h-full object-cover opacity-15 filter blur-2xl scale-110 pointer-events-none"
             />
-            <div className="relative w-16 h-16 rounded-full bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-2xl shadow-[0_0_25px_rgba(244,63,94,0.3)]">
+            <div className="relative w-16 h-16 rounded-full bg-[#ff5577]/15 border border-[#ff5577]/35 flex items-center justify-center text-2xl">
               ⚠️
             </div>
             <div className="relative z-10 max-w-sm">
-              <h4 className="text-xl font-bold text-white mb-1.5 tracking-tight">{t.modelLoading?.processingError || "Processing Error"}</h4>
-              <p className="text-xs text-neutral-300 font-mono mb-4 leading-relaxed">
+              <h4 className="text-xl font-medium text-white mb-1.5 tracking-tight">{t.modelLoading?.processingError || "Processing Error"}</h4>
+              <p className="text-xs text-[#999999] font-mono mb-4 leading-relaxed">
                 {job.message || t.modelLoading?.errorDefault || 'Could not remove background from this image.'}
               </p>
               {onRetry && (
                 <button
                   type="button"
                   onClick={onRetry}
-                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#00FF85] to-emerald-400 text-black font-bold text-xs tracking-wide shadow-lg shadow-[#00FF85]/20 hover:brightness-110 transition active:scale-95 cursor-pointer"
+                  className="px-5 py-2.5 rounded-full bg-white text-black font-medium text-xs hover:bg-[#ededed] transition-[background-color,transform] duration-150 active:scale-[0.97] cursor-pointer"
                 >
                   {t.modelLoading?.retryBgRemoval || "↻ Retry Background Removal"}
                 </button>
@@ -1081,6 +1109,7 @@ export default function BGComparator({
             revealUrl={job.resultUrl}
             label={job.message || t.modelLoading?.extractingSubject || 'Extracting subject'}
             percent={isProcessing ? job.progress : null}
+            phase={job.status === 'loading' ? 'loading' : 'processing'}
             borderRadius={24}
             blockPointerEvents
             onFinished={() => setOverlayHold(false)}
@@ -1369,8 +1398,15 @@ export default function BGComparator({
                       onPointerMove={handleLayerPointerMove}
                       onPointerUp={handleLayerPointerUp}
                       onPointerCancel={handleLayerPointerCancel}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                      }}
+                      onDoubleClick={(e) => {
+                        e.stopPropagation();
+                        onSelectLayer?.(el.id, true);
+                      }}
                       className={`absolute pointer-events-auto cursor-move select-none p-1 rounded-xl transition-shadow ${
-                        isSelected ? 'ring-2 ring-[#00FF85] shadow-2xl z-40' : 'hover:ring-1 hover:ring-white/40 z-30'
+                        isSelected ? 'ring-2 ring-[#0099ff] shadow-2xl z-40' : 'hover:ring-1 hover:ring-white/40 z-30'
                       } ${isBeingDragged ? 'cursor-grabbing opacity-90' : ''}`}
                       style={{
                         left: `${posX}%`,
@@ -1430,13 +1466,7 @@ export default function BGComparator({
                   const isBeingDragged = draggingLayer?.id === tl.id;
                   const posX = isBeingDragged ? draggingLayer.x : tl.x;
                   const posY = isBeingDragged ? draggingLayer.y : tl.y;
-                  let pillBg = 'transparent';
-                  if (tl.bgPill === 'black') pillBg = 'rgba(9, 9, 13, 0.85)';
-                  if (tl.bgPill === 'mint') pillBg = '#00FF85';
-                  if (tl.bgPill === 'white') pillBg = '#FFFFFF';
-                  if (tl.bgPill === 'crimson') pillBg = '#F43F5E';
-                  if (tl.bgPill === 'sky') pillBg = '#38BDF8';
-                  if (tl.bgPill === 'amber') pillBg = '#F59E0B';
+                  const pillBg = resolveTextBgPillColor(tl.bgPill);
 
                   return (
                     <div
@@ -1445,13 +1475,16 @@ export default function BGComparator({
                       onPointerMove={handleLayerPointerMove}
                       onPointerUp={handleLayerPointerUp}
                       onPointerCancel={handleLayerPointerCancel}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                      }}
                       onDoubleClick={(e) => {
                         e.stopPropagation();
-                        onSelectLayer?.(tl.id);
+                        onSelectLayer?.(tl.id, true);
                       }}
                       className={`absolute pointer-events-auto select-none p-1.5 rounded-xl transition-shadow ${
                         isSelected
-                          ? 'ring-2 ring-[#00FF85] shadow-2xl z-40 cursor-move'
+                          ? 'ring-2 ring-[#0099ff] shadow-2xl z-40 cursor-move'
                           : 'hover:ring-1 hover:ring-white/40 z-30 cursor-move'
                       } ${isBeingDragged ? 'cursor-grabbing opacity-90' : ''}`}
                       style={{
@@ -1516,8 +1549,8 @@ export default function BGComparator({
       {isCutoutActive && !isCompareMode && brushCursor.visible && !isPanning && !isSpaceHeld && cutoutTool !== 'move' && (
         <span
           className={`fixed pointer-events-none rounded-full border-2 transform -translate-x-1/2 -translate-y-1/2 transition-opacity z-50 ${cutoutTool === 'erase'
-              ? 'border-rose-400 bg-rose-500/20 shadow-[0_0_12px_rgba(244,63,94,0.5)]'
-              : 'border-[#00FF85] bg-[#00FF85]/20 shadow-[0_0_12px_rgba(0,255,133,0.5)]'
+              ? 'border-[#ff5577] bg-[#ff5577]/20 shadow-[0_0_12px_rgba(255,85,119,0.5)]'
+              : 'border-[#0099ff] bg-[#0099ff]/20 shadow-[0_0_12px_rgba(0,153,255,0.5)]'
             }`}
           style={{
             width: brushSize,

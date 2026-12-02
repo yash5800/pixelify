@@ -210,15 +210,13 @@ export default function TermsPage({ onTabChange }: Props) {
 
       <Section id="contact" num={11} title="Contact">
         <P>
-          Questions about these Terms, or anything about how the service works, can be raised
-          openly on GitHub:
+          Questions about these Terms, or anything about how the service works, can be sent directly
+          through our contact page:
         </P>
         <Callout title="Contact">
           <p>
-            <a href="https://github.com/yash5800/pixelify/issues" target="_blank" rel="noreferrer">
-              github.com/yash5800/pixelify/issues
-            </a>
-            {'. '}Open an issue and we will respond. See also the
+            <a href="/contact">Contact support</a>
+            {'. '}Send us a message anytime and we will respond. See also the
             <a href="/privacy"> Privacy Policy</a> and the
             <a href="/products"> products overview</a>.
           </p>

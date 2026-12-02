@@ -173,42 +173,32 @@ export default function DeviceRecommendationNotice({
       transition={{ duration: 0.25, ease: 'easeOut' }}
       aria-label="Desktop experience recommendation"
       className={`
-        relative isolate w-full overflow-hidden
-        rounded-2xl border border-white/[0.09]
-        bg-[#101512]
-        shadow-[0_8px_30px_rgba(0,0,0,0.12)]
+        relative isolate mx-auto w-full max-w-[1240px] overflow-hidden
+        rounded-[20px] border border-[#262626]
+        bg-[#141414]
+        shadow-[0_10px_30px_rgba(0,0,0,0.35)]
         ${className}
       `}
     >
-      {/* Subtle green ambient glow */}
-      <div
-        aria-hidden="true"
-        className="
-          pointer-events-none absolute -right-16 -top-20
-          h-44 w-44 rounded-full
-          bg-[#00FF85]/[0.06] blur-3xl
-        "
-      />
-
       <div
         className="
           relative flex flex-col gap-4 p-4
-          sm:flex-row sm:items-start sm:gap-4 sm:p-5
+          sm:flex-row sm:items-center sm:gap-4 sm:p-5
         "
       >
         {/* Icon */}
         <div
           className="
             flex h-10 w-10 shrink-0 items-center
-            justify-center rounded-xl
-            border border-[#00FF85]/20
-            bg-[#00FF85]/[0.08]
+            justify-center rounded-[12px]
+            border border-[#262626]
+            bg-[#1c1c1c]
             sm:h-11 sm:w-11
           "
           aria-hidden="true"
         >
           <MonitorSmartphone
-            className="h-5 w-5 text-[#48E99A]"
+            className="h-5 w-5 text-white"
             strokeWidth={1.8}
           />
         </div>
@@ -216,18 +206,18 @@ export default function DeviceRecommendationNotice({
         {/* Message */}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-sm font-semibold tracking-tight text-white sm:text-base">
+            <h3 className="text-sm font-medium tracking-[-0.01em] text-white sm:text-base">
               {title}
             </h3>
 
             <span
               className="
                 inline-flex items-center gap-1
-                rounded-full border border-[#00FF85]/15
-                bg-[#00FF85]/[0.07]
-                px-2 py-0.5 text-[10px]
-                font-semibold tracking-wide
-                text-[#6CEBAB] sm:text-[11px]
+                rounded-full border border-[#262626]
+                bg-[#1c1c1c]
+                px-2.5 py-0.5 text-[11px]
+                font-medium tracking-tight
+                text-[#0099ff]
               "
             >
               <Bell
@@ -240,9 +230,9 @@ export default function DeviceRecommendationNotice({
 
           <p
             className="
-              mt-1.5 max-w-3xl text-xs leading-5
-              text-[#A8B2AB]
-              sm:text-sm sm:leading-6
+              mt-1 max-w-3xl text-xs leading-5
+              text-[#999999]
+              sm:text-[14px] sm:leading-6
             "
           >
             {description}
@@ -250,26 +240,21 @@ export default function DeviceRecommendationNotice({
         </div>
 
         {/* Acknowledge button */}
-        <div className="flex shrink-0 justify-end sm:pt-0.5">
+        <div className="flex shrink-0 justify-end">
           <button
             type="button"
             onClick={handleDismiss}
             className="
-              inline-flex min-h-10 items-center
-              justify-center gap-2 rounded-xl
-              border border-[#00FF85]/20
-              bg-[#00FF85] px-4 py-2
-              text-xs font-semibold text-[#07140C]
-              shadow-[0_2px_12px_rgba(0,255,133,0.08)]
-              transition-all duration-200
-              hover:bg-[#72FFB4]
-              active:scale-[0.98]
+              inline-flex min-h-[44px] items-center
+              justify-center gap-2 rounded-full
+              bg-white px-4 py-2.5
+              text-[14px] font-medium leading-none tracking-[-0.14px] text-black
+              transition-[transform,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]
+              hover:bg-[#ededed]
+              active:scale-[0.97]
               focus-visible:outline-none
-              focus-visible:ring-2
-              focus-visible:ring-[#48E99A]
-              focus-visible:ring-offset-2
-              focus-visible:ring-offset-[#101512]
-              sm:text-sm
+              focus-visible:ring-1
+              focus-visible:ring-[#0099ff]
             "
           >
             {t.deviceNotice?.understand || "I understand"}

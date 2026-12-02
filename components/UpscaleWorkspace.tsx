@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState, useMemo, useCallback } from "react";
 import { MODELS, buildPresetOptions } from "../lib/constants";
+import { formatBytes } from "../lib/bgUtils";
 import { useTranslation } from '@/locales';
 import type {
   ModelKey,
@@ -83,7 +84,7 @@ interface UpscaleWorkspaceProps {
   onUpscale: (id: string) => void;
   /** Aborts the in-flight enhancement for the active item (Cancel button while processing). */
   onCancel?: (id: string) => void;
-  onDownload: (id: string, format?: "png" | "webp" | "jpeg") => void;
+  onDownload: (id: string, format?: "png" | "webp" | "jpeg") => Promise<void> | void;
   onReset?: () => void;
 
   /** MOBILE: opens the navigation sidebar drawer (hamburger icon, top-left) */
@@ -207,20 +208,20 @@ function ModelDropdown({
         aria-selected={isSelected}
         onClick={onClick}
         className={`
-          group flex w-full cursor-pointer items-center gap-3 rounded-xl p-3 text-left transition-colors
+          group flex w-full cursor-pointer items-center gap-3 rounded-xl p-3 text-left transition-colors duration-150
           ${isSelected
-            ? "bg-[#00FF85]/[0.08]"
-            : "hover:bg-white/[0.05]"
+            ? "bg-[#0099ff]/[0.1]"
+            : "hover:bg-[#1c1c1c]"
           }
         `}
       >
         {/* ICON TILE */}
         <div
           className={`
-            flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors
+            flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors duration-150
             ${isSelected
-              ? "border-[#00FF85]/40 bg-[#00FF85]/15 text-[#00FF85]"
-              : "border-white/10 bg-white/[0.05] text-white/85 group-hover:text-white"
+              ? "border-[#0099ff]/40 bg-[#0099ff]/15 text-[#0099ff]"
+              : "border-[#262626] bg-[#1c1c1c] text-white/85 group-hover:text-white"
             }
           `}
         >
@@ -232,18 +233,18 @@ function ModelDropdown({
           <div className="truncate text-[13px] font-semibold text-white" title={meta.full}>
             {meta.label}
           </div>
-          <div className="mt-0.5 truncate text-[11px] text-white/45">
+          <div className="mt-0.5 truncate text-[11px] text-[#999999]">
             {meta.desc}
           </div>
         </div>
 
         {/* RIGHT: POPULAR TAG (top right) + CHECK */}
         {meta.popular && (
-          <span className="shrink-0 rounded-md bg-[#C7FF00]/15 px-1.5 py-0.5 text-[9.5px] font-bold text-[#C7FF00]">
+          <span className="shrink-0 rounded-full border border-[#262626] bg-[#1c1c1c] px-2 py-0.5 text-[9.5px] font-semibold text-white/90">
             {t.upscaleWorkspace?.popular || "Popular"}
           </span>
         )}
-        {isSelected && <Check className="h-3.5 w-3.5 shrink-0 text-[#00FF85]" />}
+        {isSelected && <Check className="h-3.5 w-3.5 shrink-0 text-[#0099ff]" />}
       </button>
     );
   };
@@ -258,10 +259,11 @@ function ModelDropdown({
         aria-haspopup="listbox"
         aria-expanded={open}
         className={`
-          flex w-full items-center gap-3 rounded-xl border p-3 text-left transition-all
+          flex w-full items-center gap-3 rounded-xl border p-3 text-left transition-[border-color,background-color,box-shadow] duration-150
+          focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0099ff]
           ${open
-            ? "border-[#00FF85]/50 bg-[#16161c] shadow-[0_0_20px_rgba(0,255,133,0.12)]"
-            : "border-white/10 bg-white/[0.03] hover:border-white/20 hover:bg-white/[0.05]"
+            ? "border-[#0099ff] bg-[#1c1c1c]"
+            : "border-[#262626] bg-[#141414] hover:border-[#383838] hover:bg-[#1c1c1c]"
           }
           ${disabled ? "opacity-40 cursor-not-allowed pointer-events-none" : "cursor-pointer"}
         `}
@@ -271,8 +273,8 @@ function ModelDropdown({
           className={`
             flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border
             ${selectedKey === "vitality"
-              ? "border-[#00FF85]/40 bg-[#00FF85]/15 text-[#00FF85]"
-              : "border-white/10 bg-white/[0.05] text-white/85"
+              ? "border-[#0099ff]/40 bg-[#0099ff]/15 text-[#0099ff]"
+              : "border-[#262626] bg-[#1c1c1c] text-white/85"
             }
           `}
         >
@@ -283,19 +285,19 @@ function ModelDropdown({
           <div className="truncate text-[13px] font-semibold text-white" title={MODEL_METADATA[selectedKey].full}>
             {MODEL_METADATA[selectedKey].label}
           </div>
-          <div className="mt-0.5 truncate text-[11px] text-white/45">
+          <div className="mt-0.5 truncate text-[11px] text-[#999999]">
             {MODEL_METADATA[selectedKey].desc}
           </div>
         </div>
 
         {MODEL_METADATA[selectedKey].popular && (
-          <span className="shrink-0 rounded-md bg-[#C7FF00]/15 px-1.5 py-0.5 text-[9.5px] font-bold text-[#C7FF00]">
+          <span className="shrink-0 rounded-full border border-[#262626] bg-[#1c1c1c] px-2 py-0.5 text-[9.5px] font-semibold text-white/90">
             {t.upscaleWorkspace?.popular || "Popular"}
           </span>
         )}
 
         <ChevronDown
-          className={`h-4 w-4 shrink-0 text-white/60 transition-transform duration-200 ${open ? "rotate-180 text-[#00FF85]" : ""
+          className={`h-4 w-4 shrink-0 text-[#999999] transition-transform duration-200 ${open ? "rotate-180 text-[#0099ff]" : ""
             }`}
         />
       </button>
@@ -304,7 +306,7 @@ function ModelDropdown({
       {open && (
         <div
           role="listbox"
-          className="absolute left-0 right-0 top-full z-50 mt-2 flex flex-col gap-0.5 rounded-2xl border border-white/15 bg-[#141418] p-2 shadow-2xl backdrop-blur-2xl animate-in fade-in slide-in-from-top-2 duration-150"
+          className="origin-top absolute left-0 right-0 top-full z-50 mt-2 flex flex-col gap-0.5 rounded-2xl border border-[#262626] bg-[#141414] p-2 shadow-2xl animate-in fade-in slide-in-from-top-2 duration-150"
         >
           {(Object.keys(MODELS) as ModelKey[]).map((key) =>
             renderRow(key, key === selectedKey, () => {
@@ -343,6 +345,24 @@ export default function UpscaleWorkspace({
   const { t } = useTranslation();
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [soundOn, setSoundOn] = useState(() => isSoundEnabled());
+
+  // Download-format menu (WebP default, PNG/JPEG on demand) and its busy flag
+  // so a large re-encode cannot be triggered twice from a double click.
+  const [downloadMenuOpen, setDownloadMenuOpen] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const downloadMenuRef = useRef<HTMLDivElement | null>(null);
+  const downloadingRef = useRef(false);
+
+  useEffect(() => {
+    if (!downloadMenuOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!downloadMenuRef.current?.contains(event.target as Node)) {
+        setDownloadMenuOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [downloadMenuOpen]);
 
   const handleToggleSound = () => {
     primeAudio();
@@ -431,22 +451,30 @@ export default function UpscaleWorkspace({
   const stageHeaderBar = (
     <div className="flex w-full items-center justify-between gap-2 px-1 sm:px-2 py-1">
       <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-        <span className="text-[10.5px] sm:text-xs font-mono px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full bg-slate-200/80 dark:bg-white/10 text-slate-800 dark:text-neutral-200 border border-slate-300/60 dark:border-white/10 font-bold truncate max-w-[130px] sm:max-w-xs">
+        <span className="text-[10.5px] sm:text-xs font-mono px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full bg-[#141414] text-white border border-[#262626] font-semibold truncate max-w-[130px] sm:max-w-xs">
           📁 {activeItem?.name || "Untitled Image"}
         </span>
         {activeItem.status === "completed" && !!activeItem.result && (
-          <span className="text-[9.5px] sm:text-[11px] font-mono px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full bg-[#00FF85]/15 text-[#00FF85] border border-[#00FF85]/30 font-bold shrink-0">
-            ✓ {t.upscaleWorkspace?.enhancedBadge || "Enhanced"} {activeItem?.options?.scale ? `${activeItem.options.scale}x` : ""}
+          <span className="text-[9.5px] sm:text-[11px] font-mono px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full bg-[#22c55e]/15 text-[#22c55e] border border-[#22c55e]/30 font-semibold shrink-0">
+            ✓ {t.upscaleWorkspace?.enhancedBadge || "Enhanced"} {activeItem?.options?.scale ? `${activeItem.options.scale}x` : ""}{(() => {
+              const ms = activeItem.result?.time;
+              if (!ms || ms <= 0) return "";
+              const totalSeconds = ms / 1000;
+              if (totalSeconds < 60) return ` · ${totalSeconds.toFixed(1)}s`;
+              const minutes = Math.floor(totalSeconds / 60);
+              const seconds = Math.round(totalSeconds % 60);
+              return ` · ${minutes}m ${seconds}s`;
+            })()}
           </span>
         )}
         {activeItem.status === "processing" && (
-          <span className="text-[9.5px] sm:text-[11px] font-mono px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full bg-cyan-400/15 text-cyan-400 border border-cyan-400/30 font-bold shrink-0 animate-pulse">
+          <span className="text-[9.5px] sm:text-[11px] font-mono px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full bg-[#0099ff]/15 text-[#0099ff] border border-[#0099ff]/30 font-semibold shrink-0 animate-pulse">
             ⚡ {t.upscaleWorkspace?.enhancingBadge || "Enhancing..."}
           </span>
         )}
       </div>
 
-      <div className="flex items-center gap-0.5 sm:gap-1 rounded-full border border-white/10 bg-[#111319]/90 p-0.5 sm:p-1 text-white shadow-lg backdrop-blur-xl shrink-0">
+      <div className="flex items-center gap-0.5 sm:gap-1 rounded-full border border-[#262626] bg-[#141414]/95 p-0.5 sm:p-1 text-white shadow-lg backdrop-blur-xl shrink-0">
         <button
           type="button"
           onClick={() =>
@@ -582,11 +610,11 @@ export default function UpscaleWorkspace({
       {model?.presets && (
         <div>
           <div className="flex items-center justify-between mb-2">
-            <div className="text-xs font-medium text-white/50">
+            <div className="text-xs font-medium text-[#999999]">
               {t.upscaleWorkspace?.preset || "Preset"}
             </div>
             {options.preset && (
-              <span className="rounded-full bg-[#00FF85]/10 border border-[#00FF85]/25 px-2 py-0.5 text-[10px] font-semibold text-[#00FF85]">
+              <span className="rounded-full bg-[#0099ff]/15 border border-[#0099ff]/30 px-2 py-0.5 text-[10px] font-semibold text-[#0099ff]">
                 {options.preset}
               </span>
             )}
@@ -608,17 +636,18 @@ export default function UpscaleWorkspace({
                     )
                   }
                   className={`
-                    rounded-lg
+                    rounded-full
                     px-3
                     py-1.5
                     text-xs
                     font-medium
-                    transition-all
+                    transition-[background-color,border-color,color,transform] duration-150
+                    active:scale-[0.97]
                     disabled:opacity-30
                     cursor-pointer
                     ${active
-                      ? "border border-[#00FF85]/50 bg-[#00FF85]/15 text-[#00FF85] font-semibold shadow-[0_0_12px_rgba(0,255,133,0.12)]"
-                      : "border border-white/10 bg-white/[0.03] text-white/80 hover:border-white/20 hover:bg-white/[0.08] hover:text-white"
+                      ? "border border-[#0099ff] bg-[#0099ff]/15 text-white font-semibold"
+                      : "border border-[#262626] bg-[#141414] text-[#999999] hover:border-[#383838] hover:bg-[#1c1c1c] hover:text-white"
                     }
                   `}
                 >
@@ -732,22 +761,64 @@ export default function UpscaleWorkspace({
         text-left
         text-sm
         font-semibold
-        transition-colors
+        transition-colors duration-150
         cursor-pointer
         disabled:opacity-40
         ${advancedOpen
-          ? "border-[#00FF85]/40 bg-[#00FF85]/10 text-white"
-          : "border-white/[0.08] bg-white/[0.02] text-white/90 hover:bg-white/[0.05]"
+          ? "border-[#0099ff]/50 bg-[#1c1c1c] text-white"
+          : "border-[#262626] bg-[#141414] text-white/90 hover:bg-[#1c1c1c]"
         }
       `}
     >
       <span>{t.upscaleWorkspace?.advancedSettings || "Advanced Settings"}</span>
 
       <SlidersHorizontal
-        className={`h-4 w-4 ${advancedOpen ? "text-[#00FF85]" : "text-white/60"}`}
+        className={`h-4 w-4 ${advancedOpen ? "text-[#0099ff]" : "text-[#999999]"}`}
       />
     </button>
   );
+
+  /* ----------------------------------------------------------
+     DOWNLOAD FORMAT
+     The in-memory master is a lossless PNG (~1 byte/pixel — a 48 MP
+     upscale is ~50 MB). Photos are re-encoded to WebP on download by
+     default, with PNG kept for archival use and JPEG for the smallest file.
+     ---------------------------------------------------------- */
+  const downloadOptions = [
+    {
+      format: "webp" as const,
+      label: t.upscaleWorkspace?.fmtWebp || "WebP",
+      badge: t.upscaleWorkspace?.fmtRecommended || "Recommended",
+      hint: t.upscaleWorkspace?.fmtWebpHint || "~7x smaller · no visible loss",
+    },
+    {
+      format: "jpeg" as const,
+      label: t.upscaleWorkspace?.fmtJpeg || "JPEG",
+      badge: t.upscaleWorkspace?.fmtSmallest || "Smallest",
+      hint: t.upscaleWorkspace?.fmtJpegHint || "No transparency · photos only",
+    },
+    {
+      format: "png" as const,
+      label: t.upscaleWorkspace?.fmtPng || "PNG",
+      badge: t.upscaleWorkspace?.fmtLossless || "Lossless",
+      hint: activeItem.result?.bytes
+        ? `Master · ${formatBytes(activeItem.result.bytes)}`
+        : "Master · large file",
+    },
+  ];
+
+  const handleDownload = async (format: "png" | "webp" | "jpeg") => {
+    if (downloadingRef.current) return;
+    downloadingRef.current = true;
+    setDownloadMenuOpen(false);
+    setDownloading(true);
+    try {
+      await onDownload(activeItem.id, format);
+    } finally {
+      downloadingRef.current = false;
+      setDownloading(false);
+    }
+  };
 
   /* ----------------------------------------------------------
      SHARED PRIMARY ACTION BUTTON - identical on mobile and desktop
@@ -759,19 +830,72 @@ export default function UpscaleWorkspace({
     <div className="shrink-0">
       {hasResult ? (
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => onDownload(activeItem.id, "png")}
-            className="
-              flex flex-1 cursor-pointer items-center justify-center gap-2
-              rounded-xl bg-[#00FF85] px-4 py-3 text-sm font-bold text-black
-              shadow-[0_10px_30px_rgba(0,255,133,0.25)]
-              transition-all duration-200 hover:bg-[#00E599] active:scale-[0.98]
-            "
+          <div
+            className="relative flex-1"
+            ref={downloadMenuRef}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") setDownloadMenuOpen(false);
+            }}
           >
-            <Download className="h-4 w-4" />
-            <span>{t.upscaleWorkspace?.btnDownload || t.common.download || "Download"}</span>
-          </button>
+            <div className="flex items-stretch overflow-hidden rounded-full bg-[#ffffff] shadow-[0_8px_24px_rgba(0,0,0,0.45)]">
+              <button
+                type="button"
+                onClick={() => handleDownload("webp")}
+                disabled={downloading}
+                className="
+                  flex flex-1 cursor-pointer items-center justify-center gap-2
+                  whitespace-nowrap px-4 py-3 text-sm font-semibold text-black
+                  transition-[background-color,transform] duration-150 hover:bg-[#ededed] active:scale-[0.97]
+                  disabled:opacity-60 sm:px-5
+                "
+              >
+                <Download className="h-4 w-4" />
+                <span>
+                  {downloading
+                    ? t.upscaleWorkspace?.btnPreparing || "Preparing..."
+                    : t.common?.download || "Download"}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setDownloadMenuOpen((open) => !open)}
+                disabled={downloading}
+                aria-label={t.upscaleWorkspace?.downloadFormat || "Download format"}
+                aria-expanded={downloadMenuOpen}
+                aria-haspopup="menu"
+                className="flex cursor-pointer items-center justify-center border-l border-black/15 px-3 text-black transition-colors duration-150 hover:bg-[#ededed] disabled:opacity-60"
+              >
+                <ChevronDown
+                  className={`h-4 w-4 transition-transform duration-200 ${downloadMenuOpen ? "rotate-180" : ""}`}
+                />
+              </button>
+            </div>
+
+            {downloadMenuOpen && (
+              <div
+                role="menu"
+                className="origin-bottom absolute bottom-full left-0 right-0 z-50 mb-2 flex flex-col gap-0.5 rounded-2xl border border-[#262626] bg-[#141414] p-2 shadow-2xl animate-in fade-in slide-in-from-bottom-2 duration-150"
+              >
+                {downloadOptions.map((option) => (
+                  <button
+                    key={option.format}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => handleDownload(option.format)}
+                    className="flex w-full cursor-pointer flex-col gap-0.5 rounded-xl px-3 py-2 text-left transition-colors duration-150 hover:bg-[#1c1c1c]"
+                  >
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="text-[13px] font-semibold text-white">{option.label}</span>
+                      <span className="rounded-full bg-[#22c55e]/15 px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-wide text-[#22c55e]">
+                        {option.badge}
+                      </span>
+                    </span>
+                    <span className="text-[11px] text-[#999999]">{option.hint}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
 
           <button
             type="button"
@@ -779,10 +903,10 @@ export default function UpscaleWorkspace({
             disabled={busy}
             title="Run the enhancement again"
             className="
-              flex cursor-pointer items-center justify-center gap-2 rounded-xl
-              border border-white/15 bg-white/[0.06] px-4 py-3 text-sm
-              font-semibold text-white transition-all duration-200
-              hover:bg-white/[0.12] active:scale-[0.98] disabled:opacity-30
+              flex cursor-pointer items-center justify-center gap-2 rounded-full
+              border border-[#262626] bg-[#1c1c1c] px-4 py-3 text-sm
+              font-semibold text-white transition-[background-color,transform] duration-150
+              hover:bg-[#262626] active:scale-[0.97] disabled:opacity-30
             "
           >
             <RotateCcw className="h-4 w-4" />
@@ -797,10 +921,10 @@ export default function UpscaleWorkspace({
             disabled={busy}
             className="
               flex flex-1 cursor-pointer items-center justify-center gap-2
-              rounded-xl bg-[#00FF85] px-5 py-3 text-sm font-bold text-black
-              shadow-[0_10px_30px_rgba(0,255,133,0.25)]
-              transition-all duration-200 hover:bg-[#00E599]
-              active:scale-[0.98] disabled:cursor-wait disabled:opacity-40
+              rounded-full bg-[#ffffff] px-5 py-3 text-sm font-semibold text-black
+              shadow-[0_8px_24px_rgba(0,0,0,0.45)]
+              transition-[background-color,transform,opacity] duration-150 hover:bg-[#ededed]
+              active:scale-[0.97] disabled:cursor-wait disabled:opacity-40
             "
           >
             <ImageCircleIcon className="h-5 w-5 text-black" />
@@ -836,9 +960,9 @@ export default function UpscaleWorkspace({
           - Docked bottom action bar: Enhance button is ALWAYS visible!
           - No nested internal scrolling cards.
          ======================================================== */}
-      <div className="lg:hidden fixed inset-0 z-40 flex w-full flex-col bg-[#0a0a0c]">
+      <div className="lg:hidden fixed inset-0 z-40 flex w-full flex-col bg-[#090909]">
         {/* TOP BAR: sidebar menu (left) · Sound toggle + cancel (right) */}
-        <div className="flex h-12 w-full shrink-0 items-center justify-between px-3 border-b border-white/[0.06] bg-[#0d0e12]/80 backdrop-blur-md">
+        <div className="flex h-12 w-full shrink-0 items-center justify-between px-3 border-b border-[#1a1a1a] bg-[#090909]/95 backdrop-blur-md">
           {/* SIDEBAR MENU ICON */}
           <button
             type="button"
@@ -846,8 +970,8 @@ export default function UpscaleWorkspace({
             aria-label="Open navigation menu"
             className="
               flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center
-              rounded-full border border-white/15 bg-white/[0.06] text-white
-              transition-all active:scale-95
+              rounded-full border border-[#262626] bg-[#141414] text-white
+              transition-transform duration-150 active:scale-95
             "
           >
             <Menu className="h-4 w-4" />
@@ -861,10 +985,10 @@ export default function UpscaleWorkspace({
               title={soundOn ? "Sound enabled" : "Sound muted"}
               aria-label="Toggle sound effect"
               className={`
-                flex h-9 w-9 items-center justify-center rounded-full border transition-all active:scale-95 cursor-pointer
+                flex h-9 w-9 items-center justify-center rounded-full border transition-[background-color,border-color,color,transform] duration-150 active:scale-95 cursor-pointer
                 ${soundOn
-                  ? "border-[#00FF85]/40 bg-[#00FF85]/10 text-[#00FF85]"
-                  : "border-white/15 bg-white/[0.06] text-white/50"
+                  ? "border-[#0099ff]/50 bg-[#0099ff]/15 text-[#0099ff]"
+                  : "border-[#262626] bg-[#141414] text-[#999999]"
                 }
               `}
             >
@@ -879,8 +1003,8 @@ export default function UpscaleWorkspace({
               aria-label="Close and return to upscaler home"
               className="
                 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full
-                border border-white/15 bg-white/[0.06] text-white
-                transition-all active:scale-95 hover:bg-white/[0.12]
+                border border-[#262626] bg-[#141414] text-white
+                transition-[background-color,transform] duration-150 active:scale-95 hover:bg-[#1c1c1c]
               "
             >
               <X className="h-4 w-4" />
@@ -899,7 +1023,7 @@ export default function UpscaleWorkspace({
           <div className="w-full">
             <div
               onWheel={handleStageWheel}
-              className="relative h-[32vh] max-h-[300px] min-h-[200px] w-full overflow-hidden rounded-2xl border border-white/[0.08] bg-[#070709] shadow-2xl isolate select-none"
+              className="relative h-[32vh] max-h-[300px] min-h-[200px] w-full overflow-hidden rounded-[20px] border border-[#262626] bg-[#090909] shadow-2xl isolate select-none"
             >
               <div
                 className="relative flex h-full w-full items-center justify-center origin-center transition-transform duration-150"
@@ -932,6 +1056,7 @@ export default function UpscaleWorkspace({
                   revealUrl={generationRevealUrl}
                   label={generationLabel}
                   percent={generationPercent}
+                  phase={modelLoading ? 'loading' : 'processing'}
                   borderRadius={16}
                   onFinished={handleGenerationFinished}
                 />
@@ -951,7 +1076,7 @@ export default function UpscaleWorkspace({
           </div>
 
           {/* ADJUSTMENTS CARD - Flows naturally with the page, no nested internal scrolling */}
-          <div className="w-full rounded-2xl border border-white/[0.08] bg-[#121216] p-4 shadow-xl space-y-4">
+          <div className="w-full rounded-[20px] border border-[#262626] bg-[#141414] p-4 shadow-xl space-y-4">
             {/* INLINE ERROR */}
             {activeItem.status === "error" && activeItem.error && (
               <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-[11px] font-medium text-red-300">
@@ -961,7 +1086,7 @@ export default function UpscaleWorkspace({
 
             {/* MODEL SELECTOR */}
             <div>
-              <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-white/50">
+              <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#999999]">
                 {t.upscaleWorkspace?.modelLabel || "Model"}
               </div>
               <ModelDropdown
@@ -973,10 +1098,10 @@ export default function UpscaleWorkspace({
 
             {/* SCALE FACTOR */}
             <div>
-              <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-white/50">
+              <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#999999]">
                 {t.upscaleWorkspace?.scaleFactor || "Scale factor"}
               </div>
-              <div className="flex rounded-2xl border border-white/10 bg-white/[0.03] p-1.5">
+              <div className="flex rounded-full border border-[#262626] bg-[#090909] p-1">
                 {[2, 4, 8].map((s) => {
                   if (s === 8 && model?.maxScale && model.maxScale < 8) return null;
                   const active = options.scale === (s as ScaleFactor);
@@ -987,8 +1112,8 @@ export default function UpscaleWorkspace({
                       onClick={() => selectScale(s as ScaleFactor)}
                       disabled={busy}
                       className={`
-                        flex-1 rounded-xl py-2 text-sm font-bold transition-all
-                        ${active ? "bg-white text-black shadow-lg" : "text-white/60 hover:text-white"}
+                        flex-1 rounded-full py-2 text-sm font-semibold transition-[background-color,color,transform] duration-150 active:scale-[0.97]
+                        ${active ? "bg-white text-black shadow-lg" : "text-[#999999] hover:text-white"}
                         disabled:opacity-30
                       `}
                     >
@@ -1007,15 +1132,15 @@ export default function UpscaleWorkspace({
                 disabled={busy}
                 aria-expanded={advancedOpen}
                 className={`
-                  flex w-full items-center justify-between rounded-xl border p-3 text-left text-sm font-semibold transition-colors cursor-pointer disabled:opacity-40
+                  flex w-full items-center justify-between rounded-xl border p-3 text-left text-sm font-semibold transition-colors duration-150 cursor-pointer disabled:opacity-40
                   ${advancedOpen
-                    ? "border-[#00FF85]/40 bg-[#00FF85]/10 text-white"
-                    : "border-white/[0.08] bg-white/[0.02] text-white/90 hover:bg-white/[0.05]"
+                    ? "border-[#0099ff]/50 bg-[#1c1c1c] text-white"
+                    : "border-[#262626] bg-[#141414] text-white/90 hover:bg-[#1c1c1c]"
                   }
                 `}
               >
                 <div className="flex items-center gap-2">
-                  <SlidersHorizontal className={`h-4 w-4 ${advancedOpen ? "text-[#00FF85]" : "text-white/60"}`} />
+                  <SlidersHorizontal className={`h-4 w-4 ${advancedOpen ? "text-[#0099ff]" : "text-[#999999]"}`} />
                   <span>{t.upscaleWorkspace?.advancedSettings || "Advanced Settings"}</span>
                 </div>
                 <div className="flex items-center gap-2">
@@ -1028,18 +1153,18 @@ export default function UpscaleWorkspace({
                       }}
                       disabled={busy}
                       title="Reset settings"
-                      className="flex items-center gap-1 rounded-md px-2 py-0.5 text-xs text-white/60 hover:text-white hover:bg-white/10"
+                      className="flex items-center gap-1 rounded-md px-2 py-0.5 text-xs text-[#999999] hover:text-white hover:bg-[#262626]"
                     >
                       <RotateCcw className="h-3 w-3" />
                       <span>{t.upscaleWorkspace?.btnReset || t.common.reset || "Reset"}</span>
                     </button>
                   )}
-                  <ChevronDown className={`h-4 w-4 transition-transform duration-200 ${advancedOpen ? "rotate-180 text-[#00FF85]" : "text-white/50"}`} />
+                  <ChevronDown className={`h-4 w-4 transition-transform duration-200 ${advancedOpen ? "rotate-180 text-[#0099ff]" : "text-[#999999]"}`} />
                 </div>
               </button>
 
               {advancedOpen && (
-                <div className="mt-3 space-y-4 rounded-xl border border-white/[0.06] bg-black/20 p-3.5">
+                <div className="mt-3 space-y-4 rounded-xl border border-[#262626] bg-[#090909] p-3.5">
                   {advancedControls}
                 </div>
               )}
@@ -1048,7 +1173,7 @@ export default function UpscaleWorkspace({
         </div>
 
         {/* DOCKED BOTTOM ACTION BAR: Enhance button is ALWAYS visible */}
-        <div className="shrink-0 w-full border-t border-white/10 bg-[#0d0e12]/95 backdrop-blur-xl px-4 py-3 z-30 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(0,0,0,0.5)]">
+        <div className="shrink-0 w-full border-t border-[#1a1a1a] bg-[#090909]/95 backdrop-blur-xl px-4 py-3 z-30 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(0,0,0,0.5)]">
           {actionArea}
         </div>
       </div>
@@ -1067,7 +1192,7 @@ export default function UpscaleWorkspace({
           {/* 5. IMAGE SHOWCASE DIV (Big, properly fits uploaded image in view) */}
           <div
             onWheel={handleStageWheel}
-            className="relative w-full h-[620px] lg:h-[760px] max-h-[82vh] rounded-2xl border border-white/[0.08] bg-[#070709] flex items-center justify-center overflow-hidden p-3 sm:p-6 shadow-2xl isolate select-none"
+            className="relative w-full h-[620px] lg:h-[760px] max-h-[82vh] rounded-[20px] border border-[#262626] bg-[#090909] flex items-center justify-center overflow-hidden p-3 sm:p-6 shadow-2xl isolate select-none"
           >
             {/* Authentic stage canvas */}
 
@@ -1108,6 +1233,7 @@ export default function UpscaleWorkspace({
                 revealUrl={generationRevealUrl}
                 label={generationLabel}
                 percent={generationPercent}
+                phase={modelLoading ? 'loading' : 'processing'}
                 borderRadius={16}
                 onFinished={handleGenerationFinished}
               />
@@ -1136,8 +1262,8 @@ export default function UpscaleWorkspace({
           shrink-0
           rounded-2xl
           border
-          border-white/[0.08]
-          bg-[#121216]
+          border-[#262626]
+          bg-[#141414]
           p-5
           sm:p-6
           shadow-2xl
@@ -1154,7 +1280,7 @@ export default function UpscaleWorkspace({
           <div className="flex items-center justify-between pb-3 border-b border-white/[0.08]">
             <div className="flex items-center gap-2.5">
               <div className="flex h-8 w-8 items-center justify-center">
-                <Images className="h-7 w-7 text-[#00FF85]" />
+                <Images className="h-7 w-7 text-white" />
               </div>
               <div>
                 <div className="text-base font-bold text-white tracking-wide">
@@ -1184,8 +1310,8 @@ export default function UpscaleWorkspace({
                 transition-all
                 cursor-pointer
                 ${soundOn
-                    ? "border-[#00FF85]/40 bg-[#00FF85]/10 text-[#00FF85] shadow-[0_0_10px_rgba(0,255,133,0.15)]"
-                    : "border-white/10 bg-white/[0.03] text-white/40 hover:bg-white/[0.06] hover:text-white"
+                    ? "border-[#0099ff]/50 bg-[#0099ff]/15 text-[#0099ff]"
+                    : "border-[#262626] bg-[#1c1c1c] text-[#999999] hover:text-white"
                   }
               `}
                 aria-label="Toggle sound effect"
@@ -1305,7 +1431,7 @@ export default function UpscaleWorkspace({
             "
             >
               <div className="flex items-center gap-2">
-                <SlidersHorizontal className="h-4 w-4 text-[#00FF85]" />
+                <SlidersHorizontal className={`h-4 w-4 ${advancedOpen ? "text-[#0099ff]" : "text-[#999999]"}`} />
                 <span>{t.upscaleWorkspace?.advancedSettings || "Advanced Settings"}</span>
               </div>
 
@@ -1316,7 +1442,7 @@ export default function UpscaleWorkspace({
                 text-white/50
                 transition-transform
                 duration-200
-                ${advancedOpen ? "rotate-180 text-[#00FF85]" : ""}
+                ${advancedOpen ? "rotate-180 text-[#0099ff]" : "text-[#999999]"}
               `}
               />
             </button>
@@ -1598,7 +1724,7 @@ function RangeControl({
         className="
           mt-2
           w-full
-          accent-[#C7FF00]
+          accent-[#0099ff]
         "
       />
     </div>
@@ -1638,11 +1764,11 @@ function ToggleRow({
           w-12
           rounded-full
           p-1
-          transition-all
+          transition-colors duration-150
 
           ${enabled
-            ? "bg-[#C7FF00]"
-            : "bg-white/[0.06]"
+            ? "bg-[#0099ff]"
+            : "bg-[#262626]"
           }
 
           disabled:opacity-30
@@ -1653,7 +1779,7 @@ function ToggleRow({
             h-5
             w-5
             rounded-full
-            bg-black
+            bg-white
             transition-transform
             duration-200
 
@@ -1722,7 +1848,7 @@ function UploadStrip({
         className="hidden"
       />
 
-      <div className="flex items-center justify-center gap-3 px-4 py-1.5 max-w-full overflow-x-auto rounded-2xl bg-[#0c0c10]/70 backdrop-blur-xl shadow-lg">
+      <div className="flex items-center justify-center gap-3 px-4 py-1.5 max-w-full overflow-x-auto rounded-2xl border border-[#262626] bg-[#141414]/90 backdrop-blur-xl shadow-lg">
         {/* ==================================================
             ADD BUTTON - Stays still in the middle / anchor
            ================================================== */}
@@ -1741,19 +1867,19 @@ function UploadStrip({
             rounded-xl
             border
             border-dashed
-            border-white/20
-            bg-white/[0.03]
-            text-white/70
-            transition-all
-            hover:border-[#00FF85]
-            hover:bg-[#00FF85]/10
-            hover:text-[#00FF85]
-            hover:scale-[1.03]
+            border-[#262626]
+            bg-[#1c1c1c]
+            text-[#999999]
+            transition-[border-color,background-color,color,transform] duration-150
+            hover:border-[#0099ff]
+            hover:bg-[#0099ff]/10
+            hover:text-[#0099ff]
+            active:scale-[0.97]
             cursor-pointer
             group
           "
         >
-          <span className="text-2xl leading-none font-light group-hover:scale-110 transition-transform">
+          <span className="text-2xl leading-none font-light group-hover:scale-110 transition-transform duration-150">
             +
           </span>
           <span className="mt-1 text-[10.5px] font-bold tracking-wider uppercase">
@@ -1783,25 +1909,25 @@ function UploadStrip({
                       cursor-pointer
                       rounded-xl
                       overflow-hidden
-                      transition-all
+                      transition-[border-color,opacity,transform,box-shadow] duration-150
                       ${isSelected
-                        ? "border-2 border-[#00FF85] shadow-[0_0_14px_rgba(0,255,133,0.35)] scale-[1.02]"
-                        : "border border-white/10 opacity-70 hover:opacity-100 hover:border-white/30"
+                        ? "border-2 border-[#0099ff] shadow-[0_0_14px_rgba(0,153,255,0.28)] scale-[1.02]"
+                        : "border border-[#262626] opacity-75 hover:opacity-100 hover:border-[#404040]"
                       }
                     `}
                   >
                     <img
                       src={item.url}
-                      className="h-full w-full object-cover select-none bg-[#13141b]"
+                      className="h-full w-full object-cover select-none bg-[#090909]"
                       alt={item.name}
                       draggable={false}
                     />
 
                     {/* PROCESSING BADGE / SPINNER */}
                     {isProcessing && (
-                      <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/65 backdrop-blur-[1px]">
-                        <div className="h-5 w-5 animate-spin rounded-full border-2 border-[#00FF85]/30 border-t-[#00FF85]" />
-                        <span className="mt-1 text-[8px] font-bold text-[#00FF85] tracking-wider uppercase">
+                      <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/70 backdrop-blur-[1px]">
+                        <div className="h-5 w-5 animate-spin rounded-full border-2 border-[#0099ff]/30 border-t-[#0099ff]" />
+                        <span className="mt-1 text-[8px] font-bold text-[#0099ff] tracking-wider uppercase">
                           AI
                         </span>
                       </div>
@@ -1809,7 +1935,7 @@ function UploadStrip({
 
                     {/* COMPLETED BADGE */}
                     {isCompleted && (
-                      <div className="absolute bottom-1 right-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#00FF85] text-black shadow-md">
+                      <div className="absolute bottom-1 right-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#22c55e] text-black shadow-md">
                         <Check className="h-2.5 w-2.5 stroke-[3]" />
                       </div>
                     )}

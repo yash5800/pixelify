@@ -1,15 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Scissors, Image as ImageIcon, Sparkles, SlidersHorizontal, PanelsTopLeft, Columns2, Undo2, Redo2, Download as DownloadIcon, ChevronDown, ZoomIn, ZoomOut, RotateCcw, RotateCw, Crop as CropIcon, Plus, FlipHorizontal, FlipVertical, Check, X, Upload, Copy, Trash2, Layers, Focus, Zap } from 'lucide-react';
+import { Scissors, Image as ImageIcon, Sparkles, SlidersHorizontal, PanelsTopLeft, Columns2, Undo2, Redo2, Download as DownloadIcon, ChevronDown, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, RotateCcw, RotateCw, Crop as CropIcon, Plus, FlipHorizontal, FlipVertical, Check, X, Upload, Copy, Trash2, Layers, Focus, Zap, Type } from 'lucide-react';
 import UploadArea from './UploadArea';
 import BGComparator, { ImageAdjustments, ImageEffects } from './BGComparator';
 import type { FabricEditMode, FabricCropRatio, FabricImageEditorHandle, SubjectTransform } from './bgremove/FabricImageEditor';
 import { DEFAULT_SUBJECT_TRANSFORM } from './bgremove/FabricImageEditor';
-import { makeId, downloadName } from '../lib/bgUtils';
+import { makeId, downloadName, formatBytes } from '../lib/bgUtils';
 import { bgRemoverService } from '../services/bgRemoverService';
 import { BG_MODELS, DEFAULT_BG_MODEL } from '../lib/constants';
 import type { BGJob, BgModelKey } from '../types';
-import { isDiabloModelCached, subscribeToModelCacheCleared } from '../utils/modelCache';
+import { isDiabloModelCached, subscribeToModelCacheCleared, isModelAutoDownloadSuppressed, allowModelAutoDownload } from '../utils/modelCache';
 import {
   TextLayer,
   ElementLayer,
@@ -21,6 +21,7 @@ import {
   FONT_COMBINATIONS,
   FontCombination,
   renderDesignLayersToCanvas,
+  resolveTextBgPillColor,
 } from './bgremove/DesignAssets';
 import {
   ModernTextInspector,
@@ -368,6 +369,8 @@ export default function BGRemoveWorkspace({
   const [designSubTab, setDesignSubTab] = useState<DesignSubTab>('text');
   const [elementCategory, setElementCategory] = useState<'all' | 'badges' | 'shapes' | 'stickers'>('all');
   const [fontComboCategory, setFontComboCategory] = useState<string>('all');
+  const fontComboStripRef = useRef<HTMLDivElement | null>(null);
+  const [fontComboScroll, setFontComboScroll] = useState<{ left: boolean; right: boolean }>({ left: false, right: true });
 
   const [isCompareMode, setIsCompareMode] = useState(false);
   const [viewportZoom, setViewportZoom] = useState(1);
@@ -481,7 +484,11 @@ export default function BGRemoveWorkspace({
     const unsubscribe = bgRemoverService.subscribeEngine((engine, webgpuAvailable) => {
       onEngineReport?.(engine, webgpuAvailable);
     });
-    void bgRemoverService.init();
+    // A mount (or re-render) after the user cleared models must not start the
+    // ~192 MB download by itself; the first process request will load it.
+    if (!isModelAutoDownloadSuppressed()) {
+      void bgRemoverService.init();
+    }
     return unsubscribe;
   }, [onEngineReport]);
 
@@ -549,6 +556,9 @@ export default function BGRemoveWorkspace({
   };
 
   async function processJob(job: BGJob, modelKey: BgModelKey = bgModelKey) {
+    // Processing is the explicit request that may resume downloads after a
+    // cache clear (uploads auto-process through this same path).
+    allowModelAutoDownload();
     const operationId = window.crypto.randomUUID();
     const isDiablo = modelKey === 'diablo';
     if (isDiablo) {
@@ -569,30 +579,96 @@ export default function BGRemoveWorkspace({
     }
 
     const serviceState = bgRemoverService.getState();
-    const isModelReady = serviceState.isReady;
+    // "Ready" is per model. The pre-warmed Chopper pipeline being ready says
+    // nothing about Diablo, which may still have ~200 MB of weights to fetch,
+    // so a model switch must count as not-ready even while the service is warm.
+    const isModelReady = serviceState.isReady && serviceState.readyModel === modelKey;
 
-    let currentProgress = isModelReady ? 20 : 6;
+    // Progress is split into two strictly exclusive phases so the pill can never
+    // show processing while the model is still downloading:
+    //   1. loading    — weights transfer / session compile (download % only)
+    //   2. processing — inference is actually running (processing % only)
+    // The processing ticker is armed only by the worker's 'running-inference'
+    // stage, which it emits after the weights are on disk and the session is
+    // live. Nothing else may fabricate processing progress.
+    let currentProgress = 0;
     let currentMessage = isModelReady
       ? (t.modelLoading?.analyzingContours || 'Analyzing image contours & lighting...')
       : (t.modelLoading?.loadingVisionWeights || 'Loading vision model weights...');
     let lastReportedProgress = currentProgress;
     let lastReportedMessage = currentMessage;
 
+    let downloadingModel = !isModelReady;
+    let inferenceStarted = false;
+    let weightsStarted = false;
+
     updateJob(job.id, {
-      status: isModelReady ? 'processing' : 'loading',
-      progress: currentProgress,
+      status: 'loading',
+      progress: 0,
       message: currentMessage,
       model: modelKey,
       resultUrl: null,
       resultBlob: null,
     });
 
+    // Cached-but-not-resident models rebuild their session without emitting any
+    // download progress ticks, so give that wait a tiny loading creep (0 → 15%)
+    // instead of freezing at 0% until inference begins. This is still the
+    // loading phase: it must never switch the pill to 'processing'.
+    let prepTicker: ReturnType<typeof setInterval> | null = null;
+    const stopPrepTicker = () => {
+      if (prepTicker !== null) {
+        clearInterval(prepTicker);
+        prepTicker = null;
+      }
+    };
+    if (!isModelReady) {
+      prepTicker = setInterval(() => {
+        // Stop as soon as real weight bytes start flowing or we've reached the cap.
+        if (inferenceStarted || !downloadingModel || weightsStarted || currentProgress >= 15) {
+          stopPrepTicker();
+          return;
+        }
+        currentProgress = Math.min(15, currentProgress + 0.3);
+        lastReportedProgress = Math.round(currentProgress);
+        updateJob(job.id, {
+          status: 'loading',
+          progress: lastReportedProgress,
+          message: currentMessage,
+        });
+      }, 500);
+    }
+
     let tickerInterval: ReturnType<typeof setInterval> | null = null;
-    const startTicker = (startPct: number) => {
-      if (tickerInterval) clearInterval(tickerInterval);
-      currentProgress = Math.max(currentProgress, startPct);
+    const stopTicker = () => {
+      if (tickerInterval !== null) {
+        clearInterval(tickerInterval);
+        tickerInterval = null;
+      }
+    };
+
+    const startProcessing = () => {
+      // Inference is live. Only NOW is processing progress allowed on screen.
+      if (inferenceStarted) return;
+      inferenceStarted = true;
+      downloadingModel = false;
+      stopPrepTicker();
+      stopTicker();
+
+      currentProgress = 0;
+      currentMessage = isDiablo
+        ? (t.modelLoading?.diabloEdgeMatting || 'Diablo neural edge matting in progress...')
+        : (t.modelLoading?.segmentingSubject || 'Neural network segmenting subject...');
+      lastReportedProgress = 0;
+      lastReportedMessage = currentMessage;
+      updateJob(job.id, {
+        status: 'processing',
+        progress: 0,
+        message: currentMessage,
+      });
 
       tickerInterval = setInterval(() => {
+        if (!inferenceStarted) return;
         let increment: number;
         if (currentProgress < 40) {
           increment = isDiablo ? 1.2 : 2.2;
@@ -600,16 +676,18 @@ export default function BGRemoveWorkspace({
           increment = isDiablo ? 0.65 : 1.4;
         } else if (currentProgress < 82) {
           increment = isDiablo ? 0.4 : 0.9;
-        } else if (currentProgress < 90) {
+        } else if (currentProgress < 92) {
           increment = isDiablo ? 0.22 : 0.5;
         } else {
-          // Asymptotically inch towards 96% so it never freezes or stays stuck at 92%
-          increment = Math.max(0.06, (96 - currentProgress) * (isDiablo ? 0.035 : 0.07));
+          // Keep inching towards 99% so a long inference never freezes the pill.
+          // Only the worker's real completion may claim 100%; the old 88% cap
+          // left the pill stuck there when the result landed.
+          increment = Math.max(0.05, (99 - currentProgress) * (isDiablo ? 0.03 : 0.06));
         }
 
-        currentProgress = Math.min(95.8, currentProgress + increment);
+        currentProgress = Math.min(99, currentProgress + increment);
 
-        let stageMsg = currentMessage;
+        let stageMsg: string;
         if (currentProgress < 30) {
           stageMsg = t.modelLoading?.analyzingContours || 'Analyzing image contours & lighting...';
         } else if (currentProgress < 55) {
@@ -637,12 +715,8 @@ export default function BGRemoveWorkspace({
             message: stageMsg,
           });
         }
-      }, 120);
+      }, 300);
     };
-
-    if (isModelReady) {
-      startTicker(20);
-    }
 
     try {
       const { blob, elapsedMs } = await bgRemoverService.removeBackground(
@@ -652,73 +726,114 @@ export default function BGRemoveWorkspace({
           if (isDiablo && isWeights) {
             console.log(`[Diablo Model] 📥 Weights loading progress: ${pct}%`);
           }
-          if (isWeights || pct > 0) {
-            const mapped = Math.min(50, Math.max(6, Math.round(6 + pct * 0.44)));
-            currentProgress = Math.max(currentProgress, mapped);
+          // Tokenizer/config files also emit progress ticks; only the weights
+          // transfer should drive the download status pill.
+          if (!isWeights) return;
+          // A late/duplicate weight tick (transformers.js reports the same .onnx
+          // after the custom fetch does) must never yank the pill back from
+          // processing to "Downloading".
+          if (inferenceStarted) return;
+
+          weightsStarted = true;
+          downloadingModel = true;
+          stopTicker();
+          stopPrepTicker();
+
+          if (pct >= 100) {
+            // All bytes received — now the worker compiles the ONNX session.
+            // Keep the loading phase, but hold the download at 100% so the user
+            // sees the transfer finish before processing begins.
+            downloadingModel = false;
+            currentProgress = 100;
             currentMessage = isDiablo
-              ? (pct < 100 ? `Downloading Diablo model (${pct}%)...` : `Diablo weights loaded. Initializing neural session...`)
-              : `Downloading AI vision model...`;
-            lastReportedProgress = Math.round(currentProgress);
+              ? 'Diablo weights loaded. Initializing neural session...'
+              : 'Model weights loaded. Initializing neural session...';
+            lastReportedProgress = 100;
             lastReportedMessage = currentMessage;
             updateJob(job.id, {
               status: 'loading',
-              progress: lastReportedProgress,
+              progress: 100,
               message: currentMessage,
             });
-            if (pct >= 100) {
-              startTicker(52);
-            }
+            return;
           }
+
+          // Pass the RAW download percentage through — no artificial mapping.
+          // The status card renders it as its stat, so the line stays label-only.
+          const rawPct = Math.max(0, Math.min(99, Math.round(pct)));
+          currentProgress = rawPct;
+          // The percent lives in the status card stat, so the line stays clean.
+          currentMessage = isDiablo
+            ? 'Downloading Diablo model...'
+            : 'Downloading AI vision model...';
+          lastReportedProgress = rawPct;
+          lastReportedMessage = currentMessage;
+          updateJob(job.id, {
+            status: 'loading',
+            progress: rawPct,
+            message: currentMessage,
+          });
         },
         (stage, msg) => {
           if (isDiablo) {
             console.log(`[Diablo Model] 🔄 Stage: "${stage}" - "${msg || ''}"`);
           }
+          // While weights transfer, the download owns the pill. Only the
+          // inference/encoding stages may break out of the loading phase.
+          if (downloadingModel && !inferenceStarted
+            && stage !== 'running-inference' && stage !== 'encoding-output') {
+            return;
+          }
+          stopPrepTicker();
           if (stage === 'reading-image') {
             currentMessage = 'Analyzing image contours & lighting...';
-            startTicker(Math.max(currentProgress, 20));
-          } else if (stage === 'loading-diablo') {
-            currentMessage = 'Summoning Diablo inference weights...';
-            startTicker(Math.max(currentProgress, 28));
-          } else if (stage === 'running-inference') {
+            lastReportedMessage = currentMessage;
+            updateJob(job.id, {
+              status: 'loading',
+              message: currentMessage,
+            });
+          } else if (stage === 'loading-diablo' || stage === 'loading-model') {
             currentMessage = isDiablo
-              ? 'Diablo neural edge matting in progress...'
-              : 'Neural network segmenting subject...';
-            startTicker(Math.max(currentProgress, 35));
+              ? 'Summoning Diablo inference weights...'
+              : (t.modelLoading?.loadingVisionWeights || 'Loading vision model weights...');
+            lastReportedMessage = currentMessage;
+            updateJob(job.id, {
+              status: 'loading',
+              message: currentMessage,
+            });
+          } else if (stage === 'running-inference') {
+            startProcessing();
           } else if (stage === 'encoding-output') {
-            if (tickerInterval) clearInterval(tickerInterval);
-            currentProgress = Math.max(currentProgress, 95);
+            stopTicker();
+            inferenceStarted = true;
+            currentProgress = Math.max(currentProgress, 99);
             currentMessage = 'Compositing full-resolution cutout...';
-            lastReportedProgress = 95;
+            lastReportedProgress = Math.round(currentProgress);
             lastReportedMessage = currentMessage;
             updateJob(job.id, {
               status: 'processing',
-              progress: 95,
+              progress: lastReportedProgress,
               message: currentMessage,
             });
           }
         }, modelKey
       );
 
-      if (tickerInterval) clearInterval(tickerInterval);
+      stopPrepTicker();
+      stopTicker();
 
       if (isDiablo) {
         setIsDiabloCached(true);
       }
 
-      updateJob(job.id, {
-        status: 'processing',
-        progress: 98,
-        message: 'Finalizing transparent PNG...',
-      });
-      await new Promise((r) => setTimeout(r, 120));
-
+      // The worker has produced the final blob, so 100% is real. Hold it long
+      // enough to be read instead of flashing straight to the result.
       updateJob(job.id, {
         status: 'processing',
         progress: 100,
         message: 'Cutout complete!',
       });
-      await new Promise((r) => setTimeout(r, 180));
+      await new Promise((r) => setTimeout(r, 350));
 
       const url = URL.createObjectURL(blob);
 
@@ -739,9 +854,10 @@ export default function BGRemoveWorkspace({
       });
       void awardPoint('background_removal', operationId);
 
-      addToast('success', `${job.name} background removed with ${BG_MODELS[modelKey].label}!`);
+      addToast('success', `Background removed: ${job.name} (${BG_MODELS[modelKey].label}).`);
     } catch (err: any) {
-      if (tickerInterval) clearInterval(tickerInterval);
+      stopPrepTicker();
+      stopTicker();
       console.error('processJob failed:', err);
       const rawMessage = String(err?.message || '').trim();
       // Surface the underlying reason: the generic sentence alone leaves the
@@ -749,8 +865,8 @@ export default function BGRemoveWorkspace({
       const reason = rawMessage ? ` (${rawMessage.slice(0, 200)})` : '';
       const modelLabel = BG_MODELS[modelKey]?.label ?? 'the AI model';
       const userMessage = /webgpu|onnxruntime|ortRun|buffer|adapter|device lost/i.test(rawMessage)
-        ? `Background removal failed. Please try again.`
-        : `Could not remove this background with ${modelLabel}${reason}. Please try another image or retry.`;
+        ? 'Background removal failed. Please try again.'
+        : `Background removal failed for ${modelLabel}${reason}. Try another image or retry.`;
       updateJob(job.id, {
         status: 'error',
         message: userMessage,
@@ -831,7 +947,18 @@ export default function BGRemoveWorkspace({
       return items.filter((item) => item.id !== id);
     });
     if (selectedId === id) setSelectedId(null);
-    addToast('info', 'Image removed from workspace.');
+    addToast('info', 'Removed image from workspace.');
+  }
+
+  /** Clear the whole workspace and release every object URL it owns. */
+  function clearAllJobs() {
+    for (const job of jobs) {
+      autoProcessingIdsRef.current.delete(job.id);
+      URL.revokeObjectURL(job.sourceUrl);
+      if (job.resultUrl && job.resultUrl !== job.sourceUrl) URL.revokeObjectURL(job.resultUrl);
+    }
+    setSelectedId(null);
+    setJobs([]);
   }
 
   // Save manual brush modifications
@@ -1024,25 +1151,47 @@ export default function BGRemoveWorkspace({
   const selectedTextLayer = textLayers.find((l) => l.id === selectedLayerId);
   const selectedElementLayer = elementLayers.find((l) => l.id === selectedLayerId);
 
-  const handleSelectLayer = (id: string | null) => {
+  const handleSelectLayer = (id: string | null, openEditor = true) => {
     setSelectedLayerId(id);
-    if (!id) return;
+    if (!id || isWorkspaceBusy) return;
     const isText = textLayers.some((t) => t.id === id);
     if (isText) {
       setActiveTab('design');
       setDesignSubTab('text');
-      setTimeout(() => {
-        const textarea = document.getElementById('sidebar-text-layer-editor') as HTMLTextAreaElement | null;
-        if (textarea) {
-          textarea.focus();
-          textarea.select();
+      if (openEditor) {
+        if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+          setMobileSheetOpen(true);
         }
-      }, 60);
+        setTimeout(() => {
+          const textarea = document.getElementById('sidebar-text-layer-editor') as HTMLTextAreaElement | null;
+          if (textarea) {
+            textarea.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            textarea.focus();
+            textarea.select();
+          }
+        }, 70);
+      }
     } else {
       const isElement = elementLayers.some((el) => el.id === id);
       if (isElement) {
         setActiveTab('design');
         setDesignSubTab('elements');
+        if (openEditor) {
+          if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+            setMobileSheetOpen(true);
+          }
+          setTimeout(() => {
+            const badgeInput = document.getElementById('sidebar-element-badge-input') as HTMLInputElement | null;
+            const inspector = document.getElementById('sidebar-element-layer-inspector');
+            if (badgeInput) {
+              badgeInput.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+              badgeInput.focus();
+              badgeInput.select();
+            } else if (inspector) {
+              inspector.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+          }, 70);
+        }
       }
     }
   };
@@ -1316,6 +1465,8 @@ export default function BGRemoveWorkspace({
 
       // 4. Export Blob
       const mimeType = format === 'jpeg' ? 'image/jpeg' : format === 'webp' ? 'image/webp' : 'image/png';
+      // WebP/JPEG are lossy photo codecs; PNG keeps cutout transparency.
+      const quality = format === 'png' ? undefined : 0.93;
       canvas.toBlob(
         (blob) => {
           if (!blob) throw new Error('Blob creation failed');
@@ -1323,18 +1474,22 @@ export default function BGRemoveWorkspace({
           const a = document.createElement('a');
           a.href = url;
           a.download = downloadName(job.name).replace(/\.png$/, `.${format}`);
+          a.rel = 'noopener';
+          document.body.appendChild(a);
           a.click();
-          URL.revokeObjectURL(url);
+          a.remove();
+          // Revoking immediately can cancel the save in some browsers.
+          setTimeout(() => URL.revokeObjectURL(url), 60_000);
           setIsDownloading(false);
-          addToast('success', 'Download complete!');
+          addToast('success', `Download complete (${formatBytes(blob.size)}).`);
         },
         mimeType,
-        0.95
+        quality
       );
     } catch (err: any) {
       console.error('Download export failed:', err);
       setIsDownloading(false);
-      addToast('error', `Download failed: ${err.message || 'unknown'}`);
+      addToast('error', `Download failed: ${err.message || 'Unknown error'}.`);
     }
   }
 
@@ -1352,7 +1507,7 @@ export default function BGRemoveWorkspace({
 
   const handleUpload = (file: File) => {
     if (file.size > 20 * 1024 * 1024) {
-      addToast('error', 'Please choose images under 20 MB.');
+      addToast('error', 'Selected file exceeds the 20 MB limit.');
       return;
     }
     if (onFileAdd) {
@@ -1374,7 +1529,7 @@ export default function BGRemoveWorkspace({
     setBgModelKey('chopper');
     setJobs((prev) => [...prev, newJob]);
     setSelectedId(newJob.id);
-    addToast('success', `Image "${file.name}" ready for cutout.`);
+    addToast('success', `Image ready: ${file.name}.`);
     setActiveTab('cutout');
   };
 
@@ -1391,64 +1546,87 @@ export default function BGRemoveWorkspace({
   /* ----------------------------------------------------------
      CUTOUT RUN STATE: Diablo high-precision option & processing status
      ---------------------------------------------------------- */
-  const isServiceBusy = selected?.status === 'loading' || selected?.status === 'processing';
+  const isWorkspaceBusy =
+    jobs.some((j) => j.status === 'loading' || j.status === 'processing') ||
+    selected?.status === 'ready';
   const hasCutout = selected?.status === 'done' && !!selected.resultUrl;
 
+  const updateFontComboScroll = () => {
+    const el = fontComboStripRef.current;
+    if (!el) return;
+    setFontComboScroll({
+      left: el.scrollLeft > 4,
+      right: el.scrollLeft + el.clientWidth < el.scrollWidth - 4,
+    });
+  };
+
   useEffect(() => {
-    if (isServiceBusy) {
+    if (activeTab === 'design' && designSubTab === 'text') {
+      const id = window.requestAnimationFrame(updateFontComboScroll);
+      return () => window.cancelAnimationFrame(id);
+    }
+  }, [activeTab, designSubTab]);
+
+  useEffect(() => {
+    window.addEventListener('resize', updateFontComboScroll, { passive: true });
+    return () => window.removeEventListener('resize', updateFontComboScroll);
+  }, []);
+
+  useEffect(() => {
+    if (isWorkspaceBusy) {
       setDownloadMenuOpen(false);
       setMobileDownloadOpen(false);
     }
-  }, [isServiceBusy]);
+  }, [isWorkspaceBusy]);
 
   const diabloOptionControl = hasCutout ? (
     <div className="flex flex-col gap-2">
       {bgModelKey === 'diablo' ? (
         /* State 3: Diablo is active */
-        <div className="rounded-2xl border border-amber-400/35 bg-amber-400/[0.08] p-3.5 shadow-sm flex flex-col gap-2.5 transition-all">
+        <div className="rounded-[15px] border border-[#262626] bg-[#1c1c1c] p-3.5 shadow-sm flex flex-col gap-2.5 transition-colors">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-400/20 text-amber-300 border border-amber-400/30 shrink-0">
-                <Focus className="h-4 w-4" />
+              <div className="flex h-7 w-7 items-center justify-center rounded-[10px] bg-[#141414] text-white border border-[#262626] shrink-0">
+                <Focus className="h-4 w-4 text-[#0099ff]" />
               </div>
               <div>
-                <span className="text-xs font-black text-amber-300 tracking-wide block">Diablo Model Active</span>
-                <span className="text-[10px] text-amber-200/60 block">Studio-grade edge matting</span>
+                <span className="text-xs font-medium text-white tracking-tight block">Diablo Model Active</span>
+                <span className="text-[11px] text-[#999999] block">Studio-grade edge matting</span>
               </div>
             </div>
-            <span className="shrink-0 flex items-center gap-1 rounded-full bg-amber-400/20 border border-amber-400/40 px-2 py-0.5 text-[9.5px] font-bold text-amber-300">
+            <span className="shrink-0 flex items-center gap-1 rounded-full bg-[#141414] border border-[#262626] px-2.5 py-0.5 text-[10px] font-medium text-[#22c55e]">
               Active
             </span>
           </div>
 
-          <p className="text-[11px] text-amber-100/70 leading-relaxed">
+          <p className="text-[12px] text-[#999999] leading-relaxed">
             High-precision neural matting is active, capturing intricate hair, fur, and complex transparent edge details.
           </p>
 
           <button
             type="button"
             onClick={() => handleModelSwitch('chopper')}
-            disabled={isServiceBusy || isDownloading}
-            className="w-full py-2 px-3 rounded-xl border border-slate-200 dark:border-white/15 bg-white/10 hover:bg-white/15 text-slate-900 dark:text-white font-bold text-xs transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            disabled={isWorkspaceBusy || isDownloading}
+            className="w-full py-2.5 px-3 rounded-full border border-[#262626] bg-[#141414] hover:bg-[#242424] active:scale-[0.97] text-white font-medium text-xs transition-[transform,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
-            <Zap className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+            <Zap className="h-3.5 w-3.5 text-[#0099ff] shrink-0" />
             <span>Switch back to Chopper (Fast)</span>
           </button>
         </div>
       ) : (
         /* State 2: Chopper succeeded - offer Diablo */
-        <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.03] p-3.5 shadow-sm flex flex-col gap-2.5 transition-all">
+        <div className="rounded-[15px] border border-[#262626] bg-[#1c1c1c] p-3.5 shadow-sm flex flex-col gap-2.5 transition-colors">
           <div className="flex items-start justify-between gap-2">
             <div className="flex-1">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-white">
+              <div className="flex items-center gap-1.5 text-xs font-medium text-white">
                 <span>Need cleaner hair or complex edges?</span>
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-white/50 mt-0.5 leading-relaxed">
+              <p className="text-[11.5px] text-[#999999] mt-0.5 leading-relaxed">
                 Try Diablo model for studio-grade edge matting on complex portraits, fur & translucent edges.
               </p>
             </div>
             {isDiabloCached && (
-              <span className="shrink-0 flex items-center gap-1 rounded-full bg-[#00FF85]/15 border border-[#00FF85]/30 px-2 py-0.5 text-[9.5px] font-bold text-[#00FF85]">
+              <span className="shrink-0 flex items-center gap-1 rounded-full bg-[#141414] border border-[#262626] px-2 py-0.5 text-[10px] font-medium text-[#22c55e]">
                 <Check className="h-3 w-3" />
                 <span>Downloaded & ready offline</span>
               </span>
@@ -1460,22 +1638,26 @@ export default function BGRemoveWorkspace({
             <button
               type="button"
               onClick={() => handleModelSwitch('diablo')}
-              disabled={isServiceBusy || isDownloading}
-              className="w-full py-2.5 px-3 rounded-xl border border-amber-400/40 bg-amber-400/10 hover:bg-amber-400/20 text-amber-300 font-bold text-xs transition flex items-center justify-center gap-2 cursor-pointer shadow-sm disabled:opacity-40 disabled:cursor-not-allowed"
+              disabled={isWorkspaceBusy || isDownloading}
+              className="group relative overflow-hidden w-full py-2.5 px-3 rounded-full border border-[#262626] bg-[#141414] hover:border-[#0099ff]/70 hover:bg-[#111c28] hover:shadow-[0_0_24px_rgba(0,153,255,0.24),inset_0_1px_0_rgba(255,255,255,0.08)] hover:-translate-y-[1px] active:scale-[0.97] active:translate-y-0 text-white font-medium text-xs transition-[transform,background-color,border-color,box-shadow] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:hover:shadow-none"
             >
-              <Focus className="h-4 w-4 text-amber-300 shrink-0" />
-              <span>{t.bgRemove.refineDiablo}</span>
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-[#0099ff]/20 to-transparent transition-transform duration-500 ease-out group-hover:translate-x-full group-disabled:hidden"
+              />
+              <Focus className="relative z-10 h-4 w-4 text-[#0099ff] shrink-0 transition-transform duration-200 group-hover:scale-110 group-hover:text-[#38bdf8]" />
+              <span className="relative z-10">{t.bgRemove.refineDiablo}</span>
             </button>
           ) : showDiabloConfirm ? (
             /* Diablo not cached & user clicked Try Diablo - explicit confirmation card */
-            <div className="rounded-xl border border-amber-400/30 bg-amber-400/[0.07] p-3 flex flex-col gap-2.5 animate-in fade-in duration-150">
-              <div className="flex items-center gap-2 text-amber-300 text-xs font-bold">
-                <div className="flex h-5 w-5 items-center justify-center rounded-md bg-amber-400/20 text-amber-300 border border-amber-400/30 shrink-0">
+            <div className="rounded-[12px] border border-[#262626] bg-[#141414] p-3 flex flex-col gap-2.5">
+              <div className="flex items-center gap-2 text-white text-xs font-medium">
+                <div className="flex h-5 w-5 items-center justify-center rounded-md bg-[#1c1c1c] text-[#0099ff] border border-[#262626] shrink-0">
                   <Focus className="h-3 w-3" />
                 </div>
                 <span>High-Precision Studio Model</span>
               </div>
-              <p className="text-[11px] text-amber-100/80 leading-relaxed">
+              <p className="text-[11.5px] text-[#999999] leading-relaxed">
                 Diablo is a high-precision model requiring a one-time download (~220 MB) that will be cached offline in your browser. Processing takes slightly longer but delivers maximum edge fidelity for hair and complex outlines.
               </p>
               <div className="flex items-center gap-2 pt-0.5">
@@ -1485,16 +1667,20 @@ export default function BGRemoveWorkspace({
                     setShowDiabloConfirm(false);
                     handleModelSwitch('diablo');
                   }}
-                  disabled={isServiceBusy || isDownloading}
-                  className="flex-1 py-2 px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-black font-extrabold text-xs transition flex items-center justify-center gap-1.5 shadow-md shadow-amber-400/20 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  disabled={isWorkspaceBusy || isDownloading}
+                  className="group relative overflow-hidden flex-1 py-2 px-3 rounded-full bg-white hover:bg-[#f4f9ff] hover:shadow-[0_0_22px_rgba(0,153,255,0.38)] hover:-translate-y-[1px] active:scale-[0.97] active:translate-y-0 text-black font-medium text-xs transition-[transform,background-color,box-shadow] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:hover:shadow-none"
                 >
-                  <Focus className="h-3.5 w-3.5 shrink-0" />
-                  <span>{t.bgRemove.refineDiablo}</span>
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-[#0099ff]/20 to-transparent transition-transform duration-500 ease-out group-hover:translate-x-full group-disabled:hidden"
+                  />
+                  <Focus className="relative z-10 h-3.5 w-3.5 shrink-0 transition-transform duration-200 group-hover:scale-110 group-hover:text-[#0077cc]" />
+                  <span className="relative z-10">{t.bgRemove.refineDiablo}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setShowDiabloConfirm(false)}
-                  className="py-2 px-3 rounded-xl border border-slate-300 dark:border-white/10 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-700 dark:text-white/70 font-bold text-xs transition cursor-pointer"
+                  className="py-2 px-3 rounded-full border border-[#262626] bg-[#1c1c1c] hover:bg-[#262626] active:scale-[0.97] text-white font-medium text-xs transition-[transform,background-color] duration-150 cursor-pointer"
                 >
                   {t.common.cancel}
                 </button>
@@ -1505,11 +1691,15 @@ export default function BGRemoveWorkspace({
             <button
               type="button"
               onClick={() => setShowDiabloConfirm(true)}
-              disabled={isServiceBusy || isDownloading}
-              className="w-full py-2.5 px-3 rounded-xl border border-amber-400/40 bg-amber-400/10 hover:bg-amber-400/20 text-amber-300 font-bold text-xs transition flex items-center justify-center gap-2 cursor-pointer shadow-sm disabled:opacity-40 disabled:cursor-not-allowed"
+              disabled={isWorkspaceBusy || isDownloading}
+              className="group relative overflow-hidden w-full py-2.5 px-3 rounded-full border border-[#262626] bg-[#141414] hover:border-[#0099ff]/70 hover:bg-[#111c28] hover:shadow-[0_0_24px_rgba(0,153,255,0.24),inset_0_1px_0_rgba(255,255,255,0.08)] hover:-translate-y-[1px] active:scale-[0.97] active:translate-y-0 text-white font-medium text-xs transition-[transform,background-color,border-color,box-shadow] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:hover:shadow-none"
             >
-              <Focus className="h-4 w-4 text-amber-300 shrink-0" />
-              <span>{t.bgRemove.refineDiablo}</span>
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-[#0099ff]/20 to-transparent transition-transform duration-500 ease-out group-hover:translate-x-full group-disabled:hidden"
+              />
+              <Focus className="relative z-10 h-4 w-4 text-[#0099ff] shrink-0 transition-transform duration-200 group-hover:scale-110 group-hover:text-[#38bdf8]" />
+              <span className="relative z-10">{t.bgRemove.refineDiablo}</span>
             </button>
           )}
         </div>
@@ -1521,7 +1711,7 @@ export default function BGRemoveWorkspace({
       <UploadArea
         onFile={handleUpload}
         isLoading={false}
-        onClear={() => setJobs([])}
+        onClear={clearAllJobs}
         title={t.uploadArea?.cutoutTitle || "Cutout"}
         maxSizeMB={20}
         description={t.uploadArea?.cutoutDesc || "Drop your images here to start cutout\nSelect PNG, JPG, or WebP files under 20MB."}
@@ -1537,12 +1727,13 @@ export default function BGRemoveWorkspace({
       {/* 1. TOP FLOATING NAVBAR / TOOLBAR PILL - DESKTOP ONLY */}
       {/* ========================================================================= */}
       <motion.div
-        initial={{ opacity: 0, y: -20 }}
+        initial={{ opacity: 0, y: -12 }}
         animate={{ opacity: 1, y: 0 }}
-        className="hidden lg:flex w-full sticky max-w-4xl bg-white/95 dark:bg-[#16161E]/95 border border-slate-200/90 dark:border-white/10 text-slate-800 dark:text-white rounded-full px-5 py-2.5 shadow-xl backdrop-blur-2xl flex-wrap items-center justify-between gap-3 z-30"
+        transition={{ duration: 0.24, ease: [0.23, 1, 0.32, 1] }}
+        className="hidden lg:flex w-full sticky max-w-4xl bg-[#141414]/95 border border-[#262626] text-white rounded-full px-4 py-2 shadow-[0_12px_36px_rgba(0,0,0,0.45)] backdrop-blur-2xl flex-wrap items-center justify-between gap-3 z-30"
       >
         {/* LEFT SIDE: FEATURE TABS */}
-        <div className="flex items-center gap-1 sm:gap-2 overflow-x-auto scrollbar-none">
+        <div className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto scrollbar-none">
           {[
             { id: 'cutout' as TabType, label: t.bgRemove.tabCutout || 'Cutout', Icon: Scissors },
             { id: 'background' as TabType, label: t.bgRemove.tabBackdrop || 'Background', Icon: ImageIcon },
@@ -1553,7 +1744,9 @@ export default function BGRemoveWorkspace({
             <button
               key={tab.id}
               type="button"
+              disabled={isWorkspaceBusy}
               onClick={() => {
+                if (isWorkspaceBusy) return;
                 if (activeTab === 'adjust' && fabricEditorRef.current?.getCurrentTransform) {
                   const curTf = fabricEditorRef.current.getCurrentTransform();
                   if (curTf) setSubjectTransform(curTf);
@@ -1569,9 +1762,9 @@ export default function BGRemoveWorkspace({
                 setActiveTab(tab.id);
               }}
               aria-current={activeTab === tab.id ? 'page' : undefined}
-              className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all flex items-center gap-1.5 shrink-0 cursor-pointer ${activeTab === tab.id
-                ? 'bg-slate-200/80 dark:bg-white/15 text-slate-900 dark:text-white font-bold shadow-sm'
-                : 'text-slate-600 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5'
+              className={`px-3.5 py-2 rounded-full text-[13px] font-medium transition-[background-color,color,transform,opacity] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] flex items-center gap-1.5 shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100 ${activeTab === tab.id
+                ? 'bg-white/20 text-white font-semibold shadow-sm'
+                : 'text-[#999999] hover:text-white hover:bg-white/10 disabled:hover:bg-transparent disabled:hover:text-[#999999]'
                 }`}
             >
               <tab.Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -1581,16 +1774,20 @@ export default function BGRemoveWorkspace({
         </div>
 
         {/* RIGHT SIDE: UTILITIES (COMPARE, UNDO, REDO) + PRIMARY DOWNLOAD BUTTON */}
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-          <div className="hidden sm:block w-px h-5 bg-slate-200 dark:bg-white/15" />
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="hidden sm:block w-px h-5 bg-[#262626]" />
 
           {/* COMPARE SPLIT TOGGLE [|] */}
           <button
             type="button"
-            onClick={() => setIsCompareMode((prev) => !prev)}
-            className={`p-2 rounded-full transition cursor-pointer flex items-center justify-center ${isCompareMode
-              ? 'bg-white text-slate-900 shadow-md ring-2 ring-white/30'
-              : 'text-slate-600 dark:text-neutral-300 hover:bg-slate-100 dark:hover:bg-white/10'
+            disabled={isWorkspaceBusy}
+            onClick={() => {
+              if (isWorkspaceBusy) return;
+              setIsCompareMode((prev) => !prev);
+            }}
+            className={`p-2 rounded-full transition-[background-color,color,transform,box-shadow,opacity] duration-150 active:scale-[0.97] cursor-pointer flex items-center justify-center disabled:opacity-35 disabled:cursor-not-allowed disabled:active:scale-100 ${isCompareMode
+              ? 'bg-white text-black shadow-md'
+              : 'text-[#999999] hover:text-white hover:bg-[#1c1c1c] disabled:hover:bg-transparent disabled:hover:text-[#999999]'
               }`}
             title="Toggle Before/After Compare"
             aria-label="Toggle Before/After Compare"
@@ -1601,9 +1798,12 @@ export default function BGRemoveWorkspace({
           {/* UNDO BUTTON */}
           <button
             type="button"
-            disabled={!canUndoEditor}
-            onClick={undoEditorEdit}
-            className="p-2 rounded-full text-slate-600 dark:text-neutral-300 hover:bg-slate-100 dark:hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent transition flex items-center justify-center cursor-pointer"
+            disabled={isWorkspaceBusy || !canUndoEditor}
+            onClick={() => {
+              if (isWorkspaceBusy) return;
+              undoEditorEdit();
+            }}
+            className="p-2 rounded-full text-[#999999] hover:text-white hover:bg-[#1c1c1c] active:scale-[0.97] disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-[#999999] transition-[background-color,color,transform] duration-150 flex items-center justify-center cursor-pointer"
             title={canUndoEditor ? 'Undo Last Modification' : 'No Modifications to Undo'}
             aria-label="Undo"
           >
@@ -1613,9 +1813,12 @@ export default function BGRemoveWorkspace({
           {/* REDO BUTTON */}
           <button
             type="button"
-            disabled={!canRedoEditor}
-            onClick={redoEditorEdit}
-            className="p-2 rounded-full text-slate-600 dark:text-neutral-300 hover:bg-slate-100 dark:hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent transition flex items-center justify-center cursor-pointer"
+            disabled={isWorkspaceBusy || !canRedoEditor}
+            onClick={() => {
+              if (isWorkspaceBusy) return;
+              redoEditorEdit();
+            }}
+            className="p-2 rounded-full text-[#999999] hover:text-white hover:bg-[#1c1c1c] active:scale-[0.97] disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-[#999999] transition-[background-color,color,transform] duration-150 flex items-center justify-center cursor-pointer"
             title={canRedoEditor ? 'Redo Last Modification' : 'No Modifications to Redo'}
             aria-label="Redo"
           >
@@ -1626,21 +1829,21 @@ export default function BGRemoveWorkspace({
           <div className="relative" ref={downloadMenuRef}>
             <button
               type="button"
-              disabled={!selected?.resultUrl || isDownloading || isServiceBusy}
+              disabled={!selected?.resultUrl || isDownloading || isWorkspaceBusy}
               onClick={() => {
-                if (!selected?.resultUrl || isDownloading || isServiceBusy) return;
+                if (!selected?.resultUrl || isDownloading || isWorkspaceBusy) return;
                 setDownloadMenuOpen((prev) => !prev);
               }}
               aria-expanded={downloadMenuOpen}
-              className="px-4 sm:px-5 py-2 rounded-full bg-blue-600 hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-extrabold text-xs shadow-lg shadow-blue-600/30 transition flex items-center gap-1.5 cursor-pointer"
+              className="px-4 sm:px-5 py-2 rounded-full bg-white hover:bg-[#ededed] active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed text-black font-medium text-[13px] tracking-[-0.13px] transition-[transform,background-color,opacity] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] flex items-center gap-1.5 cursor-pointer"
             >
               <DownloadIcon className="h-3.5 w-3.5" />
               <span>{isDownloading ? (t.common.loading || 'Rendering') : (t.common.download || 'Download')}</span>
-              <ChevronDown className="h-3.5 w-3.5" />
+              <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-150 ${downloadMenuOpen ? 'rotate-180' : ''}`} />
             </button>
 
-            {downloadMenuOpen && !isServiceBusy && (
-              <div className="absolute right-0 mt-2 w-48 rounded-2xl bg-white dark:bg-[#1A1A24] border border-slate-200 dark:border-white/10 shadow-2xl p-2 z-50 flex flex-col gap-1 text-xs font-semibold">
+            {downloadMenuOpen && !isWorkspaceBusy && (
+              <div className="absolute right-0 mt-2 w-48 origin-top-right rounded-[15px] bg-[#141414] border border-[#262626] shadow-[0_16px_40px_rgba(0,0,0,0.6)] p-1.5 z-50 flex flex-col gap-0.5 text-xs font-medium">
                 <button
                   type="button"
                   onClick={() => {
@@ -1648,10 +1851,10 @@ export default function BGRemoveWorkspace({
                     setDownloadMenuOpen(false);
                     if (selected) download(selected, 'png');
                   }}
-                  className="px-3 py-2 rounded-xl text-left hover:bg-slate-100 dark:hover:bg-white/10 text-slate-800 dark:text-white transition flex items-center justify-between cursor-pointer"
+                  className="px-3 py-2 rounded-[10px] text-left hover:bg-[#1c1c1c] text-white transition-colors flex items-center justify-between cursor-pointer"
                 >
                   <span>PNG Image</span>
-                  <span className="text-[10px] font-mono text-blue-500 font-bold">HD</span>
+                  <span className="text-[10px] font-mono text-[#0099ff] font-medium">HD</span>
                 </button>
 
                 <button
@@ -1661,10 +1864,10 @@ export default function BGRemoveWorkspace({
                     setDownloadMenuOpen(false);
                     if (selected) download(selected, 'webp');
                   }}
-                  className="px-3 py-2 rounded-xl text-left hover:bg-slate-100 dark:hover:bg-white/10 text-slate-800 dark:text-white transition flex items-center justify-between cursor-pointer"
+                  className="px-3 py-2 rounded-[10px] text-left hover:bg-[#1c1c1c] text-white transition-colors flex items-center justify-between cursor-pointer"
                 >
                   <span>WebP Format</span>
-                  <span className="text-[10px] font-mono text-neutral-400">Web</span>
+                  <span className="text-[10px] font-mono text-[#999999]">Web</span>
                 </button>
 
                 <button
@@ -1674,10 +1877,10 @@ export default function BGRemoveWorkspace({
                     setDownloadMenuOpen(false);
                     if (selected) download(selected, 'jpeg');
                   }}
-                  className="px-3 py-2 rounded-xl text-left hover:bg-slate-100 dark:hover:bg-white/10 text-slate-800 dark:text-white transition flex items-center justify-between cursor-pointer"
+                  className="px-3 py-2 rounded-[10px] text-left hover:bg-[#1c1c1c] text-white transition-colors flex items-center justify-between cursor-pointer"
                 >
                   <span>JPG Photo</span>
-                  <span className="text-[10px] font-mono text-neutral-400">Solid</span>
+                  <span className="text-[10px] font-mono text-[#999999]">Solid</span>
                 </button>
               </div>
             )}
@@ -1688,11 +1891,13 @@ export default function BGRemoveWorkspace({
       {/* ========================================================================= */}
       {/* 1b. MOBILE TOP TOOLBAR (IMAGE 2 UI REFERENCE) */}
       {/* ========================================================================= */}
-      <div className="flex lg:hidden w-full items-center justify-between px-3.5 py-2 bg-[#12141A]/95 border border-white/10 rounded-2xl shadow-lg backdrop-blur-xl z-20">
+      <div className="flex lg:hidden w-full items-center justify-between px-3.5 py-2 bg-[#141414]/95 border border-[#262626] rounded-[15px] shadow-lg backdrop-blur-xl z-20">
         {/* Left: Layers / Design Button */}
         <button
           type="button"
+          disabled={isWorkspaceBusy}
           onClick={() => {
+            if (isWorkspaceBusy) return;
             if (activeTab === 'design' && mobileSheetOpen) {
               setMobileSheetOpen(false);
             } else {
@@ -1700,9 +1905,9 @@ export default function BGRemoveWorkspace({
               setMobileSheetOpen(true);
             }
           }}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${activeTab === 'design' && mobileSheetOpen
-              ? 'bg-[#00FF85]/20 text-[#00FF85] border border-[#00FF85]/40 font-bold'
-              : 'bg-white/5 text-neutral-300 hover:bg-white/10 border border-white/10'
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-[background-color,color,border-color,transform,opacity] duration-150 active:scale-[0.97] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${activeTab === 'design' && mobileSheetOpen
+              ? 'bg-white/20 text-white border border-white/25'
+              : 'bg-[#1c1c1c] text-[#999999] hover:text-white border border-[#262626]'
             }`}
           title="Layers & Design"
         >
@@ -1714,10 +1919,14 @@ export default function BGRemoveWorkspace({
         <div className="flex items-center gap-1.5">
           <button
             type="button"
-            onClick={() => setIsCompareMode((prev) => !prev)}
-            className={`p-2 rounded-xl transition cursor-pointer ${isCompareMode
-                ? 'bg-white text-slate-900 shadow-md ring-2 ring-white/30'
-                : 'text-neutral-300 hover:bg-white/10'
+            disabled={isWorkspaceBusy}
+            onClick={() => {
+              if (isWorkspaceBusy) return;
+              setIsCompareMode((prev) => !prev);
+            }}
+            className={`p-2 rounded-full transition cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed ${isCompareMode
+                ? 'bg-white text-black shadow-md'
+                : 'text-[#999999] hover:text-white hover:bg-[#1c1c1c]'
               }`}
             title="Toggle Compare"
             aria-label="Toggle Compare"
@@ -1727,9 +1936,12 @@ export default function BGRemoveWorkspace({
 
           <button
             type="button"
-            disabled={!canUndoEditor}
-            onClick={undoEditorEdit}
-            className="p-2 rounded-xl text-neutral-300 hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer"
+            disabled={isWorkspaceBusy || !canUndoEditor}
+            onClick={() => {
+              if (isWorkspaceBusy) return;
+              undoEditorEdit();
+            }}
+            className="p-2 rounded-full text-[#999999] hover:text-white hover:bg-[#1c1c1c] disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer"
             title="Undo"
             aria-label="Undo"
           >
@@ -1738,9 +1950,12 @@ export default function BGRemoveWorkspace({
 
           <button
             type="button"
-            disabled={!canRedoEditor}
-            onClick={redoEditorEdit}
-            className="p-2 rounded-xl text-neutral-300 hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer"
+            disabled={isWorkspaceBusy || !canRedoEditor}
+            onClick={() => {
+              if (isWorkspaceBusy) return;
+              redoEditorEdit();
+            }}
+            className="p-2 rounded-full text-[#999999] hover:text-white hover:bg-[#1c1c1c] disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer"
             title="Redo"
             aria-label="Redo"
           >
@@ -1755,26 +1970,34 @@ export default function BGRemoveWorkspace({
           {/* STAGE HEADER BAR */}
           <div className="flex w-full flex-wrap items-center justify-between gap-3 px-2 py-2">
             <div className="flex items-center gap-2">
-              <span className="text-xs font-mono px-3 py-1.5 rounded-full bg-slate-200/80 dark:bg-white/10 text-slate-800 dark:text-neutral-200 border border-slate-300/60 dark:border-white/10 font-bold truncate max-w-xs">
-                📁 {selected?.name || 'Untitled Image'}
+              <span className="text-xs font-mono px-3 py-1.5 rounded-full bg-[#141414] text-white border border-[#262626] font-medium truncate max-w-xs">
+                {selected?.name || 'Untitled Image'}
               </span>
               {selected?.status === 'done' && (
-                <span className="text-[11px] font-mono px-2.5 py-1 rounded-full bg-[#00FF85]/15 text-[#00FF85] border border-[#00FF85]/30 font-bold">
-                  {t.modelLoading?.cleanCutout || '✓ Clean Cutout'}{selected.model ? ` · ${BG_MODELS[selected.model].label}` : ''}
+                <span className="text-[11px] font-mono px-2.5 py-1 rounded-full bg-[#141414] text-[#22c55e] border border-[#262626] font-medium">
+                  {t.modelLoading?.cleanCutout || '✓ Clean Cutout'}{selected.model ? ` · ${BG_MODELS[selected.model].label}` : ''}{(() => {
+                    const ms = selected.elapsedMs;
+                    if (!ms || ms <= 0) return '';
+                    const totalSeconds = ms / 1000;
+                    if (totalSeconds < 60) return ` · ${totalSeconds.toFixed(1)}s`;
+                    const minutes = Math.floor(totalSeconds / 60);
+                    const seconds = Math.round(totalSeconds % 60);
+                    return ` · ${minutes}m ${seconds}s`;
+                  })()}
                 </span>
               )}
               {selected?.status === 'ready' && (
-                <span className="text-[11px] font-mono px-2.5 py-1 rounded-full bg-[#00FF85]/15 text-[#00FF85] border border-[#00FF85]/30 font-bold">
+                <span className="text-[11px] font-mono px-2.5 py-1 rounded-full bg-[#141414] text-[#0099ff] border border-[#262626] font-medium">
                   {t.modelLoading?.removingBg || '◆ Removing background…'}
                 </span>
               )}
             </div>
-            <div className="flex items-center gap-1 rounded-full border border-white/10 bg-[#111319]/90 p-1 text-white shadow-lg backdrop-blur-xl">
-              <button type="button" onClick={() => setViewportZoom((zoom) => Math.max(0.5, Math.round((zoom - 0.25) * 100) / 100))} aria-label="Zoom out" title="Zoom out" className="flex h-8 w-8 items-center justify-center rounded-full transition hover:bg-white/10"><ZoomOut className="h-4 w-4" /></button>
-              <button type="button" onClick={() => setViewportZoom(1)} aria-label="Reset zoom" title="Reset zoom" className="min-w-12 rounded-full px-2 py-1.5 text-xs font-bold tabular-nums transition hover:bg-white/10">{Math.round(viewportZoom * 100)}%</button>
-              <button type="button" onClick={() => setViewportZoom((zoom) => Math.min(3, Math.round((zoom + 0.25) * 100) / 100))} aria-label="Zoom in" title="Zoom in" className="flex h-8 w-8 items-center justify-center rounded-full transition hover:bg-white/10"><ZoomIn className="h-4 w-4" /></button>
-              <span className="mx-0.5 h-5 w-px bg-white/15" />
-              <button type="button" onClick={() => setViewportZoom(1)} aria-label="Reset zoom" title="Reset zoom" className="flex h-8 w-8 items-center justify-center rounded-full transition hover:bg-white/10"><RotateCcw className="h-4 w-4" /></button>
+            <div className="flex items-center gap-1 rounded-full border border-[#262626] bg-[#141414] p-1 text-white shadow-lg">
+              <button type="button" onClick={() => setViewportZoom((zoom) => Math.max(0.5, Math.round((zoom - 0.25) * 100) / 100))} aria-label="Zoom out" title="Zoom out" className="flex h-8 w-8 items-center justify-center rounded-full text-[#999999] transition-colors hover:bg-[#1c1c1c] hover:text-white"><ZoomOut className="h-4 w-4" /></button>
+              <button type="button" onClick={() => setViewportZoom(1)} aria-label="Reset zoom" title="Reset zoom" className="min-w-12 rounded-full px-2 py-1.5 text-xs font-medium tabular-nums transition-colors hover:bg-[#1c1c1c]">{Math.round(viewportZoom * 100)}%</button>
+              <button type="button" onClick={() => setViewportZoom((zoom) => Math.min(3, Math.round((zoom + 0.25) * 100) / 100))} aria-label="Zoom in" title="Zoom in" className="flex h-8 w-8 items-center justify-center rounded-full text-[#999999] transition-colors hover:bg-[#1c1c1c] hover:text-white"><ZoomIn className="h-4 w-4" /></button>
+              <span className="mx-0.5 h-5 w-px bg-[#262626]" />
+              <button type="button" onClick={() => setViewportZoom(1)} aria-label="Reset zoom" title="Reset zoom" className="flex h-8 w-8 items-center justify-center rounded-full text-[#999999] transition-colors hover:bg-[#1c1c1c] hover:text-white"><RotateCcw className="h-4 w-4" /></button>
             </div>
           </div>
 
@@ -1849,7 +2072,7 @@ export default function BGRemoveWorkspace({
               <button
                 type="button"
                 onClick={onOpenPicker}
-                className="flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center rounded-2xl bg-[#17191F] text-2xl font-light text-white/75 transition hover:bg-[#00FF85]/10 hover:text-[#00FF85]"
+                className="flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center rounded-[15px] border border-[#262626] bg-[#141414] text-2xl font-light text-[#999999] transition-[background-color,border-color,color,transform] duration-150 hover:border-[#363636] hover:bg-[#1c1c1c] hover:text-white active:scale-[0.97]"
                 title="Add Image to Workspace"
                 aria-label="Add image to workspace"
               >
@@ -1867,15 +2090,19 @@ export default function BGRemoveWorkspace({
                       onClick={() => setSelectedId(job.id)}
                       aria-label={`Select ${job.name}`}
                       aria-pressed={isSelected}
-                      className={`h-full w-full cursor-pointer overflow-hidden rounded-2xl border transition-all duration-200 ${isSelected
-                        ? 'shadow-[0_0_0_2px_rgba(0,255,133,0.7),0_0_16px_rgba(0,255,133,0.2)]'
-                        : 'opacity-70 hover:opacity-100'
+                      className={`h-full w-full cursor-pointer overflow-hidden rounded-[15px] border transition-[opacity,border-color,box-shadow,transform] duration-150 active:scale-[0.97] ${isSelected
+                        ? 'border-[#0099ff] shadow-[0_0_0_1px_rgba(0,153,255,0.45)]'
+                        : 'border-[#262626] opacity-70 hover:opacity-100'
                         }`}
                     >
                       <img
                         src={job.resultUrl || job.sourceUrl}
                         alt={job.name}
-                        className="h-full w-full rounded-2xl object-cover bg-[#13141b]"
+                        loading="lazy"
+                        decoding="async"
+                        width={56}
+                        height={56}
+                        className="h-full w-full rounded-[14px] object-cover bg-[#141414]"
                       />
                     </button>
 
@@ -1885,7 +2112,7 @@ export default function BGRemoveWorkspace({
                         e.stopPropagation();
                         removeJob(job.id);
                       }}
-                      className="absolute -right-1.5 -top-1.5 z-20 flex h-5 w-5 scale-90 items-center justify-center rounded-full border border-white/20 bg-black/90 text-xs font-bold text-white/80 opacity-0 shadow-md transition group-hover:scale-100 group-hover:opacity-100 hover:bg-rose-600 hover:text-white focus:scale-100 focus:opacity-100"
+                      className="absolute -right-1.5 -top-1.5 z-20 flex h-5 w-5 scale-90 items-center justify-center rounded-full border border-[#262626] bg-[#141414] text-xs font-bold text-white/80 opacity-0 shadow-md transition-[opacity,transform,background-color,color] duration-150 group-hover:scale-100 group-hover:opacity-100 hover:bg-[#ff5577] hover:text-white focus:scale-100 focus:opacity-100"
                       title="Delete Image"
                       aria-label={`Remove ${job.name}`}
                     >
@@ -1903,7 +2130,7 @@ export default function BGRemoveWorkspace({
         {/* ========================================================================= */}
         <div
           className={`bgremove-settings-column ${mobileSheetOpen
-              ? 'fixed inset-x-0 bottom-0 z-50 max-h-[82vh] rounded-t-3xl border-t border-white/15 bg-[#12141A]/98 p-4 pt-3 shadow-[0_-12px_40px_rgba(0,0,0,0.8)] backdrop-blur-2xl flex flex-col lg:relative lg:inset-auto lg:z-auto lg:max-h-none lg:rounded-none lg:border-none lg:bg-transparent lg:p-0 lg:shadow-none'
+              ? 'fixed inset-x-0 bottom-0 z-50 max-h-[82vh] rounded-t-[24px] border-t border-[#262626] bg-[#141414]/98 p-4 pt-3 shadow-[0_-12px_40px_rgba(0,0,0,0.8)] backdrop-blur-2xl flex flex-col lg:relative lg:inset-auto lg:z-auto lg:max-h-none lg:rounded-none lg:border-none lg:bg-transparent lg:p-0 lg:shadow-none'
               : 'hidden lg:block'
             }`}
         >
@@ -1912,24 +2139,23 @@ export default function BGRemoveWorkspace({
             <button
               type="button"
               onClick={() => setMobileSheetOpen(false)}
-              className="lg:hidden absolute -top-14 right-4 z-50 flex h-12 w-12 items-center justify-center rounded-full bg-white text-neutral-900 shadow-[0_8px_30px_rgba(0,0,0,0.5)] transition hover:bg-neutral-100 active:scale-95 cursor-pointer"
+              className="lg:hidden absolute -top-14 right-4 z-50 flex h-12 w-12 items-center justify-center rounded-full bg-white text-black shadow-[0_8px_30px_rgba(0,0,0,0.5)] transition hover:bg-[#ededed] active:scale-95 cursor-pointer"
               aria-label="Close settings"
               title="Close"
             >
-              <X className="h-6 w-6 text-neutral-800" strokeWidth={2.4} />
+              <X className="h-6 w-6 text-black" strokeWidth={2.4} />
             </button>
           )}
 
-          <div className="flex max-h-[calc(82vh-2rem)] lg:max-h-[calc(100vh-9rem)] flex-col gap-3 overflow-hidden rounded-2xl border border-white/10 bg-[#12141A]/95 p-4 shadow-2xl backdrop-blur-2xl">
+          <div className="flex max-h-[calc(82vh-2rem)] lg:max-h-[calc(100vh-9rem)] flex-col gap-3 overflow-hidden rounded-[20px] border border-[#262626] bg-[#141414] p-4 shadow-2xl">
             {/* MOBILE SHEET HEADER (DRAG HANDLE + TITLE, HIDDEN ON DESKTOP) */}
-            <div className="flex flex-col lg:hidden pb-1.5 border-b border-white/10 shrink-0">
+            <div className="flex flex-col lg:hidden pb-1.5 border-b border-[#262626] shrink-0">
               <div
-                className="mx-auto h-1.5 w-12 rounded-full bg-white/25 mb-1.5 cursor-pointer hover:bg-white/40 transition"
+                className="mx-auto h-1.5 w-12 rounded-full bg-[#262626] mb-1.5 cursor-pointer hover:bg-[#3a3a3a] transition-colors"
                 onClick={() => setMobileSheetOpen(false)}
               />
               <div className="flex items-center justify-between px-1">
-                <span className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-full bg-[#00FF85]" />
+                <span className="text-xs font-medium text-white uppercase tracking-wider flex items-center gap-1.5">
                   {activeTab === 'cutout'
                     ? 'Cutout Tools'
                     : activeTab === 'background'
@@ -1944,7 +2170,29 @@ export default function BGRemoveWorkspace({
             </div>
 
             {/* ACTIVE TAB CONTENT (SCROLLABLE ON ALL SCREENS) */}
-            <div className="flex-1 min-h-[220px] max-h-[calc(82vh-7rem)] lg:max-h-[calc(100vh-10rem)] overflow-y-auto overscroll-contain pr-1 scrollbar-thin">
+            <div className={`flex-1 min-h-[220px] max-h-[calc(82vh-7rem)] lg:max-h-[calc(100vh-10rem)] overflow-y-auto overscroll-contain pr-1 scrollbar-thin ${isWorkspaceBusy ? 'cursor-not-allowed' : ''}`}>
+              <div
+                aria-disabled={isWorkspaceBusy || undefined}
+                onClickCapture={(e) => {
+                  if (isWorkspaceBusy) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                  }
+                }}
+                onPointerDownCapture={(e) => {
+                  if (isWorkspaceBusy) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                  }
+                }}
+                onKeyDownCapture={(e) => {
+                  if (isWorkspaceBusy) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                  }
+                }}
+                className={isWorkspaceBusy ? 'pointer-events-none opacity-45 select-none transition-opacity duration-200' : 'transition-opacity duration-200'}
+              >
               <AnimatePresence mode="wait">
                 {/* TAB 1: CUTOUT */}
                 {activeTab === 'cutout' && (
@@ -1966,9 +2214,9 @@ export default function BGRemoveWorkspace({
                         <button
                           type="button"
                           onClick={() => setCutoutTool('move')}
-                          className={`py-2.5 px-2 rounded-2xl border text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${cutoutTool === 'move'
-                            ? 'bg-blue-600 border-blue-500 text-white shadow-md shadow-blue-500/20'
-                            : 'border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-slate-700 dark:text-neutral-300 hover:bg-zinc-500'
+                          className={`py-2.5 px-2 rounded-full border text-xs font-medium transition-[transform,background-color,border-color,color] duration-150 active:scale-[0.97] flex items-center justify-center gap-1.5 cursor-pointer ${cutoutTool === 'move'
+                            ? 'bg-white border-white text-black'
+                            : 'border-[#262626] bg-[#1c1c1c] text-[#999999] hover:text-white hover:border-[#363636]'
                             }`}
                           title="Move & Pan View (or hold Spacebar anytime)"
                         >
@@ -1979,9 +2227,9 @@ export default function BGRemoveWorkspace({
                         <button
                           type="button"
                           onClick={() => setCutoutTool('erase')}
-                          className={`py-2.5 px-2 rounded-2xl border text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${cutoutTool === 'erase'
-                            ? 'bg-rose-600 border-rose-500 text-white shadow-md shadow-rose-500/20'
-                            : 'border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-slate-700 dark:text-neutral-300 hover:bg-zinc-500'
+                          className={`py-2.5 px-2 rounded-full border text-xs font-medium transition-[transform,background-color,border-color,color] duration-150 active:scale-[0.97] flex items-center justify-center gap-1.5 cursor-pointer ${cutoutTool === 'erase'
+                            ? 'bg-[#ff5577] border-[#ff5577] text-white'
+                            : 'border-[#262626] bg-[#1c1c1c] text-[#999999] hover:text-white hover:border-[#363636]'
                             }`}
                         >
                           <span>✂️</span>
@@ -1991,9 +2239,9 @@ export default function BGRemoveWorkspace({
                         <button
                           type="button"
                           onClick={() => setCutoutTool('restore')}
-                          className={`py-2.5 px-2 rounded-2xl border text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${cutoutTool === 'restore'
-                            ? 'bg-[#00FF85] border-[#00FF85] text-black shadow-md shadow-[#00FF85]/20 font-black'
-                            : 'border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-slate-700 dark:text-neutral-300 hover:bg-zinc-500'
+                          className={`py-2.5 px-2 rounded-full border text-xs font-medium transition-[transform,background-color,border-color,color] duration-150 active:scale-[0.97] flex items-center justify-center gap-1.5 cursor-pointer ${cutoutTool === 'restore'
+                            ? 'bg-[#22c55e] border-[#22c55e] text-black font-semibold'
+                            : 'border-[#262626] bg-[#1c1c1c] text-[#999999] hover:text-white hover:border-[#363636]'
                             }`}
                         >
                           <span>✦</span>
@@ -2003,20 +2251,17 @@ export default function BGRemoveWorkspace({
                     </div>
 
                     {/* QUICK SHORTCUT HINT */}
-                    <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-[11px] text-slate-600 dark:text-neutral-300">
+                    <div className="flex items-center gap-2 px-3 py-2 rounded-[12px] bg-[#1c1c1c] border border-[#262626] text-[11px] text-[#999999]">
                       <span className="text-sm shrink-0">💡</span>
-                      <span>Hold <kbd className="px-1.5 py-0.5 rounded bg-white dark:bg-black/50 border border-slate-300 dark:border-white/20 font-mono text-[10px] font-bold text-slate-800 dark:text-neutral-100 shadow-xs">Space</kbd> + drag anytime to move the image while erasing or restoring.</span>
+                      <span>Hold <kbd className="px-1.5 py-0.5 rounded bg-[#090909] border border-[#262626] font-mono text-[10px] font-medium text-white">Space</kbd> + drag anytime to move the image while erasing or restoring.</span>
                     </div>
 
                     {/* BRUSH SIZE SLIDER */}
                     {(cutoutTool === 'erase' || cutoutTool === 'restore') && (
-                      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-white/[0.04]">
-                        <div className="flex items-center justify-between text-slate-700 dark:text-neutral-300">
-                          <div className="flex items-center gap-2">
-                            <span className={`h-3 w-3 rounded-full ${cutoutTool === 'erase' ? 'bg-rose-500' : 'bg-[#00FF85]'}`} />
-                            <span className="font-bold">Brush size</span>
-                          </div>
-                          <output className="rounded-lg bg-white px-2.5 py-1 font-mono text-xs font-bold text-slate-800 shadow-sm dark:bg-white/10 dark:text-white">{brushSize}px</output>
+                      <div className="flex flex-col gap-3 rounded-[15px] border border-[#262626] bg-[#1c1c1c] p-4">
+                        <div className="flex items-center justify-between text-white">
+                          <span className="font-medium">Brush size</span>
+                          <output className="rounded-[8px] bg-[#141414] border border-[#262626] px-2.5 py-1 font-mono text-xs font-medium text-white">{brushSize}px</output>
                         </div>
                         <input
                           type="range"
@@ -2025,9 +2270,9 @@ export default function BGRemoveWorkspace({
                           value={brushSize}
                           onChange={(e) => setBrushSize(Number(e.target.value))}
                           aria-label="Brush size"
-                          className={`h-2 w-full cursor-pointer appearance-none rounded-full bg-slate-200 accent-blue-500 dark:bg-white/15 ${cutoutTool === 'erase' ? 'accent-rose-500' : 'accent-[#00FF85]'}`}
+                          className={`h-2 w-full cursor-pointer appearance-none rounded-full bg-[#262626] ${cutoutTool === 'erase' ? 'accent-[#ff5577]' : 'accent-[#22c55e]'}`}
                         />
-                        <div className="flex justify-between px-0.5 text-[10px] font-medium text-slate-400 dark:text-white/40"><span>Fine</span><span>Broad</span></div>
+                        <div className="flex justify-between px-0.5 text-[10px] font-medium text-[#999999]"><span>Fine</span><span>Broad</span></div>
                       </div>
                     )}
 
@@ -2036,16 +2281,16 @@ export default function BGRemoveWorkspace({
                       <div className="relative group inline-block">
                         <button
                           type="button"
-                          disabled={isServiceBusy || isDownloading}
-                          onClick={() => { if (selected && !isServiceBusy && !isDownloading) processJob(selected); }}
-                          className="px-4 py-2 rounded-xl text-rose-500 hover:bg-rose-500/10 border border-rose-400/30 text-xs font-bold transition flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed disabled:pointer-events-none"
+                          disabled={isWorkspaceBusy || isDownloading}
+                          onClick={() => { if (selected && !isWorkspaceBusy && !isDownloading) processJob(selected); }}
+                          className="px-4 py-2 rounded-full text-white bg-[#1c1c1c] hover:bg-[#262626] border border-[#262626] text-xs font-medium transition-[background-color,transform] duration-150 active:scale-[0.97] flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed disabled:pointer-events-none cursor-pointer"
                         >
                           <span>↺</span> Re-run AI Cutout
                         </button>
 
                         {/* Custom Tooltip */}
-                        <span className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover:block bg-slate-800 text-white text-[10px] px-2 py-1 rounded whitespace-nowrap shadow-md pointer-events-none">
-                          {isServiceBusy || isDownloading ? 'Processing in progress...' : 'Click to process the AI cutout again'}
+                        <span className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover:block bg-[#141414] border border-[#262626] text-white text-[11px] px-2.5 py-1 rounded-[8px] whitespace-nowrap shadow-md pointer-events-none">
+                          {isWorkspaceBusy || isDownloading ? 'Processing in progress...' : 'Click to process the AI cutout again'}
                         </span>
                       </div>
 
@@ -2063,13 +2308,13 @@ export default function BGRemoveWorkspace({
                     className="flex flex-col gap-4 text-xs font-semibold"
                   >
                     {/* Sub-tab switcher */}
-                    <div className="flex items-center bg-slate-100 dark:bg-white/5 p-1 rounded-2xl border border-slate-200 dark:border-white/10">
+                    <div className="flex items-center bg-[#090909] p-1 rounded-full border border-[#262626]">
                       <button
                         type="button"
                         onClick={() => setBgSubTab('photo')}
-                        className={`flex-1 py-1.5 rounded-xl font-bold transition ${bgSubTab === 'photo'
-                          ? 'bg-white dark:bg-white text-slate-900 shadow-md'
-                          : 'text-slate-600 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white'
+                        className={`flex-1 py-1.5 rounded-full font-medium transition-colors cursor-pointer ${bgSubTab === 'photo'
+                          ? 'bg-white text-black font-semibold shadow-sm'
+                          : 'text-[#999999] hover:text-white'
                           }`}
                       >
                         📷 Photos
@@ -2077,9 +2322,9 @@ export default function BGRemoveWorkspace({
                       <button
                         type="button"
                         onClick={() => setBgSubTab('color')}
-                        className={`flex-1 py-1.5 rounded-xl font-bold transition ${bgSubTab === 'color'
-                          ? 'bg-white dark:bg-white text-slate-900 shadow-md'
-                          : 'text-slate-600 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white'
+                        className={`flex-1 py-1.5 rounded-full font-medium transition-colors cursor-pointer ${bgSubTab === 'color'
+                          ? 'bg-white text-black font-semibold shadow-sm'
+                          : 'text-[#999999] hover:text-white'
                           }`}
                       >
                         🎨 Colors & Solid
@@ -2088,7 +2333,7 @@ export default function BGRemoveWorkspace({
 
                     {bgSubTab === 'photo' && (
                       <div className="flex flex-col gap-3">
-                        <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-white/10 dark:bg-white/[0.04]">
+                        <div className="flex flex-col gap-3 rounded-[15px] border border-[#262626] bg-[#1c1c1c] p-3">
                           <button
                             type="button"
                             role="switch"
@@ -2107,18 +2352,18 @@ export default function BGRemoveWorkspace({
                             className="flex w-full items-center justify-between gap-3 text-left"
                           >
                             <span className="flex flex-col">
-                              <span className="font-bold text-slate-800 dark:text-white">Blur original background</span>
-                              <span className="text-[10px] font-medium text-slate-500 dark:text-white/45">Keeps the detected subject sharp</span>
+                              <span className="font-medium text-white">Blur original background</span>
+                              <span className="text-[10.5px] font-normal text-[#999999]">Keeps the detected subject sharp</span>
                             </span>
-                            <span className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${subjectBgBlur > 0 ? 'bg-[#00C86A]' : 'bg-slate-300 dark:bg-white/15'}`}>
-                              <span className={`absolute top-1 h-4 w-4 rounded-full bg-white shadow transition-transform ${subjectBgBlur > 0 ? 'translate-x-6' : 'translate-x-1'}`} />
+                            <span className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${subjectBgBlur > 0 ? 'bg-[#0099ff]' : 'bg-[#262626]'}`}>
+                              <span className={`absolute top-1 h-4 w-4 rounded-full bg-white shadow transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] ${subjectBgBlur > 0 ? 'translate-x-6' : 'translate-x-1'}`} />
                             </span>
                           </button>
                           {subjectBgBlur > 0 && (
-                            <div className="flex flex-col gap-2 border-t border-slate-200 pt-3 dark:border-white/10">
-                              <div className="flex items-center justify-between text-slate-700 dark:text-neutral-300">
-                                <label htmlFor="subject-background-blur" className="font-bold">Blur intensity</label>
-                                <output htmlFor="subject-background-blur" className="font-mono font-bold text-[#00C86A]">{subjectBgBlur}px</output>
+                            <div className="flex flex-col gap-2 border-t border-[#262626] pt-3">
+                              <div className="flex items-center justify-between text-white">
+                                <label htmlFor="subject-background-blur" className="font-medium">Blur intensity</label>
+                                <output htmlFor="subject-background-blur" className="font-mono font-medium text-[#0099ff]">{subjectBgBlur}px</output>
                               </div>
                               <input
                                 id="subject-background-blur"
@@ -2129,14 +2374,14 @@ export default function BGRemoveWorkspace({
                                 onPointerDown={recordEditorEdit}
                                 onChange={(e) => setSubjectBgBlur(Number(e.target.value))}
                                 aria-label="Background blur intensity"
-                                className="h-2 w-full cursor-pointer appearance-none rounded-full bg-slate-200 accent-[#00C86A] dark:bg-white/15"
+                                className="h-2 w-full cursor-pointer appearance-none rounded-full bg-[#262626] accent-[#0099ff]"
                               />
                             </div>
                           )}
                         </div>
 
                         <div className="flex items-center justify-between">
-                          <span className="font-bold text-slate-800 dark:text-white">Photo Backdrops</span>
+                          <span className="font-medium text-white">Photo Backdrops</span>
                           <input
                             ref={bgFileInputRef}
                             type="file"
@@ -2151,11 +2396,11 @@ export default function BGRemoveWorkspace({
                             <button
                               type="button"
                               onClick={() => bgFileInputRef.current?.click()}
-                              className="group flex aspect-square flex-col items-center justify-center gap-0.5 rounded-xl border border-dashed border-slate-300 bg-slate-50 text-slate-600 transition hover:border-[#00FF85] hover:bg-[#00FF85]/10 hover:text-[#07834A] dark:border-white/15 dark:bg-white/[0.03] dark:text-white/65 dark:hover:text-[#00FF85]"
+                              className="group flex aspect-square flex-col items-center justify-center gap-0.5 rounded-[12px] border border-dashed border-[#262626] bg-[#1c1c1c] text-[#999999] transition-[border-color,color,background-color] duration-150 hover:border-[#0099ff]/60 hover:bg-[#242424] hover:text-white"
                               aria-label="Upload a backdrop photo"
                             >
                               <span className="text-xl font-light leading-none">+</span>
-                              <span className="text-[10px] font-bold leading-tight">Add photo</span>
+                              <span className="text-[10px] font-medium leading-tight">Add photo</span>
                             </button>
                             {PHOTO_PRESETS.map((photo) => (
                               <button
@@ -2169,9 +2414,9 @@ export default function BGRemoveWorkspace({
                                   setCustomBgColor(undefined);
                                   setSubjectBgBlur(0);
                                 }}
-                                className={`group relative aspect-square overflow-hidden rounded-xl border-2 transition-all shadow-md bg-neutral-900 ${customBgImage === photo.url
-                                  ? 'border-[#00FF85] ring-2 ring-[#00FF85]/25'
-                                  : 'border-transparent hover:border-white/40'
+                                className={`group relative aspect-square overflow-hidden rounded-[12px] border-2 transition-[border-color,box-shadow] bg-[#141414] ${customBgImage === photo.url
+                                  ? 'border-[#0099ff] ring-2 ring-[#0099ff]/20'
+                                  : 'border-transparent hover:border-white/30'
                                   }`}
                               >
                                 <img
@@ -2179,7 +2424,7 @@ export default function BGRemoveWorkspace({
                                   alt={photo.label}
                                   loading="lazy"
                                   decoding="async"
-                                  className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105 select-none"
+                                  className="h-full w-full object-cover transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:scale-105 select-none"
                                   style={{ imageRendering: 'auto' }}
                                 />
                               </button>
@@ -2189,15 +2434,15 @@ export default function BGRemoveWorkspace({
 
                         {customBgImage && (
                           <div className="flex flex-col gap-2.5 pt-1">
-                            {/* Background Blur & Darken Overlay Sliders (Cutout Style) */}
-                            <div className="flex flex-col gap-2.5 rounded-2xl border border-slate-200 bg-slate-50 p-3 dark:border-white/10 dark:bg-white/[0.04]">
+                            {/* Background Blur & Darken Overlay Sliders */}
+                            <div className="flex flex-col gap-2.5 rounded-[15px] border border-[#262626] bg-[#1c1c1c] p-3">
                               {/* Background Blur */}
                               <div className="flex flex-col gap-1.5">
-                                <div className="flex items-center justify-between text-slate-700 dark:text-neutral-300">
+                                <div className="flex items-center justify-between text-white">
                                   <div className="flex items-center gap-2">
-                                    <label htmlFor="backdrop-bg-blur" className="font-bold text-xs text-slate-800 dark:text-white">Background Blur</label>
+                                    <label htmlFor="backdrop-bg-blur" className="font-medium text-xs text-white">Background Blur</label>
                                   </div>
-                                  <output htmlFor="backdrop-bg-blur" className="rounded-lg bg-white px-2 py-0.5 font-mono text-[11px] font-bold text-slate-800 shadow-sm dark:bg-white/10 dark:text-white">{bgBlur}px</output>
+                                  <output htmlFor="backdrop-bg-blur" className="rounded-[8px] bg-[#141414] border border-[#262626] px-2 py-0.5 font-mono text-[11px] font-medium text-white">{bgBlur}px</output>
                                 </div>
                                 <input
                                   id="backdrop-bg-blur"
@@ -2208,9 +2453,9 @@ export default function BGRemoveWorkspace({
                                   onPointerDown={recordEditorEdit}
                                   onChange={(e) => setBgBlur(Number(e.target.value))}
                                   aria-label="Background Blur"
-                                  className="h-2 w-full cursor-pointer appearance-none rounded-full bg-slate-200 accent-blue-500 dark:bg-white/15"
+                                  className="h-2 w-full cursor-pointer appearance-none rounded-full bg-[#262626] accent-[#0099ff]"
                                 />
-                                <div className="flex justify-between px-0.5 text-[10px] font-medium text-slate-400 dark:text-white/40">
+                                <div className="flex justify-between px-0.5 text-[10px] font-medium text-[#999999]">
                                   <span>0px</span>
                                   <span>25px</span>
                                 </div>
@@ -2218,11 +2463,11 @@ export default function BGRemoveWorkspace({
 
                               {/* Darken Overlay */}
                               <div className="flex flex-col gap-1.5">
-                                <div className="flex items-center justify-between text-slate-700 dark:text-neutral-300">
+                                <div className="flex items-center justify-between text-white">
                                   <div className="flex items-center gap-2">
-                                    <label htmlFor="backdrop-bg-darken" className="font-bold text-xs text-slate-800 dark:text-white">Darken Overlay</label>
+                                    <label htmlFor="backdrop-bg-darken" className="font-medium text-xs text-white">Darken Overlay</label>
                                   </div>
-                                  <output htmlFor="backdrop-bg-darken" className="rounded-lg bg-white px-2 py-0.5 font-mono text-[11px] font-bold text-slate-800 shadow-sm dark:bg-white/10 dark:text-white">{bgDarken}%</output>
+                                  <output htmlFor="backdrop-bg-darken" className="rounded-[8px] bg-[#141414] border border-[#262626] px-2 py-0.5 font-mono text-[11px] font-medium text-white">{bgDarken}%</output>
                                 </div>
                                 <input
                                   id="backdrop-bg-darken"
@@ -2233,9 +2478,9 @@ export default function BGRemoveWorkspace({
                                   onPointerDown={recordEditorEdit}
                                   onChange={(e) => setBgDarken(Number(e.target.value))}
                                   aria-label="Darken Overlay"
-                                  className="h-2 w-full cursor-pointer appearance-none rounded-full bg-slate-200 accent-blue-500 dark:bg-white/15"
+                                  className="h-2 w-full cursor-pointer appearance-none rounded-full bg-[#262626] accent-[#0099ff]"
                                 />
-                                <div className="flex justify-between px-0.5 text-[10px] font-medium text-slate-400 dark:text-white/40">
+                                <div className="flex justify-between px-0.5 text-[10px] font-medium text-[#999999]">
                                   <span>0%</span>
                                   <span>80%</span>
                                 </div>
@@ -2245,7 +2490,7 @@ export default function BGRemoveWorkspace({
                             <button
                               type="button"
                               onClick={() => { recordEditorEdit(); setCustomBgImage(undefined); }}
-                              className="w-full py-2 px-3 rounded-xl border border-rose-500/30 text-rose-500 hover:bg-rose-500/10 font-bold text-xs transition flex items-center justify-center gap-1.5 cursor-pointer"
+                              className="w-full py-2 px-3 rounded-full border border-[#ff5577]/35 text-[#ff5577] hover:bg-[#ff5577]/10 active:scale-[0.97] font-medium text-xs transition-[background-color,transform] duration-150 flex items-center justify-center gap-1.5 cursor-pointer"
                             >
                               Clear Backdrop Photo
                             </button>
@@ -2259,7 +2504,7 @@ export default function BGRemoveWorkspace({
                         {/* 1. SOLID COLORS SECTION */}
                         <div className="flex flex-col gap-2">
                           <div className="flex items-center justify-between">
-                            <span className="font-bold text-slate-800 dark:text-white flex items-center gap-1.5">
+                            <span className="font-medium text-white flex items-center gap-1.5">
                               <span></span> Solid colors
                             </span>
                           </div>
@@ -2279,23 +2524,23 @@ export default function BGRemoveWorkspace({
                                 setCustomBgImage(undefined);
                                 setSubjectBgBlur(0);
                               }}
-                              className={`relative aspect-square rounded-xl border-2 transition cursor-pointer ${selectedBg.id === COLOR_PRESETS[0].id && !customBgColor && !customBgImage
-                                  ? 'border-[#00FF85] ring-2 ring-[#00FF85]/20'
-                                  : 'border-transparent hover:border-white/40'
+                              className={`relative aspect-square rounded-[12px] border-2 transition-[border-color,box-shadow] cursor-pointer ${selectedBg.id === COLOR_PRESETS[0].id && !customBgColor && !customBgImage
+                                  ? 'border-[#0099ff] ring-2 ring-[#0099ff]/20'
+                                  : 'border-transparent hover:border-white/30'
                                 }`}
                             >
                               <span
-                                className={`absolute inset-0 rounded-[10px] border border-black/10 ${COLOR_PRESETS[0].style || ''}`}
+                                className={`absolute inset-0 rounded-[10px] border border-[#262626] ${COLOR_PRESETS[0].style || ''}`}
                               />
                               <svg className="absolute left-1/2 top-1/2 h-6 w-6 -translate-x-1/2 -translate-y-1/2 text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                                 <path fillRule="evenodd" clipRule="evenodd" d="M12 3C7.02944 3 3 7.02944 3 12C3 16.9706 7.02944 21 12 21C16.9706 21 21 16.9706 21 12C21 7.02944 16.9706 3 12 3ZM5 12C5 8.13401 8.13401 5 12 5C13.5725 5 15.0239 5.51851 16.1925 6.39389L6.39389 16.1925C5.51851 15.0239 5 13.5725 5 12ZM7.80819 17.6067C8.97671 18.4817 10.4278 19 12 19C15.866 19 19 15.866 19 12C19 10.4278 18.4817 8.97671 17.6067 7.80819L7.80819 17.6067Z" fill="currentColor" />
                               </svg>
                             </button>
 
-                            {/* 1b. Custom Color Picker - Positioned right after transparent! */}
+                            {/* 1b. Custom Color Picker */}
                             <div className="relative">
                               <div
-                                className={`relative aspect-square w-full overflow-hidden rounded-xl border-2 transition cursor-pointer ${customBgColor ? 'border-[#00FF85] ring-2 ring-[#00FF85]/20' : 'border-slate-300 dark:border-white/15 hover:border-white/40'
+                                className={`relative aspect-square w-full overflow-hidden rounded-[12px] border-2 transition-[border-color,box-shadow] cursor-pointer ${customBgColor ? 'border-[#0099ff] ring-2 ring-[#0099ff]/20' : 'border-[#262626] hover:border-white/30'
                                   }`}
                               >
                                 <span
@@ -2338,13 +2583,13 @@ export default function BGRemoveWorkspace({
                                   setCustomBgImage(undefined);
                                   setSubjectBgBlur(0);
                                 }}
-                                className={`relative aspect-square rounded-xl border-2 transition cursor-pointer ${selectedBg.id === preset.id && !customBgColor && !customBgImage
-                                    ? 'border-[#00FF85] ring-2 ring-[#00FF85]/20'
-                                    : 'border-transparent hover:border-white/40'
+                                className={`relative aspect-square rounded-[12px] border-2 transition-[border-color,box-shadow] cursor-pointer ${selectedBg.id === preset.id && !customBgColor && !customBgImage
+                                    ? 'border-[#0099ff] ring-2 ring-[#0099ff]/20'
+                                    : 'border-transparent hover:border-white/30'
                                   }`}
                               >
                                 <span
-                                  className={`absolute inset-0 rounded-[10px] border border-black/10 ${preset.style || ''}`}
+                                  className={`absolute inset-0 rounded-[10px] border border-[#262626] ${preset.style || ''}`}
                                   style={preset.fill ? { backgroundColor: preset.fill } : {}}
                                 />
                               </button>
@@ -2353,9 +2598,9 @@ export default function BGRemoveWorkspace({
                         </div>
 
                         {/* 2. GRADIENT COLORS SECTION */}
-                        <div className="flex flex-col gap-2 pt-2 border-t border-slate-200 dark:border-white/10">
+                        <div className="flex flex-col gap-2 pt-2 border-t border-[#262626]">
                           <div className="flex items-center justify-between">
-                            <span className="font-bold text-slate-800 dark:text-white flex items-center gap-1.5">
+                            <span className="font-medium text-white flex items-center gap-1.5">
                               Gradient Colors
                             </span>
                           </div>
@@ -2375,13 +2620,13 @@ export default function BGRemoveWorkspace({
                                   setCustomBgImage(undefined);
                                   setSubjectBgBlur(0);
                                 }}
-                                className={`relative aspect-square rounded-xl border-2 transition cursor-pointer ${selectedBg.id === preset.id && !customBgColor && !customBgImage
-                                    ? 'border-[#00FF85] ring-2 ring-[#00FF85]/20'
-                                    : 'border-transparent hover:border-white/40'
+                                className={`relative aspect-square rounded-[12px] border-2 transition-[border-color,box-shadow] cursor-pointer ${selectedBg.id === preset.id && !customBgColor && !customBgImage
+                                    ? 'border-[#0099ff] ring-2 ring-[#0099ff]/20'
+                                    : 'border-transparent hover:border-white/30'
                                   }`}
                               >
                                 <span
-                                  className="absolute inset-0 rounded-[10px] border border-black/10 shadow-inner"
+                                  className="absolute inset-0 rounded-[10px] border border-[#262626] shadow-inner"
                                   style={{ background: preset.gradient?.css }}
                                 />
                               </button>
@@ -2402,8 +2647,8 @@ export default function BGRemoveWorkspace({
                     exit={{ opacity: 0, y: -6 }}
                     className="flex flex-col gap-4 text-xs font-semibold"
                   >
-                    {/* 1. SOFT DROP SHADOW (TOGGLE ON/OFF + CUTOUT SLIDERS) */}
-                    <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3.5 dark:border-white/10 dark:bg-white/[0.04]">
+                    {/* 1. SOFT DROP SHADOW */}
+                    <div className="flex flex-col gap-3 rounded-[15px] border border-[#262626] bg-[#1c1c1c] p-3.5">
                       <button
                         type="button"
                         role="switch"
@@ -2415,24 +2660,21 @@ export default function BGRemoveWorkspace({
                         className="flex w-full items-center justify-between gap-3 text-left cursor-pointer"
                       >
                         <span className="flex flex-col">
-                          <span className="font-bold text-slate-800 dark:text-white">Soft Drop Shadow</span>
-                          <span className="text-[10px] font-medium text-slate-500 dark:text-white/45">Adds realistic depth and ground shadow</span>
+                          <span className="font-medium text-white">Soft Drop Shadow</span>
+                          <span className="text-[10.5px] font-normal text-[#999999]">Adds realistic depth and ground shadow</span>
                         </span>
-                        <span className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${effects.shadow ? 'bg-[#00C86A]' : 'bg-slate-300 dark:bg-white/15'}`}>
-                          <span className={`absolute top-1 h-4 w-4 rounded-full bg-white shadow transition-transform ${effects.shadow ? 'translate-x-6' : 'translate-x-1'}`} />
+                        <span className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${effects.shadow ? 'bg-[#0099ff]' : 'bg-[#262626]'}`}>
+                          <span className={`absolute top-1 h-4 w-4 rounded-full bg-white shadow transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] ${effects.shadow ? 'translate-x-6' : 'translate-x-1'}`} />
                         </span>
                       </button>
 
                       {effects.shadow && (
-                        <div className="flex flex-col gap-3 border-t border-slate-200 pt-3 dark:border-white/10">
+                        <div className="flex flex-col gap-3 border-t border-[#262626] pt-3">
                           {/* Shadow Blur Slider */}
                           <div className="flex flex-col gap-1.5">
-                            <div className="flex items-center justify-between text-slate-700 dark:text-neutral-300">
-                              <div className="flex items-center gap-2">
-                                <span className="h-2 w-2 rounded-full bg-blue-500" />
-                                <label htmlFor="effect-shadow-blur" className="font-bold text-xs text-slate-800 dark:text-white">Shadow Blur</label>
-                              </div>
-                              <output htmlFor="effect-shadow-blur" className="rounded-lg bg-white px-2 py-0.5 font-mono text-[11px] font-bold text-slate-800 shadow-sm dark:bg-white/10 dark:text-white">
+                            <div className="flex items-center justify-between text-white">
+                              <label htmlFor="effect-shadow-blur" className="font-medium text-xs text-white">Shadow Blur</label>
+                              <output htmlFor="effect-shadow-blur" className="rounded-[8px] bg-[#141414] border border-[#262626] px-2 py-0.5 font-mono text-[11px] font-medium text-white">
                                 {effects.shadowBlur}px
                               </output>
                             </div>
@@ -2445,9 +2687,9 @@ export default function BGRemoveWorkspace({
                               onPointerDown={recordEditorEdit}
                               onChange={(e) => setEffects((prev) => ({ ...prev, shadowBlur: Number(e.target.value) }))}
                               aria-label="Shadow Blur"
-                              className="h-2 w-full cursor-pointer appearance-none rounded-full bg-slate-200 accent-blue-500 dark:bg-white/15"
+                              className="h-2 w-full cursor-pointer appearance-none rounded-full bg-[#262626] accent-[#0099ff]"
                             />
-                            <div className="flex justify-between px-0.5 text-[10px] font-medium text-slate-400 dark:text-white/40">
+                            <div className="flex justify-between px-0.5 text-[10px] font-medium text-[#999999]">
                               <span>5px</span>
                               <span>40px</span>
                             </div>
@@ -2455,12 +2697,9 @@ export default function BGRemoveWorkspace({
 
                           {/* Shadow Offset Y Slider */}
                           <div className="flex flex-col gap-1.5">
-                            <div className="flex items-center justify-between text-slate-700 dark:text-neutral-300">
-                              <div className="flex items-center gap-2">
-                                <span className="h-2 w-2 rounded-full bg-indigo-500" />
-                                <label htmlFor="effect-shadow-offset-y" className="font-bold text-xs text-slate-800 dark:text-white">Offset Y</label>
-                              </div>
-                              <output htmlFor="effect-shadow-offset-y" className="rounded-lg bg-white px-2 py-0.5 font-mono text-[11px] font-bold text-slate-800 shadow-sm dark:bg-white/10 dark:text-white">
+                            <div className="flex items-center justify-between text-white">
+                              <label htmlFor="effect-shadow-offset-y" className="font-medium text-xs text-white">Offset Y</label>
+                              <output htmlFor="effect-shadow-offset-y" className="rounded-[8px] bg-[#141414] border border-[#262626] px-2 py-0.5 font-mono text-[11px] font-medium text-white">
                                 {effects.shadowOffsetY ?? 14}px
                               </output>
                             </div>
@@ -2473,9 +2712,9 @@ export default function BGRemoveWorkspace({
                               onPointerDown={recordEditorEdit}
                               onChange={(e) => setEffects((prev) => ({ ...prev, shadowOffsetY: Number(e.target.value) }))}
                               aria-label="Shadow Offset Y"
-                              className="h-2 w-full cursor-pointer appearance-none rounded-full bg-slate-200 accent-indigo-500 dark:bg-white/15"
+                              className="h-2 w-full cursor-pointer appearance-none rounded-full bg-[#262626] accent-[#0099ff]"
                             />
-                            <div className="flex justify-between px-0.5 text-[10px] font-medium text-slate-400 dark:text-white/40">
+                            <div className="flex justify-between px-0.5 text-[10px] font-medium text-[#999999]">
                               <span>0px</span>
                               <span>35px</span>
                             </div>
@@ -2484,8 +2723,8 @@ export default function BGRemoveWorkspace({
                       )}
                     </div>
 
-                    {/* 2. EDGE STROKE / STICKER (TOGGLE ON/OFF + CUTOUT SLIDERS + RGB POPUP) */}
-                    <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3.5 dark:border-white/10 dark:bg-white/[0.04]">
+                    {/* 2. EDGE STROKE / STICKER */}
+                    <div className="flex flex-col gap-3 rounded-[15px] border border-[#262626] bg-[#1c1c1c] p-3.5">
                       <button
                         type="button"
                         role="switch"
@@ -2497,24 +2736,20 @@ export default function BGRemoveWorkspace({
                         className="flex w-full items-center justify-between gap-3 text-left cursor-pointer"
                       >
                         <span className="flex flex-col">
-                          <span className="font-bold text-slate-800 dark:text-white">Edge Stroke / Sticker</span>
-                          <span className="text-[10px] font-medium text-slate-500 dark:text-white/45">Outlines cutout for sticker look</span>
+                          <span className="font-medium text-white">Edge Stroke / Sticker</span>
+                          <span className="text-[10.5px] font-normal text-[#999999]">Outlines cutout for sticker look</span>
                         </span>
-                        <span className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${effects.stroke ? 'bg-[#00C86A]' : 'bg-slate-300 dark:bg-white/15'}`}>
-                          <span className={`absolute top-1 h-4 w-4 rounded-full bg-white shadow transition-transform ${effects.stroke ? 'translate-x-6' : 'translate-x-1'}`} />
+                        <span className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${effects.stroke ? 'bg-[#0099ff]' : 'bg-[#262626]'}`}>
+                          <span className={`absolute top-1 h-4 w-4 rounded-full bg-white shadow transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] ${effects.stroke ? 'translate-x-6' : 'translate-x-1'}`} />
                         </span>
                       </button>
 
                       {effects.stroke && (
-                        <div className="flex flex-col gap-3 border-t border-slate-200 pt-3 dark:border-white/10">
-                          {/* Stroke Width Slider in Cutout Style */}
+                        <div className="flex flex-col gap-3 border-t border-[#262626] pt-3">
                           <div className="flex flex-col gap-1.5">
-                            <div className="flex items-center justify-between text-slate-700 dark:text-neutral-300">
-                              <div className="flex items-center gap-2">
-                                <span className="h-2 w-2 rounded-full bg-[#00C86A]" />
-                                <label htmlFor="effect-stroke-width" className="font-bold text-xs text-slate-800 dark:text-white">Stroke Width</label>
-                              </div>
-                              <output htmlFor="effect-stroke-width" className="rounded-lg bg-white px-2 py-0.5 font-mono text-[11px] font-bold text-slate-800 shadow-sm dark:bg-white/10 dark:text-white">
+                            <div className="flex items-center justify-between text-white">
+                              <label htmlFor="effect-stroke-width" className="font-medium text-xs text-white">Stroke Width</label>
+                              <output htmlFor="effect-stroke-width" className="rounded-[8px] bg-[#141414] border border-[#262626] px-2 py-0.5 font-mono text-[11px] font-medium text-white">
                                 {effects.strokeWidth}px
                               </output>
                             </div>
@@ -2527,9 +2762,9 @@ export default function BGRemoveWorkspace({
                               onPointerDown={recordEditorEdit}
                               onChange={(e) => setEffects((prev) => ({ ...prev, strokeWidth: Number(e.target.value) }))}
                               aria-label="Stroke Width"
-                              className="h-2 w-full cursor-pointer appearance-none rounded-full bg-slate-200 accent-[#00C86A] dark:bg-white/15"
+                              className="h-2 w-full cursor-pointer appearance-none rounded-full bg-[#262626] accent-[#0099ff]"
                             />
-                            <div className="flex justify-between px-0.5 text-[10px] font-medium text-slate-400 dark:text-white/40">
+                            <div className="flex justify-between px-0.5 text-[10px] font-medium text-[#999999]">
                               <span>2px</span>
                               <span>16px</span>
                             </div>
@@ -2537,12 +2772,11 @@ export default function BGRemoveWorkspace({
 
                           {/* Stroke Color */}
                           <div className="relative flex items-center justify-between pt-1">
-                            {/* Invisible native input positioned at left: 0 so the browser anchors the color picker dialog to the left side and prevents it from cutting off on the screen edge */}
                             <input
                               ref={strokeColorInputRef}
                               id="effect-stroke-color"
                               type="color"
-                              value={effects.strokeColor || '#00FF85'}
+                              value={effects.strokeColor || '#ffffff'}
                               onChange={(event) => {
                                 recordEditorEdit();
                                 setEffects((prev) => ({ ...prev, strokeColor: event.target.value }));
@@ -2564,7 +2798,7 @@ export default function BGRemoveWorkspace({
                             <label
                               htmlFor="effect-stroke-color"
                               onClick={handleOpenStrokeColorPicker}
-                              className="font-bold text-xs text-slate-800 dark:text-white cursor-pointer select-none"
+                              className="font-medium text-xs text-white cursor-pointer select-none"
                             >
                               Stroke Color
                             </label>
@@ -2572,25 +2806,24 @@ export default function BGRemoveWorkspace({
                               <label
                                 htmlFor="effect-stroke-color"
                                 onClick={handleOpenStrokeColorPicker}
-                                className="rounded-lg bg-white px-2 py-0.5 font-mono text-[11px] font-bold text-slate-800 shadow-sm dark:bg-white/10 dark:text-white uppercase cursor-pointer hover:bg-slate-100 dark:hover:bg-white/20 transition"
+                                className="rounded-[8px] bg-[#141414] border border-[#262626] px-2 py-0.5 font-mono text-[11px] font-medium text-white uppercase cursor-pointer hover:border-[#363636] transition-colors"
                                 title="Click to pick custom stroke color"
                               >
-                                {effects.strokeColor || '#00FF85'}
+                                {effects.strokeColor || '#ffffff'}
                               </label>
 
-                              {/* Custom RGB Spectrum Color Tile Picker with + button (matching background solids picker) */}
                               <label
                                 htmlFor="effect-stroke-color"
                                 onClick={handleOpenStrokeColorPicker}
-                                className={`relative h-8 w-8 overflow-hidden rounded-xl border-2 transition hover:scale-105 cursor-pointer block ${effects.strokeColor
-                                  ? 'border-[#00FF85] ring-2 ring-[#00FF85]/20'
-                                  : 'border-slate-300 dark:border-white/15'
+                                className={`relative h-8 w-8 overflow-hidden rounded-[10px] border-2 transition-[border-color,box-shadow] cursor-pointer block ${effects.strokeColor
+                                  ? 'border-[#0099ff] ring-2 ring-[#0099ff]/20'
+                                  : 'border-[#262626]'
                                   }`}
                                 title="Open stroke color picker"
                                 aria-label="Open custom stroke color picker"
                               >
                                 <span
-                                  className="absolute inset-0 rounded-[10px]"
+                                  className="absolute inset-0 rounded-[8px]"
                                   style={{
                                     background:
                                       'linear-gradient(135deg, #f72585 0%, #7b2ff7 22%, #247bff 44%, #00c9a7 66%, #ffb703 84%, #f72585 100%)',
@@ -2606,18 +2839,15 @@ export default function BGRemoveWorkspace({
                       )}
                     </div>
 
-                    {/* 3. IMAGE ADJUSTMENTS (ALL IN CUTOUT SLIDER STYLE) */}
-                    <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3.5 dark:border-white/10 dark:bg-white/[0.04]">
-                      <span className="font-bold text-slate-800 dark:text-white">Adjustments</span>
+                    {/* 3. IMAGE ADJUSTMENTS */}
+                    <div className="flex flex-col gap-3 rounded-[15px] border border-[#262626] bg-[#1c1c1c] p-3.5">
+                      <span className="font-medium text-white">Adjustments</span>
 
                       {/* Brightness */}
                       <div className="flex flex-col gap-1.5">
-                        <div className="flex items-center justify-between text-slate-700 dark:text-neutral-300">
-                          <div className="flex items-center gap-2">
-                            <span className="h-2 w-2 rounded-full bg-amber-400" />
-                            <label htmlFor="adjust-brightness" className="font-bold text-xs text-slate-800 dark:text-white">Brightness</label>
-                          </div>
-                          <output htmlFor="adjust-brightness" className="rounded-lg bg-white px-2 py-0.5 font-mono text-[11px] font-bold text-slate-800 shadow-sm dark:bg-white/10 dark:text-white">
+                        <div className="flex items-center justify-between text-white">
+                          <label htmlFor="adjust-brightness" className="font-medium text-xs text-white">Brightness</label>
+                          <output htmlFor="adjust-brightness" className="rounded-[8px] bg-[#141414] border border-[#262626] px-2 py-0.5 font-mono text-[11px] font-medium text-white">
                             {adjustments.brightness}%
                           </output>
                         </div>
@@ -2630,9 +2860,9 @@ export default function BGRemoveWorkspace({
                           onPointerDown={recordEditorEdit}
                           onChange={(e) => setAdjustments((prev) => ({ ...prev, brightness: Number(e.target.value) }))}
                           aria-label="Brightness"
-                          className="h-2 w-full cursor-pointer appearance-none rounded-full bg-slate-200 accent-amber-500 dark:bg-white/15"
+                          className="h-2 w-full cursor-pointer appearance-none rounded-full bg-[#262626] accent-[#0099ff]"
                         />
-                        <div className="flex justify-between px-0.5 text-[10px] font-medium text-slate-400 dark:text-white/40">
+                        <div className="flex justify-between px-0.5 text-[10px] font-medium text-[#999999]">
                           <span>50%</span>
                           <span>150%</span>
                         </div>
@@ -2640,12 +2870,9 @@ export default function BGRemoveWorkspace({
 
                       {/* Contrast */}
                       <div className="flex flex-col gap-1.5">
-                        <div className="flex items-center justify-between text-slate-700 dark:text-neutral-300">
-                          <div className="flex items-center gap-2">
-                            <span className="h-2 w-2 rounded-full bg-indigo-500" />
-                            <label htmlFor="adjust-contrast" className="font-bold text-xs text-slate-800 dark:text-white">Contrast</label>
-                          </div>
-                          <output htmlFor="adjust-contrast" className="rounded-lg bg-white px-2 py-0.5 font-mono text-[11px] font-bold text-slate-800 shadow-sm dark:bg-white/10 dark:text-white">
+                        <div className="flex items-center justify-between text-white">
+                          <label htmlFor="adjust-contrast" className="font-medium text-xs text-white">Contrast</label>
+                          <output htmlFor="adjust-contrast" className="rounded-[8px] bg-[#141414] border border-[#262626] px-2 py-0.5 font-mono text-[11px] font-medium text-white">
                             {adjustments.contrast}%
                           </output>
                         </div>
@@ -2658,9 +2885,9 @@ export default function BGRemoveWorkspace({
                           onPointerDown={recordEditorEdit}
                           onChange={(e) => setAdjustments((prev) => ({ ...prev, contrast: Number(e.target.value) }))}
                           aria-label="Contrast"
-                          className="h-2 w-full cursor-pointer appearance-none rounded-full bg-slate-200 accent-indigo-500 dark:bg-white/15"
+                          className="h-2 w-full cursor-pointer appearance-none rounded-full bg-[#262626] accent-[#0099ff]"
                         />
-                        <div className="flex justify-between px-0.5 text-[10px] font-medium text-slate-400 dark:text-white/40">
+                        <div className="flex justify-between px-0.5 text-[10px] font-medium text-[#999999]">
                           <span>50%</span>
                           <span>150%</span>
                         </div>
@@ -2668,12 +2895,9 @@ export default function BGRemoveWorkspace({
 
                       {/* Saturation */}
                       <div className="flex flex-col gap-1.5">
-                        <div className="flex items-center justify-between text-slate-700 dark:text-neutral-300">
-                          <div className="flex items-center gap-2">
-                            <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                            <label htmlFor="adjust-saturation" className="font-bold text-xs text-slate-800 dark:text-white">Saturation</label>
-                          </div>
-                          <output htmlFor="adjust-saturation" className="rounded-lg bg-white px-2 py-0.5 font-mono text-[11px] font-bold text-slate-800 shadow-sm dark:bg-white/10 dark:text-white">
+                        <div className="flex items-center justify-between text-white">
+                          <label htmlFor="adjust-saturation" className="font-medium text-xs text-white">Saturation</label>
+                          <output htmlFor="adjust-saturation" className="rounded-[8px] bg-[#141414] border border-[#262626] px-2 py-0.5 font-mono text-[11px] font-medium text-white">
                             {adjustments.saturation}%
                           </output>
                         </div>
@@ -2686,9 +2910,9 @@ export default function BGRemoveWorkspace({
                           onPointerDown={recordEditorEdit}
                           onChange={(e) => setAdjustments((prev) => ({ ...prev, saturation: Number(e.target.value) }))}
                           aria-label="Saturation"
-                          className="h-2 w-full cursor-pointer appearance-none rounded-full bg-slate-200 accent-emerald-500 dark:bg-white/15"
+                          className="h-2 w-full cursor-pointer appearance-none rounded-full bg-[#262626] accent-[#0099ff]"
                         />
-                        <div className="flex justify-between px-0.5 text-[10px] font-medium text-slate-400 dark:text-white/40">
+                        <div className="flex justify-between px-0.5 text-[10px] font-medium text-[#999999]">
                           <span>0%</span>
                           <span>200%</span>
                         </div>
@@ -2696,12 +2920,9 @@ export default function BGRemoveWorkspace({
 
                       {/* Blur / Soften */}
                       <div className="flex flex-col gap-1.5">
-                        <div className="flex items-center justify-between text-slate-700 dark:text-neutral-300">
-                          <div className="flex items-center gap-2">
-                            <span className="h-2 w-2 rounded-full bg-sky-500" />
-                            <label htmlFor="adjust-blur" className="font-bold text-xs text-slate-800 dark:text-white">Blur / Soften</label>
-                          </div>
-                          <output htmlFor="adjust-blur" className="rounded-lg bg-white px-2 py-0.5 font-mono text-[11px] font-bold text-slate-800 shadow-sm dark:bg-white/10 dark:text-white">
+                        <div className="flex items-center justify-between text-white">
+                          <label htmlFor="adjust-blur" className="font-medium text-xs text-white">Blur / Soften</label>
+                          <output htmlFor="adjust-blur" className="rounded-[8px] bg-[#141414] border border-[#262626] px-2 py-0.5 font-mono text-[11px] font-medium text-white">
                             {adjustments.blur}px
                           </output>
                         </div>
@@ -2714,16 +2935,16 @@ export default function BGRemoveWorkspace({
                           onPointerDown={recordEditorEdit}
                           onChange={(e) => setAdjustments((prev) => ({ ...prev, blur: Number(e.target.value) }))}
                           aria-label="Blur / Soften"
-                          className="h-2 w-full cursor-pointer appearance-none rounded-full bg-slate-200 accent-sky-500 dark:bg-white/15"
+                          className="h-2 w-full cursor-pointer appearance-none rounded-full bg-[#262626] accent-[#0099ff]"
                         />
-                        <div className="flex justify-between px-0.5 text-[10px] font-medium text-slate-400 dark:text-white/40">
+                        <div className="flex justify-between px-0.5 text-[10px] font-medium text-[#999999]">
                           <span>0px</span>
                           <span>15px</span>
                         </div>
                       </div>
                     </div>
 
-                    {/* RESET EFFECTS BUTTON (RESETS SHADOW, STROKE & ADJUSTMENTS) */}
+                    {/* RESET EFFECTS BUTTON */}
                     <button
                       type="button"
                       onClick={() => {
@@ -2735,10 +2956,10 @@ export default function BGRemoveWorkspace({
                           shadowOpacity: 50,
                           shadowColor: '#000000',
                           stroke: false,
-                          strokeColor: '#00FF85',
+                          strokeColor: '#ffffff',
                           strokeWidth: 4,
                           glow: false,
-                          glowColor: '#00FF85',
+                          glowColor: '#0099ff',
                         });
                         setAdjustments({
                           brightness: 100,
@@ -2747,7 +2968,7 @@ export default function BGRemoveWorkspace({
                           blur: 0,
                         });
                       }}
-                      className="w-full py-2.5 px-3 rounded-xl border border-rose-500/30 text-rose-500 hover:bg-rose-500/10 font-bold text-xs transition flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+                      className="w-full py-2.5 px-3 rounded-full border border-[#262626] bg-[#1c1c1c] text-[#ff5577] hover:bg-[#262626] active:scale-[0.97] font-medium text-xs transition-[background-color,transform] duration-150 flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <span>↺</span> Reset Effects
                     </button>
@@ -2764,7 +2985,7 @@ export default function BGRemoveWorkspace({
                     className="flex flex-col gap-3.5 text-xs font-semibold"
                   >
                     <div>
-                      <span className="mb-1.5 block font-bold text-slate-800 dark:text-white">Subject position</span>
+                      <span className="mb-1.5 block font-medium text-white">Subject position</span>
                       <div className="grid grid-cols-2 gap-2">
                         <button
                           type="button"
@@ -2775,9 +2996,9 @@ export default function BGRemoveWorkspace({
                             setCutoutTool('move');
                           }}
                           aria-pressed={fabricEditMode === 'transform'}
-                          className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-bold transition cursor-pointer ${fabricEditMode === 'transform'
-                            ? 'border-[#00FF85] bg-[#00FF85]/15 text-[#087847] dark:text-[#00FF85]'
-                            : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-neutral-300 dark:hover:bg-white/10'
+                          className={`flex items-center justify-center gap-2 rounded-full border px-3 py-2.5 text-xs font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] cursor-pointer ${fabricEditMode === 'transform'
+                            ? 'border-white bg-white text-black font-semibold shadow-sm'
+                            : 'border-[#262626] bg-[#1c1c1c] text-[#999999] hover:text-white'
                             }`}
                         >
                           <span aria-hidden="true">✋</span><span>Transform</span>
@@ -2786,9 +3007,9 @@ export default function BGRemoveWorkspace({
                           type="button"
                           onClick={() => { recordEditorEdit(); setFabricCropRatioDraft(cropRatio); setCropRotationDraft(0); setFabricEditMode('crop'); setCutoutTool('move'); }}
                           aria-pressed={fabricEditMode === 'crop'}
-                          className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-bold transition cursor-pointer ${fabricEditMode === 'crop'
-                            ? 'border-[#00FF85] bg-[#00FF85]/15 text-[#087847] dark:text-[#00FF85]'
-                            : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-neutral-300 dark:hover:bg-white/10'
+                          className={`flex items-center justify-center gap-2 rounded-full border px-3 py-2.5 text-xs font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] cursor-pointer ${fabricEditMode === 'crop'
+                            ? 'border-white bg-white text-black font-semibold shadow-sm'
+                            : 'border-[#262626] bg-[#1c1c1c] text-[#999999] hover:text-white'
                             }`}
                         >
                           <CropIcon className="h-4 w-4" /><span>Crop</span>
@@ -2800,13 +3021,13 @@ export default function BGRemoveWorkspace({
                       /* TRANSFORM SECTION UI - FREEFORM */
                       <div className="flex flex-col gap-4 py-1">
                         <div className="flex flex-col gap-2">
-                          <span className="font-bold text-slate-800 dark:text-white">Transform Tools</span>
+                          <span className="font-medium text-white">Transform Tools</span>
                           <div className="grid grid-cols-3 gap-2">
                             <button
                               type="button"
                               onClick={() => { recordEditorEdit(); fabricEditorRef.current?.flipX(); }}
                               title="Mirror horizontal"
-                              className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-neutral-300 dark:hover:bg-white/10 cursor-pointer"
+                              className="flex items-center justify-center gap-1.5 rounded-full border border-[#262626] bg-[#1c1c1c] px-2.5 py-2.5 text-xs font-medium text-[#999999] transition-[background-color,color,transform] duration-150 hover:bg-[#262626] hover:text-white active:scale-[0.97] cursor-pointer"
                             >
                               <FlipHorizontal className="h-4 w-4" />
                               <span>Mirror</span>
@@ -2815,7 +3036,7 @@ export default function BGRemoveWorkspace({
                               type="button"
                               onClick={() => { recordEditorEdit(); fabricEditorRef.current?.flipY(); }}
                               title="UpDown vertical"
-                              className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-neutral-300 dark:hover:bg-white/10 cursor-pointer"
+                              className="flex items-center justify-center gap-1.5 rounded-full border border-[#262626] bg-[#1c1c1c] px-2.5 py-2.5 text-xs font-medium text-[#999999] transition-[background-color,color,transform] duration-150 hover:bg-[#262626] hover:text-white active:scale-[0.97] cursor-pointer"
                             >
                               <FlipVertical className="h-4 w-4" />
                               <span>UpDown</span>
@@ -2824,7 +3045,7 @@ export default function BGRemoveWorkspace({
                               type="button"
                               onClick={() => { recordEditorEdit(); fabricEditorRef.current?.resetTransform(); }}
                               title="Reset transform"
-                              className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-neutral-300 dark:hover:bg-white/10 cursor-pointer"
+                              className="flex items-center justify-center gap-1.5 rounded-full border border-[#262626] bg-[#1c1c1c] px-2.5 py-2.5 text-xs font-medium text-[#999999] transition-[background-color,color,transform] duration-150 hover:bg-[#262626] hover:text-white active:scale-[0.97] cursor-pointer"
                             >
                               <RotateCcw className="h-4 w-4" />
                               <span>Reset</span>
@@ -2832,12 +3053,12 @@ export default function BGRemoveWorkspace({
                           </div>
                         </div>
 
-                        {/* ACTION BUTTONS (NO LINE ABOVE) */}
+                        {/* ACTION BUTTONS */}
                         <div className="grid grid-cols-2 gap-2 pt-1">
                           <button
                             type="button"
                             onClick={handleFabricSidebarCancel}
-                            className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-neutral-300 dark:hover:bg-white/10 cursor-pointer"
+                            className="flex items-center justify-center gap-1.5 rounded-full border border-[#262626] bg-[#1c1c1c] px-3 py-2.5 text-xs font-medium text-[#999999] transition-[background-color,color,transform] duration-150 hover:bg-[#262626] hover:text-white active:scale-[0.97] cursor-pointer"
                           >
                             <X className="h-4 w-4" />
                             <span>Cancel</span>
@@ -2845,7 +3066,7 @@ export default function BGRemoveWorkspace({
                           <button
                             type="button"
                             onClick={handleFabricSidebarApply}
-                            className="flex items-center justify-center gap-1.5 rounded-xl bg-[#00FF85] px-3 py-2.5 text-xs font-bold text-black transition hover:bg-[#00e676] cursor-pointer"
+                            className="flex items-center justify-center gap-1.5 rounded-full bg-white px-3 py-2.5 text-xs font-medium text-black transition-[background-color,transform] duration-150 hover:bg-[#ededed] active:scale-[0.97] cursor-pointer"
                           >
                             <Check className="h-4 w-4" />
                             <span>Apply Transform</span>
@@ -2857,7 +3078,7 @@ export default function BGRemoveWorkspace({
                       <div className="flex flex-col gap-4 py-1">
                         {/* CROP TARGET: CROP FRAME VS MOVE IMAGE */}
                         <div className="flex flex-col gap-2">
-                          <span className="font-bold text-slate-800 dark:text-white">Crop Target</span>
+                          <span className="font-medium text-white">Crop Target</span>
                           <div className="grid grid-cols-2 gap-2">
                             <button
                               type="button"
@@ -2866,9 +3087,9 @@ export default function BGRemoveWorkspace({
                                 fabricEditorRef.current?.selectCropFrame();
                               }}
                               aria-pressed={cropTarget === 'frame'}
-                              className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-bold transition cursor-pointer ${cropTarget === 'frame'
-                                ? 'border-[#00FF85] bg-[#00FF85]/15 text-[#087847] dark:text-[#00FF85]'
-                                : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-neutral-300 dark:hover:bg-white/10'
+                              className={`flex items-center justify-center gap-2 rounded-full border px-3 py-2.5 text-xs font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] cursor-pointer ${cropTarget === 'frame'
+                                ? 'border-white bg-white text-black font-semibold shadow-sm'
+                                : 'border-[#262626] bg-[#1c1c1c] text-[#999999] hover:text-white'
                                 }`}
                             >
                               <span>Crop frame</span>
@@ -2880,9 +3101,9 @@ export default function BGRemoveWorkspace({
                                 fabricEditorRef.current?.selectCropImage();
                               }}
                               aria-pressed={cropTarget === 'image'}
-                              className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-bold transition cursor-pointer ${cropTarget === 'image'
-                                ? 'border-[#00FF85] bg-[#00FF85]/15 text-[#087847] dark:text-[#00FF85]'
-                                : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-neutral-300 dark:hover:bg-white/10'
+                              className={`flex items-center justify-center gap-2 rounded-full border px-3 py-2.5 text-xs font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] cursor-pointer ${cropTarget === 'image'
+                                ? 'border-white bg-white text-black font-semibold shadow-sm'
+                                : 'border-[#262626] bg-[#1c1c1c] text-[#999999] hover:text-white'
                                 }`}
                             >
                               <span>Move image</span>
@@ -2892,9 +3113,9 @@ export default function BGRemoveWorkspace({
 
                         {/* CROP ZOOM SLIDER */}
                         <div className="flex flex-col gap-2">
-                          <div className="flex items-center justify-between text-slate-800 dark:text-white">
-                            <span className="font-bold">Crop zoom</span>
-                            <span className="font-mono font-bold text-blue-500">{cropZoom}%</span>
+                          <div className="flex items-center justify-between text-white">
+                            <span className="font-medium">Crop zoom</span>
+                            <span className="font-mono font-medium text-[#0099ff]">{cropZoom}%</span>
                           </div>
                           <div className="flex items-center gap-3">
                             <input
@@ -2907,7 +3128,7 @@ export default function BGRemoveWorkspace({
                                 setCropZoom(val);
                                 fabricEditorRef.current?.setCropZoom(val);
                               }}
-                              className="flex-1 cursor-pointer accent-blue-500"
+                              className="flex-1 cursor-pointer accent-[#0099ff]"
                             />
                             <button
                               type="button"
@@ -2915,7 +3136,7 @@ export default function BGRemoveWorkspace({
                                 setCropZoom(100);
                                 fabricEditorRef.current?.setCropZoom(100);
                               }}
-                              className="rounded-lg bg-slate-200 px-2.5 py-1 text-[10px] font-bold transition hover:bg-slate-300 dark:bg-white/10 dark:hover:bg-white/20 cursor-pointer"
+                              className="rounded-full bg-[#1c1c1c] border border-[#262626] px-2.5 py-1 text-[10px] font-medium text-white transition-colors hover:bg-[#262626] cursor-pointer"
                             >
                               100%
                             </button>
@@ -2924,11 +3145,11 @@ export default function BGRemoveWorkspace({
 
                         {/* ASPECT RATIO FEATURES */}
                         <div className="flex flex-col gap-2">
-                          <div className="flex items-center justify-between text-slate-800 dark:text-white">
-                            <span className="font-bold">Aspect Ratio</span>
-                            <CropIcon className="h-4 w-4 text-slate-400" />
+                          <div className="flex items-center justify-between text-white">
+                            <span className="font-medium">Aspect Ratio</span>
+                            <CropIcon className="h-4 w-4 text-[#999999]" />
                           </div>
-                          <div className="grid grid-cols-5 gap-1.5 rounded-xl bg-slate-100 dark:bg-white/5 p-1">
+                          <div className="grid grid-cols-5 gap-1.5 rounded-full bg-[#090909] border border-[#262626] p-1">
                             {(['free', '1:1', '4:5', '16:9', '9:16'] as const).map((ratio) => (
                               <button
                                 key={ratio}
@@ -2939,9 +3160,9 @@ export default function BGRemoveWorkspace({
                                   setCropRatio(ratio);
                                 }}
                                 aria-pressed={fabricCropRatioDraft === ratio}
-                                className={`rounded-lg py-2 text-[11px] font-bold transition cursor-pointer text-center ${fabricCropRatioDraft === ratio
-                                  ? 'bg-white text-slate-900 shadow-sm dark:bg-white/20 dark:text-white'
-                                  : 'text-slate-500 hover:text-slate-900 dark:text-white/45 dark:hover:text-white'
+                                className={`rounded-full py-1.5 text-[11px] font-medium transition-colors cursor-pointer text-center ${fabricCropRatioDraft === ratio
+                                  ? 'bg-white text-black font-semibold shadow-sm'
+                                  : 'text-[#999999] hover:text-white'
                                   }`}
                               >
                                 {ratio === 'free' ? 'Free' : ratio}
@@ -2950,11 +3171,11 @@ export default function BGRemoveWorkspace({
                           </div>
                         </div>
 
-                        {/* ROTATE SLIDER BAR (APPLIES ONLY WHEN DONE CLICKED) */}
+                        {/* ROTATE SLIDER BAR */}
                         <div className="flex flex-col gap-2">
-                          <div className="flex items-center justify-between text-slate-800 dark:text-white">
-                            <span className="font-bold">Rotate</span>
-                            <span className="font-mono font-bold text-blue-500">{cropRotationDraft}°</span>
+                          <div className="flex items-center justify-between text-white">
+                            <span className="font-medium">Rotate</span>
+                            <span className="font-mono font-medium text-[#0099ff]">{cropRotationDraft}°</span>
                           </div>
                           <div className="flex items-center gap-3">
                             <input
@@ -2969,7 +3190,7 @@ export default function BGRemoveWorkspace({
                                 setCropRotationDraft(angle);
                                 fabricEditorRef.current?.setRotation(angle);
                               }}
-                              className="flex-1 cursor-pointer accent-blue-500"
+                              className="flex-1 cursor-pointer accent-[#0099ff]"
                             />
                             <button
                               type="button"
@@ -2978,7 +3199,7 @@ export default function BGRemoveWorkspace({
                                 setCropRotationDraft(0);
                                 fabricEditorRef.current?.setRotation(0);
                               }}
-                              className="rounded-lg bg-slate-200 px-2.5 py-1 text-[10px] font-bold transition hover:bg-slate-300 dark:bg-white/10 dark:hover:bg-white/20 cursor-pointer"
+                              className="rounded-full bg-[#1c1c1c] border border-[#262626] px-2.5 py-1 text-[10px] font-medium text-white transition-colors hover:bg-[#262626] cursor-pointer"
                             >
                               0°
                             </button>
@@ -2990,7 +3211,7 @@ export default function BGRemoveWorkspace({
                           <button
                             type="button"
                             onClick={handleFabricSidebarCancel}
-                            className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-neutral-300 dark:hover:bg-white/10 cursor-pointer"
+                            className="flex items-center justify-center gap-1.5 rounded-full border border-[#262626] bg-[#1c1c1c] px-3 py-2.5 text-xs font-medium text-[#999999] transition-[background-color,color,transform] duration-150 hover:bg-[#262626] hover:text-white active:scale-[0.97] cursor-pointer"
                           >
                             <X className="h-4 w-4" />
                             <span>Cancel</span>
@@ -2998,7 +3219,7 @@ export default function BGRemoveWorkspace({
                           <button
                             type="button"
                             onClick={handleFabricSidebarApply}
-                            className="flex items-center justify-center gap-1.5 rounded-xl bg-[#00FF85] px-3 py-2.5 text-xs font-bold text-black transition hover:bg-[#00e676] cursor-pointer"
+                            className="flex items-center justify-center gap-1.5 rounded-full bg-white px-3 py-2.5 text-xs font-medium text-black transition-[background-color,transform] duration-150 hover:bg-[#ededed] active:scale-[0.97] cursor-pointer"
                           >
                             <Check className="h-4 w-4" />
                             <span>Done</span>
@@ -3006,10 +3227,10 @@ export default function BGRemoveWorkspace({
                         </div>
                       </div>
                     ) : (
-                      <div className="flex flex-col items-center justify-center p-6 text-center rounded-2xl border border-dashed border-slate-200 dark:border-white/10 bg-slate-50/50 dark:bg-white/[0.02] gap-2">
+                      <div className="flex flex-col items-center justify-center p-6 text-center rounded-[15px] border border-dashed border-[#262626] bg-[#1c1c1c] gap-2">
                         <span className="text-2xl mb-1">✋</span>
-                        <p className="text-xs font-bold text-slate-800 dark:text-white">Subject Position</p>
-                        <p className="text-[11px] text-slate-500 dark:text-neutral-400">Choose Transform to resize and move, or Crop to frame your subject.</p>
+                        <p className="text-xs font-medium text-white">Subject Position</p>
+                        <p className="text-[11px] text-[#999999]">Choose Transform to resize and move, or Crop to frame your subject.</p>
                         <button
                           type="button"
                           onClick={() => {
@@ -3018,7 +3239,7 @@ export default function BGRemoveWorkspace({
                             setFabricEditMode('transform');
                             setCutoutTool('move');
                           }}
-                          className="mt-2 px-4 py-2 rounded-xl bg-[#00FF85] text-black font-bold text-xs hover:bg-[#00e676] transition cursor-pointer"
+                          className="mt-2 px-4 py-2 rounded-full bg-white text-black font-medium text-xs hover:bg-[#ededed] active:scale-[0.97] transition-[background-color,transform] duration-150 cursor-pointer"
                         >
                           Start Transform
                         </button>
@@ -3037,13 +3258,13 @@ export default function BGRemoveWorkspace({
                     className="flex flex-col gap-4 text-xs font-semibold"
                   >
                     {/* Sub-tab Switcher: Text vs Elements vs Layers */}
-                    <div className="flex items-center bg-slate-100 dark:bg-white/5 p-1 rounded-2xl border border-slate-200 dark:border-white/10">
+                    <div className="flex items-center bg-[#090909] p-1 rounded-full border border-[#262626]">
                       <button
                         type="button"
                         onClick={() => setDesignSubTab('text')}
-                        className={`flex-1 py-1.5 rounded-xl font-bold transition ${designSubTab === 'text'
-                          ? 'bg-white dark:bg-white text-slate-900 shadow-md'
-                          : 'text-slate-600 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white'
+                        className={`flex-1 py-1.5 rounded-full font-medium transition-colors cursor-pointer ${designSubTab === 'text'
+                          ? 'bg-white text-black font-semibold shadow-sm'
+                          : 'text-[#999999] hover:text-white'
                           }`}
                       >
                         ✏️ Text
@@ -3051,9 +3272,9 @@ export default function BGRemoveWorkspace({
                       <button
                         type="button"
                         onClick={() => setDesignSubTab('elements')}
-                        className={`flex-1 py-1.5 rounded-xl font-bold transition ${designSubTab === 'elements'
-                          ? 'bg-white dark:bg-white text-slate-900 shadow-md'
-                          : 'text-slate-600 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white'
+                        className={`flex-1 py-1.5 rounded-full font-medium transition-colors cursor-pointer ${designSubTab === 'elements'
+                          ? 'bg-white text-black font-semibold shadow-sm'
+                          : 'text-[#999999] hover:text-white'
                           }`}
                       >
                         🎨 Elements
@@ -3061,9 +3282,9 @@ export default function BGRemoveWorkspace({
                       <button
                         type="button"
                         onClick={() => setDesignSubTab('layers')}
-                        className={`flex-1 py-1.5 rounded-xl font-bold transition ${designSubTab === 'layers'
-                          ? 'bg-white dark:bg-white text-slate-900 shadow-md'
-                          : 'text-slate-600 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white'
+                        className={`flex-1 py-1.5 rounded-full font-medium transition-colors cursor-pointer ${designSubTab === 'layers'
+                          ? 'bg-white text-black font-semibold shadow-sm'
+                          : 'text-[#999999] hover:text-white'
                           }`}
                       >
                         📑 Layers ({textLayers.length + elementLayers.length})
@@ -3078,7 +3299,7 @@ export default function BGRemoveWorkspace({
                           <button
                             type="button"
                             onClick={() => addCustomText('Your text', 32)}
-                            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#00FF85] px-3 py-2.5 text-xs font-extrabold text-[#07110B] shadow-md shadow-[#00FF85]/10 transition hover:bg-[#35FFA0] active:scale-[0.99] cursor-pointer"
+                            className="flex w-full items-center justify-center gap-2 rounded-full bg-white px-3 py-2.5 text-xs font-medium text-black transition-[background-color,transform] duration-150 hover:bg-[#ededed] active:scale-[0.97] cursor-pointer"
                           >
                             <span className="text-base font-light">+</span>
                             <span>Add text box</span>
@@ -3088,26 +3309,26 @@ export default function BGRemoveWorkspace({
                             <button
                               type="button"
                               onClick={() => addCustomText('Heading text', 44)}
-                              className="flex flex-col items-center justify-center rounded-xl border border-slate-200 bg-white p-2.5 text-center transition hover:border-[#00B96B] hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08] cursor-pointer"
+                              className="flex flex-col items-center justify-center rounded-[12px] border border-[#262626] bg-[#1c1c1c] p-2.5 text-center transition-[border-color,background-color,transform] duration-150 hover:border-[#363636] hover:bg-[#242424] active:scale-[0.97] cursor-pointer"
                             >
-                              <span className="text-sm font-extrabold text-slate-900 dark:text-white">Heading</span>
-                              <span className="text-[10px] text-slate-500 dark:text-white/40">44px</span>
+                              <span className="text-sm font-semibold text-white">Heading</span>
+                              <span className="text-[10px] text-[#999999]">44px</span>
                             </button>
                             <button
                               type="button"
                               onClick={() => addCustomText('Subheading text', 26)}
-                              className="flex flex-col items-center justify-center rounded-xl border border-slate-200 bg-white p-2.5 text-center transition hover:border-[#00B96B] hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08] cursor-pointer"
+                              className="flex flex-col items-center justify-center rounded-[12px] border border-[#262626] bg-[#1c1c1c] p-2.5 text-center transition-[border-color,background-color,transform] duration-150 hover:border-[#363636] hover:bg-[#242424] active:scale-[0.97] cursor-pointer"
                             >
-                              <span className="text-xs font-bold text-slate-800 dark:text-white/90">Subheading</span>
-                              <span className="text-[10px] text-slate-500 dark:text-white/40">26px</span>
+                              <span className="text-xs font-medium text-white">Subheading</span>
+                              <span className="text-[10px] text-[#999999]">26px</span>
                             </button>
                             <button
                               type="button"
                               onClick={() => addCustomText('Body description text', 18)}
-                              className="flex flex-col items-center justify-center rounded-xl border border-slate-200 bg-white p-2.5 text-center transition hover:border-[#00B96B] hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08] cursor-pointer"
+                              className="flex flex-col items-center justify-center rounded-[12px] border border-[#262626] bg-[#1c1c1c] p-2.5 text-center transition-[border-color,background-color,transform] duration-150 hover:border-[#363636] hover:bg-[#242424] active:scale-[0.97] cursor-pointer"
                             >
-                              <span className="text-[11px] font-medium text-slate-700 dark:text-white/70">Body</span>
-                              <span className="text-[10px] text-slate-500 dark:text-white/40">18px</span>
+                              <span className="text-[11px] font-medium text-[#999999]">Body</span>
+                              <span className="text-[10px] text-[#999999]">18px</span>
                             </button>
                           </div>
 
@@ -3115,17 +3336,17 @@ export default function BGRemoveWorkspace({
                           <button
                             type="button"
                             onClick={() => fontFileInputRef.current?.click()}
-                            className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-[#00B96B]/40 bg-[#00FF85]/5 px-3 py-2 text-[11px] font-bold text-[#087847] transition hover:bg-[#00FF85]/10 dark:text-[#00FF85] cursor-pointer"
+                            className="flex items-center justify-center gap-2 rounded-full border border-dashed border-[#262626] bg-[#1c1c1c] px-3 py-2 text-[11px] font-medium text-white transition-colors hover:border-[#0099ff]/60 hover:bg-[#242424] cursor-pointer"
                           >
-                            <Upload className="h-3.5 w-3.5" />
+                            <Upload className="h-3.5 w-3.5 text-[#0099ff]" />
                             <span>Upload custom font (.ttf, .otf, .woff2)</span>
                           </button>
                         </div>
 
                         {/* 2. Selected Text Layer Inspector */}
                         {selectedTextLayer && (
-                          <div className="flex flex-col gap-2 pt-1 border-t border-slate-200 dark:border-white/10">
-                            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-white/40">
+                          <div className="flex flex-col gap-2 pt-1 border-t border-[#262626]">
+                            <span className="text-[11px] font-medium uppercase tracking-wider text-[#999999]">
                               Selected Text Properties
                             </span>
                             <ModernTextInspector
@@ -3139,54 +3360,87 @@ export default function BGRemoveWorkspace({
                           </div>
                         )}
 
-                        {/* 3. PREMIUM FONT COMBINATIONS (Canva Style - Images 2 & 3) */}
-                        <div className="flex flex-col gap-2.5 pt-2 border-t border-slate-200 dark:border-white/10">
+                        {/* 3. FONT COMBINATIONS */}
+                        <div className="flex flex-col gap-2.5 pt-2 border-t border-[#262626]">
                           <div className="flex items-center justify-between">
-                            <span className="font-bold text-slate-800 dark:text-white flex items-center gap-1.5">
-                              <span className="text-sm">✨</span> Font combinations
+                            <span className="font-medium text-white flex items-center gap-1.5">
+                              <Type className="h-3.5 w-3.5 text-white/80" aria-hidden="true" /> Font combinations
                             </span>
-                            <span className="text-[10px] font-semibold text-slate-400 dark:text-white/40">
+                            <span className="text-[10px] font-medium text-[#999999]">
                               {filteredFontCombinations.length} presets
                             </span>
                           </div>
 
                           {/* Category Filter Pills */}
-                          <div className="flex items-center gap-1 overflow-x-auto pb-1 scrollbar-none">
-                            {[
-                              { id: 'all', label: 'All' },
-                              { id: 'social', label: 'Social' },
-                              { id: 'ecommerce', label: 'Shop' },
-                              { id: 'neon', label: 'Neon' },
-                              { id: 'retro', label: 'Retro' },
-                              { id: 'luxury', label: 'Luxury' },
-                              { id: 'events', label: 'Events' },
-                              { id: 'lifestyle', label: 'Cafe & Food' },
-                            ].map((cat) => (
-                              <button
-                                key={cat.id}
-                                type="button"
-                                onClick={() => setFontComboCategory(cat.id)}
-                                className={`px-2.5 py-1 rounded-xl text-[11px] font-bold transition shrink-0 cursor-pointer ${fontComboCategory === cat.id
-                                    ? 'bg-[#00FF85] text-slate-900 shadow-sm'
-                                    : 'bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white'
-                                  }`}
-                              >
-                                {cat.label}
-                              </button>
-                            ))}
+                          <div className="relative flex items-center">
+                            {fontComboScroll.left && (
+                              <div className="pointer-events-none absolute inset-y-0 left-0 z-10 flex items-center bg-gradient-to-r from-[#141414] via-[#141414]/90 to-transparent pr-3 pb-1">
+                                <button
+                                  type="button"
+                                  onClick={() => fontComboStripRef.current?.scrollBy({ left: -120, behavior: 'smooth' })}
+                                  aria-label="Scroll font categories left"
+                                  title="Previous categories"
+                                  className="pointer-events-auto flex h-6 w-6 items-center justify-center rounded-full border border-[#262626] bg-[#1c1c1c] text-white shadow-md transition-[background-color,border-color,transform] duration-150 hover:border-[#0099ff]/60 hover:bg-[#242424] active:scale-90 cursor-pointer"
+                                >
+                                  <ChevronLeft className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            )}
+
+                            <div
+                              ref={fontComboStripRef}
+                              onScroll={updateFontComboScroll}
+                              className={`flex w-full items-center gap-1 overflow-x-auto pb-1 scrollbar-none ${fontComboScroll.left ? 'pl-7' : ''} ${fontComboScroll.right ? 'pr-7' : ''}`}
+                            >
+                              {[
+                                { id: 'all', label: 'All' },
+                                { id: 'social', label: 'Social' },
+                                { id: 'ecommerce', label: 'Shop' },
+                                { id: 'neon', label: 'Neon' },
+                                { id: 'retro', label: 'Retro' },
+                                { id: 'luxury', label: 'Luxury' },
+                                { id: 'events', label: 'Events' },
+                                { id: 'lifestyle', label: 'Cafe & Food' },
+                              ].map((cat) => (
+                                <button
+                                  key={cat.id}
+                                  type="button"
+                                  onClick={() => setFontComboCategory(cat.id)}
+                                  className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors shrink-0 cursor-pointer ${fontComboCategory === cat.id
+                                      ? 'bg-white text-black'
+                                      : 'bg-[#1c1c1c] text-[#999999] hover:text-white'
+                                    }`}
+                                >
+                                  {cat.label}
+                                </button>
+                              ))}
+                            </div>
+
+                            {fontComboScroll.right && (
+                              <div className="pointer-events-none absolute inset-y-0 right-0 z-10 flex items-center bg-gradient-to-l from-[#141414] via-[#141414]/90 to-transparent pl-3 pb-1">
+                                <button
+                                  type="button"
+                                  onClick={() => fontComboStripRef.current?.scrollBy({ left: 120, behavior: 'smooth' })}
+                                  aria-label="Scroll font categories right"
+                                  title="More categories"
+                                  className="pointer-events-auto flex h-6 w-6 items-center justify-center rounded-full border border-[#262626] bg-[#1c1c1c] text-white shadow-md transition-[background-color,border-color,transform] duration-150 hover:border-[#0099ff]/60 hover:bg-[#242424] active:scale-90 cursor-pointer"
+                                >
+                                  <ChevronRight className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            )}
                           </div>
 
-                          {/* 2-Column Grid of Canva Style Font Combination Cards */}
+                          {/* 2-Column Grid of Font Combination Cards */}
                           <div className="grid grid-cols-2 gap-2.5">
                             {filteredFontCombinations.map((combo) => (
                               <button
                                 key={combo.id}
                                 type="button"
                                 onClick={() => addFontCombination(combo)}
-                                className="relative group flex flex-col items-center justify-center p-3.5 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.03] hover:border-[#00FF85] hover:bg-slate-100 dark:hover:bg-white/[0.08] transition shadow-sm hover:shadow-md min-h-[105px] text-center overflow-hidden cursor-pointer active:scale-[0.98]"
+                                className="relative group flex flex-col items-center justify-center p-3.5 rounded-[15px] border border-[#262626] bg-[#1c1c1c] hover:border-[#0099ff]/60 hover:bg-[#242424] transition-[border-color,background-color,transform] duration-150 min-h-[105px] text-center overflow-hidden cursor-pointer active:scale-[0.97]"
                                 title={`Add ${combo.name}`}
                               >
-                                {/* Styled typography preview */}
                                 <div className="flex flex-col items-center justify-center gap-0.5 pointer-events-none select-none">
                                   {combo.lines.map((l, i) => (
                                     <span
@@ -3207,20 +3461,15 @@ export default function BGRemoveWorkspace({
                                             : l.shadow
                                               ? '0 2px 8px rgba(0,0,0,0.8)'
                                               : undefined,
-                                        backgroundColor: l.bgPill === 'black' ? 'rgba(9, 9, 13, 0.85)' : l.bgPill === 'mint' ? '#00FF85' : undefined,
+                                        backgroundColor: l.bgPill && l.bgPill !== 'none' ? resolveTextBgPillColor(l.bgPill) : undefined,
                                         padding: l.bgPill && l.bgPill !== 'none' ? '1px 6px' : undefined,
                                         borderRadius: l.bgPill && l.bgPill !== 'none' ? '6px' : undefined,
                                       }}
-                                      className="leading-tight transition-transform group-hover:scale-105"
+                                      className="leading-tight transition-transform duration-150 group-hover:scale-105"
                                     >
                                       {l.uppercase ? l.text.toUpperCase() : l.text}
                                     </span>
                                   ))}
-                                </div>
-
-                                {/* Canva Crown Badge (bottom right corner, exact UI from user images 2 & 3!) */}
-                                <div className="absolute bottom-1.5 right-1.5 w-5 h-5 rounded-md bg-neutral-900/80 dark:bg-black/60 border border-white/10 flex items-center justify-center text-[10px] shadow-sm pointer-events-none group-hover:bg-[#00FF85]/20 group-hover:border-[#00FF85]/40 transition">
-                                  <span className="text-[#FBBF24]">👑</span>
                                 </div>
                               </button>
                             ))}
@@ -3244,9 +3493,9 @@ export default function BGRemoveWorkspace({
                               key={cat.id}
                               type="button"
                               onClick={() => setElementCategory(cat.id as any)}
-                              className={`px-2.5 py-1 rounded-xl text-[11px] font-bold transition shrink-0 ${elementCategory === cat.id
-                                ? 'bg-blue-600 text-white'
-                                : 'bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-neutral-400 hover:text-white'
+                              className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors shrink-0 ${elementCategory === cat.id
+                                ? 'bg-white text-black'
+                                : 'bg-[#1c1c1c] text-[#999999] hover:text-white'
                                 }`}
                             >
                               {cat.label}
@@ -3261,12 +3510,12 @@ export default function BGRemoveWorkspace({
                               key={el.key}
                               type="button"
                               onClick={() => addElementPreset(el)}
-                              className="p-2.5 rounded-2xl bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 border border-slate-200 dark:border-white/10 flex flex-col items-center justify-center gap-1.5 text-center transition group cursor-pointer"
+                              className="p-2.5 rounded-[12px] bg-[#1c1c1c] hover:bg-[#242424] border border-[#262626] flex flex-col items-center justify-center gap-1.5 text-center transition-[background-color,transform] duration-150 active:scale-[0.97] group cursor-pointer"
                               title={`Add ${el.name}`}
                             >
                               {el.type === 'badge' ? (
                                 <span
-                                  className="px-2 py-0.5 rounded-full font-black text-[10px] border shadow"
+                                  className="px-2 py-0.5 rounded-full font-bold text-[10px] border shadow"
                                   style={{ borderColor: el.defaultColor, color: el.defaultColor }}
                                 >
                                   {el.badgeText || el.name}
@@ -3274,13 +3523,13 @@ export default function BGRemoveWorkspace({
                               ) : el.path ? (
                                 <svg
                                   viewBox="0 0 24 24"
-                                  className="w-6 h-6 group-hover:scale-115 transition-transform"
+                                  className="w-6 h-6 group-hover:scale-110 transition-transform duration-150"
                                   fill={el.defaultColor}
                                 >
                                   <path d={el.path} />
                                 </svg>
                               ) : null}
-                              <span className="text-[10px] text-slate-700 dark:text-neutral-300 font-bold truncate max-w-full">
+                              <span className="text-[10px] text-[#999999] group-hover:text-white font-medium truncate max-w-full">
                                 {el.name}
                               </span>
                             </button>
@@ -3303,7 +3552,7 @@ export default function BGRemoveWorkspace({
                     {designSubTab === 'layers' && (
                       <div className="flex flex-col gap-2">
                         <div className="flex items-center justify-between">
-                          <span className="font-bold text-slate-800 dark:text-white">Active Layers</span>
+                          <span className="font-medium text-white">Active Layers</span>
                           {(textLayers.length > 0 || elementLayers.length > 0) && (
                             <button
                               type="button"
@@ -3314,7 +3563,7 @@ export default function BGRemoveWorkspace({
                                 setSelectedLayerId(null);
                                 addToast('info', 'All design layers cleared.');
                               }}
-                              className="text-rose-500 hover:text-rose-600 text-[11px] font-bold"
+                              className="text-[#ff5577] hover:opacity-80 text-[11px] font-medium"
                             >
                               Clear All
                             </button>
@@ -3326,16 +3575,16 @@ export default function BGRemoveWorkspace({
                             <div
                               key={tl.id}
                               onClick={() => setSelectedLayerId(tl.id)}
-                              className={`group p-2 rounded-xl border flex items-center justify-between cursor-pointer transition ${selectedLayerId === tl.id
-                                ? 'border-[#00B96B] bg-[#00FF85]/10 font-bold dark:border-[#00FF85]/40'
-                                : 'border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 hover:border-slate-300 dark:hover:border-white/20'
+                              className={`group p-2 rounded-[12px] border flex items-center justify-between cursor-pointer transition-colors ${selectedLayerId === tl.id
+                                ? 'border-[#0099ff] bg-[#1c1c1c] font-medium'
+                                : 'border-[#262626] bg-[#1c1c1c] hover:border-[#363636]'
                                 }`}
                             >
                               <div className="flex items-center gap-2 truncate">
-                                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-slate-200 text-[10px] font-bold text-slate-700 dark:bg-white/10 dark:text-white">T</span>
-                                <span className="truncate text-xs text-slate-800 dark:text-white">{tl.text}</span>
+                                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-[#141414] border border-[#262626] text-[10px] font-medium text-white">T</span>
+                                <span className="truncate text-xs text-white">{tl.text}</span>
                               </div>
-                              <div className="flex items-center gap-1 opacity-70 group-hover:opacity-100 transition">
+                              <div className="flex items-center gap-1 opacity-70 group-hover:opacity-100 transition-opacity">
                                 <button
                                   type="button"
                                   title="Duplicate"
@@ -3343,7 +3592,7 @@ export default function BGRemoveWorkspace({
                                     e.stopPropagation();
                                     duplicateLayer(tl.id);
                                   }}
-                                  className="rounded p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-900 dark:hover:bg-white/10 dark:hover:text-white"
+                                  className="rounded p-1 text-[#999999] hover:bg-[#262626] hover:text-white"
                                 >
                                   <Copy className="h-3 w-3" />
                                 </button>
@@ -3354,7 +3603,7 @@ export default function BGRemoveWorkspace({
                                     e.stopPropagation();
                                     deleteLayer(tl.id);
                                   }}
-                                  className="rounded p-1 text-slate-400 hover:bg-rose-500/10 hover:text-rose-500 dark:hover:bg-rose-500/20"
+                                  className="rounded p-1 text-[#999999] hover:bg-[#ff5577]/15 hover:text-[#ff5577]"
                                 >
                                   <Trash2 className="h-3 w-3" />
                                 </button>
@@ -3366,16 +3615,16 @@ export default function BGRemoveWorkspace({
                             <div
                               key={el.id}
                               onClick={() => setSelectedLayerId(el.id)}
-                              className={`group p-2 rounded-xl border flex items-center justify-between cursor-pointer transition ${selectedLayerId === el.id
-                                ? 'border-[#00B96B] bg-[#00FF85]/10 font-bold dark:border-[#00FF85]/40'
-                                : 'border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 hover:border-slate-300 dark:hover:border-white/20'
+                              className={`group p-2 rounded-[12px] border flex items-center justify-between cursor-pointer transition-colors ${selectedLayerId === el.id
+                                ? 'border-[#0099ff] bg-[#1c1c1c] font-medium'
+                                : 'border-[#262626] bg-[#1c1c1c] hover:border-[#363636]'
                                 }`}
                             >
                               <div className="flex items-center gap-2 truncate">
-                                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-slate-200 text-[10px] font-bold text-slate-700 dark:bg-white/10 dark:text-white">✦</span>
-                                <span className="truncate text-xs text-slate-800 dark:text-white">{el.badgeText || el.name}</span>
+                                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-[#141414] border border-[#262626] text-[10px] font-medium text-white">✦</span>
+                                <span className="truncate text-xs text-white">{el.badgeText || el.name}</span>
                               </div>
-                              <div className="flex items-center gap-1 opacity-70 group-hover:opacity-100 transition">
+                              <div className="flex items-center gap-1 opacity-70 group-hover:opacity-100 transition-opacity">
                                 <button
                                   type="button"
                                   title="Duplicate"
@@ -3383,7 +3632,7 @@ export default function BGRemoveWorkspace({
                                     e.stopPropagation();
                                     duplicateLayer(el.id);
                                   }}
-                                  className="rounded p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-900 dark:hover:bg-white/10 dark:hover:text-white"
+                                  className="rounded p-1 text-[#999999] hover:bg-[#262626] hover:text-white"
                                 >
                                   <Copy className="h-3 w-3" />
                                 </button>
@@ -3394,7 +3643,7 @@ export default function BGRemoveWorkspace({
                                     e.stopPropagation();
                                     deleteLayer(el.id);
                                   }}
-                                  className="rounded p-1 text-slate-400 hover:bg-rose-500/10 hover:text-rose-500 dark:hover:bg-rose-500/20"
+                                  className="rounded p-1 text-[#999999] hover:bg-[#ff5577]/15 hover:text-[#ff5577]"
                                 >
                                   <Trash2 className="h-3 w-3" />
                                 </button>
@@ -3403,7 +3652,7 @@ export default function BGRemoveWorkspace({
                           ))}
 
                           {textLayers.length === 0 && elementLayers.length === 0 && (
-                            <p className="text-center text-neutral-400 text-xs py-6">
+                            <p className="text-center text-[#999999] text-xs py-6">
                               No design layers yet. Add text or elements to get started!
                             </p>
                           )}
@@ -3422,6 +3671,7 @@ export default function BGRemoveWorkspace({
                   </motion.div>
                 )}
               </AnimatePresence>
+              </div>
             </div>
           </div>
         </div>
@@ -3441,34 +3691,34 @@ export default function BGRemoveWorkspace({
       {/* ========================================================================= */}
       <div className="fixed bottom-0 left-0 right-0 z-40 bg-[#0E1015]/98 border-t border-white/10 shadow-[0_-8px_30px_rgba(0,0,0,0.7)] backdrop-blur-2xl lg:hidden px-3 py-2 flex items-center justify-between gap-1">
         {/* PRIMARY DOWNLOAD BUTTON (IMAGE 2 UI REFERENCE) */}
-        <div className="relative shrink-0 pr-2 border-r border-white/10" ref={mobileDownloadMenuRef}>
+        <div className="relative shrink-0 pr-2 border-r border-[#262626]" ref={mobileDownloadMenuRef}>
           <button
             type="button"
-            disabled={!selected?.resultUrl || isDownloading || isServiceBusy}
+            disabled={!selected?.resultUrl || isDownloading || isWorkspaceBusy}
             onClick={() => {
-              if (!selected?.resultUrl || isDownloading || isServiceBusy) return;
+              if (!selected?.resultUrl || isDownloading || isWorkspaceBusy) return;
               setMobileDownloadOpen((prev) => !prev);
             }}
             className="flex flex-col items-center justify-center gap-1 group cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
-            <div className="h-10 w-10 rounded-full bg-blue-600 group-hover:bg-blue-500 text-white flex items-center justify-center shadow-lg shadow-blue-600/40 transition active:scale-95 group-disabled:hover:bg-blue-600">
+            <div className="h-10 w-10 rounded-full bg-white group-hover:bg-[#ededed] text-black flex items-center justify-center shadow-lg transition-[transform,background-color] duration-150 active:scale-95">
               <DownloadIcon className="h-4 w-4" />
             </div>
-            <span className="text-[10px] font-bold text-neutral-200 group-hover:text-white">
+            <span className="text-[10px] font-medium text-white">
               {isDownloading ? 'Rendering' : 'Download'}
             </span>
           </button>
 
           {/* MOBILE DOWNLOAD POPUP - FIXED HIGH Z-INDEX TO NEVER BE CLIPPED */}
-          {mobileDownloadOpen && !isServiceBusy && (
+          {mobileDownloadOpen && !isWorkspaceBusy && (
             <>
               {/* Tap outside backdrop */}
               <div
-                className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-[1px]"
+                className="fixed inset-0 z-[60] bg-black/50 backdrop-blur-[1px]"
                 onClick={() => setMobileDownloadOpen(false)}
               />
-              <div className="fixed bottom-20 left-3 w-48 rounded-2xl bg-black/90 border border-white/20 shadow-[0_16px_50px_rgba(0,0,0,0.9)] p-2 z-[70] flex flex-col gap-1 text-xs font-semibold backdrop-blur-2xl animate-fade-in">
-                <div className="px-2.5 py-1 text-[10px] font-bold text-neutral-400 uppercase tracking-wider">
+              <div className="fixed bottom-20 left-3 w-48 origin-bottom-left rounded-[15px] bg-[#141414] border border-[#262626] shadow-[0_16px_50px_rgba(0,0,0,0.9)] p-1.5 z-[70] flex flex-col gap-0.5 text-xs font-medium">
+                <div className="px-2.5 py-1 text-[10px] font-medium text-[#999999] uppercase tracking-wider">
                   Select Format
                 </div>
                 <button
@@ -3477,12 +3727,12 @@ export default function BGRemoveWorkspace({
                     setMobileDownloadOpen(false);
                     if (selected) download(selected, 'png');
                   }}
-                  className="px-2.5 py-2 rounded-xl text-left hover:bg-white/10 active:bg-white/15 text-white transition flex items-center justify-between cursor-pointer"
+                  className="px-2.5 py-2 rounded-[10px] text-left hover:bg-[#1c1c1c] active:bg-[#262626] text-white transition-colors flex items-center justify-between cursor-pointer"
                 >
                   <div className="flex flex-col">
-                    <span className="font-bold">PNG Image</span>
+                    <span className="font-medium">PNG Image</span>
                   </div>
-                  <span className="text-[10px] font-mono text-[#00FF85] font-bold bg-[#00FF85]/10 px-1.5 py-0.5 rounded border border-[#00FF85]/20">HD</span>
+                  <span className="text-[10px] font-mono text-[#0099ff] font-medium">HD</span>
                 </button>
                 <button
                   type="button"
@@ -3490,12 +3740,12 @@ export default function BGRemoveWorkspace({
                     setMobileDownloadOpen(false);
                     if (selected) download(selected, 'webp');
                   }}
-                  className="px-2.5 py-2 rounded-xl text-left hover:bg-white/10 active:bg-white/15 text-white transition flex items-center justify-between cursor-pointer"
+                  className="px-2.5 py-2 rounded-[10px] text-left hover:bg-[#1c1c1c] active:bg-[#262626] text-white transition-colors flex items-center justify-between cursor-pointer"
                 >
                   <div className="flex flex-col">
-                    <span className="font-bold">WebP Format</span>
+                    <span className="font-medium">WebP Format</span>
                   </div>
-                  <span className="text-[10px] font-mono text-neutral-400">Web</span>
+                  <span className="text-[10px] font-mono text-[#999999]">Web</span>
                 </button>
                 <button
                   type="button"
@@ -3503,12 +3753,12 @@ export default function BGRemoveWorkspace({
                     setMobileDownloadOpen(false);
                     if (selected) download(selected, 'jpeg');
                   }}
-                  className="px-2.5 py-2 rounded-xl text-left hover:bg-white/10 active:bg-white/15 text-white transition flex items-center justify-between cursor-pointer"
+                  className="px-2.5 py-2 rounded-[10px] text-left hover:bg-[#1c1c1c] active:bg-[#262626] text-white transition-colors flex items-center justify-between cursor-pointer"
                 >
                   <div className="flex flex-col">
-                    <span className="font-bold">JPG Photo</span>
+                    <span className="font-medium">JPG Photo</span>
                   </div>
-                  <span className="text-[10px] font-mono text-neutral-400">Solid</span>
+                  <span className="text-[10px] font-mono text-[#999999]">Solid</span>
                 </button>
               </div>
             </>
@@ -3529,7 +3779,9 @@ export default function BGRemoveWorkspace({
               <button
                 key={tab.id}
                 type="button"
+                disabled={isWorkspaceBusy}
                 onClick={() => {
+                  if (isWorkspaceBusy) return;
                   if (activeTab === 'adjust' && fabricEditorRef.current?.getCurrentTransform) {
                     const curTf = fabricEditorRef.current.getCurrentTransform();
                     if (curTf) setSubjectTransform(curTf);
@@ -3550,13 +3802,13 @@ export default function BGRemoveWorkspace({
                     setMobileSheetOpen(true);
                   }
                 }}
-                className={`flex flex-col items-center justify-center gap-1 py-1 px-2 rounded-xl transition cursor-pointer shrink-0 ${isActive ? 'text-[#00FF85]' : 'text-neutral-400 hover:text-white'
+                className={`flex flex-col items-center justify-center gap-1 py-1 px-2 rounded-xl transition-colors cursor-pointer shrink-0 disabled:opacity-40 disabled:cursor-not-allowed ${isActive ? 'text-white' : 'text-[#999999] hover:text-white'
                   }`}
               >
-                <div className={`p-1.5 rounded-xl transition ${isActive ? 'bg-[#00FF85]/15 text-[#00FF85]' : 'bg-transparent text-neutral-400'}`}>
+                <div className={`p-1.5 rounded-full transition-colors ${isActive ? 'bg-[#1c1c1c] text-[#0099ff]' : 'bg-transparent text-[#999999]'}`}>
                   <tab.Icon className="h-4 w-4" />
                 </div>
-                <span className={`text-[10px] tracking-tight ${isActive ? 'font-bold text-[#00FF85]' : 'font-medium text-neutral-400'}`}>
+                <span className={`text-[10px] tracking-tight ${isActive ? 'font-medium text-white' : 'font-normal text-[#999999]'}`}>
                   {tab.label}
                 </span>
               </button>

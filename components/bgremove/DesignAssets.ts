@@ -16,7 +16,7 @@ export interface TextLayer {
   uppercase?: boolean;
   color: string;
   align: 'left' | 'center' | 'right';
-  bgPill?: 'none' | 'black' | 'mint' | 'white' | 'crimson' | 'sky' | 'amber';
+  bgPill?: 'none' | 'black' | 'mint' | 'white' | 'crimson' | 'sky' | 'amber' | 'purple' | (string & {});
   shadow?: boolean;
   glow?: boolean;
   strokeColor?: string;
@@ -40,8 +40,32 @@ export interface FontCombinationLine {
   textShadow?: string;
   glow?: boolean;
   shadow?: boolean;
-  bgPill?: 'none' | 'black' | 'mint' | 'white' | 'crimson' | 'sky' | 'amber';
+  bgPill?: 'none' | 'black' | 'mint' | 'white' | 'crimson' | 'sky' | 'amber' | 'purple' | (string & {});
   yOffset: number; // offset in % from group center (-8 to +8)
+}
+
+export function resolveTextBgPillColor(bgPill?: string): string {
+  if (!bgPill || bgPill === 'none') return 'transparent';
+  switch (bgPill) {
+    case 'black':
+      return 'rgba(9, 9, 13, 0.85)';
+    case 'mint':
+      return '#00FF85';
+    case 'white':
+      return '#FFFFFF';
+    case 'crimson':
+      return '#F43F5E';
+    case 'sky':
+      return '#38BDF8';
+    case 'amber':
+      return '#F59E0B';
+    case 'purple':
+      return '#A855F7';
+    default:
+      return bgPill.startsWith('#') || bgPill.startsWith('rgb')
+        ? bgPill
+        : 'rgba(9, 9, 13, 0.85)';
+  }
 }
 
 export interface FontCombination {
@@ -1209,15 +1233,7 @@ export function renderDesignLayersToCanvas(
     // Optional background pill
     if (tl.bgPill && tl.bgPill !== 'none') {
       ctx.save();
-      let pillColor = 'rgba(9, 9, 13, 0.85)';
-      if (tl.bgPill === 'mint') pillColor = '#00FF85';
-      if (tl.bgPill === 'white') pillColor = '#FFFFFF';
-      if (tl.bgPill === 'crimson') pillColor = '#F43F5E';
-      if (tl.bgPill === 'sky') pillColor = '#38BDF8';
-      if (tl.bgPill === 'amber') pillColor = '#F59E0B';
-      if (tl.bgPill === 'black') pillColor = 'rgba(9, 9, 13, 0.85)';
-
-      ctx.fillStyle = pillColor;
+      ctx.fillStyle = resolveTextBgPillColor(tl.bgPill);
       drawRoundRect(ctx, pixelX - pillW / 2, pixelY - pillH / 2, pillW, pillH, radius);
       ctx.fill();
       ctx.restore();

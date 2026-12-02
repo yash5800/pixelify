@@ -29,7 +29,7 @@ const FAQ_ITEMS: BrandFaqItem[] = [
   },
   {
     q: 'What can I export, and is there a watermark?',
-    a: 'Lossless PNG or WebP at the full upscaled resolution. No watermark, no quality cap, no daily limit. what you see in the preview is exactly what you download.',
+    a: 'Lossless PNG, or WebP at visually-lossless quality (typically ~7× smaller) at the full upscaled resolution. No watermark, no resolution cap, no daily limit — what you see in the preview is what you download.',
   },
   {
     q: 'Will it work on my laptop or phone?',
@@ -90,9 +90,9 @@ export const UpscaleFaq: React.FC = () => {
         {/* ---------- TOP: centered header ---------- */}
         <header className="uc-faq-head">
           <h2 className="uc-faq-title pb-reveal" style={{ '--rv-i': 1 } as React.CSSProperties}>
-            <span className='text-[#00ff85]'>{t.upscaleFaq.titlePrefix}</span>{' '}
-            <span className='text-[#00ff85]'>{t.upscaleFaq.titleMiddle}</span>{' '}
-            {t.upscaleFaq.titleSuffix && <span className='text-[#00ff85]'>{t.upscaleFaq.titleSuffix}</span>}
+            <span className='text-white'>{t.upscaleFaq.titlePrefix}</span>{' '}
+            <span className='text-[#999999]'>{t.upscaleFaq.titleMiddle}</span>{' '}
+            {t.upscaleFaq.titleSuffix && <span className='text-white'>{t.upscaleFaq.titleSuffix}</span>}
           </h2>
         </header>
 
