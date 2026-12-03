@@ -36,7 +36,7 @@ export interface ImageEffects {
 export interface BGComparatorProps {
   job: BGJob;
   activeTab?: 'cutout' | 'background' | 'effects' | 'adjust' | 'design';
-  cutoutTool?: 'erase' | 'restore' | 'move';
+  cutoutTool?: 'erase' | 'restore';
   brushSize?: number;
   backgroundStyle?: string;
   customBgColor?: string;
@@ -64,6 +64,7 @@ export interface BGComparatorProps {
   onApplyTransform?: (transform: SubjectTransform) => void;
   viewportZoom?: number;
   onViewportZoomChange?: (zoom: number) => void;
+  panEnabled?: boolean;
   onResetView?: () => void;
   onScaleChange?: (scale: number) => void;
   // Brush callback & history
@@ -88,7 +89,7 @@ export interface BGComparatorProps {
 export default function BGComparator({
   job,
   activeTab = 'cutout',
-  cutoutTool = 'move',
+  cutoutTool = 'erase',
   brushSize = 40,
   backgroundStyle = 'bg-slate-100 dark:bg-neutral-950',
   customBgColor,
@@ -116,6 +117,7 @@ export default function BGComparator({
   onApplyTransform,
   viewportZoom = 1,
   onViewportZoomChange,
+  panEnabled = false,
   onResetView,
   onScaleChange,
   onBrushStroke,
@@ -284,6 +286,33 @@ export default function BGComparator({
     }
   }, [isProcessing]);
 
+  // Keep panning inside the stage: the image may only move by the amount it
+  // overflows the clipping frame on each axis (same rule as the AI workspaces).
+  const clampPan = useCallback(
+    (next: { x: number; y: number }, zoom: number): { x: number; y: number } => {
+      if (zoom <= 1) return { x: 0, y: 0 };
+      const container = containerRef.current;
+      const artboard = artboardRef.current;
+      if (!container || !artboard) return next;
+      const rect = container.getBoundingClientRect();
+      const maxX = Math.max(0, (artboard.offsetWidth * zoom - rect.width) / 2);
+      const maxY = Math.max(0, (artboard.offsetHeight * zoom - rect.height) / 2);
+      return {
+        x: Math.max(-maxX, Math.min(maxX, next.x)),
+        y: Math.max(-maxY, Math.min(maxY, next.y)),
+      };
+    },
+    []
+  );
+
+  // Clamp (or zero) the pan whenever the zoom level changes.
+  useEffect(() => {
+    setPan((current) => {
+      const next = clampPan(current, viewportZoom);
+      return next.x === current.x && next.y === current.y ? current : next;
+    });
+  }, [viewportZoom, clampPan]);
+
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (isProcessing) return;
     const isMiddleClick = e.button === 1;
@@ -293,9 +322,9 @@ export default function BGComparator({
     if (target.tagName === 'INPUT' || target.tagName === 'BUTTON') return;
     if (selectedLayerId && !isMiddleClick) return;
 
-    // Moving with space or the move tool is strictly enabled only in the cutout section
-    const isCutoutMoveActive = isCutoutSection && (isSpaceHeldRef.current || cutoutTool === 'move');
-    const canPan = isCutoutMoveActive || isMiddleClick || viewportZoom > 1;
+    // Space only pans the cutout stage; the hand tool pans on every tab.
+    const isCutoutMoveActive = isCutoutSection && isSpaceHeldRef.current;
+    const canPan = isCutoutMoveActive || isMiddleClick || isPanMode;
 
     if (canPan && (isLeftClick || isMiddleClick)) {
       isPanningRef.current = true;
@@ -317,10 +346,15 @@ export default function BGComparator({
     if (isProcessing) return;
     if (!isPanningRef.current) return;
     hasPannedRef.current = true;
-    setPan({
-      x: e.clientX - startPanRef.current.x,
-      y: e.clientY - startPanRef.current.y,
-    });
+    setPan(
+      clampPan(
+        {
+          x: e.clientX - startPanRef.current.x,
+          y: e.clientY - startPanRef.current.y,
+        },
+        viewportZoom
+      )
+    );
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -349,11 +383,16 @@ export default function BGComparator({
       const delta = e.deltaY < 0 ? 0.25 : -0.25;
       const nextZoom = Math.min(3, Math.max(0.5, Math.round((viewportZoom + delta) * 100) / 100));
       onViewportZoomChange?.(nextZoom);
-    } else if (!isCutoutSection && !isPaintingRef.current && viewportZoom > 1) {
-      setPan((p) => ({
-        x: p.x - e.deltaX,
-        y: p.y - e.deltaY,
-      }));
+    } else if (panEnabled && viewportZoom > 1 && !isPaintingRef.current) {
+      setPan((p) =>
+        clampPan(
+          {
+            x: p.x - e.deltaX,
+            y: p.y - e.deltaY,
+          },
+          viewportZoom
+        )
+      );
     }
   };
 
@@ -440,7 +479,9 @@ export default function BGComparator({
   const isCutoutActive = activeTab === 'cutout' && !fabricEditMode && !!job.resultUrl && !isProcessing;
   const isBrushMode = isCutoutActive && !isCompareMode && (cutoutTool === 'erase' || cutoutTool === 'restore');
   const isCropMode = fabricEditMode === 'crop';
-  const isMoveMode = isCutoutActive && cutoutTool === 'move';
+  // The hand tool is the only explicit pan mode; it needs overflow to move.
+  const isPanMode = panEnabled && viewportZoom > 1;
+  const canPanStage = isPanMode || (isCutoutSection && isSpaceHeld);
 
   // -------------------------------------------------------------
   // INTERACTIVE BRUSH CANVAS (SINGLE IMAGE STAGE FOR CUTOUT REFINEMENT)
@@ -727,7 +768,7 @@ export default function BGComparator({
 
   const startBrush = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (isCompareMode) return;
-    if (isSpaceHeldRef.current || e.button === 1 || cutoutTool === 'move') {
+    if (isSpaceHeldRef.current || e.button === 1 || isPanMode) {
       isPanningRef.current = true;
       hasPannedRef.current = false;
       setIsPanning(true);
@@ -770,14 +811,19 @@ export default function BGComparator({
     if (isCompareMode) return;
     if (isPanningRef.current) {
       hasPannedRef.current = true;
-      setPan({
-        x: e.clientX - startPanRef.current.x,
-        y: e.clientY - startPanRef.current.y,
-      });
+      setPan(
+        clampPan(
+          {
+            x: e.clientX - startPanRef.current.x,
+            y: e.clientY - startPanRef.current.y,
+          },
+          viewportZoom
+        )
+      );
       return;
     }
 
-    const shouldShow = !isSpaceHeld && cutoutTool !== 'move';
+    const shouldShow = !isSpaceHeld && !isPanMode;
     setBrushCursor({ visible: shouldShow, x: e.clientX, y: e.clientY });
 
     if (isPaintingRef.current) {
@@ -995,7 +1041,7 @@ export default function BGComparator({
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
         onWheel={handleWheel}
-        className={`relative h-[460px] w-full rounded-3xl overflow-hidden border border-white/[0.08] shadow-2xl flex items-center justify-center p-4 sm:h-[540px] sm:p-6 lg:h-[640px] transition-all duration-300 isolate bg-[#0d0f17] select-none ${(isCutoutSection && (isSpaceHeld || cutoutTool === 'move')) || viewportZoom > 1
+        className={`relative h-[460px] w-full rounded-3xl overflow-hidden border border-white/[0.08] shadow-2xl flex items-center justify-center p-4 sm:h-[540px] sm:p-6 lg:h-[640px] transition-all duration-300 isolate bg-[#0d0f17] select-none ${canPanStage
             ? isPanning ? 'cursor-grabbing' : 'cursor-grab'
             : ''
           }`}
@@ -1014,17 +1060,15 @@ export default function BGComparator({
                 <span className="flex items-center gap-1.5 text-blue-400">
                   <span>✋</span> Pan Mode (Space held)
                 </span>
+              ) : isPanMode ? (
+                <span className="flex items-center gap-1.5 text-[#0099ff]">
+                  <span>✋</span> Pan Mode
+                </span>
               ) : isCutoutActive ? (
-                cutoutTool === 'move' ? (
-                  <span className="flex items-center gap-1.5 text-[#0099ff]">
-                    <span>✋</span> Cutout Move / Pan Active
-                  </span>
-                ) : (
-                  <span className={`flex items-center gap-1.5 ${cutoutTool === 'erase' ? 'text-[#ff5577]' : 'text-[#22c55e]'}`}>
-                    <span className={`h-2 w-2 rounded-full animate-pulse ${cutoutTool === 'erase' ? 'bg-[#ff5577]' : 'bg-[#22c55e]'}`} />
-                    {cutoutTool === 'erase' ? '✂️ Erase Brush Active' : '✦ Restore Brush Active'}
-                  </span>
-                )
+                <span className={`flex items-center gap-1.5 ${cutoutTool === 'erase' ? 'text-[#ff5577]' : 'text-[#22c55e]'}`}>
+                  <span className={`h-2 w-2 rounded-full animate-pulse ${cutoutTool === 'erase' ? 'bg-[#ff5577]' : 'bg-[#22c55e]'}`} />
+                  {cutoutTool === 'erase' ? '✂️ Erase Brush Active' : '✦ Restore Brush Active'}
+                </span>
               ) : isCompareMode ? (
                 <span className="flex items-center gap-1.5 text-[#0099ff]">
                   <span>[|]</span> Split Compare Active
@@ -1237,7 +1281,7 @@ export default function BGComparator({
                           img.src = job.resultUrl;
                         }
                       }}
-                      className={`pointer-events-auto rounded-xl shadow-2xl touch-none ${isSpaceHeld || cutoutTool === 'move'
+                      className={`pointer-events-auto rounded-xl shadow-2xl touch-none ${canPanStage
                           ? isPanning ? 'cursor-grabbing' : 'cursor-grab'
                           : 'cursor-crosshair'
                         }`}
@@ -1252,7 +1296,7 @@ export default function BGComparator({
                       }}
                       onPointerDown={startBrush}
                       onPointerEnter={(e) => {
-                        const shouldShow = !isSpaceHeld && !isCompareMode && cutoutTool !== 'move';
+                        const shouldShow = !isSpaceHeld && !isCompareMode && !isPanMode;
                         setBrushCursor({ visible: shouldShow, x: e.clientX, y: e.clientY });
                       }}
                       onPointerMove={moveBrush}
@@ -1546,7 +1590,7 @@ export default function BGComparator({
       {/* =========================================================
           BRUSH CURSOR INDICATOR (PORTAL / FIXED)
          ========================================================= */}
-      {isCutoutActive && !isCompareMode && brushCursor.visible && !isPanning && !isSpaceHeld && cutoutTool !== 'move' && (
+      {isCutoutActive && !isCompareMode && brushCursor.visible && !isPanning && !isSpaceHeld && !isPanMode && (
         <span
           className={`fixed pointer-events-none rounded-full border-2 transform -translate-x-1/2 -translate-y-1/2 transition-opacity z-50 ${cutoutTool === 'erase'
               ? 'border-[#ff5577] bg-[#ff5577]/20 shadow-[0_0_12px_rgba(255,85,119,0.5)]'

@@ -26,9 +26,8 @@ import {
   Menu,
   X,
   Images,
-  ZoomIn,
-  ZoomOut,
 } from "lucide-react";
+import StageZoomControls from "./StageZoomControls";
 import {
   isSoundEnabled,
   setSoundEnabled,
@@ -377,13 +376,124 @@ export default function UpscaleWorkspace({
   const activeItem = items.find((i) => i.id === selectedId) || items[0];
   if (!activeItem) return null;
 
-  // Viewport Zoom state
+  // Viewport Zoom & Pan state (hand tool mirrors the other AI workspaces)
   const [viewportZoom, setViewportZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [panEnabled, setPanEnabled] = useState(false);
+  const [isPanning, setIsPanning] = useState(false);
+  const panOriginRef = useRef<{
+    pointerX: number;
+    pointerY: number;
+    panX: number;
+    panY: number;
+  } | null>(null);
+  const mobileStageRef = useRef<HTMLDivElement | null>(null);
+  const desktopStageRef = useRef<HTMLDivElement | null>(null);
 
-  // Reset zoom when active item changes
+  // A new item always starts at a neutral zoom with the hand tool off.
   useEffect(() => {
     setViewportZoom(1);
+    setPan({ x: 0, y: 0 });
+    setPanEnabled(false);
+    setIsPanning(false);
+    panOriginRef.current = null;
   }, [activeItem?.id]);
+
+  const getActiveStage = () => {
+    const mobile = mobileStageRef.current;
+    if (mobile && mobile.getBoundingClientRect().width > 0) return mobile;
+    const desktop = desktopStageRef.current;
+    if (desktop && desktop.getBoundingClientRect().width > 0) return desktop;
+    return mobile || desktop;
+  };
+
+  /**
+   * Keep the image inside its stage: panning can only move it by the amount
+   * the scaled media overflows the clipping frame on each axis.
+   */
+  const clampPan = (
+    next: { x: number; y: number },
+    nextZoom: number
+  ): { x: number; y: number } => {
+    if (nextZoom <= 1) return { x: 0, y: 0 };
+    const stage = getActiveStage();
+    if (!stage) return next;
+    const rect = stage.getBoundingClientRect();
+    const wrapper = stage.firstElementChild as HTMLElement | null;
+    const boxWidth = wrapper?.offsetWidth || rect.width;
+    const boxHeight = wrapper?.offsetHeight || rect.height;
+    const media = wrapper?.querySelector("img") as HTMLImageElement | null;
+    let contentWidth = boxWidth;
+    let contentHeight = boxHeight;
+    if (media?.naturalWidth && media?.naturalHeight) {
+      const fit = Math.min(
+        boxWidth / media.naturalWidth,
+        boxHeight / media.naturalHeight
+      );
+      contentWidth = media.naturalWidth * fit;
+      contentHeight = media.naturalHeight * fit;
+    }
+    const maxX = Math.max(0, (contentWidth * nextZoom - rect.width) / 2);
+    const maxY = Math.max(0, (contentHeight * nextZoom - rect.height) / 2);
+    return {
+      x: Math.max(-maxX, Math.min(maxX, next.x)),
+      y: Math.max(-maxY, Math.min(maxY, next.y)),
+    };
+  };
+
+  const updateViewportZoom = (next: number) => {
+    const value = Math.min(3, Math.max(0.5, Math.round(next * 100) / 100));
+    setViewportZoom(value);
+    setPan((current) => clampPan(current, value));
+    if (value <= 1) {
+      setPanEnabled(false);
+      setIsPanning(false);
+      panOriginRef.current = null;
+    }
+  };
+
+  const panActive = panEnabled && viewportZoom > 1;
+
+  const handleStagePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!panActive) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    const target = e.target as HTMLElement;
+    if (target.tagName === "INPUT" || target.tagName === "BUTTON") return;
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    panOriginRef.current = {
+      pointerX: e.clientX,
+      pointerY: e.clientY,
+      panX: pan.x,
+      panY: pan.y,
+    };
+    setIsPanning(true);
+  };
+
+  const handleStagePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const origin = panOriginRef.current;
+    if (!origin) return;
+    setPan(
+      clampPan(
+        {
+          x: origin.panX + (e.clientX - origin.pointerX),
+          y: origin.panY + (e.clientY - origin.pointerY),
+        },
+        viewportZoom
+      )
+    );
+  };
+
+  const endStagePan = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!panOriginRef.current) return;
+    panOriginRef.current = null;
+    setIsPanning(false);
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      /* pointer capture may already be released */
+    }
+  };
 
   /* ----------------------------------------------------------
      GENERATION OVERLAY STATE (CSS churn / hold / fade)
@@ -441,15 +551,23 @@ export default function UpscaleWorkspace({
     if (e.ctrlKey || e.metaKey) {
       e.preventDefault();
       const delta = e.deltaY < 0 ? 0.25 : -0.25;
-      setViewportZoom((z) =>
-        Math.min(3, Math.max(0.5, Math.round((z + delta) * 100) / 100))
+      updateViewportZoom(viewportZoom + delta);
+    } else if (panActive) {
+      setPan((current) =>
+        clampPan(
+          {
+            x: current.x - e.deltaX,
+            y: current.y - e.deltaY,
+          },
+          viewportZoom
+        )
       );
     }
   };
 
   // Stage header bar matching BGRemoveWorkspace style (compact on mobile)
   const stageHeaderBar = (
-    <div className="flex w-full items-center justify-between gap-2 px-1 sm:px-2 py-1">
+    <div className="flex w-full items-center justify-between gap-2 px-1 sm:px-2 pt-1 pb-0">
       <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
         <span className="text-[10.5px] sm:text-xs font-mono px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full bg-[#141414] text-white border border-[#262626] font-semibold truncate max-w-[130px] sm:max-w-xs">
           📁 {activeItem?.name || "Untitled Image"}
@@ -474,53 +592,16 @@ export default function UpscaleWorkspace({
         )}
       </div>
 
-      <div className="flex items-center gap-0.5 sm:gap-1 rounded-full border border-[#262626] bg-[#141414]/95 p-0.5 sm:p-1 text-white shadow-lg backdrop-blur-xl shrink-0">
-        <button
-          type="button"
-          onClick={() =>
-            setViewportZoom((zoom) =>
-              Math.max(0.5, Math.round((zoom - 0.25) * 100) / 100)
-            )
-          }
-          aria-label="Zoom out"
-          title="Zoom out"
-          className="flex h-6 w-6 sm:h-8 sm:w-8 items-center justify-center rounded-full transition hover:bg-white/10 cursor-pointer"
-        >
-          <ZoomOut className="h-3 w-3 sm:h-4 sm:w-4" />
-        </button>
-        <button
-          type="button"
-          onClick={() => setViewportZoom(1)}
-          aria-label="Reset zoom"
-          title="Reset zoom"
-          className="min-w-8 sm:min-w-12 rounded-full px-1 sm:px-2 py-0.5 sm:py-1 text-[10px] sm:text-xs font-bold tabular-nums transition hover:bg-white/10 cursor-pointer text-center"
-        >
-          {Math.round(viewportZoom * 100)}%
-        </button>
-        <button
-          type="button"
-          onClick={() =>
-            setViewportZoom((zoom) =>
-              Math.min(3, Math.round((zoom + 0.25) * 100) / 100)
-            )
-          }
-          aria-label="Zoom in"
-          title="Zoom in"
-          className="flex h-6 w-6 sm:h-8 sm:w-8 items-center justify-center rounded-full transition hover:bg-white/10 cursor-pointer"
-        >
-          <ZoomIn className="h-3 w-3 sm:h-4 sm:w-4" />
-        </button>
-        <span className="mx-0.5 h-3.5 sm:h-5 w-px bg-white/15" />
-        <button
-          type="button"
-          onClick={() => setViewportZoom(1)}
-          aria-label="Reset zoom"
-          title="Reset zoom"
-          className="flex h-6 w-6 sm:h-8 sm:w-8 items-center justify-center rounded-full transition hover:bg-white/10 cursor-pointer"
-        >
-          <RotateCcw className="h-3 w-3 sm:h-4 sm:w-4" />
-        </button>
-      </div>
+      <StageZoomControls
+        zoom={viewportZoom}
+        onZoomChange={updateViewportZoom}
+        panEnabled={panEnabled}
+        onPanEnabledChange={(enabled) => {
+          setPanEnabled(enabled);
+          setIsPanning(false);
+          panOriginRef.current = null;
+        }}
+      />
     </div>
   );
 
@@ -1022,13 +1103,18 @@ export default function UpscaleWorkspace({
           {/* IMAGE SHOWCASE */}
           <div className="w-full">
             <div
+              ref={mobileStageRef}
               onWheel={handleStageWheel}
-              className="relative h-[32vh] max-h-[300px] min-h-[200px] w-full overflow-hidden rounded-[20px] border border-[#262626] bg-[#090909] shadow-2xl isolate select-none"
+              onPointerDown={handleStagePointerDown}
+              onPointerMove={handleStagePointerMove}
+              onPointerUp={endStagePan}
+              onPointerCancel={endStagePan}
+              className={`relative h-[32vh] max-h-[300px] min-h-[200px] w-full overflow-hidden rounded-[20px] border border-[#262626] bg-[#090909] shadow-2xl isolate select-none ${panActive ? (isPanning ? "cursor-grabbing touch-none" : "cursor-grab touch-none") : ""}`}
             >
               <div
-                className="relative flex h-full w-full items-center justify-center origin-center transition-transform duration-150"
+                className={`relative flex h-full w-full items-center justify-center origin-center ${isPanning ? "" : "transition-transform duration-150"} ${panActive ? "pointer-events-none" : ""}`}
                 style={{
-                  transform: `scale(${viewportZoom})`,
+                  transform: `translate(${pan.x}px, ${pan.y}px) scale(${viewportZoom})`,
                 }}
               >
                 {hasResult && resultUrl ? (
@@ -1191,15 +1277,20 @@ export default function UpscaleWorkspace({
 
           {/* 5. IMAGE SHOWCASE DIV (Big, properly fits uploaded image in view) */}
           <div
+            ref={desktopStageRef}
             onWheel={handleStageWheel}
-            className="relative w-full h-[620px] lg:h-[760px] max-h-[82vh] rounded-[20px] border border-[#262626] bg-[#090909] flex items-center justify-center overflow-hidden p-3 sm:p-6 shadow-2xl isolate select-none"
+            onPointerDown={handleStagePointerDown}
+            onPointerMove={handleStagePointerMove}
+            onPointerUp={endStagePan}
+            onPointerCancel={endStagePan}
+            className={`relative w-full h-[620px] lg:h-[760px] max-h-[82vh] rounded-[20px] border border-[#262626] bg-[#090909] flex items-center justify-center overflow-hidden p-3 sm:p-6 shadow-2xl isolate select-none ${panActive ? (isPanning ? "cursor-grabbing touch-none" : "cursor-grab touch-none") : ""}`}
           >
             {/* Authentic stage canvas */}
 
             <div
-              className="relative flex h-full w-full items-center justify-center origin-center transition-transform duration-150"
+              className={`relative flex h-full w-full items-center justify-center origin-center ${isPanning ? "" : "transition-transform duration-150"} ${panActive ? "pointer-events-none" : ""}`}
               style={{
-                transform: `scale(${viewportZoom})`,
+                transform: `translate(${pan.x}px, ${pan.y}px) scale(${viewportZoom})`,
               }}
             >
               {hasResult && resultUrl ? (

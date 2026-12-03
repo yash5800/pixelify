@@ -11,14 +11,11 @@ import {
 import {
   AlertTriangle,
   Check,
-  Hand,
   Image as ImageIcon,
   Images,
   RotateCcw,
   Volume2,
   VolumeX,
-  ZoomIn,
-  ZoomOut,
 } from 'lucide-react';
 import type { AiJobStatus } from '@/hooks/useAiJobs';
 import { formatDuration, type SourceImage } from '@/utils/ai/image';
@@ -28,6 +25,7 @@ import {
   primeAudio,
   setSoundEnabled,
 } from '@/utils/notifications';
+import StageZoomControls from '@/components/StageZoomControls';
 import AiJobStrip, { type AiJobStripItem } from './AiJobStrip';
 
 interface AiWorkspaceFrameProps {
@@ -272,72 +270,16 @@ export default function AiWorkspaceFrame({
         {statusBadge(status, processingLabel, completedLabel, durationMs)}
       </div>
 
-      <div className="flex h-8 shrink-0 items-center gap-0.5 rounded-full border border-[#262626] bg-[#141414] p-px">
-        <button
-          type="button"
-          onClick={() => applyZoom(zoom - 0.25)}
-          disabled={zoom <= 0.5}
-          aria-label="Zoom out"
-          title="Zoom out"
-          className="grid h-7 w-7 cursor-pointer place-items-center rounded-full text-[#999999] transition-colors hover:bg-[#1c1c1c] hover:text-[#ffffff] disabled:cursor-not-allowed disabled:opacity-30"
-        >
-          <ZoomOut size={15} />
-        </button>
-        <button
-          type="button"
-          onClick={() => applyZoom(1)}
-          aria-label="Reset zoom"
-          title="Reset zoom"
-          className="h-7 min-w-11 cursor-pointer rounded-full px-2 text-center text-[12px] font-medium tabular-nums text-[#ffffff] transition-colors hover:bg-[#1c1c1c]"
-        >
-          {Math.round(zoom * 100)}%
-        </button>
-        <button
-          type="button"
-          onClick={() => applyZoom(zoom + 0.25)}
-          disabled={zoom >= 3}
-          aria-label="Zoom in"
-          title="Zoom in"
-          className="grid h-7 w-7 cursor-pointer place-items-center rounded-full text-[#999999] transition-colors hover:bg-[#1c1c1c] hover:text-[#ffffff] disabled:cursor-not-allowed disabled:opacity-30"
-        >
-          <ZoomIn size={15} />
-        </button>
-        <span className="mx-0.5 h-4 w-px bg-[#262626]" />
-        <button
-          type="button"
-          onClick={() => {
-            setPanEnabled((current) => !current);
-            setIsPanning(false);
-            panOriginRef.current = null;
-          }}
-          disabled={zoom <= 1}
-          aria-label="Pan image"
-          aria-pressed={panEnabled}
-          title={
-            zoom <= 1
-              ? 'Zoom in to move the image'
-              : panEnabled
-                ? 'Pan enabled — drag to move'
-                : 'Pan image'
-          }
-          className={`grid h-7 w-7 cursor-pointer place-items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-30 ${
-            panEnabled
-              ? 'bg-[#262626] text-[#ffffff]'
-              : 'text-[#999999] hover:bg-[#1c1c1c] hover:text-[#ffffff]'
-          }`}
-        >
-          <Hand size={14} />
-        </button>
-        <button
-          type="button"
-          onClick={() => applyZoom(1)}
-          aria-label="Reset zoom"
-          title="Reset zoom"
-          className="grid h-7 w-7 cursor-pointer place-items-center rounded-full text-[#999999] transition-colors hover:bg-[#1c1c1c] hover:text-[#ffffff]"
-        >
-          <RotateCcw size={15} />
-        </button>
-      </div>
+      <StageZoomControls
+        zoom={zoom}
+        onZoomChange={applyZoom}
+        panEnabled={panEnabled}
+        onPanEnabledChange={(enabled) => {
+          setPanEnabled(enabled);
+          setIsPanning(false);
+          panOriginRef.current = null;
+        }}
+      />
     </div>
   );
 

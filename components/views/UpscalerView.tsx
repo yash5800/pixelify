@@ -69,24 +69,26 @@ export default function UpscalerView() {
       )}
 
       {step !== 'upload' && (
-        <UpscaleWorkspace
-          items={items}
-          selectedId={selectedId || (items[0]?.id ?? '')}
-          onSelectId={setSelectedId}
-          onRemoveId={onRemoveItem}
-          onAddFile={addUpscaleFile}
-          isLoading={modelLoading}
-          modelProgress={modelProgress}
-          onModelChange={onItemModelChange}
-          onOptionsChange={onItemOptionsChange}
-          onResetSettings={onResetItemSettings}
-          onUpscale={onUpscaleItem}
-          onCancel={onCancelUpscale}
-          onDownload={onDownloadItem}
-          onReset={onClearAll}
-          onOpenMobileSidebar={onOpenMobileSidebar}
-          onExitWorkspace={onExitWorkspace}
-        />
+        <div className="mx-auto w-full max-w-[1280px] px-2 sm:px-4 lg:px-6">
+          <UpscaleWorkspace
+            items={items}
+            selectedId={selectedId || (items[0]?.id ?? '')}
+            onSelectId={setSelectedId}
+            onRemoveId={onRemoveItem}
+            onAddFile={addUpscaleFile}
+            isLoading={modelLoading}
+            modelProgress={modelProgress}
+            onModelChange={onItemModelChange}
+            onOptionsChange={onItemOptionsChange}
+            onResetSettings={onResetItemSettings}
+            onUpscale={onUpscaleItem}
+            onCancel={onCancelUpscale}
+            onDownload={onDownloadItem}
+            onReset={onClearAll}
+            onOpenMobileSidebar={onOpenMobileSidebar}
+            onExitWorkspace={onExitWorkspace}
+          />
+        </div>
       )}
 
       <Footer onTabChange={navigateTo} />

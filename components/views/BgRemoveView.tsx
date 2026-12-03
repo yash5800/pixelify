@@ -41,14 +41,16 @@ export default function BgRemoveView() {
     <div className="px-design-page flex flex-col gap-8 w-full px-2 min-h-screen bg-[#090909] text-white">
       <DeviceRecommendationNotice tool="bg_remove" />
 
-      <BGRemoveWorkspace
-        jobs={bgJobs}
-        setJobs={setBgJobs}
-        addToast={addToast}
-        onFileAdd={handleBGFiles}
-        onOpenPicker={openPicker}
-        onEngineReport={handleEngineReport}
-      />
+      <div className="mx-auto w-full max-w-[1280px] px-2 sm:px-4 lg:px-6">
+        <BGRemoveWorkspace
+          jobs={bgJobs}
+          setJobs={setBgJobs}
+          addToast={addToast}
+          onFileAdd={handleBGFiles}
+          onOpenPicker={openPicker}
+          onEngineReport={handleEngineReport}
+        />
+      </div>
       {bgJobs.length === 0 && (
         <>
           <BgShowcase />

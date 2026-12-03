@@ -1693,6 +1693,8 @@ html.light .gradient-text {
 
     align-items: stretch;
 
+    /* Matches Object Remover: the header's bottom padding is removed so this
+       gap is the exact space between the toolbar row and the canvas. */
     gap: 16px;
 }
 

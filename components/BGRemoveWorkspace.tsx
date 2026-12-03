@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Scissors, Image as ImageIcon, Sparkles, SlidersHorizontal, PanelsTopLeft, Columns2, Undo2, Redo2, Download as DownloadIcon, ChevronDown, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, RotateCcw, RotateCw, Crop as CropIcon, Plus, FlipHorizontal, FlipVertical, Check, X, Upload, Copy, Trash2, Layers, Focus, Zap, Type } from 'lucide-react';
+import { Scissors, Image as ImageIcon, Sparkles, SlidersHorizontal, PanelsTopLeft, Columns2, Undo2, Redo2, Download as DownloadIcon, ChevronDown, ChevronLeft, ChevronRight, RotateCcw, RotateCw, Crop as CropIcon, Plus, FlipHorizontal, FlipVertical, Check, X, Upload, Copy, Trash2, Layers, Focus, Zap, Type } from 'lucide-react';
 import UploadArea from './UploadArea';
 import BGComparator, { ImageAdjustments, ImageEffects } from './BGComparator';
+import StageZoomControls from './StageZoomControls';
 import type { FabricEditMode, FabricCropRatio, FabricImageEditorHandle, SubjectTransform } from './bgremove/FabricImageEditor';
 import { DEFAULT_SUBJECT_TRANSFORM } from './bgremove/FabricImageEditor';
 import { makeId, downloadName, formatBytes } from '../lib/bgUtils';
@@ -374,6 +375,7 @@ export default function BGRemoveWorkspace({
 
   const [isCompareMode, setIsCompareMode] = useState(false);
   const [viewportZoom, setViewportZoom] = useState(1);
+  const [panEnabled, setPanEnabled] = useState(false);
   const [downloadFormat, setDownloadFormat] = useState<'png' | 'webp' | 'jpeg'>('png');
   const [isDownloading, setIsDownloading] = useState(false);
   const [downloadMenuOpen, setDownloadMenuOpen] = useState(false);
@@ -386,7 +388,7 @@ export default function BGRemoveWorkspace({
   const [bgModelKey, setBgModelKey] = useState<BgModelKey>(DEFAULT_BG_MODEL);
   const [isDiabloCached, setIsDiabloCached] = useState<boolean>(false);
   const [showDiabloConfirm, setShowDiabloConfirm] = useState<boolean>(false);
-  const [cutoutTool, setCutoutTool] = useState<'erase' | 'restore' | 'move'>('move');
+  const [cutoutTool, setCutoutTool] = useState<'erase' | 'restore'>('erase');
   const [brushSize, setBrushSize] = useState(40);
   const [canUndoEditor, setCanUndoEditor] = useState(false);
   const [canRedoEditor, setCanRedoEditor] = useState(false);
@@ -406,6 +408,7 @@ export default function BGRemoveWorkspace({
   useEffect(() => {
     setSubjectTransform(DEFAULT_SUBJECT_TRANSFORM);
     setViewportZoom(1);
+    setPanEnabled(false);
   }, [selectedId]);
 
   // Detect whether Diablo model weights are cached offline
@@ -529,7 +532,7 @@ export default function BGRemoveWorkspace({
     setBgDarken(0);
     setRotation(0);
     setCropRatio('free');
-    setCutoutTool('move');
+    setCutoutTool('erase');
     setAdjustments({ brightness: 100, contrast: 100, saturation: 100, blur: 0 });
     setEffects({
       shadow: false,
@@ -1721,6 +1724,12 @@ export default function BGRemoveWorkspace({
     );
   }
 
+  const updateViewportZoom = (next: number) => {
+    const value = Math.min(3, Math.max(0.5, Math.round(next * 100) / 100));
+    setViewportZoom(value);
+    if (value <= 1) setPanEnabled(false);
+  };
+
   return (
     <div className="flex w-full flex-col items-center gap-2 pb-24 lg:pb-0">
       {/* ========================================================================= */}
@@ -1968,7 +1977,7 @@ export default function BGRemoveWorkspace({
 
         <div className="bgremove-canvas-column">
           {/* STAGE HEADER BAR */}
-          <div className="flex w-full flex-wrap items-center justify-between gap-3 px-2 py-2">
+          <div className="flex w-full flex-wrap items-center justify-between gap-3 px-2 pt-2 pb-0">
             <div className="flex items-center gap-2">
               <span className="text-xs font-mono px-3 py-1.5 rounded-full bg-[#141414] text-white border border-[#262626] font-medium truncate max-w-xs">
                 {selected?.name || 'Untitled Image'}
@@ -1992,13 +2001,12 @@ export default function BGRemoveWorkspace({
                 </span>
               )}
             </div>
-            <div className="flex items-center gap-1 rounded-full border border-[#262626] bg-[#141414] p-1 text-white shadow-lg">
-              <button type="button" onClick={() => setViewportZoom((zoom) => Math.max(0.5, Math.round((zoom - 0.25) * 100) / 100))} aria-label="Zoom out" title="Zoom out" className="flex h-8 w-8 items-center justify-center rounded-full text-[#999999] transition-colors hover:bg-[#1c1c1c] hover:text-white"><ZoomOut className="h-4 w-4" /></button>
-              <button type="button" onClick={() => setViewportZoom(1)} aria-label="Reset zoom" title="Reset zoom" className="min-w-12 rounded-full px-2 py-1.5 text-xs font-medium tabular-nums transition-colors hover:bg-[#1c1c1c]">{Math.round(viewportZoom * 100)}%</button>
-              <button type="button" onClick={() => setViewportZoom((zoom) => Math.min(3, Math.round((zoom + 0.25) * 100) / 100))} aria-label="Zoom in" title="Zoom in" className="flex h-8 w-8 items-center justify-center rounded-full text-[#999999] transition-colors hover:bg-[#1c1c1c] hover:text-white"><ZoomIn className="h-4 w-4" /></button>
-              <span className="mx-0.5 h-5 w-px bg-[#262626]" />
-              <button type="button" onClick={() => setViewportZoom(1)} aria-label="Reset zoom" title="Reset zoom" className="flex h-8 w-8 items-center justify-center rounded-full text-[#999999] transition-colors hover:bg-[#1c1c1c] hover:text-white"><RotateCcw className="h-4 w-4" /></button>
-            </div>
+            <StageZoomControls
+              zoom={viewportZoom}
+              onZoomChange={updateViewportZoom}
+              panEnabled={panEnabled}
+              onPanEnabledChange={setPanEnabled}
+            />
           </div>
 
           {/* THE UNIFIED STAGE (NO DUPLICATE IMAGES!) */}
@@ -2041,7 +2049,8 @@ export default function BGRemoveWorkspace({
                 setFabricEditMode(null);
               }}
               viewportZoom={viewportZoom}
-              onViewportZoomChange={setViewportZoom}
+              onViewportZoomChange={updateViewportZoom}
+              panEnabled={panEnabled}
               onBrushStroke={handleBrushStroke}
               textLayers={textLayers}
               elementLayers={elementLayers}
@@ -2210,20 +2219,7 @@ export default function BGRemoveWorkspace({
                       <span className="text-slate-800 dark:text-white font-bold block mb-1.5">
                         Cutout Tools
                       </span>
-                      <div className="grid grid-cols-3 gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setCutoutTool('move')}
-                          className={`py-2.5 px-2 rounded-full border text-xs font-medium transition-[transform,background-color,border-color,color] duration-150 active:scale-[0.97] flex items-center justify-center gap-1.5 cursor-pointer ${cutoutTool === 'move'
-                            ? 'bg-white border-white text-black'
-                            : 'border-[#262626] bg-[#1c1c1c] text-[#999999] hover:text-white hover:border-[#363636]'
-                            }`}
-                          title="Move & Pan View (or hold Spacebar anytime)"
-                        >
-                          <span>✋</span>
-                          <span>Move</span>
-                        </button>
-
+                      <div className="grid grid-cols-2 gap-2">
                         <button
                           type="button"
                           onClick={() => setCutoutTool('erase')}
@@ -2253,7 +2249,7 @@ export default function BGRemoveWorkspace({
                     {/* QUICK SHORTCUT HINT */}
                     <div className="flex items-center gap-2 px-3 py-2 rounded-[12px] bg-[#1c1c1c] border border-[#262626] text-[11px] text-[#999999]">
                       <span className="text-sm shrink-0">💡</span>
-                      <span>Hold <kbd className="px-1.5 py-0.5 rounded bg-[#090909] border border-[#262626] font-mono text-[10px] font-medium text-white">Space</kbd> + drag anytime to move the image while erasing or restoring.</span>
+                      <span>Zoom in and turn on the hand tool to move the image. You can also hold <kbd className="px-1.5 py-0.5 rounded bg-[#090909] border border-[#262626] font-mono text-[10px] font-medium text-white">Space</kbd> + drag while erasing or restoring.</span>
                     </div>
 
                     {/* BRUSH SIZE SLIDER */}
@@ -2993,7 +2989,7 @@ export default function BGRemoveWorkspace({
                             recordEditorEdit();
                             savedTransformBeforeEditRef.current = subjectTransform;
                             setFabricEditMode('transform');
-                            setCutoutTool('move');
+                            setPanEnabled(false);
                           }}
                           aria-pressed={fabricEditMode === 'transform'}
                           className={`flex items-center justify-center gap-2 rounded-full border px-3 py-2.5 text-xs font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] cursor-pointer ${fabricEditMode === 'transform'
@@ -3005,7 +3001,7 @@ export default function BGRemoveWorkspace({
                         </button>
                         <button
                           type="button"
-                          onClick={() => { recordEditorEdit(); setFabricCropRatioDraft(cropRatio); setCropRotationDraft(0); setFabricEditMode('crop'); setCutoutTool('move'); }}
+                          onClick={() => { recordEditorEdit(); setFabricCropRatioDraft(cropRatio); setCropRotationDraft(0); setFabricEditMode('crop'); setPanEnabled(false); }}
                           aria-pressed={fabricEditMode === 'crop'}
                           className={`flex items-center justify-center gap-2 rounded-full border px-3 py-2.5 text-xs font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] cursor-pointer ${fabricEditMode === 'crop'
                             ? 'border-white bg-white text-black font-semibold shadow-sm'
@@ -3237,7 +3233,7 @@ export default function BGRemoveWorkspace({
                             recordEditorEdit();
                             savedTransformBeforeEditRef.current = subjectTransform;
                             setFabricEditMode('transform');
-                            setCutoutTool('move');
+                            setPanEnabled(false);
                           }}
                           className="mt-2 px-4 py-2 rounded-full bg-white text-black font-medium text-xs hover:bg-[#ededed] active:scale-[0.97] transition-[background-color,transform] duration-150 cursor-pointer"
                         >
