@@ -722,6 +722,7 @@
   "modelLoading": {
     "downloadingTitle": "正在下载 AI 模型",
     "leftBadge": "剩余",
+    "paused": "已暂停",
     "extractingSubject": "正在提取主体...",
     "segmentingEdges": "神经网络正在精准分割边缘...",
     "analyzingContours": "正在分析图像轮廓与光影...",

@@ -166,11 +166,15 @@ export interface ToastMessage {
   text: string;
 }
 
-/** One AI model that is currently downloading (first-time cache fill). */
+export type ModelDownloadStatus = 'queued' | 'active' | 'paused';
+
+/** One model that is currently transferring, paused, or queued. */
 export interface ModelDownloadItem {
   id: string;
   name: string;
   /** Download progress 0–100. */
   progress: number;
+  /** Queued items are hidden by the snapshot; the Navbar renders active/paused. */
+  status: ModelDownloadStatus;
 }
 

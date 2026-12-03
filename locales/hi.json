@@ -722,6 +722,7 @@
   "modelLoading": {
     "downloadingTitle": "AI मॉडल डाउनलोड हो रहे हैं",
     "leftBadge": "शेष",
+    "paused": "रोका गया",
     "extractingSubject": "मुख्य विषय निकाला जा रहा है...",
     "segmentingEdges": "न्यूरल नेटवर्क किनारों को विभाजित कर रहा है...",
     "analyzingContours": "छवि की बनावट और प्रकाश का विश्लेषण जारी...",

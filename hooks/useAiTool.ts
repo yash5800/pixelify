@@ -52,12 +52,12 @@ export function useAiTool(model: AiModelKey) {
 
   const init = useCallback(async () => {
     const client = clientRef.current ?? getAiToolClient(model);
-    await client.init();
+    await client.init({ priority: 'user' });
   }, [model]);
 
   const prewarm = useCallback(() => {
     const client = clientRef.current ?? getAiToolClient(model);
-    void client.init().catch(() => undefined);
+    void client.init({ priority: 'background' }).catch(() => undefined);
   }, [model]);
 
   const run = useCallback(

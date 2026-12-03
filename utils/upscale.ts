@@ -1,12 +1,12 @@
 import { MODELS } from '../lib/constants';
 import type { ModelKey } from '../types';
-import { createSession, isUpscalerModelCached, runTileFromPlanes } from './upscaler/inference';
+import { createSession, isUpscalerModelCached, promoteUpscalerDownload, runTileFromPlanes } from './upscaler/inference';
 import { loadLiteRT } from './upscaler/runtime';
 import type { LiteRtRuntime } from './upscaler/runtime';
 import type { LiteRtSession, ModelLoadProgress } from './upscaler/inference';
 
 /** Compatibility entry points used by the existing hooks; all execution is LiteRT.js. */
-export { createSession, isUpscalerModelCached, loadLiteRT };
+export { createSession, isUpscalerModelCached, loadLiteRT, promoteUpscalerDownload };
 export type { LiteRtSession, LiteRtRuntime, ModelLoadProgress };
 
 /**

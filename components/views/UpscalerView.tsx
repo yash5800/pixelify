@@ -40,18 +40,20 @@ export default function UpscalerView() {
       <DeviceRecommendationNotice tool="upscale" />
 
       {step === 'upload' && (
-        <UploadArea
-          onFile={addUpscaleFile}
-          isLoading={items.some((i) => i.status === 'processing')}
-          fileName={items[0]?.name}
-          fileSize={items[0]?.size}
-          onClear={onClearAll}
-          title={t.uploadArea?.upscaleTitle || "Upscale"}
-          description={t.uploadArea?.upscaleDesc || "Upload your images to\n enhance their resolution and quality."}
-          beforeImage="/upscaler/shoes.jpeg"
-          afterImage="/upscaler/shoes.png"
-          maxSizeMB={15}
-        />
+        <div className="mx-auto w-full max-w-[1280px] px-2 sm:px-4 lg:px-6">
+          <UploadArea
+            onFile={addUpscaleFile}
+            isLoading={items.some((i) => i.status === 'processing')}
+            fileName={items[0]?.name}
+            fileSize={items[0]?.size}
+            onClear={onClearAll}
+            title={t.uploadArea?.upscaleTitle || "Upscale"}
+            description={t.uploadArea?.upscaleDesc || "Upload your images to\n enhance their resolution and quality."}
+            beforeImage="/upscaler/shoes.jpeg"
+            afterImage="/upscaler/shoes.png"
+            maxSizeMB={15}
+          />
+        </div>
       )}
 
       {step === 'upload' && (

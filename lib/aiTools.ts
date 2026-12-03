@@ -32,6 +32,14 @@ function model(
   };
 }
 
+/** Navbar labels for every downloadable AI model, including helpers. */
+export const AI_MODEL_DOWNLOAD_NAMES: Record<AiModelKey, string> = {
+  objectRemover: 'Object Remover · Eren',
+  faceEnhancer: 'Face Enhancer · Visage',
+  photoColorizer: 'Photo Colorizer · Mjolnir',
+  faceDetect: 'Face Detection',
+};
+
 export const AI_MODELS: Record<AiModelKey, AiModelConfig> = {
   objectRemover: model(
     'objectRemover',

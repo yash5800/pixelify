@@ -8,6 +8,7 @@ import React, {
   useRef,
   createContext,
   useContext,
+  useSyncExternalStore,
 } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
@@ -36,6 +37,11 @@ import { useLiteRT } from '../hooks/useLiteRT';
 import { useUpscale, cancelUpscale } from '../hooks/useUpscale';
 import { bgRemoverService } from '../services/bgRemoverService';
 import { getAiToolClient, resetAiToolClients } from '../services/aiToolService';
+import {
+  cancelAllModelDownloads,
+  getModelDownloadSnapshot,
+  subscribeModelDownloads,
+} from '../services/modelDownloadScheduler';
 import { clearDownloadedModelCaches, requestPersistentModelStorage, subscribeToModelCacheCleared, allowModelAutoDownload, isModelAutoDownloadSuppressed, suppressModelAutoDownload, hasAnyCachedModels } from '../utils/modelCache';
 import { buildPresetOptions, getDefaultPreset, MAX_OUTPUT_DIM, MODELS } from '../lib/constants';
 import {
@@ -572,6 +578,7 @@ export default function AppProvider({ children }: { children: React.ReactNode })
       // too until this tab gets an explicit processing request.
       suppressModelAutoDownload();
       preloadCancelledRef.current = true;
+      cancelAllModelDownloads();
       bgRemoverService.reset();
       resetAiToolClients();
       void unloadModel();
@@ -716,6 +723,7 @@ export default function AppProvider({ children }: { children: React.ReactNode })
     preloadCancelledRef.current = true;
     setIsClearingModelCache(true);
     try {
+      cancelAllModelDownloads();
       bgRemoverService.reset();
       resetAiToolClients();
       await unloadModel();
@@ -778,24 +786,12 @@ export default function AppProvider({ children }: { children: React.ReactNode })
      One row per model currently transferring into the browser
      cache. Empty when everything is available → icon hidden.
      ---------------------------------------------------------- */
-  const modelDownloads = useMemo<ModelDownloadItem[]>(() => {
-    const out: ModelDownloadItem[] = [];
-    // Only real transfers (progress events) surface - runtime init or
-    // session-compile of already-cached models must NOT flash the badge.
-    if ((modelLoading || modelPrefetching) && modelProgress !== null) {
-      out.push({ id: 'upscaler', name: upscalerActiveName, progress: Math.round(modelProgress) });
-    }
-    // Cached Chopper reports a 100% progress tick - that's not a download;
-    // bgDownloadActive goes true only once a real <95% transfer tick lands.
-    if (bgModelPhase === 'downloading' && bgDownloadActive) {
-      out.push({
-        id: 'bg-remove',
-        name: bgModelLoadName === 'Diablo' ? 'Diablo · BG remover (premium)' : 'Chopper · BG remover',
-        progress: Math.round(bgModelProgress),
-      });
-    }
-    return out;
-  }, [modelLoading, modelPrefetching, modelProgress, upscalerActiveName, bgModelPhase, bgModelProgress, bgDownloadActive, bgModelLoadName]);
+  const modelDownloadSnapshot = useSyncExternalStore(
+    subscribeModelDownloads,
+    getModelDownloadSnapshot,
+    getModelDownloadSnapshot
+  );
+  const modelDownloads = modelDownloadSnapshot.items;
 
   /* ----------------------------------------------------------
      ADD UPSCALE FILE (Creates individual UpscaleItem)

@@ -1,4 +1,3 @@
-import type { AiModelKey } from '@/lib/onnx/types';
 import {
   MODEL_PARTS_MAX_AGE_MS,
   isUsablePartial,
@@ -22,7 +21,7 @@ export interface ModelPartResume {
 }
 
 interface ChunkRecord {
-  model: AiModelKey;
+  model: string;
   seq: number;
   blob: Blob;
 }
@@ -118,7 +117,7 @@ function transactionDone(transaction: IDBTransaction): Promise<boolean> {
   });
 }
 
-function readChunks(db: IDBDatabase, model: AiModelKey): Promise<ChunkRecord[]> {
+function readChunks(db: IDBDatabase, model: string): Promise<ChunkRecord[]> {
   return new Promise<ChunkRecord[]>((resolve, reject) => {
     let transaction: IDBTransaction;
     try {
@@ -178,7 +177,7 @@ function readEpoch(db: IDBDatabase): Promise<string | null> {
 }
 
 export async function readModelPartMeta(
-  model: AiModelKey,
+  model: string,
   url: string,
   expectedTotal: number,
   now: number = Date.now()
@@ -203,8 +202,25 @@ export async function readModelPartMeta(
   }
 }
 
+/** Raw partial metadata without URL/total validation. Callers validate. */
+export async function readStoredModelPartMeta(
+  model: string
+): Promise<ModelPartMeta | null> {
+  const db = await openDb();
+  if (!db) return null;
+  try {
+    const transaction = db.transaction(META_STORE, 'readonly');
+    const stored = (await requestResult(
+      transaction.objectStore(META_STORE).get(model)
+    )) as ModelPartMeta | undefined;
+    return stored && stored.model === model ? stored : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function createModelPartWriter(
-  model: AiModelKey,
+  model: string,
   url: string,
   etag: string | null,
   total: number,
@@ -392,7 +408,7 @@ export async function createModelPartWriter(
 }
 
 export async function readModelPartBlob(
-  model: AiModelKey,
+  model: string,
   meta: ModelPartMeta
 ): Promise<Blob | null> {
   const db = await openDb();
@@ -410,7 +426,7 @@ export async function readModelPartBlob(
   }
 }
 
-export async function deleteModelPart(model: AiModelKey): Promise<void> {
+export async function deleteModelPart(model: string): Promise<void> {
   const db = await openDb();
   if (!db) return;
 
@@ -493,6 +509,6 @@ export async function pruneModelParts(
   for (const meta of metas) {
     if (!Number.isFinite(meta?.updatedAt)) continue;
     if (now - meta.updatedAt <= maxAgeMs) continue;
-    await deleteModelPart(meta.model as AiModelKey).catch(() => undefined);
+    await deleteModelPart(meta.model).catch(() => undefined);
   }
 }

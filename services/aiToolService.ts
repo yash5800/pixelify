@@ -9,7 +9,7 @@
  * recompiling the active session on return visits; the worker automatically
  * keeps `faceDetect` alongside at most one heavy model in memory.
  */
-import { AI_MODELS } from '../lib/aiTools';
+import { AI_MODELS, AI_MODEL_DOWNLOAD_NAMES } from '../lib/aiTools';
 import type {
   AiEngine,
   AiModelKey,
@@ -20,6 +20,13 @@ import type {
   AiWorkerResponse,
 } from '../lib/onnx/types';
 import { subscribeToModelCacheCleared } from '../utils/modelCache';
+import {
+  acquireModelDownload,
+  promoteModelDownload,
+  releaseModelDownload,
+  reportModelDownloadProgress,
+  type ModelDownloadPriority,
+} from './modelDownloadScheduler';
 
 export interface AiRunOptions {
   signal?: AbortSignal;
@@ -27,7 +34,10 @@ export interface AiRunOptions {
 
 export interface AiToolClient {
   readonly model: AiModelKey;
-  init(options?: { forceWasm?: boolean }): Promise<void>;
+  init(options?: {
+    forceWasm?: boolean;
+    priority?: ModelDownloadPriority;
+  }): Promise<void>;
   run(
     feeds: AiTensorFeed[],
     outputNames: string[],
@@ -190,6 +200,27 @@ class SharedWorkerPool {
       preferredEngine: AI_MODELS[model].preferredEngine,
       forceWasm,
       skipWebgpu,
+    } satisfies AiWorkerRequest);
+  }
+
+  public postPauseDownload(model: AiModelKey): void {
+    this.worker?.postMessage({
+      type: 'PAUSE_DOWNLOAD',
+      model,
+    } satisfies AiWorkerRequest);
+  }
+
+  public postResumeDownload(model: AiModelKey): void {
+    this.worker?.postMessage({
+      type: 'RESUME_DOWNLOAD',
+      model,
+    } satisfies AiWorkerRequest);
+  }
+
+  public postCancelDownload(model: AiModelKey): void {
+    this.worker?.postMessage({
+      type: 'CANCEL_DOWNLOAD',
+      model,
     } satisfies AiWorkerRequest);
   }
 
@@ -410,10 +441,14 @@ class PersistentAiToolClient implements AiToolClient {
   private ready = false;
   private forceWasm = false;
   private watchdog: ReturnType<typeof setTimeout> | null = null;
+  private downloadJobId: string;
+  private pendingPriority: ModelDownloadPriority = 'user';
+  private pauseResolve: (() => void) | null = null;
 
   constructor(model: AiModelKey, pool: SharedWorkerPool) {
     this.model = model;
     this.pool = pool;
+    this.downloadJobId = `ai:${model}`;
     this.state = initialState(model);
   }
 
@@ -433,14 +468,25 @@ class PersistentAiToolClient implements AiToolClient {
     };
   }
 
-  public async init(options?: { forceWasm?: boolean }): Promise<void> {
+  public async init(options?: {
+    forceWasm?: boolean;
+    priority?: ModelDownloadPriority;
+  }): Promise<void> {
     if (options?.forceWasm && !this.forceWasm) {
       this.forceWasm = true;
       this.ready = false;
       this.pool.disposeModel(this.model);
     }
     if (this.ready && this.state.phase === 'ready') return Promise.resolve();
-    if (this.initPromise) return this.initPromise;
+    if (this.initPromise) {
+      if (options?.priority === 'user') {
+        this.pendingPriority = 'user';
+        promoteModelDownload(this.downloadJobId, 'user');
+      }
+      return this.initPromise;
+    }
+
+    this.pendingPriority = options?.priority ?? 'user';
 
     this.patchState({
       phase: 'detecting',
@@ -459,16 +505,39 @@ class PersistentAiToolClient implements AiToolClient {
       this.initReject = null;
     });
 
+    void this.startInitAttempt();
+    return this.initPromise;
+  }
+
+  private async startInitAttempt(): Promise<void> {
+    this.pool.postResumeDownload(this.model);
+    const priority = this.pendingPriority;
     try {
+      await acquireModelDownload({
+        id: this.downloadJobId,
+        name: AI_MODEL_DOWNLOAD_NAMES[this.model],
+        priority,
+        pause: () =>
+          new Promise<void>((resolve) => {
+            this.pauseResolve = resolve;
+            this.clearWatchdog();
+            this.pool.postPauseDownload(this.model);
+          }),
+        resume: () => {
+          // Keep the job's original priority. A real user run promotes it
+          // through init()/promoteModelDownload instead.
+          void this.startInitAttempt();
+        },
+        cancel: () => {
+          this.pool.postCancelDownload(this.model);
+        },
+      });
       this.startWatchdog();
-      const skipWebgpu =
-        this.forceWasm || readSkipWebgpu(this.model);
+      const skipWebgpu = this.forceWasm || readSkipWebgpu(this.model);
       this.pool.postInit(this.model, this.forceWasm, skipWebgpu);
     } catch (error) {
-      this.failInit(errorMessage(error));
+      if (this.state.phase !== 'idle') this.failInit(errorMessage(error));
     }
-
-    return this.initPromise;
   }
 
   public async run(
@@ -480,7 +549,7 @@ class PersistentAiToolClient implements AiToolClient {
       throw new DOMException('The operation was cancelled.', 'AbortError');
     }
 
-    await this.init();
+    await this.init({ priority: 'user' });
     if (options?.signal?.aborted) {
       throw new DOMException('The operation was cancelled.', 'AbortError');
     }
@@ -492,6 +561,7 @@ class PersistentAiToolClient implements AiToolClient {
     // Explicit dispose releases this model's session inside the shared worker.
     this.clearWatchdog();
     this.ready = false;
+    releaseModelDownload(this.downloadJobId);
     this.pool.disposeModel(this.model);
     const cancelled = new DOMException(
       'The operation was cancelled.',
@@ -505,6 +575,7 @@ class PersistentAiToolClient implements AiToolClient {
     if (!this.ready && this.state.phase === 'idle') return;
     this.clearWatchdog();
     this.ready = false;
+    releaseModelDownload(this.downloadJobId);
     const err = new Error('Model session was unloaded for another tool.');
     this.initReject?.(err);
     this.patchState(initialState(this.model));
@@ -514,6 +585,7 @@ class PersistentAiToolClient implements AiToolClient {
     this.clearWatchdog();
     this.ready = false;
     this.forceWasm = false;
+    releaseModelDownload(this.downloadJobId);
     const err = new Error('The model cache was cleared.');
     this.initReject?.(err);
     this.patchState(initialState(this.model));
@@ -573,6 +645,11 @@ class PersistentAiToolClient implements AiToolClient {
           loadedBytes: message.loaded,
           totalBytes: message.total || AI_MODELS[this.model].sizeBytes,
         });
+        reportModelDownloadProgress(
+          this.downloadJobId,
+          message.loaded,
+          message.total
+        );
         break;
       }
 
@@ -599,6 +676,14 @@ class PersistentAiToolClient implements AiToolClient {
         break;
       }
 
+      case 'PAUSED': {
+        // Keep initPromise pending: the scheduler resumes by re-posting INIT.
+        this.clearWatchdog();
+        this.pauseResolve?.();
+        this.pauseResolve = null;
+        break;
+      }
+
       case 'READY': {
         this.clearWatchdog();
         this.ready = true;
@@ -611,6 +696,7 @@ class PersistentAiToolClient implements AiToolClient {
           totalBytes: message.bytes,
           error: null,
         });
+        releaseModelDownload(this.downloadJobId);
         const resolve = this.initResolve;
         this.initResolve = null;
         this.initReject = null;
@@ -620,6 +706,7 @@ class PersistentAiToolClient implements AiToolClient {
 
       case 'ERROR': {
         this.clearWatchdog();
+        releaseModelDownload(this.downloadJobId);
         const msg = message.message || 'AI inference failed.';
         if (!this.ready) {
           this.failInit(msg);
@@ -631,6 +718,7 @@ class PersistentAiToolClient implements AiToolClient {
 
       case 'DISPOSED': {
         this.clearWatchdog();
+        releaseModelDownload(this.downloadJobId);
         this.ready = false;
         break;
       }
@@ -679,6 +767,7 @@ class PersistentAiToolClient implements AiToolClient {
   private failInit(message: string): void {
     this.clearWatchdog();
     this.ready = false;
+    releaseModelDownload(this.downloadJobId);
     this.patchState({ phase: 'error', error: message });
     const reject = this.initReject;
     this.initResolve = null;
@@ -714,7 +803,7 @@ export function prewarmAiRuntime(): void {
 /** Pre-download and compile a model in the background. */
 export function prewarmAiTool(model: AiModelKey): Promise<void> {
   return getAiToolClient(model)
-    .init()
+    .init({ priority: 'background' })
     .catch(() => undefined);
 }
 

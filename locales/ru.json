@@ -722,6 +722,7 @@
   "modelLoading": {
     "downloadingTitle": "Загрузка AI моделей",
     "leftBadge": "ОСТАЛОСЬ",
+    "paused": "Приостановлено",
     "extractingSubject": "Выделение объекта...",
     "segmentingEdges": "Нейросеть сегментирует контуры...",
     "analyzingContours": "Анализ контуров и освещения...",

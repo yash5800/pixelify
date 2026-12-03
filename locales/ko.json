@@ -722,6 +722,7 @@
   "modelLoading": {
     "downloadingTitle": "AI 모델 다운로드 중",
     "leftBadge": "개 남음",
+    "paused": "일시 중지됨",
     "extractingSubject": "주요 피사체 추출 중...",
     "segmentingEdges": "신경망이 경계선을 정밀 분할 중...",
     "analyzingContours": "이미지 윤곽 및 조명 분석 중...",

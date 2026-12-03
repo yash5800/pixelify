@@ -9,21 +9,17 @@ import type {
   AiWorkerResponse,
 } from '../lib/onnx/types';
 import {
-  createModelPartWriter,
   deleteModelPart,
   pruneModelParts,
-  readModelPartBlob,
-  readModelPartMeta,
 } from '../utils/modelParts';
+import { downloadPercent } from '../utils/modelPartsCore';
 import {
-  MODEL_PART_BATCH_BYTES,
-  downloadPercent,
-  isPartialComplete,
-  isValidResumeRange,
-  parseContentRange,
-  shouldFlushModelBatch,
-  type ModelPartMeta,
-} from '../utils/modelPartsCore';
+  DownloadPauseController,
+  DownloadPausedError,
+  downloadResumable,
+  isDownloadPaused,
+  withModelLock,
+} from '../utils/downloadResumable';
 
 /**
  * Shared ONNX Runtime Web worker for the browser-only image tools.
@@ -55,8 +51,6 @@ const MODEL_BYTES: Record<AiModelKey, number> = {
   photoColorizer: 115_401_645,
   faceDetect: 232_589,
 };
-
-const MODEL_PART_BACKPRESSURE_BYTES = 32 * 1024 * 1024;
 
 void pruneModelParts().catch(() => undefined);
 
@@ -358,51 +352,39 @@ function postDownloadProgress(
   });
 }
 
-async function withModelLock<T>(
-  model: AiModelKey,
-  fn: (locked: boolean) => Promise<T>
-): Promise<T> {
-  const locks = (worker.navigator as any)?.locks as
-    | {
-        request: (
-          name: string,
-          options: { ifAvailable: boolean },
-          callback: (lock: unknown) => Promise<T>
-        ) => Promise<T>;
-      }
-    | undefined;
+interface ActiveAiDownload {
+  controller: DownloadPauseController;
+  downloading: boolean;
+  pausedPosted: boolean;
+  cancelled: boolean;
+}
 
-  if (!locks || typeof locks.request !== 'function') {
-    return fn(false);
-  }
+const activeDownloads = new Map<AiModelKey, ActiveAiDownload>();
+const cancelledDownloads = new Set<AiModelKey>();
 
-  let entered = false;
-  try {
-    return await locks.request(
-      `pixelify-model:${model}`,
-      { ifAvailable: true },
-      (lock: unknown) => {
-        entered = true;
-        return fn(lock !== null);
-      }
-    );
-  } catch (error) {
-    if (entered) throw error;
-    return fn(false);
+/** Post PAUSED at most once per attempt; a cancelled attempt stays silent. */
+function postPausedOnce(model: AiModelKey): void {
+  if (cancelledDownloads.has(model)) return;
+  const entry = activeDownloads.get(model);
+  if (!entry) {
+    post({ type: 'PAUSED', model });
+    return;
   }
+  if (entry.pausedPosted) return;
+  entry.pausedPosted = true;
+  post({ type: 'PAUSED', model });
 }
 
 /**
  * Stream the model into the Cache API with real progress without holding an
- * extra duplicate JS copy via `.slice()`.
- *
- * While a Web Lock is held, received bytes are also batched into IndexedDB so
- * an interrupted download can resume with a single Range request.
+ * extra duplicate JS copy via `.slice()`. The resumable helper owns the
+ * IndexedDB partial store; this worker owns cache reads/writes and deletion.
  */
 async function fetchModel(
   url: string,
   model: AiModelKey,
-  expectedBytes: number
+  expectedBytes: number,
+  signal?: AbortSignal
 ): Promise<Uint8Array> {
   const target = absoluteModelUrl(url);
   const cache =
@@ -419,276 +401,54 @@ async function fetchModel(
       if (cached) return cached;
     }
 
-    let partial: ModelPartMeta | null = null;
-    if (locked) {
-      partial = await readModelPartMeta(model, target, expectedBytes);
-      if (!partial) {
-        await deleteModelPart(model);
-      } else if (isPartialComplete(partial)) {
-        const completeBlob = await readModelPartBlob(model, partial);
-        if (completeBlob && completeBlob.size >= 1024) {
-          post({
-            type: 'PROGRESS',
-            stage: 'download',
-            model,
-            progress: 100,
-            loaded: completeBlob.size,
-            total: completeBlob.size,
-          });
-          const stored = await writeModelCache(cache, target, completeBlob);
-          if (stored) await deleteModelPart(model);
-          const buffer = await completeBlob.arrayBuffer();
-          return new Uint8Array(buffer);
-        }
-        await deleteModelPart(model);
-        partial = null;
-      }
+    const downloadEntry = activeDownloads.get(model);
+    const pauseController = downloadEntry?.controller;
+    if (pauseController?.paused) {
+      // A pause that arrived before the transfer started must not be lost.
+      postPausedOnce(model);
+      throw new DownloadPausedError(model);
+    }
+    if (downloadEntry) {
+      downloadEntry.downloading = true;
+      downloadEntry.pausedPosted = false;
     }
 
-    let resumeMeta = partial;
-    let prefixBytes = resumeMeta?.persisted ?? 0;
-    let restarted = false;
+    try {
+      const blob = await downloadResumable({
+        model,
+        url: target,
+        expectedTotal: expectedBytes,
+        persist: locked,
+        pauseController,
+        signal,
+        discardForeignPartial: true,
+        onProgress: (loaded, total) =>
+          postDownloadProgress(model, loaded, total),
+      });
 
-    if (resumeMeta) {
-      postDownloadProgress(model, prefixBytes, resumeMeta.total);
-    } else {
-      postDownloadProgress(model, 0, expectedBytes);
-    }
+      post({
+        type: 'PROGRESS',
+        stage: 'download',
+        model,
+        progress: 100,
+        loaded: blob.size,
+        total: blob.size,
+      });
 
-    for (;;) {
-      const headers = new Headers();
-      if (resumeMeta) {
-        headers.set('Range', `bytes=${resumeMeta.persisted}-`);
-        if (resumeMeta.etag) headers.set('If-Range', resumeMeta.etag);
+      const stored = await writeModelCache(cache, target, blob);
+      if (locked && stored) {
+        await deleteModelPart(model);
       }
 
-      const response = await fetch(target, { headers });
-      let rangeTotal: number | null = null;
-
-      if (resumeMeta) {
-        if (response.status === 416) {
-          await response.body?.cancel().catch(() => undefined);
-          if (restarted) {
-            throw new Error(
-              'The model download could not be resumed. Please try again.'
-            );
-          }
-          restarted = true;
-          await deleteModelPart(model);
-          resumeMeta = null;
-          prefixBytes = 0;
-          postDownloadProgress(model, 0, expectedBytes);
-          continue;
-        }
-
-        if (response.status === 200) {
-          await deleteModelPart(model);
-          resumeMeta = null;
-          prefixBytes = 0;
-          postDownloadProgress(model, 0, expectedBytes);
-        } else if (response.status === 206) {
-          const range = parseContentRange(
-            response.headers.get('content-range')
-          );
-          if (!range || !isValidResumeRange(resumeMeta, range)) {
-            await response.body?.cancel().catch(() => undefined);
-            if (restarted) {
-              throw new Error(
-                'The model download could not be resumed. Please try again.'
-              );
-            }
-            restarted = true;
-            await deleteModelPart(model);
-            resumeMeta = null;
-            prefixBytes = 0;
-            postDownloadProgress(model, 0, expectedBytes);
-            continue;
-          }
-          rangeTotal = range.total;
-        } else {
-          throw new Error(
-            `Could not download the ${model} model (HTTP ${response.status}).`
-          );
-        }
-      } else if (!response.ok) {
-        throw new Error(
-          `Could not download the ${model} model (HTTP ${response.status}).`
-        );
+      return new Uint8Array(await blob.arrayBuffer());
+    } catch (error) {
+      if (isDownloadPaused(error)) {
+        postPausedOnce(model);
       }
-
-      const headerTotal = Number(response.headers.get('content-length') || 0);
-      const total =
-        rangeTotal ?? (headerTotal > 0 ? headerTotal : expectedBytes);
-
-      const writer = locked
-        ? await createModelPartWriter(
-            model,
-            target,
-            response.headers.get('etag') ?? resumeMeta?.etag ?? null,
-            total,
-            resumeMeta
-              ? { persisted: resumeMeta.persisted, nextSeq: resumeMeta.nextSeq }
-              : null
-          )
-        : null;
-
-      const suffixChunks: Uint8Array[] = [];
-      let suffixBytes = 0;
-      let batch: Uint8Array[] = [];
-      let batchBytes = 0;
-      let persist = writer !== null;
-      let lastPercent = -1;
-      let lastBatchFlushAt = performance.now();
-
-      const postProgress = () => {
-        const loaded = prefixBytes + suffixBytes;
-        const percent = Math.min(99, downloadPercent(loaded, total));
-        if (percent === lastPercent) return;
-        lastPercent = percent;
-        postDownloadProgress(model, loaded, total);
-      };
-
-      const queueBatch = (): Promise<void> | null => {
-        if (!writer || !persist || batchBytes <= 0) {
-          batch = [];
-          batchBytes = 0;
-          return null;
-        }
-        const blob = new Blob(batch as BlobPart[], {
-          type: 'application/octet-stream',
-        });
-        batch = [];
-        batchBytes = 0;
-        return writer.append(blob).then(() => undefined);
-      };
-
-      try {
-        if (response.body && typeof response.body.getReader === 'function') {
-          const reader = response.body.getReader();
-          for (;;) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            if (!value) continue;
-
-            suffixChunks.push(value);
-            suffixBytes += value.byteLength;
-
-            if (writer && persist) {
-              batch.push(value);
-              batchBytes += value.byteLength;
-              const now = performance.now();
-              if (shouldFlushModelBatch(batchBytes, now - lastBatchFlushAt)) {
-                // Time-triggered batches are awaited so the persisted prefix
-                // tracks the progress bar; a reload then resumes within a
-                // second of transfer instead of losing a whole 8 MiB batch.
-                const timeTriggered = batchBytes < MODEL_PART_BATCH_BYTES;
-                const append = queueBatch();
-                lastBatchFlushAt = now;
-                if (timeTriggered && append) await append;
-              }
-              if (writer.pendingBytes > MODEL_PART_BACKPRESSURE_BYTES) {
-                await writer.flush();
-              }
-            }
-
-            if (writer?.epochChanged) {
-              await reader.cancel().catch(() => undefined);
-              throw new Error(
-                'Downloaded models were cleared while this model was downloading. Please try again.'
-              );
-            }
-            if (writer?.failed) {
-              persist = false;
-              batch = [];
-              batchBytes = 0;
-            }
-
-            postProgress();
-          }
-        } else {
-          const buffer = new Uint8Array(
-            await (await response.blob()).arrayBuffer()
-          );
-          if (buffer.byteLength > 0) {
-            suffixChunks.push(buffer);
-            suffixBytes = buffer.byteLength;
-            if (writer && persist) {
-              batch.push(buffer);
-              batchBytes = buffer.byteLength;
-              void queueBatch();
-            }
-            postProgress();
-          }
-        }
-
-        void queueBatch();
-
-        if (writer) {
-          await writer.flush();
-          if (writer.epochChanged) {
-            throw new Error(
-              'Downloaded models were cleared while this model was downloading. Please try again.'
-            );
-          }
-          if (writer.failed) persist = false;
-        }
-
-        const assembledBytes = prefixBytes + suffixBytes;
-        if (assembledBytes !== total) {
-          throw new Error(
-            `The model download ended early (${assembledBytes} of ${total} bytes). Please try again.`
-          );
-        }
-
-        let prefixBlob: Blob | null = null;
-        if (resumeMeta && prefixBytes > 0) {
-          prefixBlob = await readModelPartBlob(model, resumeMeta);
-          if (!prefixBlob) {
-            await deleteModelPart(model);
-            if (restarted) {
-              throw new Error(
-                'The model download could not be resumed. Please try again.'
-              );
-            }
-            restarted = true;
-            resumeMeta = null;
-            prefixBytes = 0;
-            postDownloadProgress(model, 0, expectedBytes);
-            continue;
-          }
-        }
-
-        const parts: BlobPart[] = [];
-        if (prefixBlob) parts.push(prefixBlob);
-        parts.push(...(suffixChunks as BlobPart[]));
-        const blob = new Blob(parts, { type: 'application/octet-stream' });
-
-        if (blob.size !== total || blob.size < 1024) {
-          throw new Error('The model file is empty or could not be read.');
-        }
-
-        post({
-          type: 'PROGRESS',
-          stage: 'download',
-          model,
-          progress: 100,
-          loaded: blob.size,
-          total: blob.size,
-        });
-
-        const stored = await writeModelCache(cache, target, blob);
-        if (locked && stored) {
-          await deleteModelPart(model);
-        }
-
-        const arrayBuffer = await blob.arrayBuffer();
-        return new Uint8Array(arrayBuffer);
-      } catch (error) {
-        if (writer && persist && !writer.failed && !writer.epochChanged) {
-          void queueBatch();
-          await writer.flush().catch(() => false);
-        }
-        throw error;
+      throw error;
+    } finally {
+      if (downloadEntry) {
+        downloadEntry.downloading = false;
       }
     }
   });
@@ -749,6 +509,16 @@ async function buildSessionEntry(
     await releaseModelSession(model);
   }
 
+  const downloadEntry: ActiveAiDownload = {
+    controller: new DownloadPauseController(),
+    downloading: false,
+    pausedPosted: false,
+    cancelled: false,
+  };
+  cancelledDownloads.delete(model);
+  activeDownloads.set(model, downloadEntry);
+
+  try {
   post({ type: 'STATUS', model, stage: 'detecting-webgpu' });
 
   // Run runtime load, WebGPU capability probe, and model fetch concurrently so
@@ -788,7 +558,7 @@ async function buildSessionEntry(
           : undefined),
   });
 
-  return withOrtMutex(async () => {
+  return await withOrtMutex(async () => {
     await releaseOtherHeavyModels(model);
 
     let session: any = null;
@@ -853,6 +623,12 @@ async function buildSessionEntry(
 
     return entry;
   });
+  } finally {
+    if (activeDownloads.get(model) === downloadEntry) {
+      activeDownloads.delete(model);
+    }
+    downloadEntry.controller.dispose();
+  }
 }
 
 async function ensureModelInit(
@@ -1063,6 +839,7 @@ worker.addEventListener('message', (event: MessageEvent<AiWorkerRequest>) => {
         data.skipWebgpu === true
       ).then(() => undefined)
     ).catch((error) => {
+      if (isDownloadPaused(error)) return;
       post({
         type: 'ERROR',
         model: data.model,
@@ -1074,11 +851,42 @@ worker.addEventListener('message', (event: MessageEvent<AiWorkerRequest>) => {
     return;
   }
 
+  if (data.type === 'PAUSE_DOWNLOAD') {
+    const entry = activeDownloads.get(data.model);
+    if (!entry) {
+      post({ type: 'PAUSED', model: data.model });
+      return;
+    }
+    entry.controller.pause();
+    if (!entry.downloading && !entry.pausedPosted) {
+      entry.pausedPosted = true;
+      post({ type: 'PAUSED', model: data.model });
+    }
+    return;
+  }
+
+  if (data.type === 'RESUME_DOWNLOAD') {
+    activeDownloads.get(data.model)?.controller.resume();
+    return;
+  }
+
+  if (data.type === 'CANCEL_DOWNLOAD') {
+    const entry = activeDownloads.get(data.model);
+    if (entry) {
+      entry.cancelled = true;
+      cancelledDownloads.add(data.model);
+      entry.controller.dispose();
+      activeDownloads.delete(data.model);
+    }
+    return;
+  }
+
   if (data.type === 'RUN') {
     const modelKey = data.model ?? lastActiveModel ?? 'objectRemover';
     void enqueueForModel(modelKey, () =>
       runInference(data.id, data.model, data.feeds, data.outputNames)
     ).catch((error) => {
+      if (isDownloadPaused(error)) return;
       post({
         type: 'ERROR',
         id: data.id,

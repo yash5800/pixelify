@@ -722,6 +722,7 @@
   "modelLoading": {
     "downloadingTitle": "AIモデルをダウンロード中",
     "leftBadge": "残り",
+    "paused": "一時停止",
     "extractingSubject": "被写体を抽出中...",
     "segmentingEdges": "ニューラルネットワークが境界を精密分割中...",
     "analyzingContours": "輪郭とライティングを解析中...",

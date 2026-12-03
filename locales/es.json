@@ -722,6 +722,7 @@
   "modelLoading": {
     "downloadingTitle": "Descargando modelos de IA",
     "leftBadge": "RESTANTES",
+    "paused": "En pausa",
     "extractingSubject": "Extrayendo sujeto...",
     "segmentingEdges": "Red neuronal segmentando bordes...",
     "analyzingContours": "Analizando contornos e iluminación...",

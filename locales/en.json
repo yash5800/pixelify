@@ -722,6 +722,7 @@
   "modelLoading": {
     "downloadingTitle": "Downloading AI models",
     "leftBadge": "LEFT",
+    "paused": "Paused",
     "extractingSubject": "Extracting Subject...",
     "segmentingEdges": "Neural network segmenting edges...",
     "analyzingContours": "Analyzing image contours & lighting...",

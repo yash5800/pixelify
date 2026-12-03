@@ -138,45 +138,37 @@ interface NavbarProps {
   justReconnected?: boolean;
 }
 
-/** Small dynamic engine pill used in the settings dropdown & mobile sidebar (exported) */
-export function EngineRow({
+/**
+ * One engine cluster in the settings dropdown: the engine label plus every
+ * tool currently running on it. Only loaded models are listed, so the panel
+ * stays short instead of showing a row per tool.
+ */
+export function EngineClusterRow({
   label,
   engine,
-  idleLabel = 'DETECTING…',
-  idleHint = 'Checking the fastest available engine for this tool',
+  models,
 }: {
   label: string;
-  engine: Engine;
-  /** Shown while `engine` is null (e.g. model not loaded yet). */
-  idleLabel?: string;
-  idleHint?: string;
+  engine: 'webgpu' | 'wasm';
+  /** Tools whose live pipeline reports this engine right now. */
+  models: string[];
 }) {
+  const isFast = engine === 'webgpu';
   return (
-    <div className="flex items-center justify-between text-[11px]">
-      <span className="font-semibold text-neutral-400">{label}</span>
-      {engine === null ? (
-        <span
-          className="inline-flex items-center gap-1.5 font-mono text-[9.5px] font-bold text-neutral-500 bg-white/5 border border-white/10 px-1.5 py-0.5 rounded"
-          title={idleHint}
-        >
-          <span className="h-1 w-1 rounded-full bg-neutral-500 animate-pulse" />
-          {idleLabel}
-        </span>
-      ) : engine === 'webgpu' ? (
-        <span
-          className="font-mono text-[9.5px] font-bold text-[#00FF85] bg-[#00FF85]/10 border border-[#00FF85]/20 px-1.5 py-0.5 rounded"
-          title="Hardware-accelerated GPU inference (Fast)"
-        >
-          Fast
-        </span>
-      ) : (
-        <span
-          className="font-mono text-[9.5px] font-bold text-sky-300 bg-sky-400/10 border border-sky-400/20 px-1.5 py-0.5 rounded"
-          title="CPU inference (Standard)"
-        >
-          Standard
-        </span>
-      )}
+    <div className="flex items-start justify-between gap-3 text-[11px]">
+      <span
+        className={`mt-px shrink-0 font-mono text-[9.5px] font-bold border px-1.5 py-0.5 rounded ${
+          isFast
+            ? 'text-[#00FF85] bg-[#00FF85]/10 border-[#00FF85]/20'
+            : 'text-sky-300 bg-sky-400/10 border-sky-400/20'
+        }`}
+        title={isFast ? 'Hardware-accelerated GPU inference (Fast)' : 'CPU inference (Standard)'}
+      >
+        {label}
+      </span>
+      <span className="min-w-0 flex-1 text-right leading-relaxed text-neutral-300">
+        {models.length > 0 ? models.join(', ') : <span className="text-neutral-600">—</span>}
+      </span>
     </div>
   );
 }
@@ -797,6 +789,21 @@ export default function Navbar({
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
+  // Group every tool by the engine its live pipeline reports. Models that are
+  // not loaded yet are simply absent from both clusters.
+  const engineClusters = { standard: [] as string[], fast: [] as string[] };
+  const engineSources: Array<[string, Engine]> = [
+    [t.nav.upscaler, upscalerEngine],
+    [t.nav.bgRemove, bgEngine],
+    [t.nav.objectRemover, aiStudioEngines.objectRemover],
+    [t.nav.faceEnhancer, aiStudioEngines.faceEnhancer],
+    [t.nav.photoColorizer, aiStudioEngines.photoColorizer],
+  ];
+  for (const [label, engine] of engineSources) {
+    if (engine === 'wasm') engineClusters.standard.push(label);
+    else if (engine === 'webgpu') engineClusters.fast.push(label);
+  }
+
   return (
     <>
       <header className={`sticky top-0 inset-x-0 z-[60] w-full select-none py-3.5 bg-transparent border-none pointer-events-none transform-gpu transition-transform duration-300 ease-out will-change-transform ${isNavHidden && !isMobileMenuOpen ? '-translate-y-full' : 'translate-y-0'} ${mobileHidden ? 'max-lg:hidden' : ''}`}>
@@ -1218,12 +1225,12 @@ export default function Navbar({
                       <Cpu size={12} /> {t.nav.processingEngines} <span className="ml-auto h-px flex-1 bg-gradient-to-r from-violet-300/20 to-transparent" />
                     </div>
                     <div className="space-y-1 rounded-xl border border-white/[0.07] bg-black/25 px-2.5 py-2">
-                      <div className="settings-row-enter engine-row-shell" style={{ animationDelay: '55ms' }}><EngineRow label={t.nav.upscaler} engine={upscalerEngine} /></div>
-                      <div className="settings-row-enter engine-row-shell" style={{ animationDelay: '105ms' }}><EngineRow label={t.nav.bgRemove} engine={bgEngine} /></div>
-                      <div className="my-1 h-px bg-white/[0.06]" aria-hidden="true" />
-                      <div className="settings-row-enter engine-row-shell" style={{ animationDelay: '155ms' }}><EngineRow label={t.nav.objectRemover} engine={aiStudioEngines.objectRemover} idleLabel={t.nav.notLoaded} idleHint="Model not loaded yet — it will run on the fastest available engine when you use this tool" /></div>
-                      <div className="settings-row-enter engine-row-shell" style={{ animationDelay: '205ms' }}><EngineRow label={t.nav.faceEnhancer} engine={aiStudioEngines.faceEnhancer} idleLabel={t.nav.notLoaded} idleHint="Model not loaded yet — it will run on the fastest available engine when you use this tool" /></div>
-                      <div className="settings-row-enter engine-row-shell" style={{ animationDelay: '255ms' }}><EngineRow label={t.nav.photoColorizer} engine={aiStudioEngines.photoColorizer} idleLabel={t.nav.notLoaded} idleHint="Model not loaded yet — it will run on the fastest available engine when you use this tool" /></div>
+                      <div className="settings-row-enter engine-row-shell" style={{ animationDelay: '55ms' }}>
+                        <EngineClusterRow label="Standard" engine="wasm" models={engineClusters.standard} />
+                      </div>
+                      <div className="settings-row-enter engine-row-shell" style={{ animationDelay: '105ms' }}>
+                        <EngineClusterRow label="Fast" engine="webgpu" models={engineClusters.fast} />
+                      </div>
                     </div>
                     <div className="settings-row-enter mt-1.5 flex items-center justify-between rounded-xl border border-violet-200/[0.13] bg-gradient-to-r from-violet-300/[0.08] via-white/[0.035] to-teal-200/[0.06] px-2.5 py-1.5" style={{ animationDelay: '305ms' }}>
                       <span className="flex items-center gap-1.5 text-[11px] font-medium text-white/70"><Gauge size={13} className="text-violet-200/70" />{t.nav.webgpuSupport}</span>

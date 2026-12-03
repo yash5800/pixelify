@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef } from 'react';
 import { MODELS } from '../lib/constants';
-import { loadLiteRT, createSession, isUpscalerModelCached } from '../utils/upscale';
+import { loadLiteRT, createSession, isUpscalerModelCached, promoteUpscalerDownload } from '../utils/upscale';
 import { releaseSession } from '../utils/upscaler/sessionLifecycle';
 import type { ModelKey } from '../types';
 
@@ -92,9 +92,12 @@ export function useLiteRT(): UseLiteRTReturn {
     const existingLoad = modelLoadsRef.current.get(key);
     if (existingLoad) {
       // A background prefetch may already be transferring this model. The
-      // caller is now blocked on it, so surface the transfer as blocking UI
-      // (with its real progress) for as long as they wait.
+      // caller is now blocked on it, so promote its scheduler job before
+      // surfacing the transfer as blocking UI (with its real progress).
+      // Without the promotion the transfer stays background priority and can
+      // sit behind an older page-priority download.
       if (opts?.background) return existingLoad.promise;
+      promoteUpscalerDownload(key, 'user');
       beginTransfer(false);
       try {
         return await existingLoad.promise;
@@ -137,7 +140,8 @@ export function useLiteRT(): UseLiteRTReturn {
           key,
           undefined,
           showProgressUI ? setModelProgress : undefined,
-          controller.signal
+          controller.signal,
+          background ? 'background' : 'user'
         );
         if (generation !== sessionGenerationRef.current) {
           await (session as any).release?.();

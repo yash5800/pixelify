@@ -98,11 +98,16 @@ export default function ModelDownloadIndicator({
 
       <div className={`flex flex-col gap-2.5 overflow-y-auto pr-0.5 ${compact ? 'max-h-[50vh]' : 'max-h-[60vh]'}`}>
         {items.map((item) => (
-          <div key={item.id} className="flex flex-col gap-1.5 px-1">
+          <div
+            key={item.id}
+            className={`flex flex-col gap-1.5 px-1 ${item.status === 'paused' ? 'opacity-70' : ''}`}
+          >
             <div className="flex items-center justify-between text-[11px]">
               <span className="truncate pr-2 font-semibold text-neutral-200">{item.name}</span>
               <span className="shrink-0 font-mono text-[10px] font-bold text-[#00FF85]">
-                {item.progress}%
+                {item.status === 'paused'
+                  ? `${t.modelLoading?.paused || 'Paused'} · ${item.progress}%`
+                  : `${item.progress}%`}
               </span>
             </div>
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">

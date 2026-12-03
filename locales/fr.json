@@ -722,6 +722,7 @@
   "modelLoading": {
     "downloadingTitle": "Téléchargement des modèles IA",
     "leftBadge": "RESTANTS",
+    "paused": "En pause",
     "extractingSubject": "Extraction du sujet...",
     "segmentingEdges": "Réseau neuronal détourant les contours...",
     "analyzingContours": "Analyse des contours et de la lumière...",

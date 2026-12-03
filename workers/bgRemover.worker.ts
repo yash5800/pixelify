@@ -6,6 +6,15 @@
 // The main thread pre-caches the bundle in the Cache API and hands a same-origin
 // blob URL over via the INIT message, so warm visits never touch the CDN.
 import { TRANSFORMERS_CDN, TRANSFORMERS_VERSION } from '../utils/runtime';
+import {
+  DownloadPauseController,
+  DownloadPausedError,
+  downloadResumable,
+  isDownloadPaused,
+  withModelLock,
+} from '../utils/downloadResumable';
+import { deleteModelPart, readStoredModelPartMeta } from '../utils/modelParts';
+import { downloadPercent } from '../utils/modelPartsCore';
 
 interface TransformersModule {
   pipeline: (task: string, model: string, options?: any) => Promise<any>;
@@ -66,113 +75,116 @@ async function loadTransformers(preferredUrl?: string): Promise<void> {
 
             // 2. Stream download from remote URL with chunked progress reporting
             console.log(`[Pixelify BG] Downloading Chopper model from ${isHf ? 'Hugging Face' : 'public/models'}: ${targetUrl}`);
+            // Resume validation compares the persisted total with expectedTotal,
+            // so an existing partial for this URL must supply its real size
+            // (the plan's 44 MB is only a fallback estimate).
+            const rawChopperPartial = await readStoredModelPartMeta('bg:chopper');
+            const chopperExpectedTotal =
+              rawChopperPartial &&
+              rawChopperPartial.url === targetUrl &&
+              rawChopperPartial.total > 0
+                ? rawChopperPartial.total
+                : 44 * 1024 * 1024;
             post({
               type: 'PROGRESS',
               stage: 'model-download',
               progress: 0,
               loaded: 0,
-              total: 44 * 1024 * 1024,
+              total: chopperExpectedTotal,
               isWeights: true,
               model: 'chopper',
               file: 'chopper.onnx',
             });
 
-            const res = await originalFetch(targetUrl, init);
-            if (!res.ok) {
-              throw new Error(`Could not download Chopper model weights from ${targetUrl} (HTTP ${res.status}).`);
-            }
+            await downloadRequest('chopper');
+            const controller = new DownloadPauseController();
+            beginBgDownload('chopper', controller);
 
-            const total = Number(res.headers.get('content-length') || 0) || 44 * 1024 * 1024;
-            let downloadedBytes: Uint8Array;
-
-            if (res.body && typeof res.body.getReader === 'function') {
-              const reader = res.body.getReader();
-              const chunks: Uint8Array[] = [];
-              let received = 0;
-              let lastReportedPct = -1;
-
-              while (true) {
-                const { done, value } = await reader.read();
-                if (done) break;
-                if (value) {
-                  chunks.push(value);
-                  received += value.byteLength;
-                  if (total > 0) {
-                    const pct = Math.max(0, Math.min(100, Math.round((received / total) * 100)));
-                    if (pct !== lastReportedPct) {
-                      lastReportedPct = pct;
-                      post({
-                        type: 'PROGRESS',
-                        stage: 'model-download',
-                        progress: pct,
-                        loaded: received,
-                        total,
-                        isWeights: true,
-                        model: 'chopper',
-                        file: 'chopper.onnx',
-                      });
-                    }
-                  } else {
+            let blob: Blob;
+            let cacheStored = false;
+            let locked = false;
+            try {
+              const result = await withModelLock('bg:chopper', async (hasLock) => {
+                const downloaded = await downloadResumable({
+                  model: 'bg:chopper',
+                  url: targetUrl,
+                  expectedTotal: chopperExpectedTotal,
+                  persist: hasLock,
+                  pauseController: controller,
+                  discardForeignPartial: hasLock,
+                  onProgress: (loaded, total) => {
                     post({
-                      type: 'STATUS',
-                      stage: 'downloading-chopper',
-                      loaded: received,
+                      type: 'PROGRESS',
+                      stage: 'model-download',
+                      progress: Math.min(99, downloadPercent(loaded, total)),
+                      loaded,
+                      total,
+                      isWeights: true,
                       model: 'chopper',
+                      file: 'chopper.onnx',
                     });
+                  },
+                });
+
+                // 3. Save into browser Cache API under both targetUrl and the
+                // original transformers request URL.
+                let stored = false;
+                if (cache && downloaded.size > 100_000) {
+                  try {
+                    const headers = {
+                      'content-type': 'application/octet-stream',
+                      'content-length': String(downloaded.size),
+                    };
+                    await cache.put(targetUrl, new Response(downloaded, { status: 200, headers }));
+                    if (urlStr !== targetUrl) {
+                      await cache.put(urlStr, new Response(downloaded, { status: 200, headers }));
+                    }
+                    stored = true;
+                  } catch (err) {
+                    console.warn('[Pixelify BG] Caching Chopper weights failed (best effort):', err);
                   }
                 }
+                return { blob: downloaded, stored, locked: hasLock };
+              });
+              blob = result.blob;
+              cacheStored = result.stored;
+              locked = result.locked;
+            } catch (error) {
+              if (isDownloadPaused(error) || controller.paused) {
+                postBgPausedOnce('chopper');
               }
-
-              downloadedBytes = new Uint8Array(received);
-              let offset = 0;
-              for (const chunk of chunks) {
-                downloadedBytes.set(chunk, offset);
-                offset += chunk.byteLength;
-              }
-            } else {
-              const ab = await res.arrayBuffer();
-              downloadedBytes = new Uint8Array(ab);
+              throw error;
+            } finally {
+              clearBgDownload('chopper');
             }
 
-            if (!downloadedBytes || downloadedBytes.byteLength === 0) {
+            if (locked && cacheStored) {
+              await deleteModelPart('bg:chopper');
+            }
+
+            if (!blob || blob.size === 0) {
               throw new Error('Chopper model weights are empty or could not be read.');
             }
 
-            console.log(`[Pixelify BG] Successfully downloaded and cached Chopper model from ${isHf ? 'Hugging Face' : 'public/models'} (${(downloadedBytes.byteLength / (1024 * 1024)).toFixed(1)} MB)`);
-
-            // 3. Save into browser Cache API under both targetUrl and the original transformers request URL
-            if (cache && downloadedBytes.byteLength > 100_000) {
-              try {
-                const headers = {
-                  'content-type': 'application/octet-stream',
-                  'content-length': String(downloadedBytes.byteLength),
-                };
-                await cache.put(targetUrl, new Response(downloadedBytes.slice().buffer, { status: 200, headers }));
-                if (urlStr !== targetUrl) {
-                  await cache.put(urlStr, new Response(downloadedBytes.slice().buffer, { status: 200, headers }));
-                }
-              } catch (err) {
-                console.warn('[Pixelify BG] Caching Chopper weights failed (best effort):', err);
-              }
-            }
+            console.log(`[Pixelify BG] Successfully downloaded and cached Chopper model from ${isHf ? 'Hugging Face' : 'public/models'} (${(blob.size / (1024 * 1024)).toFixed(1)} MB)`);
 
             reportWebGpuAssetsReady();
             post({
               type: 'PROGRESS',
               stage: 'model-download',
               progress: 100,
-              loaded: downloadedBytes.byteLength,
-              total: downloadedBytes.byteLength,
+              loaded: blob.size,
+              total: blob.size,
               isWeights: true,
               model: 'chopper',
               file: 'chopper.onnx',
             });
 
-            return new Response(downloadedBytes.buffer as ArrayBuffer, {
+            return new Response(blob, {
               status: 200,
               headers: {
                 'content-type': 'application/octet-stream',
-                'content-length': String(downloadedBytes.byteLength),
+                'content-length': String(blob.size),
               },
             });
           }
@@ -259,6 +271,78 @@ function looksLikeWebgpuFault(message: string): boolean {
 const worker = self as DedicatedWorkerGlobalScope;
 const post = (message: Record<string, unknown>) => worker.postMessage(message);
 
+interface ActiveBgDownload {
+  model: BgModelKey;
+  controller: DownloadPauseController;
+  downloading: boolean;
+  pausedPosted: boolean;
+}
+
+interface DownloadGrant {
+  resolve: () => void;
+  reject: (error: unknown) => void;
+}
+
+let activeBgDownload: ActiveBgDownload | null = null;
+const downloadGrantResolvers = new Map<BgModelKey, DownloadGrant>();
+const pausedNotified = new Set<BgModelKey>();
+
+/** Ask the main thread for the single download slot before any network read. */
+function downloadRequest(model: BgModelKey): Promise<void> {
+  // A superseded request must not leave its handler waiting forever.
+  settleDownloadGrant(
+    model,
+    new DOMException('Download request superseded.', 'AbortError')
+  );
+  post({ type: 'DOWNLOAD_REQUEST', model });
+  return new Promise<void>((resolve, reject) => {
+    downloadGrantResolvers.set(model, { resolve, reject });
+  });
+}
+
+function settleDownloadGrant(model: BgModelKey, error?: unknown): boolean {
+  const pending = downloadGrantResolvers.get(model);
+  if (!pending) return false;
+  downloadGrantResolvers.delete(model);
+  if (error === undefined) pending.resolve();
+  else pending.reject(error);
+  return true;
+}
+
+function beginBgDownload(
+  model: BgModelKey,
+  controller: DownloadPauseController
+): void {
+  pausedNotified.delete(model);
+  activeBgDownload = {
+    model,
+    controller,
+    downloading: true,
+    pausedPosted: false,
+  };
+}
+
+function clearBgDownload(model?: BgModelKey): void {
+  if (!model || activeBgDownload?.model === model) {
+    activeBgDownload = null;
+  }
+}
+
+/** Post PAUSED at most once per attempt on the main thread's behalf. */
+function postBgPausedOnce(model: BgModelKey): void {
+  if (pausedNotified.has(model)) return;
+  pausedNotified.add(model);
+  if (activeBgDownload?.model === model) {
+    activeBgDownload.pausedPosted = true;
+  }
+  post({ type: 'PAUSED', model });
+}
+
+function requestedBgModel(model: BgModelKey | undefined): BgModelKey {
+  if (model === 'chopper' || model === 'diablo') return model;
+  return activeBgDownload?.model ?? 'chopper';
+}
+
 /**
  * Conservative mobile device detection within Web Worker environment.
  * Note: window, document, and matchMedia are NOT available in Web Workers.
@@ -310,6 +394,15 @@ function reportWebGpuAssetsReady(): void {
 function errorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
   return typeof error === 'string' ? error : 'Unknown error';
+}
+
+function isAbortError(error: unknown): boolean {
+  return (
+    (error instanceof DOMException && error.name === 'AbortError') ||
+    (typeof error === 'object' &&
+      error !== null &&
+      (error as { name?: unknown }).name === 'AbortError')
+  );
 }
 
 function postStatus(stage: string, extra: Record<string, unknown> = {}) {
@@ -741,123 +834,139 @@ async function getDiabloModelSource(): Promise<DiabloModelSource> {
   const isHf = targetUrl.includes('huggingface.co');
   console.log(`[Diablo Model] 🌐 Cache Miss. Downloading Diablo weights from: ${targetUrl} (${isHf ? 'Hugging Face' : 'public/models'})`);
 
-  const fallbackUrl = isHf ? LOCAL_DIABLO_MODEL_URL : HF_DEFAULT_DIABLO_URL;
-  let response: Response;
-  try {
-    const res = await fetch(targetUrl);
-    if (res.ok) {
-      response = res;
-    } else if (targetUrl !== fallbackUrl) {
-      console.warn(`[Diablo Model] ⚠️ Primary URL ${targetUrl} returned HTTP ${res.status}. Falling back to ${fallbackUrl}...`);
-      response = await fetch(fallbackUrl);
-    } else {
-      throw new Error(`Could not fetch Diablo weights from ${targetUrl} (HTTP ${res.status}).`);
-    }
-  } catch (err: any) {
-    if (targetUrl !== fallbackUrl) {
-      console.warn(`[Diablo Model] ⚠️ Primary URL ${targetUrl} failed (${err?.message}). Falling back to ${fallbackUrl}...`);
-      try {
-        response = await fetch(fallbackUrl);
-      } catch (fallbackErr: any) {
-        throw new Error(`Could not fetch Diablo weights (${err?.message || fallbackErr?.message}).`);
-      }
-    } else {
-      throw err;
-    }
-  }
-  if (!response.ok) throw new Error(`Could not fetch Diablo weights (HTTP ${response.status}).`);
-
   const DEFAULT_DIABLO_SIZE = 200 * 1024 * 1024;
-  const total = Number(response.headers.get('content-length') || 0) || DEFAULT_DIABLO_SIZE;
-  console.log(`[Diablo Model] 📊 Total Diablo weights size: ${(total / (1024 * 1024)).toFixed(2)} MB`);
+  const fallbackUrl = isHf ? LOCAL_DIABLO_MODEL_URL : HF_DEFAULT_DIABLO_URL;
+  const rawPartial = await readStoredModelPartMeta('bg:diablo');
+  const candidates = [targetUrl, fallbackUrl].filter(Boolean);
+  if (rawPartial?.url && candidates.includes(rawPartial.url)) {
+    candidates.sort((a, b) =>
+      a === rawPartial.url ? -1 : b === rawPartial.url ? 1 : 0
+    );
+  }
+  // Resume validation compares the persisted total with expectedTotal, so a
+  // candidate's existing partial must supply its real size.
+  const expectedTotalFor = (candidate: string): number =>
+    rawPartial &&
+    rawPartial.url === candidate &&
+    rawPartial.total > 0
+      ? rawPartial.total
+      : DEFAULT_DIABLO_SIZE;
 
   post({
     type: 'PROGRESS',
     stage: 'model-download',
     progress: 0,
     loaded: 0,
-    total,
+    total: expectedTotalFor(candidates[0] ?? targetUrl),
     isWeights: true,
     model: 'diablo',
     file: 'Diablo.onnx',
   });
 
-  // Assemble straight into one Uint8Array. The previous chunks → Blob →
-  // arrayBuffer() chain held ~3 full copies of the 222 MB file in the worker
-  // heap at once, which alone can push a phone into swap.
-  let downloadedBytes: Uint8Array;
-  if (response.body && typeof response.body.getReader === 'function') {
-    const reader = response.body.getReader();
-    const chunks: Uint8Array[] = [];
-    let received = 0;
-    let lastReportedPct = -1;
-    for (; ;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (value) {
-        chunks.push(value);
-        received += value.byteLength;
-        const pct = Math.max(0, Math.min(100, Math.round((received / total) * 100)));
-        if (pct !== lastReportedPct) {
-          if (pct % 10 === 0 || pct === 100) {
-            console.log(`[Diablo Model] ⏳ Downloading Diablo weights: ${pct}% (${(received / (1024 * 1024)).toFixed(2)} MB / ${(total / (1024 * 1024)).toFixed(2)} MB)`);
-          }
-          lastReportedPct = pct;
-          post({
-            type: 'PROGRESS',
-            stage: 'model-download',
-            progress: pct,
-            loaded: received,
-            total,
-            isWeights: true,
-            model: 'diablo',
-            file: 'Diablo.onnx',
+  await downloadRequest('diablo');
+  const controller = new DownloadPauseController();
+  beginBgDownload('diablo', controller);
+
+  try {
+    const result = await withModelLock('bg:diablo', async (locked) => {
+      let lastError: unknown = null;
+      for (const candidate of candidates) {
+        try {
+          const blob = await downloadResumable({
+            model: 'bg:diablo',
+            url: candidate,
+            expectedTotal: expectedTotalFor(candidate),
+            persist: locked,
+            pauseController: controller,
+            // Keep a failed candidate's partial so a later attempt can resume
+            // it instead of starting that URL from zero.
+            discardForeignPartial: false,
+            onProgress: (loaded, total) => {
+              post({
+                type: 'PROGRESS',
+                stage: 'model-download',
+                progress: Math.min(99, downloadPercent(loaded, total)),
+                loaded,
+                total,
+                isWeights: true,
+                model: 'diablo',
+                file: 'Diablo.onnx',
+              });
+            },
           });
+
+          if (blob.size === 0) {
+            throw new Error('Diablo weights are empty or could not be read.');
+          }
+
+          let stored = false;
+          if (typeof caches !== 'undefined') {
+            try {
+              const cache = await caches.open(DIABLO_MODEL_CACHE);
+              const headers = {
+                'content-type': 'application/octet-stream',
+                'content-length': String(blob.size),
+              };
+              // One canonical entry is enough: the lookup above matches any
+              // cached Diablo request. Extra aliases cost a full ~222 MB copy.
+              const storedUrl =
+                candidate.startsWith('http://') || candidate.startsWith('https://')
+                  ? candidate
+                  : new URL(candidate, self.location.origin).toString();
+              await cache.put(storedUrl, new Response(blob, { status: 200, headers }));
+              stored = true;
+              console.log(`[Diablo Model] 💾 Successfully saved Diablo weights into Cache API ("${DIABLO_MODEL_CACHE}")`);
+            } catch { /* storage full or blocked - cache is best-effort */ }
+          }
+
+          return { blob, locked, stored };
+        } catch (error) {
+          // A pause/cancel must never fall through to the next candidate.
+          if (isDownloadPaused(error) || controller.paused || isAbortError(error)) {
+            throw error;
+          }
+          lastError = error;
+          console.warn(`[Diablo Model] ⚠️ ${candidate} failed (${errorMessage(error)}). Trying the next candidate...`);
         }
       }
+      throw lastError instanceof Error
+        ? lastError
+        : new Error('Could not fetch Diablo weights from any candidate URL.');
+    });
+
+    if (result.locked && result.stored) {
+      await deleteModelPart('bg:diablo');
     }
-    downloadedBytes = new Uint8Array(received);
-    let offset = 0;
-    for (const chunk of chunks) {
-      downloadedBytes.set(chunk, offset);
-      offset += chunk.byteLength;
+
+    const downloadedBytes = new Uint8Array(await result.blob.arrayBuffer());
+    if (!downloadedBytes || downloadedBytes.byteLength === 0) {
+      throw new Error('Diablo weights are empty or could not be read.');
     }
-    chunks.length = 0;
-  } else {
-    downloadedBytes = new Uint8Array(await response.arrayBuffer());
+
+    console.log(`[Diablo Model] ✅ Diablo weights download completed: ${(downloadedBytes.byteLength / (1024 * 1024)).toFixed(2)} MB`);
+
+    post({
+      type: 'PROGRESS',
+      stage: 'model-download',
+      progress: 100,
+      loaded: downloadedBytes.byteLength,
+      total: downloadedBytes.byteLength,
+      isWeights: true,
+      model: 'diablo',
+      file: 'Diablo.onnx',
+    });
+
+    return {
+      source: downloadedBytes,
+    };
+  } catch (error) {
+    if (isDownloadPaused(error) || (controller.paused && isAbortError(error))) {
+      postBgPausedOnce('diablo');
+    }
+    throw error;
+  } finally {
+    clearBgDownload('diablo');
   }
-
-  if (!downloadedBytes || downloadedBytes.byteLength === 0) {
-    throw new Error('Diablo weights are empty or could not be read.');
-  }
-
-  console.log(`[Diablo Model] ✅ Diablo weights download completed: ${(downloadedBytes.byteLength / (1024 * 1024)).toFixed(2)} MB`);
-
-  post({
-    type: 'PROGRESS',
-    stage: 'model-download',
-    progress: 100,
-    loaded: downloadedBytes.byteLength,
-    total: downloadedBytes.byteLength,
-    isWeights: true,
-    model: 'diablo',
-    file: 'Diablo.onnx',
-  });
-
-  if (typeof caches !== 'undefined') {
-    try {
-      const cache = await caches.open(DIABLO_MODEL_CACHE);
-      const headers = { 'content-type': 'application/octet-stream', 'content-length': String(downloadedBytes.byteLength) };
-      // One canonical entry is enough: the lookup below matches any cached
-      // Diablo request. Extra aliases cost a full ~222 MB copy each.
-      await cache.put(cacheUrl, new Response(downloadedBytes.buffer as ArrayBuffer, { status: 200, headers }));
-      console.log(`[Diablo Model] 💾 Successfully saved Diablo weights into Cache API ("${DIABLO_MODEL_CACHE}")`);
-    } catch { /* storage full or blocked - cache is best-effort */ }
-  }
-
-  return {
-    source: downloadedBytes,
-  };
 }
 
 async function createOrtSessionSafe(ort: any, source: string | Uint8Array, options: any): Promise<any> {
@@ -1201,6 +1310,10 @@ async function handleDiabloRemoval(data: WorkerMessage, id?: string | number): P
     });
     postStatus('idle');
   } catch (error) {
+    if (isDownloadPaused(error)) {
+      postBgPausedOnce('diablo');
+      return;
+    }
     const message = errorMessage(error);
     // Diablo already retried WASM internally before surfacing; anything that
     // still passes through is genuinely failed and must not loop retries.
@@ -1270,6 +1383,10 @@ async function handleMessage(data: WorkerMessage): Promise<void> {
         void remover;
       }
     } catch (error) {
+      if (isDownloadPaused(error)) {
+        postBgPausedOnce(requestedModel);
+        return;
+      }
       post({
         type: 'ERROR',
         id: id ?? null,
@@ -1279,6 +1396,8 @@ async function handleMessage(data: WorkerMessage): Promise<void> {
         webgpuAvailable,
         model: requestedModel,
       });
+    } finally {
+      clearBgDownload(requestedModel);
     }
     return;
   }
@@ -1338,6 +1457,10 @@ async function handleMessage(data: WorkerMessage): Promise<void> {
       });
       postStatus('idle');
     } catch (error) {
+      if (isDownloadPaused(error)) {
+        postBgPausedOnce('chopper');
+        return;
+      }
       const message = errorMessage(error);
       // Classify engine faults the old worker's way: ANY suspicious WebGPU fault
       // (device lost, OrtRun buffer mapping failure, async buffer invalidation
@@ -1368,6 +1491,8 @@ async function handleMessage(data: WorkerMessage): Promise<void> {
         engine: chosenEngine,
         engineFailed: engineFault,
       });
+    } finally {
+      clearBgDownload('chopper');
     }
   }
 }
@@ -1376,10 +1501,63 @@ async function handleMessage(data: WorkerMessage): Promise<void> {
 // duplicate inference on one pipeline, and a WASM fallback racing another job.
 let messageQueue: Promise<void> = Promise.resolve();
 worker.addEventListener('message', (event: MessageEvent<WorkerMessage>) => {
+  const data = event.data || {};
+
+  // Pause/resume/cancel must bypass the serialized queue: a handler waiting
+  // for the next download byte would otherwise deadlock the preempting job.
+  if (data.type === 'PAUSE_DOWNLOAD') {
+    const model = requestedBgModel(data.model);
+    const active =
+      activeBgDownload?.model === model ? activeBgDownload : null;
+    active?.controller.pause();
+    if (active && !active.downloading && !active.pausedPosted) {
+      postBgPausedOnce(active.model);
+    }
+    // A pause before the transfer starts must unwind the handler rather than
+    // leave it waiting for a grant the paused job will not receive.
+    settleDownloadGrant(model, new DownloadPausedError(`bg:${model}`));
+    // No transfer is in flight (still queued, or already compiling): the job
+    // can acknowledge the pause immediately. An active transfer posts PAUSED
+    // from its own catch after the abort has flushed the partial store.
+    if (!active) {
+      postBgPausedOnce(model);
+    }
+    return;
+  }
+
+  if (data.type === 'RESUME_DOWNLOAD') {
+    activeBgDownload?.controller.resume();
+    pausedNotified.delete(requestedBgModel(data.model));
+    return;
+  }
+
+  if (data.type === 'CANCEL_DOWNLOAD') {
+    const model = requestedBgModel(data.model);
+    if (activeBgDownload?.model === model) {
+      activeBgDownload.controller.dispose();
+      activeBgDownload = null;
+    }
+    pausedNotified.delete(model);
+    settleDownloadGrant(
+      model,
+      new DOMException('Download cancelled.', 'AbortError')
+    );
+    return;
+  }
+
+  if (data.type === 'DOWNLOAD_GRANT') {
+    if (data.model) settleDownloadGrant(requestedBgModel(data.model));
+    return;
+  }
+
   messageQueue = messageQueue
-    .then(() => handleMessage(event.data || {}))
+    .then(() => handleMessage(data))
     .catch((error) => {
+      if (isDownloadPaused(error)) {
+        postBgPausedOnce(activeBgDownload?.model ?? requestedBgModel(data.model));
+        return;
+      }
       // Keep the queue alive even if an unexpected error escapes a handler.
-      post({ type: 'ERROR', id: event.data?.id ?? null, stage: 'worker', message: errorMessage(error) });
+      post({ type: 'ERROR', id: data.id ?? null, stage: 'worker', message: errorMessage(error) });
     });
 });

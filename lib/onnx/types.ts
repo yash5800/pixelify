@@ -80,6 +80,9 @@ export type AiWorkerRequest =
       feeds: AiTensorFeed[];
       outputNames: string[];
     }
+  | { type: 'PAUSE_DOWNLOAD'; model: AiModelKey }
+  | { type: 'RESUME_DOWNLOAD'; model: AiModelKey }
+  | { type: 'CANCEL_DOWNLOAD'; model: AiModelKey }
   | { type: 'DISPOSE'; model?: AiModelKey };
 
 export type AiWorkerResponse =
@@ -137,6 +140,7 @@ export type AiWorkerResponse =
       message: string;
       engineFailed?: boolean;
     }
+  | { type: 'PAUSED'; model: AiModelKey }
   | { type: 'DISPOSED'; model?: AiModelKey };
 
 export type RunAiModel = (

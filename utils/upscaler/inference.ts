@@ -1,9 +1,38 @@
 import type { LiteRtRuntime, UpscalerAccelerator } from './runtime';
 import { MODELS } from '../../lib/constants';
 import type { ModelKey } from '../../types';
+import {
+  acquireModelDownload,
+  cancelModelDownload,
+  promoteModelDownload,
+  reportModelDownloadProgress,
+  type ModelDownloadPriority,
+} from '../../services/modelDownloadScheduler';
+import {
+  DownloadPauseController,
+  downloadResumable,
+  isDownloadPaused,
+  withModelLock,
+} from '../downloadResumable';
+import { deleteModelPart, readStoredModelPartMeta } from '../modelParts';
 
 export type ModelLoadProgress = (pct: number) => void;
 const MODEL_ASSET_REVISION = 'fixed-tile-webgpu-v3';
+
+const inFlightModelBytes = new Map<ModelKey, Promise<Uint8Array>>();
+const PRIORITY_RANK: Record<ModelDownloadPriority, number> = {
+  background: 1,
+  page: 2,
+  user: 3,
+};
+// A user action can join a background load before the transfer has reached the
+// scheduler (runtime init, cache probe). Remember the requested priority so the
+// first and every later acquire runs at that level.
+const priorityRequests = new Map<ModelKey, ModelDownloadPriority>();
+const resumeWaiters = new Map<
+  string,
+  { resolve: () => void; reject: (error: Error) => void }
+>();
 export interface LiteRtSession {
   model: any;
   worker?: Worker;
@@ -67,73 +96,248 @@ function getCandidateUrls(path: string): string[] {
   return urls;
 }
 
-async function modelBytes(path: string, onProgress?: ModelLoadProgress, signal?: AbortSignal): Promise<Uint8Array> {
+async function downloadFromCandidates(
+  urls: string[],
+  key: ModelKey,
+  pauseController: DownloadPauseController,
+  onProgress?: ModelLoadProgress,
+  signal?: AbortSignal
+): Promise<Uint8Array> {
+  const modelId = `upscaler:${key}`;
+  const cache =
+    typeof caches !== 'undefined'
+      ? await caches.open('litert-upscaler-models-v2').catch(() => null)
+      : null;
+
+  return withModelLock(`upscaler:${key}`, async (locked) => {
+    const ordered = [...urls];
+    if (locked) {
+      const partial = await readStoredModelPartMeta(modelId);
+      if (partial?.url) {
+        const index = ordered.indexOf(partial.url);
+        if (index > 0) {
+          ordered.splice(index, 1);
+          ordered.unshift(partial.url);
+        }
+      }
+    }
+
+    let lastError: Error | null = null;
+    for (const url of ordered) {
+      const isHf = url.includes('huggingface.co');
+      const source = isHf ? 'Hugging Face' : 'local public/models';
+      console.log(`[Pixelify Upscaler] Downloading model from ${source}: ${url}`);
+      try {
+        const blob = await downloadResumable({
+          model: modelId,
+          url,
+          expectedTotal: 0,
+          onProgress: (loaded, total) => {
+            if (total <= 0) return;
+            // Keep the scheduler job alive through the Cache API write; the
+            // 100% report (which removes the job) happens after the put.
+            if (loaded < total) {
+              reportModelDownloadProgress(modelId, loaded, total);
+            }
+            onProgress?.(Math.round((loaded / total) * 100));
+          },
+          persist: locked,
+          pauseController,
+          signal,
+        });
+        if (cache && blob.size > 100_000) {
+          let stored = false;
+          try {
+            await cache.put(url, new Response(blob));
+            stored = true;
+          } catch {
+            // A Cache API failure must not fail a completed download.
+          }
+          // Only drop the partial once the bytes are safely in the Cache API;
+          // a crash between the two must still leave a resumable copy.
+          if (locked && stored) await deleteModelPart(modelId);
+        }
+        reportModelDownloadProgress(modelId, blob.size, blob.size);
+        onProgress?.(100);
+        console.log(
+          `[Pixelify Upscaler] Successfully downloaded and cached model from ${source} (${(blob.size / 1024 / 1024).toFixed(1)} MB)`
+        );
+        return new Uint8Array(await blob.arrayBuffer());
+      } catch (error) {
+        // A pause or external abort must never fall through to the next
+        // candidate: the persisted bytes belong to this URL.
+        if (
+          isDownloadPaused(error) ||
+          pauseController.paused ||
+          signal?.aborted
+        ) {
+          throw error;
+        }
+        lastError = error instanceof Error ? error : new Error(String(error));
+        if (ordered.length > 1) {
+          console.warn(
+            `[Pixelify Upscaler] Failed to fetch model from ${source} (${url}), trying fallback:`,
+            error
+          );
+        }
+      }
+    }
+    throw new Error(
+      `Failed to load model file ${MODELS[key].file}: ${lastError?.message || 'Network error'}`
+    );
+  });
+}
+
+function resolvePriority(key: ModelKey, fallback: ModelDownloadPriority): ModelDownloadPriority {
+  const requested = priorityRequests.get(key);
+  if (!requested || PRIORITY_RANK[requested] <= PRIORITY_RANK[fallback]) return fallback;
+  return requested;
+}
+
+/**
+ * Promotes an upscaler transfer that the current user action is waiting on.
+ * Safe to call before the scheduler job exists: the priority is remembered and
+ * applied when the transfer starts.
+ */
+export function promoteUpscalerDownload(
+  key: ModelKey,
+  priority: ModelDownloadPriority = 'user'
+): void {
+  const requested = priorityRequests.get(key);
+  if (!requested || PRIORITY_RANK[priority] > PRIORITY_RANK[requested]) {
+    priorityRequests.set(key, priority);
+  }
+  promoteModelDownload(`upscaler:${key}`, priority);
+}
+
+async function loadModelBytes(
+  path: string,
+  key: ModelKey,
+  priority: ModelDownloadPriority,
+  onProgress?: ModelLoadProgress,
+  signal?: AbortSignal
+): Promise<Uint8Array> {
   const urls = getCandidateUrls(path);
-  const cache = typeof caches !== 'undefined' ? await caches.open('litert-upscaler-models-v2').catch(() => null) : null;
+  const cache =
+    typeof caches !== 'undefined'
+      ? await caches.open('litert-upscaler-models-v2').catch(() => null)
+      : null;
   for (const url of urls) {
     const cached = await cache?.match(url);
     if (cached) {
       const bytes = new Uint8Array(await cached.arrayBuffer());
       if (bytes.byteLength > 100_000) {
-        const source = url.includes('huggingface.co') ? 'Hugging Face' : 'local public/models';
-        console.log(`[Pixelify Upscaler] Loaded model from ${source} (Browser Cache): ${url}`);
+        const source = url.includes('huggingface.co')
+          ? 'Hugging Face'
+          : 'local public/models';
+        console.log(
+          `[Pixelify Upscaler] Loaded model from ${source} (Browser Cache): ${url}`
+        );
         onProgress?.(100);
         return bytes;
       }
       await cache?.delete(url);
     }
   }
-  let lastError: Error | null = null;
-  for (const url of urls) {
-    const isHf = url.includes('huggingface.co');
-    const source = isHf ? 'Hugging Face' : 'local public/models';
-    console.log(`[Pixelify Upscaler] Downloading model from ${source}: ${url}`);
+
+  const jobId = `upscaler:${key}`;
+  const controller = new DownloadPauseController();
+  const pauseState: { acknowledge: (() => void) | null } = { acknowledge: null };
+  let cancelled = false;
+  for (;;) {
+    const lease = await acquireModelDownload({
+      id: jobId,
+      name: MODELS[key].name,
+      priority: resolvePriority(key, priority),
+      pause: () =>
+        new Promise<void>((resolve) => {
+          pauseState.acknowledge = resolve;
+          controller.pause();
+        }),
+      resume: () => {
+        // The scheduler grants the slot before invoking this callback, so the
+        // loop re-acquires and receives the already-active lease.
+        controller.resume();
+        resumeWaiters.get(jobId)?.resolve();
+        resumeWaiters.delete(jobId);
+      },
+      cancel: () => {
+        cancelled = true;
+        controller.pause();
+        resumeWaiters
+          .get(jobId)
+          ?.reject(new DOMException('Download cancelled.', 'AbortError'));
+        resumeWaiters.delete(jobId);
+      },
+    });
+
     try {
-      const response = await fetch(url, { signal });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const total = Number(response.headers.get('content-length')) || 0;
-      if (!response.body || !total) {
-        const bytes = new Uint8Array(await response.arrayBuffer());
-        onProgress?.(100);
-        if (bytes.byteLength > 100_000) await cache?.put(url, new Response(bytes.slice().buffer));
-        console.log(`[Pixelify Upscaler] Successfully downloaded and cached model from ${source} (${(bytes.byteLength / 1024 / 1024).toFixed(1)} MB)`);
-        return bytes;
-      }
-      const reader = response.body.getReader();
-      const chunks: Uint8Array[] = [];
-      let received = 0;
-      // Chunk-level heat was re-rendering the entire provider on every 16-64 KB
-      // read (thousands of updates for one model). Report whole percents only.
-      let lastPct = -1;
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        if (value) {
-          chunks.push(value);
-          received += value.length;
-          const pct = Math.round(Math.min(95, received / total * 95));
-          if (pct !== lastPct) {
-            lastPct = pct;
-            onProgress?.(pct);
-          }
-        }
-      }
-      const bytes = new Uint8Array(received);
-      let offset = 0;
-      for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
-      if (bytes.byteLength > 100_000) await cache?.put(url, new Response(bytes.slice().buffer));
-      console.log(`[Pixelify Upscaler] Successfully downloaded and cached model from ${source} (${(bytes.byteLength / 1024 / 1024).toFixed(1)} MB)`);
-      onProgress?.(100);
+      const bytes = await downloadFromCandidates(
+        urls,
+        key,
+        controller,
+        onProgress,
+        signal
+      );
+      lease.release();
       return bytes;
-    } catch (err) {
-      if (signal?.aborted) throw err;
-      lastError = err instanceof Error ? err : new Error(String(err));
-      if (urls.length > 1) {
-        console.warn(`[Pixelify Upscaler] Failed to fetch model from ${source} (${url}), trying fallback:`, err);
+    } catch (error) {
+      if (cancelled) {
+        lease.release();
+        throw new DOMException('Download cancelled.', 'AbortError');
       }
+      if (!isDownloadPaused(error) && !controller.paused) {
+        lease.release();
+        if (signal?.aborted) cancelModelDownload(jobId);
+        throw error;
+      }
+      // The helper has flushed the partial. Acknowledge the pause so the
+      // preempting transfer can take the slot, then wait for the scheduler to
+      // resume this job.
+      pauseState.acknowledge?.();
+      pauseState.acknowledge = null;
+      await new Promise<void>((resolve, reject) => {
+        const onAbort = () => {
+          resumeWaiters.delete(jobId);
+          cancelModelDownload(jobId);
+          reject(signal?.reason ?? new DOMException('Cancelled.', 'AbortError'));
+        };
+        resumeWaiters.set(jobId, {
+          resolve: () => {
+            signal?.removeEventListener('abort', onAbort);
+            resolve();
+          },
+          reject,
+        });
+        signal?.addEventListener('abort', onAbort, { once: true });
+        if (signal?.aborted) onAbort();
+      });
     }
   }
-  throw new Error(`Failed to load model file ${path}: ${lastError?.message || 'Network error'}`);
+}
+
+async function modelBytes(
+  path: string,
+  key: ModelKey,
+  priority: ModelDownloadPriority,
+  onProgress?: ModelLoadProgress,
+  signal?: AbortSignal
+): Promise<Uint8Array> {
+  const existing = inFlightModelBytes.get(key);
+  if (existing) {
+    promoteUpscalerDownload(key, priority);
+    return existing;
+  }
+  const promise = loadModelBytes(path, key, priority, onProgress, signal).finally(
+    () => {
+      if (inFlightModelBytes.get(key) === promise) {
+        inFlightModelBytes.delete(key);
+        priorityRequests.delete(key);
+      }
+    }
+  );
+  inFlightModelBytes.set(key, promise);
+  return promise;
 }
 
 export async function isUpscalerModelCached(key: ModelKey): Promise<boolean> {
@@ -248,7 +452,7 @@ async function createWorkerSession(
       // of closing over `bytes`. Capturing the buffer pinned the full model —
       // tens to hundreds of MB — for the whole session even though the worker
       // already owns its own copy.
-      const mainBytes = await modelBytes(MODELS[key].file);
+      const mainBytes = await modelBytes(MODELS[key].file, key, 'user');
       const mainModel: any = await runtime.loadAndCompile(mainBytes, { accelerator: 'wasm' });
       const mainInputs = mainModel.getInputDetails();
       const mainOutputs = mainModel.getOutputDetails();
@@ -288,9 +492,10 @@ async function createWorkerSession(
 export async function createSession(
   runtime: LiteRtRuntime, key: ModelKey, preferred?: UpscalerAccelerator,
   onProgress?: ModelLoadProgress, signal?: AbortSignal,
+  priority: ModelDownloadPriority = 'user',
 ): Promise<LiteRtSession> {
   onProgress?.(0);
-  const bytes = await modelBytes(MODELS[key].file, (pct) => onProgress?.(Math.round(pct * .85)), signal);
+  const bytes = await modelBytes(MODELS[key].file, key, priority, (pct) => onProgress?.(Math.round(pct * .85)), signal);
   let lastError: unknown;
   let fallbackReason: string | undefined;
   const gpuAllowed = preferred !== 'wasm';

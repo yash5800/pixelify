@@ -10,6 +10,14 @@
  */
 import { BgModelKey } from '../types';
 import { CHOPPER_MODEL_URL, DIABLO_MODEL_URL } from '../lib/constants';
+import {
+  acquireModelDownload,
+  cancelModelDownload,
+  promoteModelDownload,
+  releaseModelDownload,
+  reportModelDownloadProgress,
+  type ModelDownloadPriority,
+} from './modelDownloadScheduler';
 
 export type BGEngine = 'wasm' | 'webgpu';
 
@@ -30,6 +38,25 @@ export interface BGRemoverState {
 export type EngineSubscriber = (engine: BGEngine, webgpuAvailable: boolean) => void;
 export type ProgressSubscriber = (pct: number, isWeights?: boolean, file?: string) => void;
 export type StageSubscriber = (stage: string, message?: string) => void;
+
+type BgDownloadJobId = 'bg:chopper' | 'bg:diablo';
+
+interface PendingBgOperation {
+  /** `'init'` or the REMOVE_BG job id. */
+  key: string;
+  type: 'INIT' | 'REMOVE_BG';
+  model: BgModelKey;
+  priority: ModelDownloadPriority;
+  payload: Record<string, unknown>;
+  /** Invalidates an in-flight acquisition when the operation is re-posted. */
+  postToken: number;
+}
+
+const PRIORITY_RANK: Record<ModelDownloadPriority, number> = {
+  user: 3,
+  page: 2,
+  background: 1,
+};
 
 const WEBGPU_FAILURE_STORAGE_KEY = 'pixelify:bgremover-webgpu-failure:v1';
 const WEBGPU_FAILURE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -120,6 +147,212 @@ class BGRemoverService {
   private idleRecycleTimer: number | null = null;
   private lifecycleBound = false;
   private hiddenRecycleTimer: number | null = null;
+  private pendingOperations = new Map<string, PendingBgOperation>();
+  private activeDownloadJobs = new Map<BgDownloadJobId, ModelDownloadPriority>();
+  private pauseResolvers = new Map<BgDownloadJobId, () => void>();
+  private downloadGrantRequests = new Map<BgDownloadJobId, Promise<void>>();
+
+  private downloadJobId(model: BgModelKey): BgDownloadJobId {
+    return `bg:${model}`;
+  }
+
+  private currentPriorityFor(model: BgModelKey): ModelDownloadPriority {
+    let priority: ModelDownloadPriority = 'page';
+    for (const operation of this.pendingOperations.values()) {
+      if (operation.model !== model) continue;
+      if (PRIORITY_RANK[operation.priority] > PRIORITY_RANK[priority]) {
+        priority = operation.priority;
+      }
+    }
+    const active = this.activeDownloadJobs.get(this.downloadJobId(model));
+    if (active && PRIORITY_RANK[active] > PRIORITY_RANK[priority]) {
+      priority = active;
+    }
+    return priority;
+  }
+
+  private promotePendingOperation(
+    key: string,
+    priority: ModelDownloadPriority
+  ): void {
+    const operation = this.pendingOperations.get(key);
+    if (!operation) return;
+    if (PRIORITY_RANK[priority] <= PRIORITY_RANK[operation.priority]) return;
+    operation.priority = priority;
+    this.activeDownloadJobs.set(this.downloadJobId(operation.model), priority);
+    promoteModelDownload(this.downloadJobId(operation.model), priority);
+  }
+
+  private buildDownloadRequest(model: BgModelKey) {
+    const id = this.downloadJobId(model);
+    return {
+      id,
+      name:
+        model === 'diablo'
+          ? 'Diablo · BG remover (premium)'
+          : 'Chopper · BG remover',
+      priority: this.currentPriorityFor(model),
+      pause: () =>
+        new Promise<void>((resolve) => {
+          this.pauseResolvers.set(id, resolve);
+          this.worker?.postMessage({ type: 'PAUSE_DOWNLOAD', model });
+        }),
+      resume: () => {
+        this.repostOperationFor(model);
+      },
+      cancel: () => {
+        this.worker?.postMessage({ type: 'CANCEL_DOWNLOAD', model });
+      },
+    };
+  }
+
+  private queueInitOperation(options?: {
+    priority?: ModelDownloadPriority;
+    forceWasm?: boolean;
+    knownWebgpuFailure?: string;
+  }): void {
+    const model = this.state.model;
+    const operation: PendingBgOperation = {
+      key: 'init',
+      type: 'INIT',
+      model,
+      priority: options?.priority ?? 'page',
+      payload: {
+        type: 'INIT',
+        model,
+        forceWasm: options?.forceWasm ?? this.shouldForceWasm(model),
+        knownWebgpuFailure:
+          options?.knownWebgpuFailure ?? readWebGpuFailure(model)?.reason,
+        modelUrl: CHOPPER_MODEL_URL,
+        diabloModelUrl: DIABLO_MODEL_URL,
+      },
+      postToken: 0,
+    };
+    this.pendingOperations.set('init', operation);
+    void this.postOperation(operation);
+  }
+
+  private queueJobOperation(id: string, resolver: JobResolver): void {
+    const operation: PendingBgOperation = {
+      key: id,
+      type: 'REMOVE_BG',
+      model: resolver.model,
+      priority: 'user',
+      payload: {
+        type: 'REMOVE_BG',
+        id,
+        url: resolver.url,
+        model: resolver.model,
+        forceWasm: this.shouldForceWasm(resolver.model),
+        knownWebgpuFailure: readWebGpuFailure(resolver.model)?.reason,
+        diabloModelUrl: DIABLO_MODEL_URL,
+      },
+      postToken: 0,
+    };
+    this.pendingOperations.set(id, operation);
+    void this.postOperation(operation);
+  }
+
+  private async postOperation(operation: PendingBgOperation): Promise<void> {
+    const token = ++operation.postToken;
+    try {
+      await acquireModelDownload(this.buildDownloadRequest(operation.model));
+      if (
+        operation.postToken !== token ||
+        this.pendingOperations.get(operation.key) !== operation
+      ) {
+        return;
+      }
+      this.activeDownloadJobs.set(
+        this.downloadJobId(operation.model),
+        operation.priority
+      );
+      const worker = this.getWorker();
+      if (operation.type === 'INIT') {
+        this.startCapabilityWatchdog(worker);
+      }
+      worker.postMessage(operation.payload);
+    } catch (error) {
+      if (
+        operation.postToken !== token ||
+        this.pendingOperations.get(operation.key) !== operation
+      ) {
+        return;
+      }
+      this.pendingOperations.delete(operation.key);
+      this.activeDownloadJobs.delete(this.downloadJobId(operation.model));
+      const message =
+        error instanceof Error ? error.message : 'Model download failed.';
+      if (operation.type === 'INIT') {
+        this.state.isLoading = false;
+        this.state.phase = 'error';
+        this.state.error = message;
+        this.notifyStateSubscribers();
+        this.resolveInit?.();
+        return;
+      }
+      const resolver = this.jobResolvers.get(operation.key);
+      if (resolver) {
+        this.jobResolvers.delete(operation.key);
+        resolver.reject(new Error(message));
+      }
+    }
+  }
+
+  private repostOperationFor(model: BgModelKey): void {
+    let pending: PendingBgOperation | undefined;
+    for (const operation of this.pendingOperations.values()) {
+      if (operation.model === model) {
+        pending = operation;
+        break;
+      }
+    }
+    if (!pending) {
+      cancelModelDownload(this.downloadJobId(model));
+      return;
+    }
+    void this.postOperation(pending);
+  }
+
+  private async grantDownload(model: BgModelKey): Promise<void> {
+    const id = this.downloadJobId(model);
+    const inFlight = this.downloadGrantRequests.get(id);
+    if (inFlight) return inFlight;
+
+    const worker = this.worker;
+    const request = (async () => {
+      try {
+        await acquireModelDownload(this.buildDownloadRequest(model));
+        if (this.worker !== worker) return;
+        this.activeDownloadJobs.set(id, this.currentPriorityFor(model));
+        worker?.postMessage({ type: 'DOWNLOAD_GRANT', model });
+      } catch {
+        worker?.postMessage({ type: 'CANCEL_DOWNLOAD', model });
+      } finally {
+        this.downloadGrantRequests.delete(id);
+      }
+    })();
+    this.downloadGrantRequests.set(id, request);
+    return request;
+  }
+
+  private releaseBgDownload(model: BgModelKey): void {
+    const id = this.downloadJobId(model);
+    this.activeDownloadJobs.delete(id);
+    this.pauseResolvers.delete(id);
+    releaseModelDownload(id);
+  }
+
+  private cancelBgDownloads(): void {
+    cancelModelDownload('bg:chopper');
+    cancelModelDownload('bg:diablo');
+    this.pendingOperations.clear();
+    this.activeDownloadJobs.clear();
+    this.downloadGrantRequests.clear();
+    const resolvers = [...this.pauseResolvers.values()];
+    this.pauseResolvers.clear();
+    resolvers.forEach((resolve) => resolve());
+  }
 
   private shouldForceWasm(model: BgModelKey): boolean {
     return this.forceWasm || !!readWebGpuFailure(model);
@@ -139,6 +372,7 @@ class BGRemoverService {
           this.restartWithWasm(ev.message || 'WebGPU worker failed. Retrying with WASM.');
           return;
         }
+        this.cancelBgDownloads();
         const err = new Error(ev.message || 'Worker error');
         this.jobResolvers.forEach((r) => r.reject(err));
         this.jobResolvers.clear();
@@ -152,6 +386,7 @@ class BGRemoverService {
       });
 
       this.worker.addEventListener('messageerror', () => {
+        this.cancelBgDownloads();
         const err = new Error('Worker message serialization failed');
         this.jobResolvers.forEach((r) => r.reject(err));
         this.jobResolvers.clear();
@@ -167,6 +402,12 @@ class BGRemoverService {
       this.worker.addEventListener('message', (e: MessageEvent) => {
         const msg = e.data;
         if (!msg) return;
+
+        if (msg.type === 'DOWNLOAD_REQUEST') {
+          const model: BgModelKey = msg.model === 'diablo' ? 'diablo' : 'chopper';
+          void this.grantDownload(model);
+          return;
+        }
 
         if (msg.type === 'PROGRESS') {
           this.state.progress = msg.progress;
@@ -196,9 +437,26 @@ class BGRemoverService {
           else if (msg.isWeights && this.state.model !== 'diablo') this.state.model = 'chopper';
 
           this.notifyStateSubscribers();
+          if (msg.isWeights && (msg.model === 'diablo' || msg.model === 'chopper')) {
+            reportModelDownloadProgress(
+              `bg:${msg.model}`,
+              Number(msg.loaded) || 0,
+              Number(msg.total) || 0
+            );
+          }
           this.jobResolvers.forEach((resolver) => {
             resolver.onProgress?.(msg.progress, msg.isWeights, msg.file);
           });
+          return;
+        }
+
+        if (msg.type === 'PAUSED') {
+          const model: BgModelKey = msg.model === 'diablo' ? 'diablo' : 'chopper';
+          const id: BgDownloadJobId = `bg:${model}`;
+          this.pauseResolvers.get(id)?.();
+          this.pauseResolvers.delete(id);
+          // A paused INIT will restart its watchdog only after the resume grant.
+          this.clearCapabilityWatchdog();
           return;
         }
 
@@ -239,15 +497,7 @@ class BGRemoverService {
           if (this.replayJobsOnReady) {
             this.replayJobsOnReady = false;
             this.jobResolvers.forEach((resolver, id) => {
-              this.worker?.postMessage({
-                type: 'REMOVE_BG',
-                id,
-                url: resolver.url,
-                model: resolver.model,
-                forceWasm: this.shouldForceWasm(resolver.model),
-                knownWebgpuFailure: readWebGpuFailure(resolver.model)?.reason,
-                diabloModelUrl: DIABLO_MODEL_URL,
-              });
+              this.queueJobOperation(id, resolver);
             });
           }
           return;
@@ -282,6 +532,8 @@ class BGRemoverService {
           this.state.model = msg.model === 'diablo' ? 'diablo' : 'chopper';
           this.readyModel = this.state.model;
           this.state.readyModel = this.readyModel;
+          this.pendingOperations.delete('init');
+          this.releaseBgDownload(this.state.model);
 
           if (msg.reason) {
             this.state.fallbackReason = msg.reason;
@@ -312,6 +564,8 @@ class BGRemoverService {
           }
           this.readyModel = this.state.model;
           this.state.readyModel = this.readyModel;
+          this.pendingOperations.delete(String(msg.id));
+          this.releaseBgDownload(msg.model === 'diablo' ? 'diablo' : 'chopper');
           this.notifyStateSubscribers();
           this.scheduleIdleRecycle(msg.model === 'diablo' ? 'diablo' : 'chopper');
 
@@ -328,11 +582,23 @@ class BGRemoverService {
         if (msg.type === 'ERROR') {
           const errMsg = msg.message || 'Cutout failed';
           console.error(`[Pixelify BG Service] ❌ Worker ERROR for job: ${msg.id}:`, errMsg);
+          const errorEntry =
+            msg.id == null ? undefined : this.jobResolvers.get(msg.id);
+          const errorModel: BgModelKey =
+            msg.model === 'diablo' || errorEntry?.model === 'diablo'
+              ? 'diablo'
+              : 'chopper';
+          if (msg.id == null) {
+            this.pendingOperations.clear();
+          } else {
+            this.pendingOperations.delete(String(msg.id));
+          }
           if (msg.engineFailed && !this.forceWasm) {
-            writeWebGpuFailure(msg.model === 'diablo' ? 'diablo' : 'chopper', errMsg);
+            writeWebGpuFailure(errorModel, errMsg);
             this.restartWithWasm(errMsg);
             return;
           }
+          this.releaseBgDownload(errorModel);
           if (msg.id == null) {
             this.state.error = errMsg;
             this.state.isLoading = false;
@@ -345,6 +611,8 @@ class BGRemoverService {
             this.resolveInit?.();
             this.jobResolvers.forEach((r) => r.reject(new Error(errMsg)));
             this.jobResolvers.clear();
+            cancelModelDownload('bg:chopper');
+            cancelModelDownload('bg:diablo');
           } else {
             const entry = this.jobResolvers.get(msg.id);
             if (entry) {
@@ -358,7 +626,10 @@ class BGRemoverService {
     return this.worker;
   }
 
-  public init(onEngineReport?: EngineSubscriber): Promise<void> {
+  public init(
+    onEngineReport?: EngineSubscriber,
+    priority: ModelDownloadPriority = 'page'
+  ): Promise<void> {
     if (onEngineReport) {
       this.subscribeEngine(onEngineReport);
     }
@@ -369,37 +640,34 @@ class BGRemoverService {
     // and rebuild the other model right after it finishes.
     if (this.jobResolvers.size > 0) return Promise.resolve();
 
-    if (!this.initPromise) {
-      this.state.isLoading = true;
-      this.state.phase = 'detecting';
-      this.state.error = null;
-      this.notifyStateSubscribers();
-      this.initPromise = new Promise<void>((resolve) => {
-        this.resolveInit = resolve;
-        try {
-          const worker = this.getWorker();
-          this.startCapabilityWatchdog(worker);
-          worker.postMessage({
-            type: 'INIT',
-            model: this.state.model,
-            forceWasm: this.shouldForceWasm(this.state.model),
-            knownWebgpuFailure: readWebGpuFailure(this.state.model)?.reason,
-            modelUrl: CHOPPER_MODEL_URL,
-            diabloModelUrl: DIABLO_MODEL_URL,
-          });
-        } catch (err) {
-          console.warn('[BGRemoverService] init postMessage failed:', err);
-          this.state.isLoading = false;
-          this.state.phase = 'error';
-          this.state.error = err instanceof Error ? err.message : 'Model init failed';
-          this.notifyStateSubscribers();
-          this.resolveInit?.();
-        }
-      }).finally(() => {
-        this.initPromise = null;
-        this.resolveInit = null;
-      });
+    if (this.initPromise) {
+      // A real user action promotes the pending preload without acquiring a
+      // second scheduler job for the same model.
+      if (priority === 'user') this.promotePendingOperation('init', 'user');
+      return this.initPromise;
     }
+
+    this.state.isLoading = true;
+    this.state.phase = 'detecting';
+    this.state.error = null;
+    this.notifyStateSubscribers();
+    this.initPromise = new Promise<void>((resolve) => {
+      this.resolveInit = resolve;
+      try {
+        this.getWorker();
+        this.queueInitOperation({ priority });
+      } catch (err) {
+        console.warn('[BGRemoverService] init postMessage failed:', err);
+        this.state.isLoading = false;
+        this.state.phase = 'error';
+        this.state.error = err instanceof Error ? err.message : 'Model init failed';
+        this.notifyStateSubscribers();
+        this.resolveInit?.();
+      }
+    }).finally(() => {
+      this.initPromise = null;
+      this.resolveInit = null;
+    });
 
     return this.initPromise;
   }
@@ -423,6 +691,7 @@ class BGRemoverService {
   public reset(): void {
     this.cancelIdleRecycle();
     this.clearCapabilityWatchdog();
+    this.cancelBgDownloads();
     this.forceWasm = false;
     this.replayJobsOnReady = false;
     this.worker?.terminate();
@@ -467,6 +736,7 @@ class BGRemoverService {
     console.log(`[BGRemoverService] 🔄 Switching active model to "${targetModel}". Terminating old worker to reclaim 100% RAM...`);
     this.cancelIdleRecycle();
     this.clearCapabilityWatchdog();
+    this.cancelBgDownloads();
     this.worker?.terminate();
     this.worker = null;
     this.initPromise = null;
@@ -495,6 +765,7 @@ class BGRemoverService {
     console.log(`[Pixelify BG Service] 🧹 Unloading model "${model}": terminating worker to release 100% RAM`);
     this.cancelIdleRecycle();
     this.clearCapabilityWatchdog();
+    this.cancelBgDownloads();
     this.worker?.terminate();
     this.worker = null;
     this.initPromise = null;
@@ -539,18 +810,16 @@ class BGRemoverService {
       console.log(`[Diablo Model] 📤 BGRemoverService: Dispatched removeBackground with model="diablo" to worker (Job ID: "${id}")`);
     }
     this.cancelIdleRecycle();
-    const worker = this.getWorker();
+    this.getWorker();
     return new Promise((resolve, reject) => {
       this.jobResolvers.set(id, { url, resolve, reject, onProgress, onStage, model });
-      worker.postMessage({
-        type: 'REMOVE_BG',
-        id,
-        url,
-        model,
-        forceWasm: this.shouldForceWasm(model),
-        knownWebgpuFailure: readWebGpuFailure(model)?.reason,
-        diabloModelUrl: DIABLO_MODEL_URL,
-      });
+      // A user action outranks the pending page preload for the same model;
+      // promote instead of acquiring a second scheduler job.
+      const pendingInit = this.pendingOperations.get('init');
+      if (pendingInit && pendingInit.model === model) {
+        this.promotePendingOperation('init', 'user');
+      }
+      this.queueJobOperation(id, { url, resolve, reject, onProgress, onStage, model });
     });
   }
 
@@ -582,6 +851,7 @@ class BGRemoverService {
   public recycleIdleWorker(): void {
     this.cancelIdleRecycle();
     if (this.jobResolvers.size > 0 || !this.worker) return;
+    this.cancelBgDownloads();
     console.log('[BGRemoverService] ♻️ Recycling idle worker to return model memory to the OS.');
     this.clearCapabilityWatchdog();
     this.worker.terminate();
@@ -649,6 +919,7 @@ class BGRemoverService {
   }
 
   private restartWithWasm(reason: string): void {
+    this.cancelBgDownloads();
     if (this.forceWasm) {
       const err = new Error(reason || 'Background removal failed on WASM.');
       this.jobResolvers.forEach((resolver) => resolver.reject(err));
@@ -679,15 +950,11 @@ class BGRemoverService {
     this.notifyStateSubscribers();
 
     try {
-      const worker = this.getWorker();
-      this.startCapabilityWatchdog(worker);
-      worker.postMessage({
-        type: 'INIT',
+      this.getWorker();
+      this.queueInitOperation({
+        priority: 'page',
         forceWasm: true,
-        model: this.state.model,
         knownWebgpuFailure: reason,
-        modelUrl: CHOPPER_MODEL_URL,
-        diabloModelUrl: DIABLO_MODEL_URL,
       });
     } catch (err) {
       this.state.isLoading = false;

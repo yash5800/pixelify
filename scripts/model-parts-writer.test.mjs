@@ -11,6 +11,7 @@ const {
   createModelPartWriter,
   readModelPartBlob,
   readModelPartMeta,
+  readStoredModelPartMeta,
 } = await import('../utils/modelParts.ts');
 
 const model = 'objectRemover';
@@ -80,4 +81,28 @@ test('skips queued appends after a failed batch', async () => {
   const assembled = await readModelPartBlob(model, meta);
   assert.ok(assembled);
   assert.deepEqual(await blobBytes(assembled), bytes(4, 1));
+});
+
+test('reads raw metadata even when the URL no longer matches', async () => {
+  const writer = await createModelPartWriter('bg:chopper', url, '"v1"', 8, null);
+  assert.ok(writer);
+  await writer.append(new Blob([bytes(4, 1)]));
+
+  const raw = await readStoredModelPartMeta('bg:chopper');
+  assert.ok(raw);
+  assert.equal(raw.model, 'bg:chopper');
+  assert.equal(raw.url, url);
+  assert.equal(raw.persisted, 4);
+
+  const typed = await readModelPartMeta('bg:chopper', `${url}?v=2`, 8);
+  assert.equal(typed, null);
+});
+
+test('writer and reader accept namespaced string keys', async () => {
+  const writer = await createModelPartWriter('upscaler:vitality', url, null, 4, null);
+  assert.ok(writer);
+  assert.equal(await writer.append(new Blob([bytes(4, 9)])), 'ok');
+  const meta = await readModelPartMeta('upscaler:vitality', url, 4);
+  assert.ok(meta);
+  assert.equal(meta.model, 'upscaler:vitality');
 });
