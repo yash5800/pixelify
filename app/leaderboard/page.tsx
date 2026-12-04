@@ -4,19 +4,27 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { motion, useReducedMotion } from 'framer-motion';
-import { ArrowDown, ArrowRight, CalendarDays, CircleHelp, Crown, RefreshCw, Star, Target, Trophy, UserRound, UsersRound } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUp, CalendarDays, CircleHelp, Crown, RefreshCw, Star, Target, Trophy, UserRound, UsersRound } from 'lucide-react';
 import { BorderBeam } from 'border-beam';
-import { syncVisitorIdentity } from '@/lib/visitor';
+import { syncPendingRewards, syncVisitorIdentity } from '@/lib/visitor';
 import { useTranslation } from '@/locales';
 import '@/styles/leaderboard.css';
 
 type Player = { id: string; username: string | null; display_name: string; avatar_url: string | null; country_code?: string | null; created_at?: string | null; score: number; rank: number };
-type Board = { top: Player[]; position: Player | null; stats: { participants: number } };
+type Board = { top: Player[]; position: Player | null; stats: { participants: number }; page: number; pageSize: number; totalPlayers: number; totalPages: number };
 type Period = 'all' | 'week' | 'month';
+type PageItem = number | 'ellipsis-start' | 'ellipsis-end';
 const medal = ['/leaderboard/rank-1.webp', '/leaderboard/rank-2.webp', '/leaderboard/rank-3.webp'];
 const shortId = (id: string) => `${id.slice(0, 8)}…${id.slice(-4)}`;
 const visibleName = (player: Player) => player.display_name && player.display_name !== 'Pixelify User' ? player.display_name : shortId(player.id);
 const flag = (code?: string | null) => code && /^[A-Z]{2}$/.test(code) && code !== 'XX' ? String.fromCodePoint(...Array.from(code, c => 127397 + c.charCodeAt(0))) : '';
+
+function getPageItems(current: number, total: number): PageItem[] {
+  if (total <= 7) return Array.from({ length: total }, (_, index) => index + 1);
+  if (current <= 4) return [1, 2, 3, 4, 5, 'ellipsis-end', total];
+  if (current >= total - 3) return [1, 'ellipsis-start', total - 4, total - 3, total - 2, total - 1, total];
+  return [1, 'ellipsis-start', current - 1, current, current + 1, 'ellipsis-end', total];
+}
 
 function PlayerRow({ player, mine, index, reduced }: { player: Player; mine: boolean; index?: number; reduced?: boolean | null }) {
   const { t } = useTranslation();
@@ -74,6 +82,7 @@ export default function LeaderboardPage() {
   const [board, setBoard] = useState<Board | null>(null);
   const [visitorId, setVisitorId] = useState('');
   const [period, setPeriod] = useState<Period>('all');
+  const [page, setPage] = useState(1);
   const [activityCount, setActivityCount] = useState<number | null>(null);
   const [error, setError] = useState('');
   const [howOpen, setHowOpen] = useState(false);
@@ -90,7 +99,7 @@ export default function LeaderboardPage() {
     month: lb?.periods?.month || 'This month',
   };
 
-  const load = useCallback(async (range: Period = period, options: { skeleton?: boolean } = {}) => {
+  const load = useCallback(async (range: Period = period, pageNumber: number = page, options: { skeleton?: boolean } = {}) => {
     const requestId = ++requestSeqRef.current;
     if (options.skeleton) {
       // A period switch must not keep rendering the previous period's rows
@@ -100,6 +109,7 @@ export default function LeaderboardPage() {
       setError('');
     }
     try {
+      await syncPendingRewards();
       let id = identityRef.current;
       if (!id) {
         id = await syncVisitorIdentity();
@@ -111,7 +121,7 @@ export default function LeaderboardPage() {
       // this URL cached from before the API bypass shipped. A unique URL makes
       // that worker treat the request as a miss and go to the network.
       const bust = Date.now().toString(36);
-      const response = await fetch(`/api/leaderboard?period=${range}&_=${bust}`, { cache: 'no-store' });
+      const response = await fetch(`/api/leaderboard?period=${range}&page=${pageNumber}&_=${bust}`, { cache: 'no-store' });
       if (!response.ok) {
         const issue = await response.json().catch(() => null);
         throw new Error(issue?.error || lb?.loadError || 'Leaderboard data could not be loaded right now.');
@@ -120,6 +130,7 @@ export default function LeaderboardPage() {
       if (requestId !== requestSeqRef.current) return;
       hasBoardRef.current = true;
       setBoard(nextBoard);
+      if (pageNumber > nextBoard.totalPages && nextBoard.totalPages > 0) setPage(nextBoard.totalPages);
       setError('');
       const activityResponse = await fetch(`/api/activity?type=all&period=all&page=1&_=${bust}`, { cache: 'no-store' });
       if (activityResponse.ok) {
@@ -134,16 +145,16 @@ export default function LeaderboardPage() {
         setError(reason instanceof Error ? reason.message : (lb?.loadError || 'Leaderboard data could not be loaded right now.'));
       }
     }
-  }, [period, lb?.loadError]);
+  }, [period, page, lb?.loadError]);
 
   // Initial visit and every period switch load from a skeleton.
-  useEffect(() => { void load(period, { skeleton: true }); }, [load, period]);
+  useEffect(() => { void load(period, page, { skeleton: true }); }, [load, period, page]);
 
   // Keep the board fresh without a manual reload: poll while the tab is
   // visible, and refresh immediately when it regains focus or is restored
   // from the back/forward cache.
   useEffect(() => {
-    const refresh = () => { void load(period); };
+    const refresh = () => { void load(period, page); };
     let lastRefresh = 0;
     const refreshWhenVisible = () => {
       if (document.visibilityState !== 'visible') return;
@@ -158,15 +169,17 @@ export default function LeaderboardPage() {
     document.addEventListener('visibilitychange', refreshWhenVisible);
     window.addEventListener('focus', refreshWhenVisible);
     window.addEventListener('pageshow', refreshWhenVisible);
+    window.addEventListener('online', refresh);
     window.addEventListener('pixelify:reward-update', refresh);
     return () => {
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', refreshWhenVisible);
       window.removeEventListener('focus', refreshWhenVisible);
       window.removeEventListener('pageshow', refreshWhenVisible);
+      window.removeEventListener('online', refresh);
       window.removeEventListener('pixelify:reward-update', refresh);
     };
-  }, [load, period]);
+  }, [load, period, page]);
 
   return <main className="leaderboard-page">
     <div className="lb-atmosphere" aria-hidden="true"><div className="lb-grid" /><Image className="lb-waves" src="/leaderboard/neon-waves.svg" width={1600} height={480} alt="" /></div>
@@ -188,8 +201,8 @@ export default function LeaderboardPage() {
       </section>
 
       <section className="lb-board glass-panel" aria-labelledby="top-players">
-        <header className="lb-board-heading"><Image src="/leaderboard/crown.svg" width={52} height={40} alt="" /><div><h2 id="top-players">{lb?.topUsers || 'Top Users'}</h2><p>{lb?.topUsersSub || 'Community leaders ranked by points'}</p></div><div className="lb-periods" role="group" aria-label="Ranking period">{(['all', 'week', 'month'] as Period[]).map((value) => <button key={value} className={period === value ? 'selected' : ''} onClick={() => setPeriod(value)}>{periodName[value]}</button>)}</div></header>
-        {error ? <div className="lb-state" role="alert"><p>{error}</p><button onClick={() => void load(period, { skeleton: true })}><RefreshCw size={15} /> {lb?.tryAgain || 'Try again'}</button></div> : !board ? <div className="lb-loading" aria-hidden="true">{Array.from({ length: 5 }, (_, i) => <span key={i} className="lb-skeleton-row"><i className="lb-skeleton-rank" /><i className="lb-skeleton-avatar" /><i className="lb-skeleton-name" /><i className="lb-skeleton-score" /></span>)}</div> : board.top.length ? <div className="lb-player-list">{board.top.map((player, index) => <PlayerRow key={player.id} player={player} mine={player.id === visitorId} index={index} reduced={reduced} />)}</div> : <div className="lb-state"><Crown /><strong>{lb?.emptyTitle || 'The board is ready for its first champion.'}</strong><p>{lb?.emptyText || 'Process an image to earn the first point.'}</p></div>}
+        <header className="lb-board-heading"><Image src="/leaderboard/crown.svg" width={52} height={40} alt="" /><div><h2 id="top-players">{lb?.topUsers || 'Top Users'}</h2><p>{lb?.topUsersSub || 'Community leaders ranked by points'}</p></div><div className="lb-periods" role="group" aria-label="Ranking period">{(['all', 'week', 'month'] as Period[]).map((value) => <button key={value} className={period === value ? 'selected' : ''} onClick={() => { setPage(1); setPeriod(value); }}>{periodName[value]}</button>)}</div></header>
+        {error ? <div className="lb-state" role="alert"><p>{error}</p><button onClick={() => void load(period, page, { skeleton: true })}><RefreshCw size={15} /> {lb?.tryAgain || 'Try again'}</button></div> : !board ? <div className="lb-loading" aria-hidden="true">{Array.from({ length: 5 }, (_, i) => <span key={i} className="lb-skeleton-row"><i className="lb-skeleton-rank" /><i className="lb-skeleton-avatar" /><i className="lb-skeleton-name" /><i className="lb-skeleton-score" /></span>)}</div> : board.top.length ? <><div className="lb-player-list">{board.top.map((player, index) => <PlayerRow key={player.id} player={player} mine={player.id === visitorId} index={index} reduced={reduced} />)}</div>{board.totalPages > 1 && <nav className="lb-pagination" aria-label={lb?.paginationLabel || 'Leaderboard pages'}><button type="button" className="lb-page-arrow" aria-label={lb?.previousPage || 'Previous page'} disabled={page <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))}><ArrowLeft size={15} /></button><div className="lb-page-numbers">{getPageItems(page, board.totalPages).map((item) => typeof item === 'number' ? <button key={item} type="button" className={item === page ? 'current' : ''} aria-label={`${lb?.pageLabel || 'Page'} ${item}`} aria-current={item === page ? 'page' : undefined} onClick={() => setPage(item)}>{item}</button> : <span key={item} aria-hidden="true">…</span>)}</div><button type="button" className="lb-page-arrow" aria-label={lb?.nextPage || 'Next page'} disabled={page >= board.totalPages} onClick={() => setPage((current) => Math.min(board.totalPages, current + 1))}><ArrowRight size={15} /></button></nav>}</> : <div className="lb-state"><Crown /><strong>{lb?.emptyTitle || 'The board is ready for its first champion.'}</strong><p>{lb?.emptyText || 'Process an image to earn the first point.'}</p></div>}
       </section>
 
       <section className="lb-position" aria-labelledby="your-position">
@@ -198,7 +211,7 @@ export default function LeaderboardPage() {
         </div>
         <div className="lb-position-card glass-panel">{flag(board?.position?.country_code) && <span className="lb-position-flag">{flag(board?.position?.country_code)}</span>}<div className="lb-avatar lb-avatar-large">{board?.position?.avatar_url ? <img src={board.position.avatar_url} alt="" /> : <UserRound aria-hidden="true" />}</div><div className="lb-position-details"><strong>{board?.position ? visibleName(board.position) : (lb?.yourProfile || 'Your Pixelify profile')}</strong><span>{visitorId ? `${shortId(visitorId)} · ${lb?.you || 'You'}` : (lb?.anonymousPlayer || 'Anonymous player')}</span><div className="lb-position-pills"><span><Trophy size={14} /> {board?.position ? (lb?.rankNumber?.replace('{rank}', String(board.position.rank)) || `Rank #${board.position.rank}`) : (lb?.unranked || 'Unranked')}</span><span><Star size={14} /> {(lb?.points?.replace('{count}', String(board?.position?.score ?? 0))) || `${board?.position?.score ?? 0} points`}</span><span><UsersRound size={14} /> {(lb?.operations?.replace('{count}', String(activityCount ?? '—'))) || `${activityCount ?? '—'} operations`}</span></div></div></div>
       </section>
-      <div className="lb-bottom-link"><Link href="/leaderboard/activity/">{lb?.seeActivityHistory || 'See your activity history'} <ArrowRight size={15} /></Link><a href="#top-players">{lb?.backToTop || 'Back to top users'} <ArrowDown size={14} /></a></div>
+      <div className="lb-bottom-link"><Link href="/leaderboard/activity/">{lb?.seeActivityHistory || 'See your activity history'} <ArrowRight size={15} /></Link><a href="#top-players">{lb?.backToTop || 'Back to top users'} <ArrowUp size={14} /></a></div>
     </div>
   </main>;
 }

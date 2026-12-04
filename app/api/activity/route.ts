@@ -13,7 +13,7 @@ export async function GET(request: NextRequest) {
   const page = Math.max(1, Number(params.get('page')) || 1);
   try {
     const [activity, ranking] = await Promise.all([
-      supabaseRpc<{ activities: Array<{ id: number; action: string; points: number; created_at: string }>; totalFiltered: number; summary: { points: number; total: number; backgrounds: number; upscales: number } }>('get_activity_data', {
+      supabaseRpc<{ activities: Array<{ id: number; action: string; points: number; created_at: string }>; totalFiltered: number; summary: { points: number; total: number; backgrounds: number; upscales: number; object_removals: number; face_enhancements: number; photo_colorizations: number } }>('get_activity_data', {
         p_visitor_id: visitorId, p_type: type, p_period: period, p_limit: 12, p_offset: (page - 1) * 12,
       }),
       supabaseRpc<{ position: { rank: number; score: number } | null }>('get_leaderboard_data', { p_visitor_id: visitorId, p_period: 'all' }),

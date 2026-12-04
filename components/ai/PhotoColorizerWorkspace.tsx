@@ -469,12 +469,13 @@ export default function PhotoColorizerWorkspace() {
   return (
     <AiWorkspaceFrame
       title={meta.label}
-      subtitle="AI Photo Colorization"
-      icon={<Palette className="h-6 w-6" />}
+      subtitle="Add natural color to B&W photos"
+      icon={<Palette className="h-[18px] w-[18px]" />}
       activeSource={activeJob.source}
       status={activeJob.status}
       processingLabel="Colorizing…"
       completedLabel="Colorized"
+      modelName="Mjolnir"
       durationMs={activeJob.result?.elapsedMs}
       jobs={stripJobs}
       selectedId={selectedId}

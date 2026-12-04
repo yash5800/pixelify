@@ -1186,7 +1186,11 @@
     "savedOnDevice": "이 기기에 저장됨",
     "waitingToSync": "{count}개 {unit} 동기화 대기 중",
     "pointUnit": "포인트",
-    "pointsPluralUnit": "포인트"
+    "pointsPluralUnit": "포인트",
+    "paginationLabel": "리더보드 페이지",
+    "previousPage": "이전 페이지",
+    "nextPage": "다음 페이지",
+    "pageLabel": "페이지"
   },
   "leaderboardActivity": {
     "navLabel": "개인 대시보드",
@@ -1201,7 +1205,10 @@
       "totalPoints": "총 적립 포인트",
       "backgroundsRemoved": "배경 제거 완료",
       "imagesUpscaled": "업스케일 완료",
-      "totalActivities": "총 활동 횟수"
+      "totalActivities": "총 활동 횟수",
+      "objectsRemoved": "제거한 객체",
+      "facesEnhanced": "보정한 얼굴",
+      "photosColorized": "컬러화한 사진"
     },
     "milestones": "도전 과제",
     "achievementsTitle": "달성한 업적",
@@ -1233,6 +1240,26 @@
       "champion": {
         "title": "Pixelify 챔피언",
         "description": "이미지 작업을 100회 달성하세요."
+      },
+      "objectRemovalAdept": {
+        "title": "깔끔한 정리",
+        "description": "이미지에서 객체 10개를 제거하세요."
+      },
+      "faceRestorationSpecialist": {
+        "title": "인물 사진 복원가",
+        "description": "얼굴 10개를 보정하세요."
+      },
+      "photoColorizationArtist": {
+        "title": "컬러 복원가",
+        "description": "사진 10장을 컬러화하세요."
+      },
+      "powerUser500": {
+        "title": "Pixelify 파워 유저",
+        "description": "이미지 작업 500회를 완료하세요."
+      },
+      "pixelifyLegend1000": {
+        "title": "Pixelify 레전드",
+        "description": "이미지 작업 1,000회를 완료하세요."
       }
     },
     "history": "작업 히스토리",

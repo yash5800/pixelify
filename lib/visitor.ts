@@ -40,7 +40,7 @@ export function setVisitorId(visitorId: string) {
 }
 
 export async function syncVisitorIdentity(): Promise<string> {
-  const response = await fetch('/api/identity', { cache: 'no-store' });
+  const response = await fetch('/api/identity/', { cache: 'no-store' });
   if (!response.ok) throw new Error('Could not initialize visitor identity.');
   const result = await response.json() as { visitorId: string };
   setVisitorId(result.visitorId);
@@ -88,6 +88,15 @@ export function getPendingRewardCount(): number {
 async function drainPendingRewards() {
   let addedPoints = 0;
   let acknowledged = 0;
+  let retriedIdentityAfter400 = false;
+
+  if (readPendingRewards().length > 0 && (typeof navigator === 'undefined' || navigator.onLine)) {
+    try {
+      await syncVisitorIdentity();
+    } catch {
+      return getPendingRewardCount();
+    }
+  }
 
   while (typeof navigator === 'undefined' || navigator.onLine) {
     const [next] = readPendingRewards();
@@ -95,7 +104,7 @@ async function drainPendingRewards() {
 
     let response: Response;
     try {
-      response = await fetch('/api/rewards', {
+      response = await fetch('/api/rewards/', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(next),
@@ -104,7 +113,28 @@ async function drainPendingRewards() {
     } catch {
       break;
     }
-    if (!response.ok) break;
+
+    if (response.status === 400 && !retriedIdentityAfter400) {
+      retriedIdentityAfter400 = true;
+      try {
+        await syncVisitorIdentity();
+        continue;
+      } catch {
+        break;
+      }
+    }
+
+    if (response.status === 400 || response.status === 422) {
+      // Drop permanently rejected items so they do not wedge valid queued points.
+      const remaining = readPendingRewards().filter((item) => item.operationId !== next.operationId);
+      writePendingRewards(remaining);
+      emitRewardUpdate({ type: 'pending', pendingCount: remaining.length });
+      continue;
+    }
+
+    if (!response.ok) {
+      break;
+    }
 
     let awarded = false;
     try {
@@ -130,7 +160,7 @@ async function drainPendingRewards() {
 /** Save each successful operation locally before attempting the server write. */
 export async function awardPoint(action: RewardAction, operationId: string): Promise<void> {
   try {
-    const visitorId = await syncVisitorIdentity();
+    const visitorId = getVisitorId();
     const pending = readPendingRewards();
     if (pending.some((item) => item.operationId === operationId)) {
       await syncPendingRewards();

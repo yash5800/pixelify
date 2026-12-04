@@ -173,7 +173,8 @@
 }
 
 /* ------------------------------------------------------------
-   Shared footer, kept intact but pulled onto the new canvas.
+   Shared footer, kept intact on the #090909 studio canvas without
+   altering its typography or giant brand display sizing.
    ------------------------------------------------------------ */
 .ai-studio footer {
   background: var(--ai-canvas);
@@ -182,40 +183,6 @@
 
 .ai-studio footer .text-muted {
   color: var(--ai-ink-muted);
-}
-
-.ai-studio footer h2 {
-  font-size: 32px;
-  font-weight: 500;
-  line-height: 1.13;
-  letter-spacing: -1px;
-}
-
-.ai-studio footer h3,
-.ai-studio footer h4 {
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 1.2;
-  letter-spacing: -0.13px;
-  text-transform: none;
-}
-
-.ai-studio footer nav a,
-.ai-studio footer nav button {
-  font-size: 13px;
-  letter-spacing: -0.13px;
-  color: var(--ai-ink-muted);
-}
-
-.ai-studio footer nav a:hover,
-.ai-studio footer nav button:hover {
-  color: var(--ai-ink);
-}
-
-.ai-studio footer .footer-giant-title {
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  font-weight: 700;
-  letter-spacing: -0.05em;
 }
 
 /* ------------------------------------------------------------

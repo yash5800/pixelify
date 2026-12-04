@@ -55,9 +55,9 @@ export const metadata: Metadata = {
     },
   },
   icons: {
-    icon: [{ url: '/pixelify-p-favicon.png', type: 'image/png' }],
-    shortcut: [{ url: '/pixelify-p-favicon.png', type: 'image/png' }],
-    apple: [{ url: '/pixelify-p-favicon.png', type: 'image/png' }],
+    icon: [{ url: '/pixelify-p-favicon-circle-solid-white.png', type: 'image/png' }],
+    shortcut: [{ url: '/pixelify-p-favicon-circle-solid-white.png', type: 'image/png' }],
+    apple: [{ url: '/pixelify-p-favicon-circle-solid-white.png', type: 'image/png' }],
   },
   openGraph: {
     type: 'website',

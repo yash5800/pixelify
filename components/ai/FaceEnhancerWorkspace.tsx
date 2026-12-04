@@ -675,12 +675,13 @@ export default function FaceEnhancerWorkspace() {
   return (
     <AiWorkspaceFrame
       title={meta.label}
-      subtitle="AI Face Restoration"
-      icon={<ScanFace className="h-6 w-6" />}
+      subtitle="Sharpen faces & natural skin detail"
+      icon={<ScanFace className="h-[18px] w-[18px]" />}
       activeSource={activeJob.source}
       status={activeJob.status}
       processingLabel="Restoring…"
       completedLabel="Restored"
+      modelName="Visage"
       durationMs={activeJob.result?.elapsedMs}
       jobs={stripJobs}
       selectedId={selectedId}
@@ -833,15 +834,6 @@ export default function FaceEnhancerWorkspace() {
               <p className="mt-4 flex items-start gap-1.5 text-[12px] font-normal leading-[1.4] tracking-[-0.12px] text-[#999999]">
                 <Info size={12} className="mt-0.5 shrink-0 text-[#999999]" />
                 {stageHint}
-              </p>
-            </RailSection>
-          ) : null}
-
-          {mode === 'full' ? (
-            <RailSection title="Full image">
-              <p className="rounded-[10px] border border-[#262626] bg-[#090909] px-3 py-3 text-[12px] font-normal leading-[1.4] tracking-[-0.12px] text-[#999999]">
-                Restores the frame in up to 9 tiles. The working long edge is
-                capped at 1536 px so memory stays bounded.
               </p>
             </RailSection>
           ) : null}

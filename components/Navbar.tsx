@@ -81,10 +81,10 @@ function LanguageMenu({
               if (lang.active) onSelect(lang.code);
             }}
             className={`flex items-center justify-between w-full px-2.5 py-2 rounded-xl text-xs transition-colors ${isSelected
-                ? 'bg-white/15 text-white font-bold'
-                : lang.active
-                  ? 'text-white/80 hover:bg-white/10 hover:text-white'
-                  : 'text-white/30 cursor-not-allowed opacity-50'
+              ? 'bg-white/15 text-white font-bold'
+              : lang.active
+                ? 'text-white/80 hover:bg-white/10 hover:text-white'
+                : 'text-white/30 cursor-not-allowed opacity-50'
               }`}
           >
             <div className="flex items-center gap-2 min-w-0">
@@ -157,11 +157,10 @@ export function EngineClusterRow({
   return (
     <div className="flex items-start justify-between gap-3 text-[11px]">
       <span
-        className={`mt-px shrink-0 font-mono text-[9.5px] font-bold border px-1.5 py-0.5 rounded ${
-          isFast
+        className={`mt-px shrink-0 font-mono text-[9.5px] font-bold border px-1.5 py-0.5 rounded ${isFast
             ? 'text-[#00FF85] bg-[#00FF85]/10 border-[#00FF85]/20'
             : 'text-sky-300 bg-sky-400/10 border-sky-400/20'
-        }`}
+          }`}
         title={isFast ? 'Hardware-accelerated GPU inference (Fast)' : 'CPU inference (Standard)'}
       >
         {label}
@@ -220,7 +219,7 @@ export default function Navbar({
       try { router.prefetch(normalized); } catch { /* route missing - skip */ }
     }
   }, [router, currentLang]);
-  
+
   const handleLanguageChange = useCallback((newLang: string) => {
     setCurrentLang(newLang);
     setIsLangOpen(false);
@@ -361,19 +360,20 @@ export default function Navbar({
   const overlayContentRef = useRef<HTMLSpanElement>(null);
   /** aria-current / route intent (updates on click, before navigation lands) */
   const [selectedTab, setSelectedTab] = useState<NavKey | null>(() => navKeyForTab(activeTab));
-  /** Which item owns the white pill + the expanded name */
+  /** Which item owns the static white pill + (on tablet) the expanded name */
   const [labelTab, setLabelTab] = useState<NavKey | null>(() => navKeyForTab(activeTab));
-  /** Floating pill while it is travelling between items */
-  const [slide, setSlide] = useState<{ targetKey: NavKey; fromRect: NavPillRect; targetRect: NavPillRect } | null>(null);
-  /** ≥1024px (PC): every item shows icon + name and the pill slides between
-   *  static buttons. 768–1023px (tablet): icon-only, active name expands. */
+  /** Pill currently in flight, or null when settled on a button. */
+  const [slide, setSlide] = useState<{ from: NavPillRect; to: NavPillRect } | null>(null);
+  /** ≥1024px (PC): every item shows icon + name and only the pill slides
+   *  between static buttons. 768–1023px (tablet): icon-only, active name expands. */
   const [isWideNav, setIsWideNav] = useState(false);
-  const slideRef = useRef(false);
+  /** True when sliding in from a non-nav route (e.g. /leaderboard -> home). */
+  const fadePillInRef = useRef(false);
+  const slideAnimRef = useRef<Animation | null>(null);
+  const slideContentAnimRef = useRef<Animation | null>(null);
   /** The route to open when the current pill travel lands. More always points
    *  at one of its three children, never at a "/more" route. */
   const pendingRouteRef = useRef<ViewTab | null>(null);
-  const slideAnimRef = useRef<Animation | null>(null);
-  const slideContentAnimRef = useRef<Animation | null>(null);
   /** Latest navigate callback; kept in a ref so it cannot restart a slide. */
   const onTabChangeRef = useRef(onTabChange);
   onTabChangeRef.current = onTabChange;
@@ -505,21 +505,6 @@ export default function Navbar({
     };
   }, []);
 
-  /** Live rect of the travelling pill (mid-animation included). */
-  const measureOverlay = useCallback((): NavPillRect | null => {
-    const nav = navRef.current;
-    const overlay = overlayRef.current;
-    if (!nav || !overlay) return null;
-    const navRect = nav.getBoundingClientRect();
-    const overlayRect = overlay.getBoundingClientRect();
-    return {
-      x: overlayRect.left - navRect.left - nav.clientLeft,
-      y: overlayRect.top - navRect.top - nav.clientTop,
-      width: overlayRect.width,
-      height: overlayRect.height,
-    };
-  }, []);
-
   /** Where `key`'s pill will sit once its name has finished expanding.
    *  The final row is just this item expanded and every other item collapsed,
    *  so its x is the item index times a collapsed icon slot - no need to wait
@@ -548,62 +533,65 @@ export default function Navbar({
     };
   }, [desktopNavItems]);
 
-  /** Move the white window to a desktop item, then open `navigateTo`.
-   *  A submenu choice therefore travels to More first and only mounts the
-   *  child page after the beat, exactly like a top-level tab. */
+  /** Current overlay window rect relative to nav padding box (for mid-flight interruption). */
+  const measureOverlay = useCallback((): NavPillRect | null => {
+    const nav = navRef.current;
+    const overlay = overlayRef.current;
+    if (!nav || !overlay) return null;
+    const navRect = nav.getBoundingClientRect();
+    const ovRect = overlay.getBoundingClientRect();
+    return {
+      x: ovRect.left - navRect.left - nav.clientLeft,
+      y: ovRect.top - navRect.top - nav.clientTop,
+      width: ovRect.width,
+      height: ovRect.height,
+    };
+  }, []);
+
+  /** Move the white pill to a desktop item via the dual-window WAAPI overlay,
+   *  then open `navigateTo` when the glide lands. */
   const movePillTo = useCallback((targetKey: NavKey, navigateTo: ViewTab) => {
-    // Already the pill owner: navigate now, or update where an in-flight
-    // slide should land (covers quickly switching between More children).
     if (targetKey === labelTab) {
       pendingRouteRef.current = navigateTo;
-      if (!slideRef.current) onTabChange(navigateTo);
+      if (!slide) onTabChange(navigateTo);
       return;
     }
 
-    // PC: every name is already expanded, so the pill simply travels from
-    // the old button's static rect to the new one's. Tablet: aim at the
-    // destination's rect after its name finishes expanding.
-    const targetRect = isWideNav ? measureTab(targetKey) : measureFinalTab(targetKey);
-    const fromRect = slideRef.current
-      ? measureOverlay()
-      : labelTab
-        ? measureTab(labelTab)
-        : null;
-
-    // Coming from a page with no nav item, or no geometry: switch instantly.
-    if (!targetRect || !fromRect) {
-      slideRef.current = false;
-      setSlide(null);
-      pendingRouteRef.current = navigateTo;
-      setSelectedTab(targetKey);
-      setLabelTab(targetKey);
-      onTabChange(navigateTo);
-      return;
-    }
-
+    const from = (slide ? measureOverlay() : null)
+      ?? (labelTab ? measureTab(labelTab) : null);
+    const to = isWideNav ? measureTab(targetKey) : measureFinalTab(targetKey);
     const reduceMotion = typeof window !== 'undefined'
       && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduceMotion) {
-      slideRef.current = false;
-      setSlide(null);
+
+    if (!to || reduceMotion) {
+      slideAnimRef.current?.cancel();
+      slideContentAnimRef.current?.cancel();
+      slideAnimRef.current = null;
+      slideContentAnimRef.current = null;
+      fadePillInRef.current = false;
       pendingRouteRef.current = navigateTo;
       setSelectedTab(targetKey);
       setLabelTab(targetKey);
+      setSlide(null);
       onTabChange(navigateTo);
       return;
     }
 
-    // Move the pill and expand the name in the SAME beat. labelTab flips
-    // now, so the old name collapses and the new one grows while the pill
-    // travels to the new item's final expanded rect. Navigation is held
-    // until the slide lands, otherwise the page mount can block the main
-    // thread and stutter the motion (the ref has the latest callback).
-    slideRef.current = true;
+    if (!from) {
+      fadePillInRef.current = true;
+      pendingRouteRef.current = navigateTo;
+      setSelectedTab(targetKey);
+      setLabelTab(targetKey);
+      setSlide({ from: to, to });
+      return;
+    }
+
+    fadePillInRef.current = false;
     pendingRouteRef.current = navigateTo;
     setSelectedTab(targetKey);
     setLabelTab(targetKey);
-    setSlide({ targetKey, fromRect, targetRect });
-  }, [labelTab, measureFinalTab, measureOverlay, measureTab, onTabChange, isWideNav]);
+    setSlide({ from, to });
+  }, [isWideNav, labelTab, measureFinalTab, measureOverlay, measureTab, onTabChange, slide]);
 
   const selectTab = useCallback((key: NavKey) => {
     if (key === 'more') return;
@@ -616,94 +604,99 @@ export default function Navbar({
     movePillTo('more', tab);
   }, [clearMoreCloseTimer, movePillTo]);
 
-  // Drive the travelling overlay. Its base style already sits at the target;
-  // the animation supplies the origin on the first frame (before paint).
-  //
-  // The pill is a WINDOW over a mirrored copy of the bar, exactly like the old
-  // pill: the real bar shows light icons/labels, the copy shows black ones,
-  // and the white window slides over the copy. The mirror is always mounted,
-  // so its names transition at the same instant as the real names and stay
-  // pixel-aligned while the window travels.
-  //
-  // The window animates translate + width (width, not scaleX, so the mirrored
-  // icons/text keep their proportions); the copy is counter-translated by the
-  // same amount each frame, pinning it to the real bar's coordinates. Both the
-  // window and the names use PILL_SLIDE_MS/PILL_EASE, so the pill lands on the
-  // fully-expanded destination instead of waiting for it.
+  // Run the WAAPI window glide whenever `slide` starts or changes. The overlay
+  // counter-translates its mirrored row so every label stays pixel-locked while
+  // only the white window glides across. On finish, React settles `showPill` onto
+  // the destination button and unmounts the overlay in the same commit.
   useLayoutEffect(() => {
     if (!slide) return;
-    const { targetKey, fromRect, targetRect } = slide;
-    const destination = pendingRouteRef.current
-      ?? (targetKey === 'more' ? null : targetKey);
-
-    // No geometry (or no overlay): skip the show and navigate immediately.
-    if (!overlayRef.current || targetRect.width <= 0) {
-      slideRef.current = false;
-      slideContentAnimRef.current = null;
-      setSlide(null);
-      if (destination) onTabChangeRef.current(destination);
-      return;
-    }
-
-    // Drop any previous (finished or in-flight) fills so only this slide's
-    // animation is driving the window and its pinned content.
-    overlayRef.current.getAnimations().forEach((anim) => anim.cancel());
-    const previousContent = overlayContentRef.current;
-    previousContent?.getAnimations().forEach((anim) => anim.cancel());
-    slideAnimRef.current = null;
-    slideContentAnimRef.current = null;
-
-    const animation = overlayRef.current.animate(
-      [
-        {
-          transform: `translate(${fromRect.x}px, ${fromRect.y}px)`,
-          width: `${fromRect.width}px`,
-        },
-        {
-          transform: `translate(${targetRect.x}px, ${targetRect.y}px)`,
-          width: `${targetRect.width}px`,
-        },
-      ],
-      { duration: PILL_SLIDE_MS, easing: PILL_EASE, fill: 'both' }
-    );
-    slideAnimRef.current = animation;
-
+    const overlay = overlayRef.current;
     const content = overlayContentRef.current;
-    if (content) {
-      slideContentAnimRef.current = content.animate(
-        [
-          { transform: `translate(${-fromRect.x}px, ${-fromRect.y}px)` },
-          { transform: `translate(${-targetRect.x}px, ${-targetRect.y}px)` },
-        ],
-        { duration: PILL_SLIDE_MS, easing: PILL_EASE, fill: 'both' }
-      );
-    }
+    if (!overlay || !content) return;
 
-    // The name has finished expanding at the same moment the pill lands
-    // (same duration + easing). Swap the window for the button's own
-    // background, then navigate - holding the route mount until now keeps it
-    // from stuttering the motion on slow pages.
-    animation.finished
+    slideAnimRef.current?.cancel();
+    slideContentAnimRef.current?.cancel();
+
+    const { from, to } = slide;
+    const fadingIn = fadePillInRef.current;
+    fadePillInRef.current = false;
+
+    const options: KeyframeAnimationOptions = {
+      duration: PILL_SLIDE_MS,
+      easing: PILL_EASE,
+      fill: 'both',
+    };
+
+    const windowAnim = overlay.animate(
+      fadingIn
+        ? [
+          {
+            transform: `translate3d(${to.x}px, ${to.y}px, 0)`,
+            width: `${to.width}px`,
+            height: `${to.height}px`,
+            opacity: 0,
+          },
+          {
+            transform: `translate3d(${to.x}px, ${to.y}px, 0)`,
+            width: `${to.width}px`,
+            height: `${to.height}px`,
+            opacity: 1,
+          },
+        ]
+        : [
+          {
+            transform: `translate3d(${from.x}px, ${from.y}px, 0)`,
+            width: `${from.width}px`,
+            height: `${from.height}px`,
+          },
+          {
+            transform: `translate3d(${to.x}px, ${to.y}px, 0)`,
+            width: `${to.width}px`,
+            height: `${to.height}px`,
+          },
+        ],
+      options,
+    );
+
+    const contentAnim = content.animate(
+      fadingIn
+        ? [
+          { transform: `translate3d(${-to.x}px, 0, 0)` },
+          { transform: `translate3d(${-to.x}px, 0, 0)` },
+        ]
+        : [
+          { transform: `translate3d(${-from.x}px, 0, 0)` },
+          { transform: `translate3d(${-to.x}px, 0, 0)` },
+        ],
+      options,
+    );
+
+    slideAnimRef.current = windowAnim;
+    slideContentAnimRef.current = contentAnim;
+
+    let cancelled = false;
+    windowAnim.finished
       .then(() => {
-        if (slideAnimRef.current !== animation) return; // cancelled/retargeted
+        if (cancelled) return;
         slideAnimRef.current = null;
         slideContentAnimRef.current = null;
-        slideRef.current = false;
         setSlide(null);
-        // Same values as the base style, so cancelling here is invisible - it
-        // just stops the finished fill from piling up on later slides.
-        animation.cancel();
-        content?.getAnimations().forEach((anim) => anim.cancel());
-        const landing = pendingRouteRef.current
-          ?? (targetKey === 'more' ? null : targetKey);
+        const landing = pendingRouteRef.current ?? (labelTab === 'more' ? null : labelTab);
         if (landing) onTabChangeRef.current(landing);
       })
-      .catch(() => { /* cancelled by a retarget or unmount */ });
-  }, [slide]);
+      .catch(() => {
+        // Cancelled by an interrupting click or unmount.
+      });
+
+    return () => {
+      cancelled = true;
+      windowAnim.cancel();
+      contentAnim.cancel();
+    };
+  }, [labelTab, slide]);
 
   // Route changed from outside the navbar (back/forward, footer links) → follow
   // it. Our own click navigation is ignored while the pill is travelling.
-  // Object Remover / Face Enhancer / Photo Colorizer all resolve to the More item.
   const routeNavKey = navKeyForTab(activeTab);
   useLayoutEffect(() => {
     setIsMoreOpen(false);
@@ -711,20 +704,16 @@ export default function Navbar({
       pendingRouteRef.current = null;
       return;
     }
-    if (slideRef.current) {
-      // Unexpected route change mid-slide → cancel and follow the route.
-      slideAnimRef.current?.cancel();
-      slideContentAnimRef.current?.cancel();
-      slideAnimRef.current = null;
-      slideContentAnimRef.current = null;
-      slideRef.current = false;
-      setSlide(null);
-    }
+    slideAnimRef.current?.cancel();
+    slideContentAnimRef.current?.cancel();
+    slideAnimRef.current = null;
+    slideContentAnimRef.current = null;
+    setSlide(null);
     setSelectedTab(routeNavKey);
     setLabelTab(routeNavKey);
   }, [activeTab, routeNavKey]);
 
-  // Clean up the overlay animations and hover timer on unmount.
+  // Clean up timers on unmount.
   useEffect(() => () => {
     slideAnimRef.current?.cancel();
     slideContentAnimRef.current?.cancel();
@@ -941,13 +930,13 @@ export default function Navbar({
           <nav
             ref={navRef}
             aria-label="Desktop Navigation"
-            className={`pointer-events-auto hidden md:flex absolute left-1/2 -translate-x-1/2 top-1/2 -translate-y-1/2 w-max h-11 bg-white/10 border border-white/20 rounded-full p-1 items-center gap-1 lg:gap-0.5 xl:gap-1 shadow-xl ${slide && !isWideNav
-                // The bar resizes every frame while a name expands. Re-blurring
-                // a live video/WebGL backdrop at that rate is the one expensive
-                // part of the beat, so drop the blur for its duration only.
-                // On PC the names never resize, so keep the blur.
-                ? 'backdrop-blur-none'
-                : 'backdrop-blur-xl'
+            className={`pointer-events-auto hidden md:flex font-sans absolute left-1/2 -translate-x-1/2 top-1/2 -translate-y-1/2 w-max h-11 bg-white/10 border border-white/20 rounded-full p-1 items-center gap-1 lg:gap-0.5 xl:gap-1 shadow-xl ${slide && !isWideNav
+              // The bar resizes every frame while a name expands on tablet. Re-blurring
+              // a live video/WebGL backdrop at that rate is the one expensive
+              // part of the beat, so drop the blur for its duration only.
+              // On PC the names never resize, so keep the blur.
+              ? 'backdrop-blur-none'
+              : 'backdrop-blur-xl'
               }`}
           >
             {desktopNavItems.map(({ key, label, Icon: TabIcon, warmup: needsWarmup }) => {
@@ -968,34 +957,26 @@ export default function Navbar({
                   aria-expanded={isMore ? isMoreOpen : undefined}
                   aria-controls={isMore ? 'nav-more-menu' : undefined}
                   title={isWideNav ? undefined : isExpanded ? undefined : label}
-                  className={`relative z-10 h-full shrink-0 rounded-full px-3.5 text-[13px] lg:px-3 lg:text-[12.5px] xl:px-5 xl:text-sm font-semibold flex items-center justify-center whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#09090d] ${showPill
-                      ? 'bg-white text-black shadow-md'
-                      : slide
-                        ? 'text-neutral-300'
-                        : 'text-neutral-300 hover:text-white hover:bg-white/10 transition-[color] duration-200'
+                  className={`relative z-10 h-full shrink-0 rounded-full px-3.5 text-[13px] lg:px-3 lg:text-[12.5px] xl:px-5 xl:text-sm font-semibold leading-none flex items-center justify-center whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#09090d] ${showPill
+                    ? 'bg-white text-black shadow-md transition-none'
+                    : slide
+                      ? 'text-neutral-300 transition-none'
+                      : 'text-neutral-300 transition-colors duration-150 hover:text-white hover:bg-white/10'
                     }`}
                 >
                   <TabIcon size={18} strokeWidth={2.1} aria-hidden="true" className="shrink-0 lg:hidden" />
 
-                  {/* Tablet: collapsed to 0fr for icon-only items, expands to
-                      1fr on select. The duration matches the pill travel
-                      exactly so both finish on the same frame. PC: every name
-                      stays expanded (lg:grid-cols-[1fr]) and the white window
-                      simply slides over the static labels. During a tablet
-                      slide this copy is hidden: only the mirrored label inside
-                      the travelling white window is visible, so the name cannot
-                      appear at the destination before the pill gets there. */}
                   <span
                     aria-hidden="true"
                     style={{ transitionDuration: `${PILL_SLIDE_MS}ms`, transitionTimingFunction: PILL_EASE }}
-                    className={`grid items-center overflow-hidden transition-[grid-template-columns,opacity] motion-reduce:transition-none lg:grid-cols-[1fr] lg:opacity-100 ${slide ? 'max-lg:invisible' : ''} ${isExpanded
-                        ? 'grid-cols-[1fr] opacity-100'
-                        : 'grid-cols-[0fr] opacity-0'
+                    className={`grid items-center overflow-hidden transition-[grid-template-columns,opacity] motion-reduce:transition-none lg:transition-none lg:grid-cols-[1fr] lg:opacity-100 ${isExpanded
+                      ? 'grid-cols-[1fr] opacity-100'
+                      : 'grid-cols-[0fr] opacity-0'
                       }`}
                   >
                     <span className="min-w-0 overflow-hidden">
-                      <span className={`flex items-center pl-2 lg:pl-0 ${isMore ? 'gap-1' : ''}`}>
-                        <span className="block">{label}</span>
+                      <span className={`flex items-center pl-2 lg:pl-0 leading-none ${isMore ? 'gap-2' : ''}`}>
+                        <span className="block leading-none">{label}</span>
                         {isMore && (
                           <ChevronDown
                             size={12}
@@ -1016,7 +997,7 @@ export default function Navbar({
                 <div
                   key={key}
                   ref={moreRef}
-                  className="relative h-full shrink-0"
+                  className="relative z-10 h-full shrink-0"
                   onMouseEnter={handleMoreMouseEnter}
                   onMouseLeave={handleMoreMouseLeave}
                 >
@@ -1035,7 +1016,7 @@ export default function Navbar({
                       style={{ left: moreMenuPos.left, top: moreMenuPos.top, width: MORE_MENU_WIDTH }}
                       className="fixed z-[100] pt-2.5"
                     >
-                      <div className="nav-more-menu overflow-hidden rounded-[20px] p-3">
+                      <div className="nav-more-menu overflow-hidden rounded-[20px] p-2.5 font-sans">
                         <div className="relative z-10 flex flex-col gap-0.5">
                           {moreNavItems.map(({ tab, label: itemLabel, Icon: ItemIcon }) => {
                             const isActive = activeTab === tab;
@@ -1046,23 +1027,23 @@ export default function Navbar({
                                 role="menuitem"
                                 aria-current={isActive ? 'page' : undefined}
                                 onClick={() => selectMoreChild(tab)}
-                                className="nav-more-item group/more flex w-full items-center justify-center gap-2 rounded-[10px] px-3 py-3 text-left outline-none transition-colors duration-150 hover:bg-white/[0.05] focus-visible:bg-white/[0.07] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/25"
+                                className="nav-more-item group/more flex min-h-[40px] w-full items-center justify-start gap-3 rounded-[10px] px-3 py-2 text-left outline-none transition-colors duration-150 hover:bg-white/[0.06] focus-visible:bg-white/[0.08] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/25"
                               >
-                                <ItemIcon
-                                  size={19}
-                                  strokeWidth={1.8}
-                                  aria-hidden="true"
-                                  className={`shrink-0 transition-colors duration-150 ${isActive ? 'text-white/85' : 'text-white/40 group-hover/more:text-white/65'}`}
-                                />
-                                <span className="flex min-w-0 items-center gap-5">
-                                  <span
-                                    className={`truncate text-[14px] font-bold tracking-[-0.01em] transition-colors duration-150 ${isActive ? 'text-white' : 'text-white/75 group-hover/more:text-white'}`}
-                                  >
-                                    {itemLabel}
-                                  </span>
-                                  <span className="nav-new-pill" aria-hidden="true">
-                                    <span className="nav-new-pill__text">New</span>
-                                  </span>
+                                <span className="flex h-5 w-5 shrink-0 items-center justify-center">
+                                  <ItemIcon
+                                    size={18}
+                                    strokeWidth={1.85}
+                                    aria-hidden="true"
+                                    className={`block transition-colors duration-150 ${isActive ? 'text-white' : 'text-white/90 group-hover/more:text-white'}`}
+                                  />
+                                </span>
+                                <span
+                                  className={`min-w-0 flex-1 truncate text-[13.5px] font-semibold leading-none tracking-[-0.01em] transition-colors duration-150 ${isActive ? 'text-white' : 'text-white/90 group-hover/more:text-white'}`}
+                                >
+                                  {itemLabel}
+                                </span>
+                                <span className="nav-new-pill ml-auto shrink-0" aria-hidden="true">
+                                  <span className="nav-new-pill__text">New</span>
                                 </span>
                               </button>
                             );
@@ -1088,75 +1069,64 @@ export default function Navbar({
                 <span
                   key={key}
                   ref={(el) => { meterRefs.current[key] = el; }}
-                  className="flex h-[34px] shrink-0 items-center justify-center rounded-full px-3.5 text-[13px] font-semibold"
+                  className="flex h-[34px] shrink-0 items-center justify-center rounded-full px-3.5 text-[13px] font-semibold leading-none"
                 >
                   <TabIcon size={18} strokeWidth={2.1} aria-hidden="true" className="shrink-0" />
-                  <span ref={(el) => { meterLabelRefs.current[key] = el; }} className="flex items-center pl-2">
-                    <span>{label}</span>
+                  <span ref={(el) => { meterLabelRefs.current[key] = el; }} className="flex items-center pl-2 leading-none">
+                    <span className="leading-none">{label}</span>
                     {key === 'more' && (
-                      <ChevronDown size={12} strokeWidth={2.4} aria-hidden="true" className="ml-1 shrink-0" />
+                      <ChevronDown size={12} strokeWidth={2.4} aria-hidden="true" className="ml-2 shrink-0" />
                     )}
                   </span>
                 </span>
               ))}
             </span>
 
-            {/* TRAVELLING PILL - always mounted (hidden at rest) so its mirrored
-                names transition at the same instant as the real names. During
-                a slide it is the only white pill: it lifts off the old item,
-                travels and grows to the final expanded rect, then hands those
-                identical pixels to the destination's own background. */}
-            <span
-              ref={overlayRef}
-              aria-hidden="true"
-              style={slide ? {
-                transform: `translate(${slide.targetRect.x}px, ${slide.targetRect.y}px)`,
-                width: slide.targetRect.width,
-                height: slide.targetRect.height,
-                opacity: 1,
-                willChange: 'transform, width',
-              } : {
-                transform: 'translate(0px, 0px)',
-                width: 0,
-                height: 0,
-                opacity: 0,
-                willChange: 'transform, width',
-              }}
-              className="pointer-events-none absolute left-0 top-0 z-20 overflow-hidden rounded-full bg-white shadow-md"
-            >
+            {/* OVERLAY WINDOW - mounted only while gliding between tabs. Clips a
+                pixel-locked mirrored row in black ink so only the white pill
+                travels cleanly across static labels. */}
+            {slide && (
               <span
-                ref={overlayContentRef}
+                ref={overlayRef}
                 aria-hidden="true"
-                style={{ transform: `translate(${-(slide?.targetRect.x ?? 0)}px, ${-(slide?.targetRect.y ?? 0)}px)` }}
-                className="absolute left-0 top-0 flex w-max items-center gap-1 p-1 whitespace-nowrap lg:gap-0.5 xl:gap-1"
+                className="pointer-events-none absolute left-0 top-0 z-20 overflow-hidden rounded-full bg-white shadow-md will-change-[transform,width]"
               >
-                {desktopNavItems.map(({ key, label, Icon: TabIcon }) => (
-                  <span
-                    key={key}
-                    className="flex h-[34px] shrink-0 items-center justify-center rounded-full px-3.5 text-[13px] font-semibold text-black lg:px-3 lg:text-[12.5px] xl:px-5 xl:text-sm"
-                  >
-                    <TabIcon size={18} strokeWidth={2.1} aria-hidden="true" className="shrink-0 lg:hidden" />
-                    <span
-                      aria-hidden="true"
-                      style={{ transitionDuration: `${PILL_SLIDE_MS}ms`, transitionTimingFunction: PILL_EASE }}
-                      className={`grid items-center overflow-hidden transition-[grid-template-columns,opacity] motion-reduce:transition-none lg:grid-cols-[1fr] lg:opacity-100 ${labelTab === key
-                          ? 'grid-cols-[1fr] opacity-100'
-                          : 'grid-cols-[0fr] opacity-0'
-                        }`}
-                    >
-                      <span className="min-w-0 overflow-hidden">
-                        <span className={`flex items-center pl-2 lg:pl-0 ${key === 'more' ? 'gap-1' : ''}`}>
-                          <span className="block">{label}</span>
-                          {key === 'more' && (
-                            <ChevronDown size={12} strokeWidth={2.4} aria-hidden="true" className="shrink-0" />
-                          )}
+                <span
+                  ref={overlayContentRef}
+                  className="flex h-full w-max items-center gap-1 lg:gap-0.5 xl:gap-1 px-1 font-sans whitespace-nowrap will-change-transform"
+                >
+                  {desktopNavItems.map(({ key, label, Icon: TabIcon }) => {
+                    const showItemLabel = labelTab === key;
+                    return (
+                      <span
+                        key={key}
+                        className="flex h-full shrink-0 items-center justify-center rounded-full px-3.5 text-[13px] lg:px-3 lg:text-[12.5px] xl:px-5 xl:text-sm font-semibold leading-none text-black"
+                      >
+                        <TabIcon size={18} strokeWidth={2.1} aria-hidden="true" className="shrink-0 lg:hidden" />
+                        <span
+                          className={`grid items-center overflow-hidden lg:grid-cols-[1fr] lg:opacity-100 ${showItemLabel ? 'grid-cols-[1fr] opacity-100' : 'grid-cols-[0fr] opacity-0'
+                            }`}
+                        >
+                          <span className="min-w-0 overflow-hidden">
+                            <span className={`flex items-center pl-2 lg:pl-0 leading-none ${key === 'more' ? 'gap-2' : ''}`}>
+                              <span className="block leading-none">{label}</span>
+                              {key === 'more' && (
+                                <ChevronDown
+                                  size={12}
+                                  strokeWidth={2.4}
+                                  aria-hidden="true"
+                                  className={`shrink-0 ${isMoreOpen ? 'rotate-180' : ''}`}
+                                />
+                              )}
+                            </span>
+                          </span>
                         </span>
                       </span>
-                    </span>
-                  </span>
-                ))}
+                    );
+                  })}
+                </span>
               </span>
-            </span>
+            )}
           </nav>
 
           {/* RIGHT SIDE GROUP: connection badge + model downloads badge + settings gear */}

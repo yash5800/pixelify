@@ -1186,7 +1186,11 @@
     "savedOnDevice": "この端末に保存されました",
     "waitingToSync": "{count} {unit} の同期待ち",
     "pointUnit": "ポイント",
-    "pointsPluralUnit": "ポイント"
+    "pointsPluralUnit": "ポイント",
+    "paginationLabel": "ランキングのページ",
+    "previousPage": "前のページ",
+    "nextPage": "次のページ",
+    "pageLabel": "ページ"
   },
   "leaderboardActivity": {
     "navLabel": "専用ダッシュボード",
@@ -1201,7 +1205,10 @@
       "totalPoints": "獲得総ポイント",
       "backgroundsRemoved": "背景削除完了数",
       "imagesUpscaled": "アップスケール完了数",
-      "totalActivities": "総アクティビティ数"
+      "totalActivities": "総アクティビティ数",
+      "objectsRemoved": "削除したオブジェクト",
+      "facesEnhanced": "強化した顔",
+      "photosColorized": "カラー化した写真"
     },
     "milestones": "マイルストーン",
     "achievementsTitle": "実績一覧",
@@ -1233,6 +1240,26 @@
       "champion": {
         "title": "Pixelifyチャンピオン",
         "description": "画像処理を100回完了する。"
+      },
+      "objectRemovalAdept": {
+        "title": "クリーンスレート",
+        "description": "画像からオブジェクトを10個削除する。"
+      },
+      "faceRestorationSpecialist": {
+        "title": "ポートレート修復士",
+        "description": "顔を10件補正する。"
+      },
+      "photoColorizationArtist": {
+        "title": "カラーリバイバル",
+        "description": "写真を10枚カラー化する。"
+      },
+      "powerUser500": {
+        "title": "Pixelify パワーユーザー",
+        "description": "画像処理を500回完了する。"
+      },
+      "pixelifyLegend1000": {
+        "title": "Pixelify レジェンド",
+        "description": "画像処理を1,000回完了する。"
       }
     },
     "history": "履歴",

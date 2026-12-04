@@ -104,9 +104,9 @@ export default function AiActionBar({
             type="button"
             onClick={onPrimary}
             disabled={busy || primaryDisabled}
-            className={`inline-flex min-h-11 min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 bg-[#ffffff] py-[10px] text-[14px] font-medium leading-none tracking-[-0.14px] text-[#000000] transition-transform duration-200 hover:bg-[#f2f2f2] active:scale-[0.98] disabled:cursor-wait disabled:opacity-40 ${
-              showFormats ? 'rounded-l-full px-3' : 'rounded-full px-[15px]'
-            }`}
+            className={`inline-flex min-h-11 min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 bg-[#ffffff] py-[10px] text-[14px] font-medium leading-none tracking-[-0.14px] text-[#000000] transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:bg-[#f2f2f2] active:scale-[0.98] disabled:opacity-40 ${
+              busy ? 'disabled:cursor-wait' : 'disabled:cursor-not-allowed'
+            } ${showFormats ? 'rounded-l-full px-3' : 'rounded-full px-[15px]'}`}
           >
             {busy ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -168,7 +168,7 @@ export default function AiActionBar({
             type="button"
             onClick={onCancel}
             title="Cancel the current run"
-            className="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#1c1c1c] px-[15px] py-[10px] text-[14px] font-medium leading-none tracking-[-0.14px] text-[#ffffff] transition-colors duration-200 hover:bg-[#262626] active:scale-[0.98]"
+            className="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-red-500/40 bg-red-500/10 px-[15px] py-[10px] text-[14px] font-medium leading-none tracking-[-0.14px] text-red-300 transition-[background-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:bg-red-500/20 hover:text-red-200 active:scale-[0.98]"
           >
             <X className="h-4 w-4" />
             <span>Cancel</span>
@@ -178,7 +178,7 @@ export default function AiActionBar({
             type="button"
             onClick={onSecondary}
             disabled={secondaryDisabled}
-            className="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full bg-[#1c1c1c] px-[15px] py-[10px] text-[14px] font-medium leading-none tracking-[-0.14px] text-[#ffffff] transition-colors duration-200 hover:bg-[#262626] active:scale-[0.98] disabled:cursor-wait disabled:opacity-30"
+            className="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full bg-[#1c1c1c] px-[15px] py-[10px] text-[14px] font-medium leading-none tracking-[-0.14px] text-[#ffffff] transition-colors duration-200 hover:bg-[#262626] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-30"
           >
             {SecondaryIcon ? <SecondaryIcon className="h-4 w-4" /> : null}
             <span>{secondaryLabel}</span>

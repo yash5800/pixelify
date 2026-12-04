@@ -9,9 +9,9 @@ export default function ObjectRemoverView() {
   const { navigateTo } = useApp();
 
   return (
-    <div className="ai-studio flex w-full flex-col">
-      <div className="mx-auto flex w-full max-w-[1280px] flex-1 flex-col gap-8 px-4 pb-16 sm:px-6 lg:px-8">
-        <DeviceRecommendationNotice tool="objectRemover" variant="studio" />
+    <div className="ai-studio flex w-full min-h-screen flex-col gap-8 px-2">
+      <DeviceRecommendationNotice tool="objectRemover" variant="studio" />
+      <div className="mx-auto w-full max-w-[1280px] flex-1 px-2 sm:px-4 lg:px-6 pb-8">
         <ObjectRemoverWorkspace />
       </div>
       <Footer onTabChange={navigateTo} />

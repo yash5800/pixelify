@@ -277,11 +277,13 @@ export default function ObjectRemoverWorkspace() {
 
   const handleAddFiles = useCallback(
     (files: FileList | File[]) => {
-      void addFiles(files).then(({ errors }) => {
+      void addFiles(files).then(({ ids, errors }) => {
         for (const message of errors) addToast('error', message);
+        const first = ids[0];
+        if (first) selectJob(first);
       });
     },
-    [addFiles, addToast]
+    [addFiles, addToast, selectJob]
   );
 
   const handleRemoveJob = useCallback(
@@ -762,12 +764,13 @@ export default function ObjectRemoverWorkspace() {
   return (
     <AiWorkspaceFrame
       title={meta.label}
-      subtitle="AI Object Removal"
-      icon={<Wand2 className="h-6 w-6" />}
+      subtitle="Erase unwanted clutter seamlessly"
+      icon={<Wand2 className="h-[18px] w-[18px]" />}
       activeSource={activeJob.source}
       status={activeJob.status}
       processingLabel="Removing…"
       completedLabel="Removed"
+      modelName="Eren"
       durationMs={activeJob.result?.elapsedMs}
       jobs={stripJobs}
       selectedId={selectedId}
@@ -834,6 +837,12 @@ export default function ObjectRemoverWorkspace() {
       panel={
         <>
           <RailSection>
+            <p className="mb-4 flex items-start gap-1.5 text-[12px] font-normal leading-[1.4] tracking-[-0.12px] text-[#999999]">
+              <Info size={12} className="mt-0.5 shrink-0 text-[#999999]" />
+              Paint over the object. Include a little of the surrounding area
+              for a cleaner blend.
+            </p>
+
             <label className="block">
               <span className="flex items-center justify-between text-[13px] font-medium tracking-[-0.13px] text-[#999999]">
                 <span>Brush size</span>
@@ -883,12 +892,6 @@ export default function ObjectRemoverWorkspace() {
                 Clear
               </button>
             </div>
-
-            <p className="mt-4 flex items-start gap-1.5 text-[12px] font-normal leading-[1.4] tracking-[-0.12px] text-[#999999]">
-              <Info size={12} className="mt-0.5 shrink-0 text-[#999999]" />
-              Paint over the object. Include a little of the surrounding area
-              for a cleaner blend.
-            </p>
           </RailSection>
 
           {activeJob.error ? <ErrorNote message={activeJob.error} /> : null}

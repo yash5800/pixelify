@@ -1186,7 +1186,11 @@
     "savedOnDevice": "Saved on this device",
     "waitingToSync": "{count} {unit} waiting to sync",
     "pointUnit": "point",
-    "pointsPluralUnit": "points"
+    "pointsPluralUnit": "points",
+    "paginationLabel": "Leaderboard pages",
+    "previousPage": "Previous page",
+    "nextPage": "Next page",
+    "pageLabel": "Page"
   },
   "leaderboardActivity": {
     "navLabel": "Private dashboard",
@@ -1201,7 +1205,10 @@
       "totalPoints": "Total points",
       "backgroundsRemoved": "Backgrounds removed",
       "imagesUpscaled": "Images upscaled",
-      "totalActivities": "Total activities"
+      "totalActivities": "Total activities",
+      "objectsRemoved": "Objects removed",
+      "facesEnhanced": "Faces enhanced",
+      "photosColorized": "Photos colorized"
     },
     "milestones": "Milestones",
     "achievementsTitle": "Your achievements",
@@ -1233,6 +1240,26 @@
       "champion": {
         "title": "Pixelify champion",
         "description": "Complete 100 image operations."
+      },
+      "objectRemovalAdept": {
+        "title": "Clean Slate",
+        "description": "Remove 10 objects from images."
+      },
+      "faceRestorationSpecialist": {
+        "title": "Portrait Restorer",
+        "description": "Enhance 10 faces."
+      },
+      "photoColorizationArtist": {
+        "title": "Color Revivalist",
+        "description": "Colorize 10 photos."
+      },
+      "powerUser500": {
+        "title": "Pixelify Power User",
+        "description": "Complete 500 image operations."
+      },
+      "pixelifyLegend1000": {
+        "title": "Pixelify Legend",
+        "description": "Complete 1,000 image operations."
       }
     },
     "history": "Your history",

@@ -96,6 +96,7 @@
 .lb-button-secondary:hover { border-color: #444; background: var(--surface-2); }
 .lb-button:focus-visible,
 .lb-periods button:focus-visible,
+.lb-pagination button:focus-visible,
 .lb-bottom-link a:focus-visible,
 .activity-page a:focus-visible,
 .activity-page button:focus-visible,
@@ -199,6 +200,15 @@
 .lb-periods button:hover { color: #fff; }
 .lb-periods button.selected { background: var(--surface-2); color: #fff; box-shadow: inset 0 0 0 1px #ffffff15; }
 .lb-player-list { position: relative; z-index: 1; display: grid; gap: 8px; }
+.lb-pagination { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 20px 0 2px; }
+.lb-page-numbers { display: flex; align-items: center; gap: 5px; }
+.lb-pagination button { display: inline-grid; min-width: 38px; height: 38px; place-items: center; padding: 0 10px; border: 1px solid var(--hairline); border-radius: 11px; background: var(--canvas); color: #ccc; font: 600 12px 'Space Mono', monospace; cursor: pointer; transition: border-color 220ms ease, color 220ms ease, background-color 220ms ease, transform 220ms ease; }
+.lb-pagination button:hover:not(:disabled) { transform: translateY(-1px); border-color: #777; color: #fff; }
+.lb-page-numbers button:hover:not(:disabled) { border-color: var(--accent-blue); color: var(--accent-blue); }
+.lb-pagination button.current { border-color: #fff; background: #fff; color: #090909; }
+.lb-pagination button:disabled { opacity: .38; cursor: not-allowed; }
+.lb-pagination .lb-page-arrow { border-radius: 50%; }
+.lb-page-numbers > span { padding: 0 3px; color: #777; font-size: 13px; }
 .lb-player-beam { position: relative; z-index: 1; overflow: visible !important; }
 .lb-player-beam:hover,
 .lb-player-beam:focus-within,
@@ -341,6 +351,9 @@
 .activity-stat.cyan > span { color: #75b5d8; }
 .activity-stat.purple > span { color: #aa8ac9; }
 .activity-stat.pink > span { color: #c58ab6; }
+.activity-stat.teal > span { color: #69c6b0; }
+.activity-stat.blue > span { color: #79a9e8; }
+.activity-stat.orange > span { color: #e5a36d; }
 .achievement-section,
 .activity-history { margin-top: 29px; }
 .section-heading { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
@@ -439,6 +452,10 @@
   .lb-board-heading p { font-size: 11px; }
   .lb-periods { width: 100%; margin: 3px 0 0; }
   .lb-periods button { flex: 1; padding: 0 6px; font-size: 11px; }
+  .lb-pagination { gap: 5px; margin-top: 15px; }
+  .lb-page-numbers { gap: 3px; }
+  .lb-pagination button { min-width: 34px; height: 34px; padding: 0 7px; border-radius: 9px; font-size: 10px; }
+  .lb-pagination .lb-page-arrow { border-radius: 50%; }
   .lb-player { min-height: 62px; grid-template-columns: 32px minmax(0, 1fr) 64px; gap: 7px; padding: 7px 8px 7px 4px; border-radius: 10px; }
   .lb-player-rank img { width: 34px; }
   .lb-avatar { width: 34px; height: 34px; font-size: 12px; }

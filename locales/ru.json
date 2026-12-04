@@ -1186,7 +1186,11 @@
     "savedOnDevice": "Сохранено на этом устройстве",
     "waitingToSync": "{count} {unit} ожидает синхронизации",
     "pointUnit": "балл",
-    "pointsPluralUnit": "баллов"
+    "pointsPluralUnit": "баллов",
+    "paginationLabel": "Страницы рейтинга",
+    "previousPage": "Предыдущая страница",
+    "nextPage": "Следующая страница",
+    "pageLabel": "Страница"
   },
   "leaderboardActivity": {
     "navLabel": "Личный дашборд",
@@ -1201,7 +1205,10 @@
       "totalPoints": "Всего баллов",
       "backgroundsRemoved": "Фонов удалено",
       "imagesUpscaled": "Изображений увеличено",
-      "totalActivities": "Всего операций"
+      "totalActivities": "Всего операций",
+      "objectsRemoved": "Удалено объектов",
+      "facesEnhanced": "Улучшено лиц",
+      "photosColorized": "Раскрашено фото"
     },
     "milestones": "Достижения",
     "achievementsTitle": "Ваши награды",
@@ -1233,6 +1240,26 @@
       "champion": {
         "title": "Чемпион Pixelify",
         "description": "Завершите 100 операций с изображениями."
+      },
+      "objectRemovalAdept": {
+        "title": "Чистый кадр",
+        "description": "Удалите 10 объектов с изображений."
+      },
+      "faceRestorationSpecialist": {
+        "title": "Реставратор портретов",
+        "description": "Улучшите 10 лиц."
+      },
+      "photoColorizationArtist": {
+        "title": "Мастер цвета",
+        "description": "Раскрасьте 10 фотографий."
+      },
+      "powerUser500": {
+        "title": "Продвинутый пользователь Pixelify",
+        "description": "Выполните 500 операций с изображениями."
+      },
+      "pixelifyLegend1000": {
+        "title": "Легенда Pixelify",
+        "description": "Выполните 1 000 операций с изображениями."
       }
     },
     "history": "Ваша история",

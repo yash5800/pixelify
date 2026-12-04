@@ -25,7 +25,15 @@ export async function POST(request: NextRequest) {
       p_action: body.action,
     });
     return NextResponse.json({ awarded: Boolean(awarded) }, { headers: { 'Cache-Control': 'no-store' } });
-  } catch {
+  } catch (error) {
+    console.error('[api/rewards] Failed to record reward:', error);
+    const message = error instanceof Error ? error.message : '';
+    if (message.includes('Reward rate limit exceeded')) {
+      return NextResponse.json({ error: 'Reward rate limit exceeded.' }, { status: 429 });
+    }
+    if (message.includes('Invalid score action')) {
+      return NextResponse.json({ error: 'Invalid reward action.' }, { status: 422 });
+    }
     return NextResponse.json({ error: 'Could not record reward.' }, { status: 503 });
   }
 }

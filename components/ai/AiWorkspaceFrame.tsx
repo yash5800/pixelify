@@ -38,6 +38,8 @@ interface AiWorkspaceFrameProps {
   status: AiJobStatus;
   processingLabel: string;
   completedLabel: string;
+  /** Model display name shown beside the input filename pill once processed. */
+  modelName?: string;
   /** Runtime of the finished run, shown beside the completed status. */
   durationMs?: number;
 
@@ -65,6 +67,7 @@ function statusBadge(
   status: AiJobStatus,
   processingLabel: string,
   completedLabel: string,
+  modelName?: string,
   durationMs?: number
 ) {
   if (status === 'processing') {
@@ -82,7 +85,10 @@ function statusBadge(
     return (
       <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#262626] bg-[#141414] h-8 px-2.5 text-[11px] font-medium leading-none tracking-[-0.11px] text-[#22c55e]">
         <Check size={11} strokeWidth={2.6} />
-        {completedLabel}
+        <span>
+          {completedLabel}
+          {modelName ? ` with ${modelName}` : ''}
+        </span>
         {durationMs != null && durationMs > 0 ? (
           <span className="tabular-nums text-[#999999]">
             · {formatDuration(durationMs)}
@@ -115,6 +121,7 @@ export default function AiWorkspaceFrame({
   status,
   processingLabel,
   completedLabel,
+  modelName,
   durationMs,
   jobs,
   selectedId,
@@ -267,7 +274,7 @@ export default function AiWorkspaceFrame({
           <ImageIcon size={12} className="shrink-0" />
           <span className="truncate">{activeSource.name}</span>
         </span>
-        {statusBadge(status, processingLabel, completedLabel, durationMs)}
+        {statusBadge(status, processingLabel, completedLabel, modelName, durationMs)}
       </div>
 
       <StageZoomControls
@@ -336,24 +343,25 @@ export default function AiWorkspaceFrame({
       </div>
 
       {/* ============================================================
-          RIGHT: sticky control rail
+          RIGHT: sticky control rail (fixed header, scrollable panel,
+          standalone pinned action footer)
          ============================================================ */}
-      <aside className="flex w-full shrink-0 flex-col gap-6 rounded-[20px] border border-[#262626] bg-[#141414] p-5 sm:p-6 lg:sticky lg:top-24 lg:max-h-[calc(100vh-120px)] lg:w-[400px] lg:overflow-y-auto">
-        <div>
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-[#262626] bg-[#1c1c1c] text-[#ffffff]">
-                {icon ?? <Images className="h-[18px] w-[18px]" />}
+      <aside className="flex w-full shrink-0 flex-col rounded-[20px] border border-[#262626] bg-[#141414] p-5 sm:p-6 lg:sticky lg:top-24 lg:max-h-[calc(100vh-120px)] lg:w-[400px] lg:overflow-hidden">
+        <div className="shrink-0 border-b border-[#262626] pb-4">
+          <div className="flex items-center justify-between gap-2.5">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-[#262626] bg-[#1c1c1c] text-[#0099ff]">
+                {icon ?? <Images className="h-4 w-4" />}
               </div>
               <div className="min-w-0">
                 <div
-                  className="truncate text-[22px] font-bold leading-[1.2] tracking-[-0.8px] text-[#ffffff]"
+                  className="text-[15px] font-semibold leading-tight tracking-[-0.02em] text-[#ffffff] sm:text-base"
                   title={title}
                 >
                   {title}
                 </div>
                 <div
-                  className="mt-0.5 truncate text-[12px] font-normal leading-[1.2] tracking-[-0.12px] text-[#999999]"
+                  className="mt-0.5 text-[11.5px] font-normal leading-snug tracking-[-0.01em] text-[#999999]"
                   title={subtitle}
                 >
                   {subtitle}
@@ -372,13 +380,13 @@ export default function AiWorkspaceFrame({
                     ? 'Sound chime enabled (click to mute)'
                     : 'Sound chime muted (click to enable)'
                 }
-                className={`grid h-9 w-9 cursor-pointer place-items-center rounded-full border transition-colors ${
+                className={`grid h-8 w-8 cursor-pointer place-items-center rounded-full border transition-colors active:scale-[0.97] ${
                   soundOn
                     ? 'border-[#262626] bg-[#1c1c1c] text-[#ffffff]'
                     : 'border-transparent bg-[#090909] text-[#999999] hover:bg-[#1c1c1c] hover:text-[#ffffff]'
                 }`}
               >
-                {soundOn ? <Volume2 size={15} /> : <VolumeX size={15} />}
+                {soundOn ? <Volume2 size={14} /> : <VolumeX size={14} />}
               </button>
 
               <button
@@ -386,20 +394,22 @@ export default function AiWorkspaceFrame({
                 onClick={onReset}
                 disabled={status === 'processing'}
                 title="Reset the tool controls to their defaults"
-                className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full bg-[#1c1c1c] px-3 text-[12px] font-medium tracking-[-0.12px] text-[#ffffff] transition-colors hover:bg-[#262626] disabled:cursor-not-allowed disabled:opacity-30"
+                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-[#1c1c1c] px-2.5 text-[11.5px] font-medium tracking-[-0.12px] text-[#ffffff] transition-colors hover:bg-[#262626] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-30"
               >
-                <RotateCcw size={13} />
+                <RotateCcw size={12} />
                 <span>Reset</span>
               </button>
             </div>
           </div>
         </div>
 
-        <div className="flex flex-col gap-5 border-b border-[#262626] pb-5">
+        <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto py-4 pr-0.5 [&>section:first-child]:border-t-0 [&>section:first-child]:pt-0">
           {panel}
         </div>
 
-        <div className="mt-auto">{action}</div>
+        <div className="mt-auto shrink-0 border-t border-[#262626] pt-4">
+          {action}
+        </div>
       </aside>
     </div>
   );

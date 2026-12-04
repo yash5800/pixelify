@@ -1186,7 +1186,11 @@
     "savedOnDevice": "इस डिवाइस पर सहेजा गया",
     "waitingToSync": "{count} {unit} सिंक होने की प्रतीक्षा में",
     "pointUnit": "अंक",
-    "pointsPluralUnit": "अंक"
+    "pointsPluralUnit": "अंक",
+    "paginationLabel": "लीडरबोर्ड पृष्ठ",
+    "previousPage": "पिछला पृष्ठ",
+    "nextPage": "अगला पृष्ठ",
+    "pageLabel": "पृष्ठ"
   },
   "leaderboardActivity": {
     "navLabel": "प्राइवेट डैशबोर्ड",
@@ -1201,7 +1205,10 @@
       "totalPoints": "कुल अर्जित अंक",
       "backgroundsRemoved": "हटाए गए बैकग्राउंड्स",
       "imagesUpscaled": "अपस्केल की गई इमेजिस",
-      "totalActivities": "कुल गतिविधियाँ"
+      "totalActivities": "कुल गतिविधियाँ",
+      "objectsRemoved": "हटाई गई वस्तुएँ",
+      "facesEnhanced": "बेहतर किए गए चेहरे",
+      "photosColorized": "रंगीन की गई तस्वीरें"
     },
     "milestones": "मील के पत्थर",
     "achievementsTitle": "आपकी उपलब्धियाँ",
@@ -1233,6 +1240,26 @@
       "champion": {
         "title": "Pixelify चैंपियन",
         "description": "100 इमेज ऑपरेशन्स पूरे करें।"
+      },
+      "objectRemovalAdept": {
+        "title": "साफ़ तस्वीर",
+        "description": "तस्वीरों से 10 वस्तुएँ हटाएँ।"
+      },
+      "faceRestorationSpecialist": {
+        "title": "पोर्ट्रेट रिस्टोरर",
+        "description": "10 चेहरों को बेहतर बनाएँ।"
+      },
+      "photoColorizationArtist": {
+        "title": "रंग पुनर्जीवक",
+        "description": "10 तस्वीरों में रंग भरें।"
+      },
+      "powerUser500": {
+        "title": "Pixelify पावर यूज़र",
+        "description": "500 इमेज ऑपरेशन पूरे करें।"
+      },
+      "pixelifyLegend1000": {
+        "title": "Pixelify लीजेंड",
+        "description": "1,000 इमेज ऑपरेशन पूरे करें।"
       }
     },
     "history": "आपका इतिहास",

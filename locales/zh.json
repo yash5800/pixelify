@@ -1186,7 +1186,11 @@
     "savedOnDevice": "已保存在此设备",
     "waitingToSync": "{count} 个{unit}等待同步",
     "pointUnit": "积分",
-    "pointsPluralUnit": "积分"
+    "pointsPluralUnit": "积分",
+    "paginationLabel": "排行榜分页",
+    "previousPage": "上一页",
+    "nextPage": "下一页",
+    "pageLabel": "第"
   },
   "leaderboardActivity": {
     "navLabel": "个人专属工作台",
@@ -1201,7 +1205,10 @@
       "totalPoints": "累计获得积分",
       "backgroundsRemoved": "已消除背景数",
       "imagesUpscaled": "已超分放大数",
-      "totalActivities": "累计操作总数"
+      "totalActivities": "累计操作总数",
+      "objectsRemoved": "已移除物体",
+      "facesEnhanced": "已增强人脸",
+      "photosColorized": "已上色照片"
     },
     "milestones": "成就里程碑",
     "achievementsTitle": "已解锁的荣耀",
@@ -1233,6 +1240,26 @@
       "champion": {
         "title": "Pixelify 冠军",
         "description": "累计达成 100 次高品质图像处理。"
+      },
+      "objectRemovalAdept": {
+        "title": "清除达人",
+        "description": "从图片中移除 10 个物体。"
+      },
+      "faceRestorationSpecialist": {
+        "title": "人像修复师",
+        "description": "增强 10 张人脸。"
+      },
+      "photoColorizationArtist": {
+        "title": "色彩焕新师",
+        "description": "为 10 张照片上色。"
+      },
+      "powerUser500": {
+        "title": "Pixelify 高阶用户",
+        "description": "完成 500 次图像操作。"
+      },
+      "pixelifyLegend1000": {
+        "title": "Pixelify 传奇",
+        "description": "完成 1,000 次图像操作。"
       }
     },
     "history": "历史足迹",

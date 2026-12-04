@@ -58,7 +58,7 @@ import {
 import { DEFAULT_LANGUAGE, LANGUAGE_STORAGE_KEY, SITE_LANGUAGES } from '../lib/i18n';
 import { getDictionary } from '../locales';
 import ScrollToTopButton from './ScrollToTopButton';
-import { awardPoint } from '@/lib/visitor';
+import { awardPoint, syncPendingRewards } from '@/lib/visitor';
 
 const STORAGE_KEY = 'pixelify_upscaler_history_2026'; // legacy, no longer written
 const UPSCALER_PRELOAD_ORDER: ModelKey[] = ['vitality'];
@@ -396,6 +396,7 @@ export default function AppProvider({ children }: { children: React.ReactNode })
     const handleOnline = () => {
       setIsOnline(true);
       setJustReconnected(true);
+      void syncPendingRewards();
       timer = setTimeout(() => {
         setJustReconnected(false);
       }, 4000);

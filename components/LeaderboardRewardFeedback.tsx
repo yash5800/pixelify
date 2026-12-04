@@ -33,9 +33,18 @@ export default function LeaderboardRewardFeedback() {
     };
 
     const removeListener = addRewardUpdateListener(applyUpdate);
+    let reconnectTimer: number | null = null;
     const retry = () => {
       setPendingCount(getPendingRewardCount());
-      void syncPendingRewards();
+      void syncPendingRewards().then(() => {
+        if (getPendingRewardCount() > 0) {
+          if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
+          reconnectTimer = window.setTimeout(() => {
+            reconnectTimer = null;
+            void syncPendingRewards();
+          }, 1500);
+        }
+      });
     };
 
     setPendingCount(getPendingRewardCount());
@@ -44,6 +53,7 @@ export default function LeaderboardRewardFeedback() {
     document.addEventListener('visibilitychange', retry);
     return () => {
       removeListener();
+      if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
       window.removeEventListener('online', retry);
       document.removeEventListener('visibilitychange', retry);
     };

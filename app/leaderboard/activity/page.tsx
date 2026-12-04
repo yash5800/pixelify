@@ -5,14 +5,14 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, ArrowUpRight, CheckCircle2, Clock3, Eraser, ImageMinus, Palette, RefreshCw, ScanFace, Sparkles, Trophy, WandSparkles } from 'lucide-react';
-import { syncVisitorIdentity } from '@/lib/visitor';
+import { syncPendingRewards, syncVisitorIdentity } from '@/lib/visitor';
 import { getSavedDisplayName } from '@/lib/visitor-profile';
 import { useTranslation } from '@/locales';
 
 type ActivityType = 'all' | 'background_removal' | 'upscale' | 'object_removal' | 'face_enhancement' | 'photo_colorization';
 type Period = 'all' | 'today' | 'week' | 'month';
 type Activity = { id: number; action: Exclude<ActivityType, 'all'>; points: number; created_at: string };
-type Data = { activities: Activity[]; totalFiltered: number; summary: { points: number; total: number; backgrounds: number; upscales: number }; position: { rank: number; score: number } | null };
+type Data = { activities: Activity[]; totalFiltered: number; summary: { points: number; total: number; backgrounds: number; upscales: number; object_removals: number; face_enhancements: number; photo_colorizations: number }; position: { rank: number; score: number } | null };
 const perPage = 12;
 
 function formatDate(value: string) { return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)); }
@@ -24,6 +24,11 @@ const achievements = [
   { key: 'creative-explorer', title: 'Creative explorer', description: 'Use both Pixelify tools.', earned: (d: Data) => d.summary.backgrounds > 0 && d.summary.upscales > 0 },
   { key: 'rising-star', title: 'Rising star', description: 'Complete 25 image operations.', earned: (d: Data) => d.summary.total >= 25 },
   { key: 'champion', title: 'Pixelify champion', description: 'Complete 100 image operations.', earned: (d: Data) => d.summary.total >= 100 },
+  { key: 'object-removal-adept', title: 'Clean Slate', description: 'Remove 10 objects from images.', earned: (d: Data) => d.summary.object_removals >= 10 },
+  { key: 'face-restoration-specialist', title: 'Portrait Restorer', description: 'Enhance 10 faces.', earned: (d: Data) => d.summary.face_enhancements >= 10 },
+  { key: 'photo-colorization-artist', title: 'Color Revivalist', description: 'Colorize 10 photos.', earned: (d: Data) => d.summary.photo_colorizations >= 10 },
+  { key: 'power-user-500', title: 'Pixelify Power User', description: 'Complete 500 image operations.', earned: (d: Data) => d.summary.total >= 500 },
+  { key: 'pixelify-legend-1000', title: 'Pixelify Legend', description: 'Complete 1,000 image operations.', earned: (d: Data) => d.summary.total >= 1000 },
 ];
 
 export default function MyActivityPage() {
@@ -63,11 +68,17 @@ export default function MyActivityPage() {
     'creative-explorer': 'creativeExplorer',
     'rising-star': 'risingStar',
     'champion': 'champion',
+    'object-removal-adept': 'objectRemovalAdept',
+    'face-restoration-specialist': 'faceRestorationSpecialist',
+    'photo-colorization-artist': 'photoColorizationArtist',
+    'power-user-500': 'powerUser500',
+    'pixelify-legend-1000': 'pixelifyLegend1000',
   };
 
   const load = useCallback(async () => {
     setLoading(true); setError('');
     try {
+      await syncPendingRewards();
       const id = await syncVisitorIdentity();
       setVisitorId(id);
       const response = await fetch(`/api/activity?type=${type}&period=${period}&page=${page}`, { cache: 'no-store' });
@@ -82,8 +93,12 @@ export default function MyActivityPage() {
   useEffect(() => { setDisplayName(getSavedDisplayName() || 'Pixelify member'); void load(); }, [load]);
   useEffect(() => {
     const refresh = () => { void load(); };
+    window.addEventListener('online', refresh);
     window.addEventListener('pixelify:reward-update', refresh);
-    return () => window.removeEventListener('pixelify:reward-update', refresh);
+    return () => {
+      window.removeEventListener('online', refresh);
+      window.removeEventListener('pixelify:reward-update', refresh);
+    };
   }, [load]);
 
   const totalPages = Math.max(1, Math.ceil((data?.totalFiltered ?? 0) / perPage));
@@ -104,6 +119,9 @@ export default function MyActivityPage() {
           { title: act?.stats?.totalPoints || 'Total points', value: data?.summary.points, icon: <Trophy size={19} />, tone: 'gold' },
           { title: act?.stats?.backgroundsRemoved || 'Backgrounds removed', value: data?.summary.backgrounds, icon: <ImageMinus size={19} />, tone: 'cyan' },
           { title: act?.stats?.imagesUpscaled || 'Images upscaled', value: data?.summary.upscales, icon: <ArrowUpRight size={19} />, tone: 'purple' },
+          { title: act?.stats?.objectsRemoved || 'Objects removed', value: data?.summary.object_removals, icon: <Eraser size={19} />, tone: 'teal' },
+          { title: act?.stats?.facesEnhanced || 'Faces enhanced', value: data?.summary.face_enhancements, icon: <ScanFace size={19} />, tone: 'blue' },
+          { title: act?.stats?.photosColorized || 'Photos colorized', value: data?.summary.photo_colorizations, icon: <Palette size={19} />, tone: 'orange' },
           { title: act?.stats?.totalActivities || 'Total activities', value: data?.summary.total, icon: <WandSparkles size={19} />, tone: 'pink' },
         ].map((item) => <motion.article key={item.title} className={`activity-stat ${item.tone}`} initial={reduced ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .45 }}><span>{item.icon}</span><small>{item.title}</small><strong>{loading && !data ? '—' : (item.value ?? 0).toLocaleString()}</strong></motion.article>)}
       </section>

@@ -13,7 +13,10 @@ export async function supabaseRpc<T>(name: string, args: Record<string, unknown>
     body: JSON.stringify(args),
     cache: 'no-store',
   });
-  if (!response.ok) throw new Error(`Supabase request failed (${response.status}).`);
+  if (!response.ok) {
+    const detail = await response.text().catch(() => '');
+    throw new Error(`Supabase request failed (${response.status})${detail ? `: ${detail}` : '.'}`);
+  }
   return response.json() as Promise<T>;
 }
 
@@ -26,7 +29,10 @@ export async function supabaseGet<T>(resource: string): Promise<T> {
     },
     cache: 'no-store',
   });
-  if (!response.ok) throw new Error(`Supabase request failed (${response.status}).`);
+  if (!response.ok) {
+    const detail = await response.text().catch(() => '');
+    throw new Error(`Supabase request failed (${response.status})${detail ? `: ${detail}` : '.'}`);
+  }
   return response.json() as Promise<T>;
 }
 
@@ -43,5 +49,8 @@ export async function supabaseUpsert(resource: string, row: Record<string, unkno
     body: JSON.stringify(row),
     cache: 'no-store',
   });
-  if (!response.ok) throw new Error(`Supabase request failed (${response.status}).`);
+  if (!response.ok) {
+    const detail = await response.text().catch(() => '');
+    throw new Error(`Supabase request failed (${response.status})${detail ? `: ${detail}` : '.'}`);
+  }
 }

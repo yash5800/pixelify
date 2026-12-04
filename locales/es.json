@@ -1186,7 +1186,11 @@
     "savedOnDevice": "Guardado en este dispositivo",
     "waitingToSync": "{count} {unit} esperando sincronización",
     "pointUnit": "punto",
-    "pointsPluralUnit": "puntos"
+    "pointsPluralUnit": "puntos",
+    "paginationLabel": "Páginas de clasificación",
+    "previousPage": "Página anterior",
+    "nextPage": "Página siguiente",
+    "pageLabel": "Página"
   },
   "leaderboardActivity": {
     "navLabel": "Panel privado",
@@ -1201,7 +1205,10 @@
       "totalPoints": "Puntos totales",
       "backgroundsRemoved": "Fondos eliminados",
       "imagesUpscaled": "Imágenes escaladas",
-      "totalActivities": "Actividades totales"
+      "totalActivities": "Actividades totales",
+      "objectsRemoved": "Objetos eliminados",
+      "facesEnhanced": "Rostros mejorados",
+      "photosColorized": "Fotos coloreadas"
     },
     "milestones": "Hitos",
     "achievementsTitle": "Tus logros",
@@ -1233,6 +1240,26 @@
       "champion": {
         "title": "Campeón de Pixelify",
         "description": "Completa 100 operaciones de imagen."
+      },
+      "objectRemovalAdept": {
+        "title": "Borrón y cuenta nueva",
+        "description": "Elimina 10 objetos de imágenes."
+      },
+      "faceRestorationSpecialist": {
+        "title": "Restaurador de retratos",
+        "description": "Mejora 10 rostros."
+      },
+      "photoColorizationArtist": {
+        "title": "Artista del color",
+        "description": "Colorea 10 fotos."
+      },
+      "powerUser500": {
+        "title": "Usuario avanzado de Pixelify",
+        "description": "Completa 500 operaciones de imagen."
+      },
+      "pixelifyLegend1000": {
+        "title": "Leyenda de Pixelify",
+        "description": "Completa 1.000 operaciones de imagen."
       }
     },
     "history": "Tu historial",
