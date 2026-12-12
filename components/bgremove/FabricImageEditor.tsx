@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState, useImperativeHandle, forwardRef } f
 import { Canvas as FabricCanvas, FabricImage, Line, Rect, controlsUtils } from 'fabric';
 
 export type FabricEditMode = 'transform' | 'crop';
-export type FabricCropRatio = 'free' | '1:1' | '4:5' | '16:9' | '9:16';
+export type FabricCropRatio = 'free' | '1:1' | '4:5' | '16:9' | '9:16' | `${number}:${number}`;
 
 export interface SubjectTransform {
   relX: number; // Normalized offset from artboard center (-0.5 to 0.5)

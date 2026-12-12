@@ -1,0 +1,3747 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import dynamic from 'next/dynamic';
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Keyboard,
+  Lock,
+  Plus,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import { takeHandoff } from '@/lib/workspaceHandoff';
+import {
+  buildStudioEditorUrlParams,
+  findMatchingStudioFormat,
+  isValidStudioDimensions,
+  MAX_STUDIO_PIXELS,
+  MAX_STUDIO_SIDE,
+  resolveStudioDimensionsFromSearch,
+  STUDIO_FORMAT_PRESETS,
+  STUDIO_PLATFORM_LABELS,
+  type StudioFormatPlatform,
+} from '@/lib/studioFormats';
+import { exportStudioProjectJson, parseStudioProjectJson } from '@/lib/studioBackup';
+import {
+  deleteLocalProject,
+  deleteStudioFont,
+  deleteStudioUpload,
+  findDuplicateStudioProject,
+  listLocalProjects,
+  listStudioFonts,
+  listStudioUploads,
+  readLocalProject,
+  saveLocalProject,
+  saveStudioFont,
+  saveStudioUpload,
+  STUDIO_STORAGE_LABEL,
+  type LocalProjectSummary,
+} from '@/lib/localProjects';
+import {
+  adaptColorForBackground,
+  computeStudioSignature,
+  createDefaultTable,
+  customFontToPreset,
+  getContrastBorder,
+  getContrastInk,
+  moveLayerToIndex,
+  reorderLayer,
+  type AnimatedIconSpec,
+  type CopiedLayerStyle,
+  DEFAULT_STUDIO_DOC_CONTENT,
+  type DynamicTextToken,
+  type EditorMode,
+  type PageFlowMode,
+  type StudioComment,
+  type StudioDocContent,
+  type StudioLayer,
+  type StudioPage,
+  type StudioProjectState,
+  type StudioShapeSpec,
+  type StudioUploadSummary,
+  type ToolTab,
+} from '@/lib/studioTypes';
+import {
+  exportDocToDocx,
+  exportDocToHtml,
+  exportDocToMarkdown,
+  exportDocToPdf,
+} from '@/lib/docExporter';
+import { resolveAnimatedIconSvgMarkup } from '@/lib/animatedIcons';
+import { buildStudioIconDataUri } from '@/lib/studioIcons';
+import { buildStudioShapeDataUri } from '@/lib/studioShapes';
+import type { IconRecord } from '@/data/icons';
+import type { IconStyleOptions } from '@/components/icons/icon-utils';
+import type { PixabotsInsertPayload } from '@/lib/pixabotsAssets';
+import {
+  renderStudioPageToSvgBlob,
+  renderStudioPageThumbnail,
+  renderStudioPageToBlob,
+  renderStudioPagesToPdfBlob,
+} from '@/lib/studioRenderer';
+import {
+  FONT_FAMILIES,
+  type ElementPreset,
+  type FontCombination,
+  type FontPreset,
+} from '@/components/bgremove/DesignAssets';
+import type { DepthTextPreset } from '@/components/bgremove/ElementShelves';
+import type { SignatureResult } from '@/components/bgremove/SignaturePad';
+import type { IconScoutAsset } from '@/components/bgremove/IconScoutLibrary';
+import type { StrokePoint } from '@/components/bgremove/elementSpecs';
+import { bgRemoverService } from '@/services/bgRemoverService';
+
+import {
+  DEFAULT_USER_KIT,
+  getKitDisplayName,
+  loadUserKit,
+  propagateKitBackgroundToPages,
+  propagateKitFontToPages,
+  propagateKitPrimaryColorToPages,
+  saveUserKit,
+  type UserKit,
+} from '@/lib/yourKit';
+
+import EditorTopBar from './editor/EditorTopBar';
+import EditorLeftRail from './editor/EditorLeftRail';
+import PositionDrawer from './editor/PositionDrawer';
+import ElementsDrawer, { type ElementCategoryId, type FramePreset } from './editor/ElementsDrawer';
+import TextDrawer from './editor/TextDrawer';
+import YourKitDrawer from './editor/YourKitDrawer';
+import {
+  AppsDrawer,
+  ProjectsDrawer,
+  STUDIO_TEMPLATES,
+  TemplatesDrawer,
+  UploadsDrawer,
+  type StarterTemplateId,
+} from './editor/StudioSideDrawers';
+import ContextualToolbar from './editor/ContextualToolbar';
+import DrawToolsToolbar, {
+  type ActiveDrawTool,
+  type ToolShapeOption,
+} from './editor/DrawToolsToolbar';
+import StageCanvas from './editor/StageCanvas';
+import DocWorkspace, { type DocWorkspaceHandle } from './editor/DocWorkspace';
+import CropPanel, { type CropDraft } from './editor/CropPanel';
+import PixelEraserPanel from './editor/PixelEraserPanel';
+import type { TableSelectionRange } from './editor/TableElement';
+import CommentsPanel from './editor/CommentsPanel';
+import CanvasFooter, { PageMiniPreview } from './editor/CanvasFooter';
+import ShareDialog from './workspace/ShareDialog';
+import PresentMode, { type PresentSlide } from './workspace/PresentMode';
+
+const InlineUpscalerWorkspace = dynamic(() => import('@/components/ai/InlineUpscalerWorkspace'), { ssr: false });
+const FaceEnhancerWorkspace = dynamic(() => import('@/components/ai/FaceEnhancerWorkspace'), { ssr: false });
+const ObjectRemoverWorkspace = dynamic(() => import('@/components/ai/ObjectRemoverWorkspace'), { ssr: false });
+const PhotoColorizerWorkspace = dynamic(() => import('@/components/ai/PhotoColorizerWorkspace'), { ssr: false });
+
+type InlineAiTool = 'upscaler' | 'face-enhancer' | 'object-remover' | 'photo-colorizer';
+
+interface HistorySnapshot {
+  pages: StudioPage[];
+  pageIndex: number;
+  width: number;
+  height: number;
+}
+
+const MAX_SIDE = MAX_STUDIO_SIDE;
+const MAX_PIXELS = MAX_STUDIO_PIXELS;
+const MAX_IMAGE_PIXELS = 32_000_000;
+const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
+const RECENT_ELEMENTS_KEY = 'pixelify.studio.recent_elements';
+const RECENT_COMBOS_KEY = 'pixelify.studio.recent_combos';
+
+const uid = () =>
+  typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+
+function buildStarterPage(template: string | null, width: number): StudioPage {
+  const page: StudioPage = { id: uid(), title: '', background: '#ffffff', layers: [] };
+  const match = STUDIO_TEMPLATES.find((t) => t.id === template);
+  if (!match) return page;
+
+  page.background = match.bg;
+  page.title = match.title;
+  page.layers = match.layers.map((templateLayer) => {
+    const { fontSizeScale, ...layer } = templateLayer;
+    return {
+      ...layer,
+      id: uid(),
+      ...(fontSizeScale ? { fontSize: Math.max(14, Math.round(width * fontSizeScale)) } : {}),
+    };
+  });
+  return page;
+}
+
+const RESIZE_PLATFORM_FILTERS: { id: 'featured' | StudioFormatPlatform; label: string }[] = [
+  { id: 'featured', label: 'Popular' },
+  { id: 'instagram', label: 'Instagram' },
+  { id: 'youtube', label: 'YouTube' },
+  { id: 'facebook', label: 'Facebook' },
+  { id: 'whatsapp', label: 'WhatsApp' },
+  { id: 'x', label: 'X' },
+  { id: 'pinterest', label: 'Pinterest' },
+  { id: 'linkedin', label: 'LinkedIn' },
+  { id: 'presentation', label: 'Slides' },
+  { id: 'resume', label: 'Resume' },
+  { id: 'docs', label: 'Docs' },
+];
+
+export default function StudioEditor() {
+  const router = useRouter();
+  const pathname = usePathname() || '/editor/';
+  const searchParams = useSearchParams();
+  const search = useMemo(() => new URLSearchParams(searchParams.toString()), [searchParams]);
+  const initialSize = useMemo(() => resolveStudioDimensionsFromSearch(search), [search]);
+  const initialTemplateDef = useMemo(
+    () => STUDIO_TEMPLATES.find((t) => t.id === search.get('template')) ?? null,
+    [search]
+  );
+  const initialPage = useMemo(
+    () => buildStarterPage(search.get('template'), initialSize.width),
+    [initialSize.width, search]
+  );
+  const initialElementCategory = useMemo<ElementCategoryId | null>(() => {
+    const value = search.get('elements');
+    const photosTabParam = search.get('photosTab');
+    if (value === 'photos' && (photosTabParam === 'standard' || photosTabParam === 'iconscout')) {
+      return 'icons';
+    }
+    const allowed: ElementCategoryId[] = [
+      'shapes', 'graphics', 'animation', 'photos', 'icons', 'charts', 'forms',
+      'sheets', 'tables', 'frames', 'grids', 'mockups', 'depth', 'badges', 'signature',
+    ];
+    return value && (allowed as string[]).includes(value) ? (value as ElementCategoryId) : null;
+  }, [search]);
+  const initialIconsSource = useMemo<'standard' | 'iconscout'>(() => {
+    const value = search.get('photosTab');
+    return value === 'iconscout' ? 'iconscout' : 'standard';
+  }, [search]);
+
+  // Core document state
+  const [pages, setPages] = useState<StudioPage[]>([initialPage]);
+  const [pageIndex, setPageIndex] = useState(0);
+  const [width, setWidth] = useState(initialSize.width);
+  const [height, setHeight] = useState(initialSize.height);
+  const [formatId, setFormatId] = useState<string | null>(initialSize.formatId);
+  const [docMode, setDocMode] = useState<'auto' | null>(initialSize.docMode);
+  const [docContent, setDocContent] = useState<StudioDocContent>(
+    initialTemplateDef?.docContent || DEFAULT_STUDIO_DOC_CONTENT
+  );
+  const [docTemplateKey, setDocTemplateKey] = useState(0);
+  const [outlineOpen, setOutlineOpen] = useState(false);
+  const docWorkspaceRef = useRef<DocWorkspaceHandle>(null);
+  const [fileName, setFileName] = useState('Untitled design');
+  const [comments, setComments] = useState<StudioComment[]>([]);
+
+  // Workspace UI & mode state
+  const [mode, setMode] = useState<EditorMode>('editing');
+  const [activeTab, setActiveTab] = useState<ToolTab | null>('elements');
+  const [drawerCollapsed, setDrawerCollapsed] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [inlineEditId, setInlineEditId] = useState<string | null>(null);
+  const [tableSelection, setTableSelection] = useState<TableSelectionRange | null>(null);
+  const [zoom, setZoom] = useState(1);
+  const [pageFlow, setPageFlow] = useState<PageFlowMode>(
+    initialSize.docMode === 'auto' ? 'vertical' : 'single'
+  );
+  const [showSafeZones, setShowSafeZones] = useState<boolean>(() =>
+    Boolean(findMatchingStudioFormat(initialSize.width, initialSize.height, initialSize.formatId)?.safeZone)
+  );
+  const [toolbarPopoverOpen, setToolbarPopoverOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [resizePlatform, setResizePlatform] = useState<'featured' | StudioFormatPlatform>('featured');
+  const [gridOpen, setGridOpen] = useState(false);
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [activeCommentId, setActiveCommentId] = useState<string | null>(null);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [presentOpen, setPresentOpen] = useState(false);
+  const [presentSlides, setPresentSlides] = useState<PresentSlide[]>([]);
+
+  // Drawing / copy style / query state
+  const [activeDrawTool, setActiveDrawTool] = useState<ActiveDrawTool>('select');
+  const [brushColor, setBrushColor] = useState('#0099ff');
+  const [brushWidth, setBrushWidth] = useState(10);
+  const [copiedStyle, setCopiedStyle] = useState<CopiedLayerStyle | null>(null);
+  const [templateQuery, setTemplateQuery] = useState('');
+  const [pendingTemplateId, setPendingTemplateId] = useState<StarterTemplateId | null>(null);
+  const [userKit, setUserKit] = useState<UserKit>(DEFAULT_USER_KIT);
+  const [kitLiveSync, setKitLiveSync] = useState(true);
+  const [kitSavedLabel, setKitSavedLabel] = useState<string | null>(null);
+  const kitToastTimerRef = useRef<number | null>(null);
+  const kitBadgeTimerRef = useRef<number | null>(null);
+
+  // History
+  const [history, setHistory] = useState<{ past: HistorySnapshot[]; future: HistorySnapshot[] }>({
+    past: [],
+    future: [],
+  });
+
+  // Persisted libraries & save tracking
+  const [localProjects, setLocalProjects] = useState<LocalProjectSummary[]>([]);
+  const [uploads, setUploads] = useState<StudioUploadSummary[]>([]);
+  const [customFonts, setCustomFonts] = useState<FontPreset[]>([]);
+  const [currentProjectId, setCurrentProjectId] = useState<string | null>(null);
+  const [lastSavedSignature, setLastSavedSignature] = useState<string>('');
+  const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
+  const [lastSaveMessage, setLastSaveMessage] = useState('');
+  const [projectBusy, setProjectBusy] = useState(false);
+  const [recentElementKeys, setRecentElementKeys] = useState<string[]>([]);
+  const [recentComboIds, setRecentComboIds] = useState<string[]>([]);
+
+  // Modals & AI tools
+  const [resizeOpen, setResizeOpen] = useState(false);
+  const [resizeWidth, setResizeWidth] = useState(String(initialSize.width));
+  const [resizeHeight, setResizeHeight] = useState(String(initialSize.height));
+  const [resizeFormatId, setResizeFormatId] = useState<string | null>(initialSize.formatId);
+  const [resizeDocMode, setResizeDocMode] = useState<'auto' | null>(initialSize.docMode);
+  const [scaleLayersOnResize, setScaleLayersOnResize] = useState(true);
+  const [cropDraft, setCropDraft] = useState<CropDraft | null>(null);
+  const [cropBusy, setCropBusy] = useState(false);
+  const [eraserLayerId, setEraserLayerId] = useState<string | null>(null);
+  const [eraserMode, setEraserMode] = useState<'erase' | 'restore'>('erase');
+  const [eraserSize, setEraserSize] = useState(31);
+  const [inlineAiTool, setInlineAiTool] = useState<InlineAiTool | null>(null);
+  const [inlineAiSourceFile, setInlineAiSourceFile] = useState<File | null>(null);
+  const [backgroundRemovalRunning, setBackgroundRemovalRunning] = useState(false);
+  const [backgroundRemovalProgress, setBackgroundRemovalProgress] = useState(0);
+  const [notice, setNotice] = useState('');
+
+  // Refs
+  const uploadInputRef = useRef<HTMLInputElement>(null);
+  const replaceInputRef = useRef<HTMLInputElement>(null);
+  const fontInputRef = useRef<HTMLInputElement>(null);
+  const projectImportRef = useRef<HTMLInputElement>(null);
+  const nudgeHistoryActiveRef = useRef(false);
+  const nudgeHistoryTimerRef = useRef<number | null>(null);
+  const eraserSessionRef = useRef<{
+    layerId: string;
+    origCanvas: HTMLCanvasElement;
+    maskCanvas: HTMLCanvasElement;
+    outCanvas: HTMLCanvasElement;
+    lastPt: { x: number; y: number } | null;
+    lastFlushAt: number;
+  } | null>(null);
+  const copiedLayersRef = useRef<StudioLayer[]>([]);
+
+  const activePage = pages[pageIndex] || pages[0];
+  const primarySelectedId = selectedIds[0] || null;
+  const selectedLayer =
+    activePage?.layers.find((layer) => layer.id === primarySelectedId) || null;
+  const selectedLayers = useMemo(
+    () => (activePage?.layers || []).filter((l) => selectedIds.includes(l.id)),
+    [activePage?.layers, selectedIds]
+  );
+  const hasGroupSelected = selectedLayers.some((l) => Boolean(l.groupId));
+  const selectedImageLayer =
+    selectedLayer?.kind === 'image'
+      ? selectedLayer
+      : activePage?.layers.find((layer) => layer.kind === 'image') || null;
+  const locale = pathname.split('/').filter(Boolean)[0];
+  const homeHref =
+    locale && /^[a-z]{2}$/.test(locale) && locale !== 'editor' ? `/${locale}/` : '/';
+
+  const allFonts = useMemo(() => [...customFonts, ...FONT_FAMILIES], [customFonts]);
+  const totalLayers = useMemo(
+    () => pages.reduce((acc, p) => acc + p.layers.length, 0),
+    [pages]
+  );
+  const unresolvedCommentCount = useMemo(
+    () => comments.filter((c) => !c.resolved).length,
+    [comments]
+  );
+
+  const currentProjectState = useMemo<StudioProjectState>(
+    () => ({
+      editorType: 'studio',
+      pages,
+      pageIndex,
+      width,
+      height,
+      comments,
+      docMode,
+      docContent: docMode === 'auto' ? docContent : undefined,
+    }),
+    [pages, pageIndex, width, height, comments, docMode, docContent]
+  );
+
+  const currentSignature = useMemo(
+    () => computeStudioSignature(fileName, currentProjectState),
+    [fileName, currentProjectState]
+  );
+
+  const hasUnsavedChanges = useMemo(() => {
+    if (!lastSavedSignature) {
+      if (docMode === 'auto') {
+        return (
+          docContent.bodyHtml !== DEFAULT_STUDIO_DOC_CONTENT.bodyHtml ||
+          docContent.headerText !== DEFAULT_STUDIO_DOC_CONTENT.headerText ||
+          docContent.footerText !== DEFAULT_STUDIO_DOC_CONTENT.footerText
+        );
+      }
+      return totalLayers > 0 || pages.length > 1 || comments.length > 0;
+    }
+    return currentSignature !== lastSavedSignature;
+  }, [comments.length, currentSignature, docContent, docMode, lastSavedSignature, pages.length, totalLayers]);
+
+  const currentFormat = useMemo(
+    () => findMatchingStudioFormat(width, height, formatId),
+    [formatId, height, width]
+  );
+
+  const syncUrlDimensions = useCallback(
+    (nextW: number, nextH: number, nextFormatId?: string | null, nextDocMode?: 'auto' | null) => {
+      if (typeof window === 'undefined') return;
+      const params = buildStudioEditorUrlParams({
+        width: nextW,
+        height: nextH,
+        formatId: nextFormatId ?? findMatchingStudioFormat(nextW, nextH)?.id ?? null,
+        docMode: nextDocMode ?? null,
+      });
+      window.history.replaceState({}, '', `${window.location.pathname}?${params.toString()}`);
+    },
+    []
+  );
+
+  const pushToast = useCallback(
+    (tone: 'success' | 'info' | 'warning' | 'error', title: string, detail?: string) => {
+      setNotice(detail ? `${title} — ${detail}` : title);
+      if (tone === 'success') toast.success(title, detail ? { description: detail } : undefined);
+      else if (tone === 'warning') toast.warning(title, detail ? { description: detail } : undefined);
+      else if (tone === 'error') toast.error(title, detail ? { description: detail } : undefined);
+      else toast.info(title, detail ? { description: detail } : undefined);
+    },
+    []
+  );
+
+  useEffect(() => {
+    void listLocalProjects('studio').then(setLocalProjects);
+    void listStudioUploads().then((items) => {
+      setUploads(
+        items.map((item) => ({
+          ...item,
+          url: URL.createObjectURL(item.blob),
+        }))
+      );
+    });
+    void listStudioFonts().then(async (records) => {
+      const loaded: FontPreset[] = [];
+      for (const rec of records) {
+        try {
+          const face = new FontFace(rec.id, rec.buffer);
+          await face.load();
+          (document.fonts as unknown as { add: (f: FontFace) => void }).add(face);
+          loaded.push(customFontToPreset(rec));
+        } catch {
+          // Ignore malformed font entry
+        }
+      }
+      setCustomFonts(loaded);
+    });
+    try {
+      const savedEls = window.localStorage.getItem(RECENT_ELEMENTS_KEY);
+      if (savedEls) setRecentElementKeys(JSON.parse(savedEls));
+      const savedCombos = window.localStorage.getItem(RECENT_COMBOS_KEY);
+      if (savedCombos) setRecentComboIds(JSON.parse(savedCombos));
+    } catch {
+      // Ignore storage failures
+    }
+    setUserKit(loadUserKit());
+    return () => {
+      if (kitToastTimerRef.current) window.clearTimeout(kitToastTimerRef.current);
+      if (kitBadgeTimerRef.current) window.clearTimeout(kitBadgeTimerRef.current);
+    };
+  }, []);
+
+  const snapshot = useCallback(
+    (): HistorySnapshot => ({ pages, pageIndex, width, height }),
+    [pages, pageIndex, width, height]
+  );
+
+  const saveHistory = useCallback(() => {
+    setHistory((cur) => ({
+      past: [...cur.past.slice(-39), snapshot()],
+      future: [],
+    }));
+  }, [snapshot]);
+
+  const undo = useCallback(() => {
+    if (mode !== 'editing') return;
+    setHistory((cur) => {
+      const prev = cur.past[cur.past.length - 1];
+      if (!prev) return cur;
+      setPages(prev.pages);
+      setPageIndex(prev.pageIndex);
+      setWidth(prev.width);
+      setHeight(prev.height);
+      return { past: cur.past.slice(0, -1), future: [snapshot(), ...cur.future] };
+    });
+  }, [mode, snapshot]);
+
+  const redo = useCallback(() => {
+    if (mode !== 'editing') return;
+    setHistory((cur) => {
+      const next = cur.future[0];
+      if (!next) return cur;
+      setPages(next.pages);
+      setPageIndex(next.pageIndex);
+      setWidth(next.width);
+      setHeight(next.height);
+      return { past: [...cur.past, snapshot()], future: cur.future.slice(1) };
+    });
+  }, [mode, snapshot]);
+
+  const updateCurrentPage = useCallback(
+    (change: (page: StudioPage) => StudioPage) => {
+      setPages((cur) => cur.map((p, i) => (i === pageIndex ? change(p) : p)));
+    },
+    [pageIndex]
+  );
+
+  const addLayer = useCallback(
+    (layer: Omit<StudioLayer, 'id'>) => {
+      if (mode !== 'editing') return;
+      saveHistory();
+      const next: StudioLayer = { ...layer, id: uid() };
+      updateCurrentPage((page) => ({ ...page, layers: [...page.layers, next] }));
+      setSelectedIds([next.id]);
+      setTableSelection(null);
+      return next.id;
+    },
+    [mode, saveHistory, updateCurrentPage]
+  );
+
+  const updateLayer = useCallback(
+    (layerId: string, changes: Partial<StudioLayer>) => {
+      setPages((cur) =>
+        cur.map((page) => ({
+          ...page,
+          layers: page.layers.map((l) => (l.id === layerId ? { ...l, ...changes } : l)),
+        }))
+      );
+    },
+    []
+  );
+
+  const batchUpdateLayers = useCallback(
+    (updates: { id: string; changes: Partial<StudioLayer> }[]) => {
+      if (!updates.length) return;
+      const map = new Map(updates.map((u) => [u.id, u.changes]));
+      setPages((cur) =>
+        cur.map((page) => ({
+          ...page,
+          layers: page.layers.map((l) => {
+            const patch = map.get(l.id);
+            return patch ? { ...l, ...patch } : l;
+          }),
+        }))
+      );
+    },
+    []
+  );
+
+  const deleteLayerById = useCallback(
+    (layerId: string) => {
+      if (mode !== 'editing') return;
+      saveHistory();
+      setPages((cur) =>
+        cur.map((page) => ({
+          ...page,
+          layers: page.layers.filter((l) => l.id !== layerId),
+        }))
+      );
+      setSelectedIds((cur) => cur.filter((id) => id !== layerId));
+      if (inlineEditId === layerId) setInlineEditId(null);
+    },
+    [inlineEditId, mode, saveHistory]
+  );
+
+  const deleteSelectedLayers = useCallback(() => {
+    if (mode !== 'editing' || !selectedIds.length) return;
+    saveHistory();
+    const idSet = new Set(selectedIds);
+    setPages((cur) =>
+      cur.map((page) => ({
+        ...page,
+        layers: page.layers.filter((l) => !idSet.has(l.id)),
+      }))
+    );
+    setSelectedIds([]);
+    setInlineEditId(null);
+    setTableSelection(null);
+  }, [mode, saveHistory, selectedIds]);
+
+  const duplicateLayerById = useCallback(
+    (layerId: string) => {
+      if (mode !== 'editing' || !activePage) return;
+      const target = activePage.layers.find((l) => l.id === layerId);
+      if (!target) return;
+      saveHistory();
+      const copy: StudioLayer = {
+        ...target,
+        id: uid(),
+        groupId: undefined,
+        name: `${target.name} copy`,
+        x: Math.min(0.85, target.x + 0.03),
+        y: Math.min(0.85, target.y + 0.03),
+        locked: false,
+      };
+      updateCurrentPage((page) => ({ ...page, layers: [...page.layers, copy] }));
+      setSelectedIds([copy.id]);
+    },
+    [activePage, mode, saveHistory, updateCurrentPage]
+  );
+
+  const duplicateSelectedLayers = useCallback(() => {
+    if (mode !== 'editing' || !activePage || !selectedIds.length) return;
+    const targets = activePage.layers.filter((l) => selectedIds.includes(l.id));
+    if (!targets.length) return;
+    saveHistory();
+    const newGroupId = targets.length > 1 ? uid() : undefined;
+    const copies: StudioLayer[] = targets.map((t) => ({
+      ...t,
+      id: uid(),
+      groupId: newGroupId,
+      name: `${t.name} copy`,
+      x: Math.min(0.85, t.x + 0.03),
+      y: Math.min(0.85, t.y + 0.03),
+      locked: false,
+    }));
+    updateCurrentPage((page) => ({ ...page, layers: [...page.layers, ...copies] }));
+    setSelectedIds(copies.map((c) => c.id));
+  }, [activePage, mode, saveHistory, selectedIds, updateCurrentPage]);
+
+  const copySelectedLayers = useCallback(() => {
+    if (!activePage || !selectedIds.length) return;
+    copiedLayersRef.current = activePage.layers.filter((layer) => selectedIds.includes(layer.id)).map((layer) => ({ ...layer }));
+  }, [activePage, selectedIds]);
+
+  const pasteLayers = useCallback(() => {
+    if (mode !== 'editing' || !activePage || !copiedLayersRef.current.length) return;
+    saveHistory();
+    const groups = new Map<string, string>();
+    const pasted = copiedLayersRef.current.map((layer) => {
+      const groupId = layer.groupId ? (groups.get(layer.groupId) || uid()) : undefined;
+      if (layer.groupId && groupId) groups.set(layer.groupId, groupId);
+      return { ...layer, id: uid(), groupId, name: `${layer.name} copy`, x: Math.min(0.94, layer.x + 0.025), y: Math.min(0.94, layer.y + 0.025), locked: false };
+    });
+    updateCurrentPage((page) => ({ ...page, layers: [...page.layers, ...pasted] }));
+    setSelectedIds(pasted.map((layer) => layer.id));
+  }, [activePage, mode, saveHistory, updateCurrentPage]);
+
+  const handleGroupSelected = useCallback(() => {
+    if (selectedIds.length < 2) return;
+    saveHistory();
+    const newGroupId = uid();
+    batchUpdateLayers(
+      selectedIds.map((id) => ({ id, changes: { groupId: newGroupId } }))
+    );
+    pushToast('success', 'Layers grouped', 'Move or resize them together in one box.');
+  }, [batchUpdateLayers, pushToast, saveHistory, selectedIds]);
+
+  const handleUngroupSelected = useCallback(() => {
+    if (!selectedLayers.length) return;
+    saveHistory();
+    batchUpdateLayers(
+      selectedLayers.map((l) => ({ id: l.id, changes: { groupId: undefined } }))
+    );
+    if (selectedLayers[0]) setSelectedIds([selectedLayers[0].id]);
+    pushToast('info', 'Group ungrouped', 'Select and edit each item individually.');
+  }, [batchUpdateLayers, pushToast, saveHistory, selectedLayers]);
+
+  const handleReorderLayer = useCallback(
+    (layerId: string, direction: 'forward' | 'backward' | 'front' | 'back') => {
+      if (mode !== 'editing') return;
+      saveHistory();
+      updateCurrentPage((page) => ({
+        ...page,
+        layers: reorderLayer(page.layers, layerId, direction),
+      }));
+    },
+    [mode, saveHistory, updateCurrentPage]
+  );
+
+  const handleMoveLayer = useCallback((layerId: string, targetIndex: number) => {
+    if (mode !== 'editing') return;
+    saveHistory();
+    updateCurrentPage((page) => ({ ...page, layers: moveLayerToIndex(page.layers, layerId, targetIndex) }));
+  }, [mode, saveHistory, updateCurrentPage]);
+
+  const toggleStyleCopy = useCallback(() => {
+    if (copiedStyle) {
+      setCopiedStyle(null);
+      return;
+    }
+    if (!selectedLayer) return;
+    setCopiedStyle({
+      color: selectedLayer.color,
+      fontFamily: selectedLayer.fontFamily,
+      fontSize: selectedLayer.fontSize,
+      fontWeight: selectedLayer.fontWeight,
+      bold: selectedLayer.bold,
+      italic: selectedLayer.italic,
+      underline: selectedLayer.underline,
+      strikethrough: selectedLayer.strikethrough,
+      uppercase: selectedLayer.uppercase,
+      letterSpacing: selectedLayer.letterSpacing,
+      lineHeight: selectedLayer.lineHeight,
+      align: selectedLayer.align,
+      bgPill: selectedLayer.bgPill,
+      textShadow: selectedLayer.textShadow,
+      depth: selectedLayer.depth,
+      depthColor: selectedLayer.depthColor,
+      opacity: selectedLayer.opacity,
+      borderRadius: selectedLayer.borderRadius,
+      strokeColor: selectedLayer.strokeColor,
+      strokeWidth: selectedLayer.strokeWidth,
+      shadow: selectedLayer.shadow,
+      glow: selectedLayer.glow,
+      animation: selectedLayer.animation,
+    });
+    pushToast('info', 'Style copied', 'Click any layer on the canvas to paste this style.');
+  }, [copiedStyle, pushToast, selectedLayer]);
+
+  const pasteStyleToLayer = useCallback(
+    (targetId: string) => {
+      if (!copiedStyle) return;
+      saveHistory();
+      updateLayer(targetId, copiedStyle);
+      setCopiedStyle(null);
+      setSelectedIds([targetId]);
+      pushToast('success', 'Style applied');
+    },
+    [copiedStyle, pushToast, saveHistory, updateLayer]
+  );
+
+  const addImageFile = useCallback(
+    (file: File, replaceLayerId?: string) => {
+      if (file.size > MAX_IMAGE_BYTES) {
+        pushToast('warning', 'Image too large', 'Choose an image under 25 MB.');
+        return;
+      }
+      const src = URL.createObjectURL(file);
+      const probe = new Image();
+      probe.onload = async () => {
+        probe.onload = null;
+        probe.onerror = null;
+        if (probe.naturalWidth * probe.naturalHeight > MAX_IMAGE_PIXELS) {
+          URL.revokeObjectURL(src);
+          pushToast('warning', 'Image exceeds 32 MP limit');
+          return;
+        }
+        const uploadId = uid();
+        const uploadSummary: StudioUploadSummary = {
+          id: uploadId,
+          name: file.name,
+          mimeType: file.type || 'image/png',
+          width: probe.naturalWidth,
+          height: probe.naturalHeight,
+          createdAt: Date.now(),
+          blob: file,
+          url: src,
+        };
+        await saveStudioUpload(uploadSummary);
+        setUploads((prev) => [uploadSummary, ...prev]);
+
+        if (docMode === 'auto' && docWorkspaceRef.current && !replaceLayerId) {
+          const reader = new FileReader();
+          reader.onload = () => {
+            const dataUrl = typeof reader.result === 'string' ? reader.result : src;
+            docWorkspaceRef.current?.insertImage(dataUrl, file.name);
+            pushToast('success', 'Image inserted into document', file.name);
+          };
+          reader.readAsDataURL(file);
+          return;
+        }
+
+        if (replaceLayerId) {
+          saveHistory();
+          updateLayer(replaceLayerId, {
+            src,
+            blob: file,
+            uploadId,
+            name: file.name,
+            naturalWidth: probe.naturalWidth,
+            naturalHeight: probe.naturalHeight,
+          });
+          pushToast('success', 'Image replaced', file.name);
+        } else {
+          const aspect = probe.naturalWidth / Math.max(1, probe.naturalHeight);
+          const canvasAspect = width / Math.max(1, height);
+          let w = 0.62;
+          let h = (w * canvasAspect) / aspect;
+          if (h > 0.72) {
+            h = 0.72;
+            w = (h * aspect) / canvasAspect;
+          }
+          addLayer({
+            kind: 'image',
+            name: file.name,
+            x: (1 - w) / 2,
+            y: (1 - h) / 2,
+            w,
+            h,
+            color: '#ffffff',
+            src,
+            blob: file,
+            uploadId,
+            naturalWidth: probe.naturalWidth,
+            naturalHeight: probe.naturalHeight,
+            aspectLocked: true,
+          });
+          pushToast('success', 'Image added', file.name);
+        }
+      };
+      probe.onerror = () => {
+        URL.revokeObjectURL(src);
+        pushToast('error', 'Could not decode image', 'Try PNG, JPEG, WebP, or AVIF.');
+      };
+      probe.src = src;
+    },
+    [addLayer, docMode, height, pushToast, saveHistory, updateLayer, width]
+  );
+
+  useEffect(() => {
+    const token = search.get('handoff');
+    if (!token) return;
+    let cancelled = false;
+    void takeHandoff(token).then((received) => {
+      if (cancelled) return;
+      const url = new URL(window.location.href);
+      url.searchParams.delete('handoff');
+      window.history.replaceState({}, '', `${url.pathname}${url.search}`);
+      if (!received) {
+        pushToast('warning', 'Could not restore handoff image', 'Please upload it again.');
+        return;
+      }
+      setFileName(received.name.replace(/\.[^.]+$/, '') || 'Untitled design');
+      addImageFile(
+        new File([received.blob], received.name, {
+          type: received.type || received.blob.type || 'image/png',
+        })
+      );
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleSaveProject = useCallback(
+    async (asCopy = false, silent = false) => {
+      if (!activePage || projectBusy) return;
+      const cleanName = fileName.trim() || 'Untitled design';
+
+      if (!asCopy && currentProjectId && currentSignature === lastSavedSignature) {
+        if (!silent) {
+          pushToast(
+            'info',
+            'Already up to date',
+            `No new changes to save for “${cleanName}” in ${STUDIO_STORAGE_LABEL}.`
+          );
+        }
+        return;
+      }
+
+      setProjectBusy(true);
+      try {
+        if (!asCopy && !currentProjectId) {
+          const duplicate = await findDuplicateStudioProject(cleanName, currentSignature);
+          if (duplicate) {
+            setCurrentProjectId(duplicate.id);
+            setLastSavedSignature(currentSignature);
+            setLastSavedAt(duplicate.updatedAt);
+            if (!silent) {
+              pushToast(
+                'warning',
+                'Duplicate project prevented',
+                `An identical design (“${duplicate.name}”) is already saved in ${STUDIO_STORAGE_LABEL}.`
+              );
+            }
+            return;
+          }
+        }
+
+        const targetId = asCopy || !currentProjectId ? uid() : currentProjectId;
+        const firstImage = pages
+          .flatMap((p) => p.layers)
+          .find((l) => l.kind === 'image' && l.blob);
+        const preview = await renderStudioPageToBlob(
+          activePage,
+          pageIndex,
+          pages.length,
+          width,
+          height,
+          'png'
+        );
+
+        const receipt = await saveLocalProject<StudioProjectState>({
+          id: targetId,
+          name: asCopy && currentProjectId ? `${cleanName} (Copy)` : cleanName,
+          sourceName: firstImage?.name || `${cleanName}.png`,
+          updatedAt: Date.now(),
+          hasResult: true,
+          signature: currentSignature,
+          width,
+          height,
+          pageCount: pages.length,
+          layerCount: totalLayers,
+          source: firstImage?.blob || preview,
+          result: preview,
+          state: currentProjectState,
+        });
+
+        setCurrentProjectId(receipt.id);
+        setLastSavedSignature(currentSignature);
+        setLastSavedAt(receipt.updatedAt);
+        const kb = Math.max(1, Math.round(receipt.byteSize / 1024));
+        const whatMsg = `Saved “${receipt.name}” (${pages.length} ${
+          pages.length === 1 ? 'page' : 'pages'
+        }, ${totalLayers} layers, ${width}×${height} px, ${kb} KB)`;
+        setLastSaveMessage(`${whatMsg} → ${receipt.storageLocation}`);
+        setLocalProjects(await listLocalProjects('studio'));
+        if (!silent) {
+          pushToast('success', whatMsg, `Location: ${receipt.storageLocation}`);
+        }
+      } catch (err) {
+        if (!silent) {
+          pushToast(
+            'error',
+            'Save failed',
+            err instanceof Error ? err.message : 'Could not save project locally.'
+          );
+        }
+      } finally {
+        setProjectBusy(false);
+      }
+    },
+    [
+      activePage,
+      currentProjectId,
+      currentProjectState,
+      currentSignature,
+      fileName,
+      height,
+      lastSavedSignature,
+      pageIndex,
+      pages,
+      projectBusy,
+      pushToast,
+      totalLayers,
+      width,
+    ]
+  );
+
+  // Automatic background project save after any meaningful canvas change
+  const pageBgForAutoSave = activePage?.background || '#ffffff';
+  const hasMeaningfulContent =
+    currentProjectId !== null ||
+    totalLayers > 0 ||
+    pages.length > 1 ||
+    pageBgForAutoSave !== '#ffffff' ||
+    comments.length > 0 ||
+    fileName.trim() !== 'Untitled design';
+
+  useEffect(() => {
+    if (!hasMeaningfulContent || projectBusy || cropDraft !== null) return;
+    if (currentSignature === lastSavedSignature) return;
+    const timer = window.setTimeout(() => {
+      void handleSaveProject(false, true);
+    }, 750);
+    return () => window.clearTimeout(timer);
+  }, [
+    cropDraft,
+    currentSignature,
+    handleSaveProject,
+    hasMeaningfulContent,
+    lastSavedSignature,
+    projectBusy,
+  ]);
+
+  // Keyboard shortcuts
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const typing =
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target?.isContentEditable;
+
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        void handleSaveProject(false);
+        return;
+      }
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') {
+        if (typing) return;
+        event.preventDefault();
+        if (event.shiftKey) redo();
+        else undo();
+        return;
+      }
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'c' && !typing && selectedIds.length) {
+        event.preventDefault();
+        copySelectedLayers();
+        return;
+      }
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'v' && !typing && copiedLayersRef.current.length) {
+        event.preventDefault();
+        pasteLayers();
+        return;
+      }
+      if (
+        (event.metaKey || event.ctrlKey) &&
+        event.key.toLowerCase() === 'd' &&
+        selectedIds.length > 0 &&
+        !typing
+      ) {
+        event.preventDefault();
+        duplicateSelectedLayers();
+        return;
+      }
+      if (
+        (event.key === 'Backspace' || event.key === 'Delete') &&
+        selectedIds.length > 0 &&
+        !typing &&
+        mode === 'editing'
+      ) {
+        event.preventDefault();
+        deleteSelectedLayers();
+        return;
+      }
+      if (event.key === '?' && !typing) {
+        event.preventDefault();
+        setShortcutsOpen((v) => !v);
+        return;
+      }
+      if (
+        event.key.toLowerCase() === 't' &&
+        !typing &&
+        mode === 'editing' &&
+        docMode !== 'auto' &&
+        !event.metaKey &&
+        !event.ctrlKey &&
+        !event.altKey
+      ) {
+        event.preventDefault();
+        const createdId = addTextBoxRef.current('Type here', 0.045, {
+          x: 0.14,
+          y: 0.36,
+        });
+        if (createdId) setInlineEditId(createdId);
+        return;
+      }
+      if (event.key === 'Escape') {
+        if (pendingTemplateId) {
+          setPendingTemplateId(null);
+          return;
+        }
+        if (shortcutsOpen) {
+          setShortcutsOpen(false);
+          return;
+        }
+        if (inlineEditId) {
+          setInlineEditId(null);
+          return;
+        }
+        setSelectedIds([]);
+        setCopiedStyle(null);
+        setTableSelection(null);
+        return;
+      }
+      if (
+        selectedIds.length > 0 &&
+        !typing &&
+        mode === 'editing' &&
+        ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)
+      ) {
+        event.preventDefault();
+        const step = event.shiftKey ? 10 : 1;
+        const dx = event.key === 'ArrowRight' ? step / width : event.key === 'ArrowLeft' ? -step / width : 0;
+        const dy = event.key === 'ArrowDown' ? step / height : event.key === 'ArrowUp' ? -step / height : 0;
+        const movable = selectedLayers.filter((l) => !l.locked);
+        if (movable.length) {
+          if (!nudgeHistoryActiveRef.current) {
+            saveHistory();
+            nudgeHistoryActiveRef.current = true;
+          }
+          if (nudgeHistoryTimerRef.current) window.clearTimeout(nudgeHistoryTimerRef.current);
+          nudgeHistoryTimerRef.current = window.setTimeout(() => {
+            nudgeHistoryActiveRef.current = false;
+          }, 450);
+          batchUpdateLayers(
+            movable.map((l) => ({ id: l.id, changes: { x: l.x + dx, y: l.y + dy } }))
+          );
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    batchUpdateLayers,
+    copySelectedLayers,
+    deleteSelectedLayers,
+    docMode,
+    duplicateSelectedLayers,
+    handleSaveProject,
+    height,
+    inlineEditId,
+    mode,
+    pasteLayers,
+    pendingTemplateId,
+    redo,
+    saveHistory,
+    selectedIds,
+    selectedLayers,
+    shortcutsOpen,
+    undo,
+    width,
+  ]);
+
+  // OS Clipboard paste (images & plain text)
+  useEffect(() => {
+    const onPaste = (event: ClipboardEvent) => {
+      if (mode !== 'editing') return;
+      const target = event.target as HTMLElement | null;
+      const typing =
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target?.isContentEditable;
+      if (typing) return;
+
+      const items = Array.from(event.clipboardData?.items || []);
+      const imgItem = items.find((it) => it.type.startsWith('image/'));
+      if (imgItem) {
+        const file = imgItem.getAsFile();
+        if (file) {
+          event.preventDefault();
+          addImageFile(file);
+          return;
+        }
+      }
+      const textData = event.clipboardData?.getData('text/plain')?.trim();
+      if (textData && !copiedLayersRef.current.length) {
+        event.preventDefault();
+        addTextBox(textData, 0.035);
+      }
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, width, height]);
+
+  // Contrast-aware creation helpers
+  const pageBg = activePage?.background || '#ffffff';
+  const contrastInk = getContrastInk(pageBg);
+  const contrastBorder = getContrastBorder(pageBg);
+
+  const addTextBox = (text: string, fontSizeRatio: number, options?: Partial<StudioLayer>): string => {
+    if (docMode === 'auto' && docWorkspaceRef.current) {
+      const level = fontSizeRatio >= 0.06 ? 1 : fontSizeRatio >= 0.045 ? 2 : fontSizeRatio >= 0.03 ? 3 : undefined;
+      docWorkspaceRef.current.insertTextBlock(text, level);
+      return '';
+    }
+    const fontSize = Math.max(14, Math.round(width * fontSizeRatio));
+    const hasBg = Boolean(options?.bgPill && options.bgPill !== 'none');
+    return addLayer({
+      kind: 'text',
+      name: text.slice(0, 24) || 'Text',
+      x: 0.14,
+      y: 0.36,
+      w: 0.72,
+      h: Math.max(0.11, fontSizeRatio * 2.3),
+      text,
+      color: hasBg ? options?.color || '#ffffff' : options?.color || contrastInk,
+      fontSize,
+      fontFamily: 'Plus Jakarta Sans',
+      fontWeight: 'bold',
+      bold: true,
+      align: 'center',
+      lineHeight: 1.15,
+      aspectLocked: false,
+      ...options,
+    }) ?? '';
+  };
+  const addTextBoxRef = useRef(addTextBox);
+  addTextBoxRef.current = addTextBox;
+
+  const addDynamicText = (token: DynamicTextToken) => {
+    addLayer({
+      kind: 'text',
+      name: token === 'page-number' ? 'Page number' : 'Page X of Y',
+      x: 0.4,
+      y: 0.88,
+      w: 0.2,
+      h: 0.06,
+      text: token === 'page-number' ? '{{page}}' : '{{page_of_total}}',
+      dynamicToken: token,
+      color: contrastInk,
+      opacity: 0.75,
+      fontSize: Math.max(16, Math.round(width * 0.022)),
+      fontFamily: 'Inter',
+      fontWeight: '600',
+      bold: true,
+      align: 'center',
+    });
+  };
+
+  const recordRecentCombo = (comboId: string) => {
+    setRecentComboIds((prev) => {
+      const next = [comboId, ...prev.filter((id) => id !== comboId)].slice(0, 8);
+      try {
+        window.localStorage.setItem(RECENT_COMBOS_KEY, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  const addFontCombination = (combo: FontCombination) => {
+    if (mode !== 'editing') return;
+    saveHistory();
+    // Group multi-line font combinations so they move & resize together as one unit (can be ungrouped anytime)
+    const groupId = combo.lines.length > 1 ? uid() : undefined;
+    const created: StudioLayer[] = combo.lines.map((line) => {
+      const hasBg = Boolean(line.bgPill && line.bgPill !== 'none');
+      const adaptedColor = hasBg ? line.color : adaptColorForBackground(line.color, pageBg);
+      return {
+        id: uid(),
+        groupId,
+        kind: 'text',
+        name: line.text,
+        x: 0.14,
+        y: Math.max(0.08, Math.min(0.84, 0.44 + line.yOffset / 100)),
+        w: 0.72,
+        h: 0.13,
+        text: line.text,
+        fontFamily: line.fontFamily,
+        fontSize: Math.max(20, Math.round((line.fontSize / 480) * width)),
+        fontWeight: line.fontWeight,
+        bold: line.fontWeight === 'bold' || line.fontWeight === '900' || line.fontWeight === '800',
+        italic: line.italic,
+        underline: line.underline,
+        uppercase: line.uppercase,
+        letterSpacing: line.letterSpacing,
+        lineHeight: line.lineHeight || 1.15,
+        color: adaptedColor,
+        align: 'center',
+        bgPill: line.bgPill || 'none',
+        shadow: line.shadow,
+        glow: line.glow,
+        strokeColor: line.strokeColor,
+        strokeWidth: line.strokeWidth,
+        textShadow: line.textShadow,
+      };
+    });
+    updateCurrentPage((page) => ({ ...page, layers: [...page.layers, ...created] }));
+    setSelectedIds(created.map((c) => c.id));
+    recordRecentCombo(combo.id);
+    pushToast(
+      'success',
+      `Added “${combo.name}”`,
+      groupId ? 'Grouped as one box — double-click a line to edit or Ungroup.' : undefined
+    );
+  };
+
+  const addDepthText = (preset: DepthTextPreset) => {
+    const hasBg = Boolean(preset.bgPill && preset.bgPill !== 'none');
+    addLayer({
+      kind: 'text',
+      name: preset.name,
+      x: 0.15,
+      y: 0.38,
+      w: 0.7,
+      h: 0.18,
+      text: preset.text,
+      fontFamily: preset.fontFamily,
+      fontSize: Math.max(28, Math.round((preset.fontSize / 480) * width)),
+      fontWeight: preset.fontWeight,
+      bold: true,
+      letterSpacing: preset.letterSpacing,
+      uppercase: preset.uppercase,
+      color: hasBg ? preset.color : adaptColorForBackground(preset.color, pageBg),
+      align: 'center',
+      bgPill: preset.bgPill || 'none',
+      strokeColor: preset.strokeColor,
+      strokeWidth: preset.strokeWidth,
+      depth: preset.depth,
+      depthColor: preset.depthColor,
+    });
+  };
+
+  const recordRecentElement = (key: string) => {
+    setRecentElementKeys((prev) => {
+      const next = [key, ...prev.filter((k) => k !== key)].slice(0, 12);
+      try {
+        window.localStorage.setItem(RECENT_ELEMENTS_KEY, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  const addRealTable = (rows = 5, cols = 4) => {
+    if (docMode === 'auto' && docWorkspaceRef.current) {
+      docWorkspaceRef.current.insertTable(rows, cols);
+      return;
+    }
+    addLayer({
+      kind: 'table',
+      name: 'Table',
+      x: 0.16,
+      y: 0.26,
+      w: 0.68,
+      h: 0.44,
+      color: contrastInk,
+      table: createDefaultTable(rows, cols, contrastBorder, contrastInk),
+      aspectLocked: false,
+    });
+  };
+
+  const addAnimatedIcon = async (spec: AnimatedIconSpec) => {
+    if (docMode === 'auto' && docWorkspaceRef.current) {
+      const svg = await resolveAnimatedIconSvgMarkup(spec, contrastInk, 128, true);
+      if (svg) {
+        const dataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+        docWorkspaceRef.current.insertImage(dataUrl, spec.label);
+        pushToast('success', 'Animated icon inserted', spec.label);
+      }
+      return;
+    }
+    const wNorm = 0.2;
+    const hNorm = (wNorm * width) / Math.max(1, height);
+    addLayer({
+      kind: 'element',
+      name: spec.label,
+      elementType: 'sticker',
+      elementKind: 'animated-icon',
+      elementKey: spec.iconId,
+      x: (1 - wNorm) / 2,
+      y: (1 - hNorm) / 2,
+      w: wNorm,
+      h: hNorm,
+      color: contrastInk === '#ffffff' ? '#ffffff' : '#0099ff',
+      animatedIcon: spec,
+      aspectLocked: true,
+    });
+    pushToast('success', `Added ${spec.label}`, 'Customize style, color, speed & trigger in the top bar');
+  };
+
+  const addStudioIcon = (icon: IconRecord, options: IconStyleOptions, scale: number) => {
+    const spec = { icon, options, scale };
+    if (docMode === 'auto' && docWorkspaceRef.current) {
+      const dataUrl = buildStudioIconDataUri(spec, options.fg, 512, `pf-doc-${Date.now()}`);
+      docWorkspaceRef.current.insertImage(dataUrl, icon.label);
+      pushToast('success', 'Icon inserted into document', icon.label);
+      return;
+    }
+    const aspect = icon.width / Math.max(1, icon.height);
+    const wNorm = Math.max(0.06, Math.min(0.6, scale));
+    const hNorm = (wNorm * (width / Math.max(1, height))) / aspect;
+    addLayer({
+      kind: 'element',
+      name: icon.label,
+      elementType: 'sticker',
+      elementKind: 'studio-icon',
+      elementKey: icon.id,
+      x: (1 - wNorm) / 2,
+      y: (1 - hNorm) / 2,
+      w: wNorm,
+      h: Math.min(0.9, hNorm),
+      color: options.fg,
+      studioIcon: spec,
+      aspectLocked: true,
+    });
+    pushToast(
+      'success',
+      `Added ${icon.label}`,
+      icon.color
+        ? 'Resize or rotate it from the toolbar'
+        : 'Recolour, resize or rotate it from the toolbar'
+    );
+  };
+
+  const addVectorShape = (spec: StudioShapeSpec) => {
+    const initialColor = spec.colorMode === 'solid' ? contrastInk : '#0099ff';
+    if (docMode === 'auto' && docWorkspaceRef.current) {
+      const dataUrl = buildStudioShapeDataUri(
+        spec,
+        { color: spec.colorMode === 'solid' ? '#0f172a' : initialColor },
+        `pf-doc-shape-${Date.now()}`
+      );
+      docWorkspaceRef.current.insertImage(dataUrl, spec.label);
+      pushToast('success', 'Shape inserted into document', spec.label);
+      return;
+    }
+    const vbParts = spec.viewBox.trim().split(/[\s,]+/).map(Number);
+    const vbW = vbParts.length === 4 && vbParts[2] > 0 ? vbParts[2] : 200;
+    const vbH = vbParts.length === 4 && vbParts[3] > 0 ? vbParts[3] : 200;
+    const aspect = vbW / Math.max(1, vbH);
+    const wNorm = 0.28;
+    const hNorm = Math.min(0.85, (wNorm * (width / Math.max(1, height))) / aspect);
+    addLayer({
+      kind: 'element',
+      name: spec.label,
+      elementType: 'shape',
+      elementKind: 'vector-shape',
+      elementKey: spec.shapeId,
+      x: (1 - wNorm) / 2,
+      y: (1 - hNorm) / 2,
+      w: wNorm,
+      h: hNorm,
+      color: initialColor,
+      shapeSpec: spec,
+      aspectLocked: true,
+    });
+    pushToast(
+      'success',
+      `Added ${spec.label}`,
+      'Recolor, toggle style, resize or rotate from the canvas toolbar'
+    );
+  };
+
+  const addPixabotsAsset = (asset: PixabotsInsertPayload) => {
+    if (docMode === 'auto' && docWorkspaceRef.current) {
+      docWorkspaceRef.current.insertImage(asset.url, asset.label);
+      pushToast('success', `Inserted ${asset.label}`, `${asset.kind.toUpperCase()} added to document`);
+      return;
+    }
+    const wNorm = 0.28;
+    const hNorm = (wNorm * width) / Math.max(1, height);
+    addLayer({
+      kind: 'image',
+      name: asset.label,
+      x: (1 - wNorm) / 2,
+      y: (1 - hNorm) / 2,
+      w: wNorm,
+      h: hNorm,
+      color: '#ffffff',
+      src: asset.url,
+      naturalWidth: asset.width,
+      naturalHeight: asset.height,
+      objectFit: 'contain',
+      aspectLocked: true,
+    });
+    pushToast(
+      'success',
+      `Added ${asset.label}`,
+      asset.kind === 'gif' ? 'Animated GIF placed on canvas' : '1920px HD PNG placed on canvas'
+    );
+  };
+
+  const addRasterIllustration = (payload: {
+    item: { label: string; format: string; width: number; height: number };
+    url: string;
+  }) => {
+    if (docMode === 'auto' && docWorkspaceRef.current) {
+      docWorkspaceRef.current.insertImage(payload.url, payload.item.label);
+      pushToast('success', `Inserted ${payload.item.label}`, 'Illustration added to document');
+      return;
+    }
+    const aspect = payload.item.width / Math.max(1, payload.item.height);
+    const wNorm = 0.3;
+    const hNorm = Math.min(0.85, (wNorm * (width / Math.max(1, height))) / aspect);
+    addLayer({
+      kind: 'image',
+      name: payload.item.label,
+      x: (1 - wNorm) / 2,
+      y: (1 - hNorm) / 2,
+      w: wNorm,
+      h: hNorm,
+      color: '#ffffff',
+      src: payload.url,
+      naturalWidth: payload.item.width,
+      naturalHeight: payload.item.height,
+      objectFit: 'contain',
+      aspectLocked: true,
+    });
+    pushToast('success', `Added ${payload.item.label}`, `${payload.item.format.toUpperCase()} illustration placed on canvas`);
+  };
+
+  const addElementPreset = (preset: ElementPreset) => {
+    // Table presets spawn real editable tables instead of static images!
+    if (preset.kind === 'table' || preset.section === 'tables') {
+      const rows = (preset.grid?.rows?.length || 4) + 1;
+      const cols = preset.grid?.columns?.length || 3;
+      const table = createDefaultTable(rows, cols, contrastBorder, contrastInk);
+      if (preset.grid) {
+        preset.grid.columns.forEach((colLabel, c) => {
+          table.cells[`0:${c}`] = {
+            text: colLabel,
+            bold: true,
+            textColor: contrastInk,
+            fontFamily: 'Plus Jakarta Sans',
+            fontSize: 16,
+            align: 'left',
+          };
+        });
+        preset.grid.rows.forEach((rowVals, rIdx) => {
+          rowVals.forEach((val, c) => {
+            table.cells[`${rIdx + 1}:${c}`] = {
+              text: val,
+              textColor: contrastInk,
+              fontFamily: 'Inter',
+              fontSize: 15,
+              align: 'left',
+            };
+          });
+        });
+      }
+      addLayer({
+        kind: 'table',
+        name: preset.name,
+        x: 0.16,
+        y: 0.26,
+        w: 0.68,
+        h: 0.42,
+        color: contrastInk,
+        table,
+        aspectLocked: false,
+      });
+      recordRecentElement(preset.key);
+      return;
+    }
+
+    const wNorm = Math.min(0.55, Math.max(0.18, preset.defaultSize / 680));
+    const canvasAspect = width / Math.max(1, height);
+    const hNorm = preset.type === 'badge' ? wNorm * 0.42 : wNorm * canvasAspect;
+    addLayer({
+      kind: 'element',
+      name: preset.name,
+      elementType: preset.type,
+      elementKey: preset.key,
+      elementKind: preset.kind || (preset.type === 'badge' ? 'badge' : 'path'),
+      x: (1 - wNorm) / 2,
+      y: (1 - hNorm) / 2,
+      w: wNorm,
+      h: hNorm,
+      color: adaptColorForBackground(preset.defaultColor, pageBg),
+      badgeText: preset.badgeText,
+      path: preset.path,
+      chart: preset.chart,
+      grid: preset.grid,
+      form: preset.form,
+      sheet: preset.sheet,
+      mockup: preset.mockup,
+      audio: preset.audio,
+      animation: preset.animation,
+      aspectLocked: true,
+    });
+    recordRecentElement(preset.key);
+  };
+
+  const addToolShape = (shape: ToolShapeOption) => {
+    if (shape.kind === 'rect' || shape.kind === 'circle') {
+      addLayer({
+        kind: shape.kind,
+        name: shape.label,
+        x: 0.34,
+        y: 0.34,
+        w: 0.32,
+        h: 0.32,
+        color: '#0099ff',
+        borderRadius: shape.borderRadius || 0,
+      });
+      return;
+    }
+    addLayer({
+      kind: 'element',
+      name: shape.label,
+      elementType: 'shape',
+      elementKey: shape.elementKey,
+      elementKind: 'path',
+      path: shape.path,
+      x: 0.35,
+      y: 0.35,
+      w: 0.3,
+      h: 0.3,
+      color: '#0099ff',
+      aspectLocked: true,
+    });
+  };
+
+  const addToolLine = (variant: 'straight' | 'curved' | 'elbow') => {
+    addLayer({
+      kind: 'line',
+      name: `${variant} line`,
+      x: 0.25,
+      y: 0.42,
+      w: 0.5,
+      h: variant === 'straight' ? 0.08 : 0.16,
+      color: '#0099ff',
+      strokeWidth: 4,
+      lineSpec: { variant, dash: 'solid', startCap: 'none', endCap: 'none' },
+      aspectLocked: false,
+    });
+  };
+
+  const addStickyNote = (bgHex: string, textHex: string) => {
+    addLayer({
+      kind: 'text',
+      name: 'Sticky note',
+      isStickyNote: true,
+      x: 0.32,
+      y: 0.32,
+      w: 0.34,
+      h: 0.32,
+      text: 'Sticky note…',
+      color: textHex,
+      bgPill: bgHex,
+      fontSize: Math.max(18, Math.round(width * 0.028)),
+      fontFamily: 'Caveat',
+      fontWeight: 'bold',
+      bold: true,
+      align: 'center',
+      borderRadius: 12,
+      aspectLocked: false,
+    });
+  };
+
+  const addFrameOrGrid = (preset: FramePreset) => {
+    if (preset.kind === 'circle' || preset.kind === 'rect') {
+      addLayer({
+        kind: preset.kind,
+        name: preset.name,
+        x: 0.3,
+        y: 0.3,
+        w: 0.4,
+        h: 0.4,
+        color: '#1c1c1c',
+        strokeColor: '#0099ff',
+        strokeWidth: 3,
+        borderRadius: preset.borderRadius || 0,
+      });
+      return;
+    }
+    if (mode !== 'editing') return;
+    saveHistory();
+    const cols = preset.kind === 'grid-3' ? 3 : 2;
+    const rows = preset.kind === 'grid-4' ? 2 : 1;
+    const gap = 0.03;
+    const cellW = (0.8 - gap * (cols - 1)) / cols;
+    const cellH = (0.6 - gap * (rows - 1)) / rows;
+    const cells: StudioLayer[] = [];
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        cells.push({
+          id: uid(),
+          kind: 'rect',
+          name: `${preset.name} cell`,
+          x: 0.1 + c * (cellW + gap),
+          y: 0.2 + r * (cellH + gap),
+          w: cellW,
+          h: cellH,
+          color: '#1c1c1c',
+          strokeColor: '#3a3a3a',
+          strokeWidth: 2,
+          borderRadius: 14,
+        });
+      }
+    }
+    updateCurrentPage((page) => ({ ...page, layers: [...page.layers, ...cells] }));
+    if (cells[0]) setSelectedIds([cells[0].id]);
+  };
+
+  const addSignature = (result: SignatureResult) => {
+    const safeColor = adaptColorForBackground(result.color, pageBg);
+    if (result.path) {
+      const vbW = result.viewBoxWidth || 240;
+      const vbH = result.viewBoxHeight || 100;
+      const wNorm = 0.36;
+      const hNorm = Math.max(
+        0.06,
+        Math.min(0.45, (wNorm * (width / Math.max(1, height))) / (vbW / Math.max(1, vbH)))
+      );
+      addLayer({
+        kind: 'element',
+        name: 'Signature',
+        elementType: 'signature',
+        elementKind: 'path',
+        path: result.path,
+        signatureViewBox: `0 0 ${vbW} ${vbH}`,
+        strokeWidth: result.strokeWidth || 3,
+        x: (1 - wNorm) / 2,
+        y: 0.65,
+        w: wNorm,
+        h: hNorm,
+        color: safeColor,
+      });
+      return;
+    }
+    addLayer({
+      kind: 'text',
+      name: 'Signature',
+      x: 0.25,
+      y: 0.68,
+      w: 0.5,
+      h: 0.12,
+      text: result.text || 'Signature',
+      fontFamily: result.fontFamily || 'Caveat',
+      fontSize: Math.max(28, Math.round(width * 0.05)),
+      color: safeColor,
+      align: 'center',
+    });
+  };
+
+  const addIconScout = (asset: IconScoutAsset, imageDataUrl: string) => {
+    if (docMode === 'auto' && docWorkspaceRef.current) {
+      docWorkspaceRef.current.insertImage(imageDataUrl, asset.name);
+      return;
+    }
+    const iw = Number(asset.dimensions?.width) || 512;
+    const ih = Number(asset.dimensions?.height) || 512;
+    const aspect = iw / Math.max(1, ih);
+    const wNorm = asset.asset === 'icon' ? 0.22 : 0.36;
+    const hNorm = (wNorm * (width / Math.max(1, height))) / aspect;
+    addLayer({
+      kind: 'element',
+      name: asset.name,
+      elementType: 'sticker',
+      elementKind: 'image',
+      x: (1 - wNorm) / 2,
+      y: (1 - hNorm) / 2,
+      w: wNorm,
+      h: hNorm,
+      color: '#ffffff',
+      imageDataUrl,
+      imageAspectRatio: aspect,
+      imageContributor: asset.contributor,
+      imageAttributionRequired: asset.attributionRequired,
+      aspectLocked: true,
+    });
+  };
+
+  const commitBrushStroke = (points: StrokePoint[]) => {
+    if (points.length < 2 || mode !== 'editing' || activeDrawTool === 'select' || activeDrawTool === 'eraser') return;
+    saveHistory();
+    const layer: StudioLayer = {
+      id: uid(),
+      kind: 'element',
+      name: `${activeDrawTool} stroke`,
+      elementType: 'sticker',
+      elementKind: 'stroke',
+      x: 0,
+      y: 0,
+      w: 1,
+      h: 1,
+      color: brushColor,
+      strokeWidth: brushWidth,
+      stroke: { brush: activeDrawTool, points },
+    };
+    updateCurrentPage((page) => ({ ...page, layers: [...page.layers, layer] }));
+  };
+
+  const eraseBrushAt = (point: StrokePoint) => {
+    const radius = Math.max(2, brushWidth / 6);
+    let removed = false;
+    updateCurrentPage((page) => ({
+      ...page,
+      layers: page.layers.filter((l) => {
+        if (l.kind !== 'element' || l.elementKind !== 'stroke' || !l.stroke) return true;
+        const hit = l.stroke.points.some((p) => Math.hypot(p.x - point.x, p.y - point.y) < radius);
+        if (hit) removed = true;
+        return !hit;
+      }),
+    }));
+    if (removed) saveHistory();
+  };
+
+  const handleFontUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const ext = file.name.split('.').pop()?.toLowerCase() || '';
+    if (!['ttf', 'otf', 'woff', 'woff2'].includes(ext)) {
+      pushToast('error', 'Unsupported font format', 'Upload .ttf, .otf, .woff, or .woff2.');
+      return;
+    }
+    const label = file.name.replace(/\.[^/.]+$/, '').trim().replace(/[^a-zA-Z0-9_\-\s]/g, '') || `CustomFont_${Date.now()}`;
+    try {
+      const buffer = await file.arrayBuffer();
+      const face = new FontFace(label, buffer);
+      await face.load();
+      (document.fonts as unknown as { add: (f: FontFace) => void }).add(face);
+      await saveStudioFont({ id: label, label, format: ext, createdAt: Date.now(), buffer });
+      const preset = customFontToPreset({ id: label, label });
+      setCustomFonts((prev) => [preset, ...prev.filter((f) => f.id !== label)]);
+      if (selectedLayer?.kind === 'text') updateLayer(selectedLayer.id, { fontFamily: label });
+      pushToast('success', `Font “${label}” uploaded`, 'Saved locally and available in all designs.');
+    } catch {
+      pushToast('error', 'Could not load font file');
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  const handleDeleteCustomFont = async (fontId: string) => {
+    await deleteStudioFont(fontId);
+    setCustomFonts((prev) => prev.filter((f) => f.id !== fontId));
+    setPages((cur) =>
+      cur.map((page) => ({
+        ...page,
+        layers: page.layers.map((l) =>
+          l.kind === 'text' && l.fontFamily === fontId
+            ? { ...l, fontFamily: 'Plus Jakarta Sans' }
+            : l
+        ),
+      }))
+    );
+    pushToast('info', `Deleted custom font “${fontId}”`);
+  };
+
+  const handleDeleteProject = async (projectId: string) => {
+    const wasCurrent = currentProjectId === projectId;
+    await deleteLocalProject(projectId);
+    setLocalProjects(await listLocalProjects('studio'));
+    if (wasCurrent) {
+      setCurrentProjectId(null);
+      setLastSavedSignature('');
+      setLastSaveMessage('');
+      setLastSavedAt(null);
+      setPages([{ id: uid(), title: '', background: '#ffffff', layers: [] }]);
+      setPageIndex(0);
+      setComments([]);
+      setFileName('Untitled design');
+      setSelectedIds([]);
+      setInlineEditId(null);
+      setTableSelection(null);
+      setHistory({ past: [], future: [] });
+      pushToast('info', 'Open project deleted — canvas reset to a blank design');
+      return;
+    }
+    pushToast('info', 'Project deleted from this device');
+  };
+
+  const handleDeleteUpload = async (uploadId: string) => {
+    const target = uploads.find((u) => u.id === uploadId);
+    if (target?.url) URL.revokeObjectURL(target.url);
+    await deleteStudioUpload(uploadId);
+    setUploads((prev) => prev.filter((u) => u.id !== uploadId));
+    pushToast('info', 'Uploaded image deleted');
+  };
+
+  const openProject = async (projectId: string) => {
+    if (projectBusy) return;
+    setProjectBusy(true);
+    try {
+      const project = await readLocalProject<StudioProjectState>(projectId);
+      if (!project) throw new Error('This project could not be opened.');
+      const restoredPages = project.state.pages.map((page) => ({
+        ...page,
+        layers: page.layers.map((layer) =>
+          layer.kind === 'image' && layer.blob
+            ? { ...layer, src: URL.createObjectURL(layer.blob) }
+            : layer
+        ),
+      }));
+      const restoredState: StudioProjectState = {
+        editorType: 'studio',
+        pages: restoredPages,
+        pageIndex: Math.min(project.state.pageIndex || 0, restoredPages.length - 1),
+        width: project.state.width,
+        height: project.state.height,
+        comments: project.state.comments || [],
+        docMode: project.state.docMode,
+        docContent: project.state.docContent,
+      };
+      setPages(restoredState.pages);
+      setPageIndex(restoredState.pageIndex);
+      setWidth(restoredState.width);
+      setHeight(restoredState.height);
+      const matched = findMatchingStudioFormat(restoredState.width, restoredState.height);
+      const restoredDocMode = restoredState.docMode ?? matched?.docMode ?? null;
+      setFormatId(matched?.id ?? null);
+      setDocMode(restoredDocMode);
+      if (restoredDocMode === 'auto') setPageFlow('vertical');
+      setDocContent(restoredState.docContent || DEFAULT_STUDIO_DOC_CONTENT);
+      setDocTemplateKey((k) => k + 1);
+      setOutlineOpen(false);
+      syncUrlDimensions(restoredState.width, restoredState.height, matched?.id ?? null, restoredDocMode);
+      setComments(restoredState.comments || []);
+      setFileName(project.name);
+      setCurrentProjectId(project.id);
+      setLastSavedSignature(computeStudioSignature(project.name, restoredState));
+      setLastSavedAt(project.updatedAt);
+      setSelectedIds([]);
+      setHistory({ past: [], future: [] });
+      pushToast('success', `Opened “${project.name}”`, `Loaded from ${STUDIO_STORAGE_LABEL}`);
+    } catch (err) {
+      pushToast('error', err instanceof Error ? err.message : 'Could not open project');
+    } finally {
+      setProjectBusy(false);
+    }
+  };
+
+  const openAiTool = async (tool: InlineAiTool) => {
+    if (!selectedImageLayer) {
+      pushToast('warning', 'Select an image layer first');
+      return;
+    }
+    try {
+      const blob =
+        selectedImageLayer.blob ||
+        (selectedImageLayer.src ? await (await fetch(selectedImageLayer.src)).blob() : null);
+      if (!blob) throw new Error('Could not read image.');
+      setInlineAiSourceFile(
+        new File([blob], selectedImageLayer.name.replace(/\.[^.]+$/, '.png'), {
+          type: blob.type || 'image/png',
+        })
+      );
+      setSelectedIds([selectedImageLayer.id]);
+      setInlineAiTool(tool);
+    } catch {
+      pushToast('error', 'Could not open image in AI tool');
+    }
+  };
+
+  const applyImageBlobToLayer = (blob: Blob, targetId = selectedImageLayer?.id) => {
+    if (!targetId) return;
+    saveHistory();
+    const src = URL.createObjectURL(blob);
+    updateLayer(targetId, { blob, src });
+    setInlineAiTool(null);
+    setInlineAiSourceFile(null);
+    setCropDraft(null);
+    pushToast('success', 'Edit applied to canvas', 'Use Undo anytime to revert.');
+  };
+
+  const loadImageElement = (src: string) =>
+    new Promise<HTMLImageElement>((resolve, reject) => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error('Could not decode image'));
+      img.src = src;
+    });
+
+  const startCropForLayer = (layerId: string) => {
+    const target = activePage?.layers.find((l) => l.id === layerId);
+    if (!target || target.kind !== 'image' || !target.src) return;
+    setEraserLayerId(null);
+    eraserSessionRef.current = null;
+    setSelectedIds([layerId]);
+    setCropDraft({
+      layerId,
+      x: 0,
+      y: 0,
+      w: 1,
+      h: 1,
+      rotation: 0,
+      aspectId: 'free',
+    });
+  };
+
+  const handleSmartCrop = async () => {
+    if (!cropDraft) return;
+    const target = activePage?.layers.find((l) => l.id === cropDraft.layerId);
+    if (!target?.src) return;
+    try {
+      const img = await loadImageElement(target.src);
+      const sw = Math.min(256, img.naturalWidth || 256);
+      const sh = Math.min(256, img.naturalHeight || 256);
+      const probe = document.createElement('canvas');
+      probe.width = sw;
+      probe.height = sh;
+      const pctx = probe.getContext('2d');
+      if (!pctx) return;
+      pctx.drawImage(img, 0, 0, sw, sh);
+      const { data } = pctx.getImageData(0, 0, sw, sh);
+      let minX = sw;
+      let maxX = 0;
+      let minY = sh;
+      let maxY = 0;
+      const bgR = data[0];
+      const bgG = data[1];
+      const bgB = data[2];
+      for (let y = 0; y < sh; y++) {
+        for (let x = 0; x < sw; x++) {
+          const i = (y * sw + x) * 4;
+          const a = data[i + 3];
+          const diff = Math.abs(data[i] - bgR) + Math.abs(data[i + 1] - bgG) + Math.abs(data[i + 2] - bgB);
+          if (a > 24 && diff > 28) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+      if (maxX > minX + 8 && maxY > minY + 8) {
+        const nx = Math.max(0, minX / sw - 0.04);
+        const ny = Math.max(0, minY / sh - 0.04);
+        const nw = Math.min(1 - nx, (maxX - minX) / sw + 0.08);
+        const nh = Math.min(1 - ny, (maxY - minY) / sh + 0.08);
+        setCropDraft({ ...cropDraft, x: nx, y: ny, w: nw, h: nh, aspectId: 'free' });
+        return;
+      }
+      setCropDraft({ ...cropDraft, x: 0.08, y: 0.08, w: 0.84, h: 0.84, aspectId: 'free' });
+    } catch {
+      setCropDraft({ ...cropDraft, x: 0.08, y: 0.08, w: 0.84, h: 0.84, aspectId: 'free' });
+    }
+  };
+
+  const applyCropDraft = async () => {
+    if (!cropDraft || cropBusy) return;
+    const target = activePage?.layers.find((l) => l.id === cropDraft.layerId);
+    if (!target?.src) {
+      setCropDraft(null);
+      return;
+    }
+    setCropBusy(true);
+    try {
+      const img = await loadImageElement(target.src);
+      const iw = img.naturalWidth || 800;
+      const ih = img.naturalHeight || 800;
+      const outW = Math.max(24, Math.round(cropDraft.w * iw));
+      const outH = Math.max(24, Math.round(cropDraft.h * ih));
+      const out = document.createElement('canvas');
+      out.width = outW;
+      out.height = outH;
+      const ctx = out.getContext('2d');
+      if (!ctx) return;
+      const cropX = cropDraft.x * iw;
+      const cropY = cropDraft.y * ih;
+      if (cropDraft.rotation) {
+        const rad = (cropDraft.rotation * Math.PI) / 180;
+        const cx = cropX + outW / 2;
+        const cy = cropY + outH / 2;
+        const zoomComp = 1 + Math.abs(cropDraft.rotation) / 90;
+        ctx.translate(outW / 2, outH / 2);
+        ctx.rotate(rad);
+        ctx.scale(zoomComp, zoomComp);
+        ctx.drawImage(img, -cx, -cy, iw, ih);
+      } else {
+        ctx.drawImage(img, cropX, cropY, outW, outH, 0, 0, outW, outH);
+      }
+      const blob = await new Promise<Blob | null>((resolve) => out.toBlob(resolve, 'image/png'));
+      if (!blob) return;
+      saveHistory();
+      const src = URL.createObjectURL(blob);
+      updateLayer(target.id, {
+        src,
+        blob,
+        originalSrc: undefined,
+        eraseMaskSrc: undefined,
+        naturalWidth: outW,
+        naturalHeight: outH,
+        x: target.x + cropDraft.x * target.w,
+        y: target.y + cropDraft.y * target.h,
+        w: Math.max(0.04, target.w * cropDraft.w),
+        h: Math.max(0.04, target.h * cropDraft.h),
+      });
+      setCropDraft(null);
+      pushToast('success', 'Crop applied', 'Use Undo anytime to revert.');
+    } catch {
+      pushToast('error', 'Could not apply crop');
+    } finally {
+      setCropBusy(false);
+    }
+  };
+
+  const initEraserSession = async (layer: StudioLayer) => {
+    const baseSrc = layer.originalSrc || layer.src;
+    if (!baseSrc) return null;
+    const origImg = await loadImageElement(baseSrc);
+    const nw = origImg.naturalWidth || layer.naturalWidth || 800;
+    const nh = origImg.naturalHeight || layer.naturalHeight || 800;
+
+    const origCanvas = document.createElement('canvas');
+    origCanvas.width = nw;
+    origCanvas.height = nh;
+    origCanvas.getContext('2d')?.drawImage(origImg, 0, 0, nw, nh);
+
+    const maskCanvas = document.createElement('canvas');
+    maskCanvas.width = nw;
+    maskCanvas.height = nh;
+    const mctx = maskCanvas.getContext('2d');
+    if (mctx) {
+      if (layer.eraseMaskSrc) {
+        try {
+          const mImg = await loadImageElement(layer.eraseMaskSrc);
+          mctx.drawImage(mImg, 0, 0, nw, nh);
+        } catch {
+          mctx.fillStyle = '#ffffff';
+          mctx.fillRect(0, 0, nw, nh);
+        }
+      } else {
+        mctx.fillStyle = '#ffffff';
+        mctx.fillRect(0, 0, nw, nh);
+      }
+    }
+
+    const outCanvas = document.createElement('canvas');
+    outCanvas.width = nw;
+    outCanvas.height = nh;
+
+    if (!layer.originalSrc) {
+      updateLayer(layer.id, { originalSrc: baseSrc });
+    }
+
+    const session = {
+      layerId: layer.id,
+      origCanvas,
+      maskCanvas,
+      outCanvas,
+      lastPt: null as { x: number; y: number } | null,
+      lastFlushAt: 0,
+    };
+    eraserSessionRef.current = session;
+    return session;
+  };
+
+  const openPixelEraserForLayer = async (layerId: string) => {
+    const target = activePage?.layers.find((l) => l.id === layerId);
+    if (!target || target.kind !== 'image' || !target.src) return;
+    setCropDraft(null);
+    setSelectedIds([layerId]);
+    setEraserMode('erase');
+    setEraserLayerId(layerId);
+    await initEraserSession(target);
+  };
+
+  const handleEraserPointer = async (
+    phase: 'down' | 'move' | 'up',
+    layerId: string,
+    u: number,
+    v: number
+  ) => {
+    const target = activePage?.layers.find((l) => l.id === layerId);
+    if (!target) return;
+    let session = eraserSessionRef.current;
+    if (!session || session.layerId !== layerId) {
+      session = await initEraserSession(target);
+      if (!session) return;
+    }
+
+    const { maskCanvas, origCanvas, outCanvas } = session;
+    const mctx = maskCanvas.getContext('2d');
+    const octx = outCanvas.getContext('2d');
+    if (!mctx || !octx) return;
+
+    const px = Math.max(0, Math.min(1, u)) * maskCanvas.width;
+    const py = Math.max(0, Math.min(1, v)) * maskCanvas.height;
+    const brushRadiusPx = Math.max(
+      4,
+      (eraserSize * maskCanvas.width) / Math.max(120, target.w * width)
+    );
+
+    if (phase === 'down') {
+      saveHistory();
+      session.lastPt = { x: px, y: py };
+    }
+
+    const from = session.lastPt || { x: px, y: py };
+    mctx.save();
+    mctx.lineCap = 'round';
+    mctx.lineJoin = 'round';
+    mctx.lineWidth = brushRadiusPx;
+    if (eraserMode === 'erase') {
+      mctx.globalCompositeOperation = 'destination-out';
+      mctx.strokeStyle = 'rgba(0,0,0,1)';
+      mctx.fillStyle = 'rgba(0,0,0,1)';
+    } else {
+      mctx.globalCompositeOperation = 'source-over';
+      mctx.strokeStyle = '#ffffff';
+      mctx.fillStyle = '#ffffff';
+    }
+    mctx.beginPath();
+    mctx.moveTo(from.x, from.y);
+    mctx.lineTo(px, py);
+    mctx.stroke();
+    mctx.restore();
+    session.lastPt = { x: px, y: py };
+
+    octx.clearRect(0, 0, outCanvas.width, outCanvas.height);
+    octx.globalCompositeOperation = 'source-over';
+    octx.drawImage(origCanvas, 0, 0);
+    octx.globalCompositeOperation = 'destination-in';
+    octx.drawImage(maskCanvas, 0, 0);
+    octx.globalCompositeOperation = 'source-over';
+
+    const now = performance.now();
+    if (phase === 'up') {
+      session.lastPt = null;
+      const maskUrl = maskCanvas.toDataURL('image/png');
+      const blob = await new Promise<Blob | null>((resolve) => outCanvas.toBlob(resolve, 'image/png'));
+      if (blob) {
+        const src = URL.createObjectURL(blob);
+        updateLayer(layerId, { src, blob, eraseMaskSrc: maskUrl });
+      }
+      return;
+    }
+
+    if (now - session.lastFlushAt > 48 || phase === 'down') {
+      session.lastFlushAt = now;
+      updateLayer(layerId, { src: outCanvas.toDataURL('image/png') });
+    }
+  };
+
+  const resetPixelEraserEdits = () => {
+    if (!eraserLayerId) return;
+    const target = activePage?.layers.find((l) => l.id === eraserLayerId);
+    if (!target) return;
+    const session = eraserSessionRef.current;
+    if (session && session.layerId === eraserLayerId) {
+      const mctx = session.maskCanvas.getContext('2d');
+      if (mctx) {
+        mctx.globalCompositeOperation = 'source-over';
+        mctx.fillStyle = '#ffffff';
+        mctx.fillRect(0, 0, session.maskCanvas.width, session.maskCanvas.height);
+      }
+    }
+    if (target.originalSrc) {
+      saveHistory();
+      updateLayer(eraserLayerId, {
+        src: target.originalSrc,
+        eraseMaskSrc: undefined,
+      });
+    }
+  };
+
+  const removeBgFromSelected = async () => {
+    const target = selectedImageLayer;
+    if (!target?.src || backgroundRemovalRunning) return;
+    setBackgroundRemovalRunning(true);
+    setBackgroundRemovalProgress(0);
+    setNotice('Removing background on-device…');
+    try {
+      const res = await bgRemoverService.removeBackground(
+        uid(),
+        target.src,
+        (pct) => setBackgroundRemovalProgress(pct),
+        (stage, msg) => setNotice(msg || stage),
+        'chopper'
+      );
+      applyImageBlobToLayer(res.blob, target.id);
+    } catch (err) {
+      pushToast('error', 'Background removal failed', err instanceof Error ? err.message : undefined);
+    } finally {
+      setBackgroundRemovalRunning(false);
+      setBackgroundRemovalProgress(0);
+      bgRemoverService.recycleIdleWorker();
+    }
+  };
+
+  const handleExport = async (format: 'png' | 'jpeg' | 'webp' | 'svg' | 'pdf' | 'gif' | 'mp4') => {
+    if (!activePage) return;
+    setNotice(
+      format === 'pdf'
+        ? 'Preparing PDF pages…'
+        : format === 'gif'
+          ? 'Capturing animated GIF frames…'
+          : format === 'mp4'
+            ? 'Recording video animation…'
+            : `Rendering ${format.toUpperCase()}…`
+    );
+    try {
+      let blob: Blob;
+      let ext: string = format === 'jpeg' ? 'jpg' : format;
+      let detail = `${width}×${height} px`;
+
+      if (format === 'gif' || format === 'mp4') {
+        const {
+          exportStudioPagesToGifBlob,
+          exportStudioPagesToVideoBlob,
+        } = await import('@/lib/studioAnimationExporter');
+        if (format === 'gif') {
+          blob = await exportStudioPagesToGifBlob(pages, width, height, (p) => {
+            if (p.phase === 'capturing') setNotice(`Capturing GIF frame ${p.complete}/${p.total}…`);
+            else if (p.phase === 'encoding') setNotice('Encoding GIF palette…');
+          });
+          ext = 'gif';
+          detail = 'Animated GIF loop';
+        } else {
+          const res = await exportStudioPagesToVideoBlob(pages, width, height, (p) => {
+            if (p.phase === 'capturing') setNotice(`Rendering video frame ${p.complete}/${p.total}…`);
+            else if (p.phase === 'encoding') setNotice('Finalizing video…');
+          });
+          blob = res.blob;
+          ext = res.extension;
+          detail = res.extension === 'mp4' ? 'H.264 MP4 Video' : 'WebM Video';
+        }
+      } else if (format === 'pdf') {
+        blob = await renderStudioPagesToPdfBlob(pages, width, height, (complete, total) =>
+          setNotice(`Rendering PDF page ${complete} of ${total}…`)
+        );
+        detail = `${pages.filter((page) => !page.hidden).length} pages`;
+      } else if (format === 'svg') {
+        blob = await renderStudioPageToSvgBlob(activePage, pageIndex, pages.length, width, height);
+      } else {
+        blob = await renderStudioPageToBlob(activePage, pageIndex, pages.length, width, height, format);
+      }
+
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${fileName || 'pixelify-design'}.${ext}`;
+      a.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      pushToast('success', `Exported ${ext.toUpperCase()}`, detail);
+    } catch (err) {
+      pushToast('error', 'Export failed', err instanceof Error ? err.message : undefined);
+    } finally {
+      setNotice('');
+    }
+  };
+
+  const handleExportDoc = async (format: 'docx' | 'pdf' | 'md' | 'html') => {
+    const title = fileName.trim() || 'Untitled document';
+    const labelMap: Record<typeof format, string> = {
+      docx: 'Microsoft Word (.docx)',
+      pdf: 'PDF Document (.pdf)',
+      md: 'Markdown (.md)',
+      html: 'HTML (.html)',
+    };
+    setNotice(`Preparing ${labelMap[format]}…`);
+    try {
+      const blob =
+        format === 'docx'
+          ? await exportDocToDocx(docContent, title)
+          : format === 'pdf'
+            ? await exportDocToPdf(docContent, title)
+            : format === 'md'
+              ? exportDocToMarkdown(docContent, title)
+              : exportDocToHtml(docContent, title);
+      const safeName = title.replace(/[^a-z0-9_\-\s]/gi, '_').trim() || 'document';
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${safeName}.${format}`;
+      a.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      pushToast('success', `Exported ${format.toUpperCase()}`, `${safeName}.${format}`);
+    } catch (err) {
+      pushToast('error', 'Document export failed', err instanceof Error ? err.message : undefined);
+    } finally {
+      setNotice('');
+    }
+  };
+
+  const openPresent = async () => {
+    const slides = await Promise.all(
+      pages
+        .filter((p) => !p.hidden)
+        .map(async (p, idx) => ({
+          id: p.id,
+          label: p.title || `Page ${idx + 1}`,
+          src: await renderStudioPageThumbnail(p, idx, pages.length, width, height, 1280),
+        }))
+    );
+    setPresentSlides(slides);
+    setPresentOpen(true);
+  };
+
+  const addCommentAt = (pageId: string, x: number, y: number, layerId?: string) => {
+    const text = window.prompt('Add a comment:');
+    if (!text?.trim()) return;
+    const comment: StudioComment = {
+      id: uid(),
+      pageId,
+      layerId,
+      x,
+      y,
+      author: 'You',
+      text: text.trim(),
+      createdAt: Date.now(),
+      resolved: false,
+      replies: [],
+    };
+    setComments((prev) => [comment, ...prev]);
+    setActiveCommentId(comment.id);
+    setCommentsOpen(true);
+    pushToast('info', 'Comment pinned');
+  };
+
+  const handleExportProjectJson = async () => {
+    try {
+      const blob = await exportStudioProjectJson({
+        name: fileName,
+        state: currentProjectState,
+        docMode,
+        formatId,
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${(fileName || 'pixelify-project').replace(/[^a-z0-9_\-\s]/gi, '_')}.pixelify.json`;
+      a.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      pushToast('success', 'Project backup exported', 'Import this .pixelify.json file anytime.');
+    } catch (err) {
+      pushToast('error', 'Backup export failed', err instanceof Error ? err.message : undefined);
+    }
+  };
+
+  const handleImportProjectJson = async (file: File) => {
+    try {
+      const imported = await parseStudioProjectJson(file);
+      saveHistory();
+      setPages(imported.state.pages);
+      setPageIndex(Math.min(imported.state.pageIndex || 0, Math.max(0, imported.state.pages.length - 1)));
+      setWidth(imported.state.width);
+      setHeight(imported.state.height);
+      setComments(imported.state.comments || []);
+      setFileName(imported.name);
+      setFormatId(imported.formatId ?? findMatchingStudioFormat(imported.state.width, imported.state.height)?.id ?? null);
+      setDocMode(imported.docMode ?? null);
+      if (imported.docMode === 'auto') setPageFlow('vertical');
+      setDocContent(imported.state.docContent || DEFAULT_STUDIO_DOC_CONTENT);
+      setDocTemplateKey((k) => k + 1);
+      setOutlineOpen(false);
+      setCurrentProjectId(null);
+      setSelectedIds([]);
+      syncUrlDimensions(imported.state.width, imported.state.height, imported.formatId ?? null, imported.docMode ?? null);
+      pushToast('success', `Imported “${imported.name}”`, `${imported.state.pages.length} page(s) restored`);
+    } catch (err) {
+      pushToast('error', 'Could not import project', err instanceof Error ? err.message : undefined);
+    }
+  };
+
+  const handleTextAutoGrow = useCallback(
+    (layerId: string, neededHeightNorm: number) => {
+      const target = activePage?.layers.find((l) => l.id === layerId);
+      if (!target) return;
+      const bottomPx = (target.y + neededHeightNorm) * height;
+      if (docMode === 'auto' && bottomPx > height - 96 && height < MAX_SIDE) {
+        const nextH = Math.min(MAX_SIDE, Math.max(height + 240, Math.round(bottomPx + 160)));
+        const yScale = height / Math.max(1, nextH);
+        setPages((cur) =>
+          cur.map((page, pIdx) =>
+            pIdx === pageIndex
+              ? {
+                  ...page,
+                  layers: page.layers.map((l) => ({
+                    ...l,
+                    y: l.y * yScale,
+                    h: l.id === layerId ? neededHeightNorm * yScale : l.h * yScale,
+                  })),
+                }
+              : page
+          )
+        );
+        setHeight(nextH);
+        syncUrlDimensions(width, nextH, formatId, docMode);
+        return;
+      }
+      updateLayer(layerId, { h: neededHeightNorm });
+    },
+    [activePage, docMode, formatId, height, pageIndex, syncUrlDimensions, updateLayer, width]
+  );
+
+  const applyResize = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const nextW = Number(resizeWidth);
+    const nextH = Number(resizeHeight);
+    if (!isValidStudioDimensions(nextW, nextH)) {
+      pushToast('warning', 'Invalid canvas dimensions', 'Use 64–8,192 px and under 24 MP.');
+      return;
+    }
+    saveHistory();
+    if (scaleLayersOnResize && (nextW !== width || nextH !== height)) {
+      const fontScale = nextW / Math.max(1, width);
+      setPages((cur) =>
+        cur.map((page) => ({
+          ...page,
+          layers: page.layers.map((l) =>
+            l.kind === 'text' && l.fontSize
+              ? { ...l, fontSize: Math.max(8, Math.round(l.fontSize * fontScale)) }
+              : l
+          ),
+        }))
+      );
+    }
+    const matched = findMatchingStudioFormat(nextW, nextH, resizeFormatId);
+    const nextFormatId = matched?.id ?? null;
+    const nextDocMode = resizeDocMode || matched?.docMode || null;
+    setWidth(nextW);
+    setHeight(nextH);
+    setFormatId(nextFormatId);
+    setDocMode(nextDocMode);
+    if (nextDocMode === 'auto') {
+      setPageFlow('vertical');
+      setDocTemplateKey((k) => k + 1);
+    }
+    setShowSafeZones(Boolean(matched?.safeZone));
+    syncUrlDimensions(nextW, nextH, nextFormatId, nextDocMode);
+    setResizeOpen(false);
+    pushToast('success', 'Canvas resized', `${nextW} × ${nextH} px`);
+  };
+
+  const addPage = () => {
+    saveHistory();
+    const nextPage: StudioPage = { id: uid(), title: '', background: '#ffffff', layers: [] };
+    setPages((cur) => [...cur, nextPage]);
+    setPageIndex(pages.length);
+    setSelectedIds([]);
+  };
+
+  const duplicatePage = (idx: number) => {
+    const src = pages[idx];
+    if (!src) return;
+    saveHistory();
+    const copy: StudioPage = {
+      ...src,
+      id: uid(),
+      title: src.title ? `${src.title} (Copy)` : '',
+      layers: src.layers.map((l) => ({ ...l, id: uid() })),
+    };
+    const next = [...pages];
+    next.splice(idx + 1, 0, copy);
+    setPages(next);
+    setPageIndex(idx + 1);
+    setSelectedIds([]);
+  };
+
+  const deletePage = (idx: number) => {
+    if (pages.length <= 1) return;
+    saveHistory();
+    setPages((cur) => cur.filter((_, i) => i !== idx));
+    setPageIndex((cur) => Math.max(0, cur >= idx ? cur - 1 : cur));
+    setSelectedIds([]);
+  };
+
+  const movePage = (idx: number, dir: -1 | 1) => {
+    const target = idx + dir;
+    if (target < 0 || target >= pages.length) return;
+    saveHistory();
+    const next = [...pages];
+    [next[idx], next[target]] = [next[target], next[idx]];
+    setPages(next);
+    setPageIndex(target);
+  };
+
+  const hasActiveCanvasContent = () => {
+    if (docMode === 'auto') {
+      return (
+        docContent.bodyHtml !== DEFAULT_STUDIO_DOC_CONTENT.bodyHtml ||
+        docContent.headerText !== DEFAULT_STUDIO_DOC_CONTENT.headerText ||
+        docContent.footerText !== DEFAULT_STUDIO_DOC_CONTENT.footerText
+      );
+    }
+    return Boolean(
+      activePage &&
+        (activePage.layers.length > 0 ||
+          (activePage.background || '#ffffff').toLowerCase() !== '#ffffff')
+    );
+  };
+
+  const applyTemplateWithStrategy = (
+    tplId: StarterTemplateId,
+    strategy: 'replace' | 'new-page'
+  ) => {
+    const tpl = STUDIO_TEMPLATES.find((t) => t.id === tplId);
+    if (tpl?.docContent) {
+      saveHistory();
+      if (strategy === 'new-page' && docMode === 'auto') {
+        setDocContent((cur) => ({
+          ...cur,
+          bodyHtml: `${cur.bodyHtml}<hr />${tpl.docContent!.bodyHtml}`,
+          bodyJson: undefined,
+        }));
+        setDocTemplateKey((k) => k + 1);
+        setSelectedIds([]);
+        pushToast('success', 'Document template added', tpl.title);
+        return;
+      }
+      setDocMode('auto');
+      setFormatId('docs-auto');
+      setWidth(816);
+      setHeight(1056);
+      setPageFlow('vertical');
+      setShowSafeZones(false);
+      setDocContent(tpl.docContent);
+      setDocTemplateKey((k) => k + 1);
+      setSelectedIds([]);
+      syncUrlDimensions(816, 1056, 'docs-auto', 'auto');
+      pushToast('success', 'Document template applied', tpl.title);
+      return;
+    }
+
+    saveHistory();
+    if (docMode === 'auto') {
+      const targetPreset = tpl?.platforms?.[0]
+        ? STUDIO_FORMAT_PRESETS.find((p) => p.platform === tpl.platforms?.[0] && p.docMode !== 'auto')
+        : null;
+      const nextW = targetPreset?.width || 1200;
+      const nextH = targetPreset?.height || 900;
+      setDocMode(null);
+      setPageFlow('single');
+      setOutlineOpen(false);
+      setWidth(nextW);
+      setHeight(nextH);
+      setFormatId(targetPreset?.id ?? null);
+      setShowSafeZones(Boolean(targetPreset?.safeZone));
+      syncUrlDimensions(nextW, nextH, targetPreset?.id ?? null, null);
+      updateCurrentPage(() => buildStarterPage(tplId, nextW));
+      setSelectedIds([]);
+      pushToast('success', 'Template applied', tpl?.title);
+      return;
+    }
+
+    const starter = buildStarterPage(tplId, width);
+    if (strategy === 'new-page') {
+      setPages((cur) => [...cur, starter]);
+      setPageIndex(pages.length);
+      setSelectedIds([]);
+      pushToast('success', 'Template added as new page', tpl?.title);
+      return;
+    }
+    updateCurrentPage(() => starter);
+    setSelectedIds([]);
+    pushToast('success', 'Template applied', tpl?.title);
+  };
+
+  const commitKitUpdate = (updater: (prev: UserKit) => UserKit) => {
+    const next = saveUserKit({ ...updater(userKit), updatedAt: Date.now() });
+    setUserKit(next);
+    const label = `${getKitDisplayName(next)} updated`;
+    setKitSavedLabel(label);
+    if (kitBadgeTimerRef.current) window.clearTimeout(kitBadgeTimerRef.current);
+    kitBadgeTimerRef.current = window.setTimeout(() => setKitSavedLabel(null), 3500);
+    if (kitToastTimerRef.current) window.clearTimeout(kitToastTimerRef.current);
+    kitToastTimerRef.current = window.setTimeout(() => {
+      pushToast('success', label);
+    }, 320);
+  };
+
+  const showDrawer =
+    mode === 'editing' &&
+    (cropDraft !== null ||
+      eraserLayerId !== null ||
+      (activeTab !== null && activeTab !== 'tools' && !drawerCollapsed));
+
+  return (
+    <main className="ai-studio fixed inset-0 z-[90] flex h-screen w-screen flex-col overflow-hidden bg-[#090909] text-white">
+      <EditorTopBar
+        fileName={fileName}
+        onFileNameChange={setFileName}
+        onHome={() => router.push(homeHref)}
+        onNewDesign={() => {
+          saveHistory();
+          setPages([{ id: uid(), title: '', background: '#ffffff', layers: [] }]);
+          setPageIndex(0);
+          setComments([]);
+          setFileName('Untitled design');
+          setCurrentProjectId(null);
+          setLastSavedSignature('');
+          setSelectedIds([]);
+          setFormatId(null);
+          setDocMode(null);
+          setDocContent(DEFAULT_STUDIO_DOC_CONTENT);
+          setDocTemplateKey((k) => k + 1);
+          setOutlineOpen(false);
+          setWidth(1200);
+          setHeight(900);
+          setPageFlow('single');
+          setShowSafeZones(false);
+          syncUrlDimensions(1200, 900, null, null);
+          pushToast('info', 'Started new blank design', '1200 × 900 px');
+        }}
+        onOpenResize={() => {
+          setResizeWidth(String(width));
+          setResizeHeight(String(height));
+          setResizeFormatId(formatId);
+          setResizeDocMode(docMode);
+          setResizeOpen(true);
+        }}
+        mode={mode}
+        onModeChange={(nextMode) => {
+          setMode(nextMode);
+          setSelectedIds([]);
+          setInlineEditId(null);
+          setCopiedStyle(null);
+          if (nextMode === 'commenting') setCommentsOpen(true);
+        }}
+        canUndo={history.past.length > 0}
+        canRedo={history.future.length > 0}
+        onUndo={undo}
+        onRedo={redo}
+        hasUnsavedChanges={hasUnsavedChanges}
+        isSaving={projectBusy}
+        lastSavedAt={lastSavedAt}
+        currentProjectId={currentProjectId}
+        pageCount={pages.length}
+        layerCount={totalLayers}
+        width={width}
+        height={height}
+        onSave={(asCopy) => void handleSaveProject(Boolean(asCopy))}
+        docMode={docMode}
+        onExport={(fmt) => void handleExport(fmt)}
+        onExportDoc={(fmt) => void handleExportDoc(fmt)}
+        onExportProjectJson={() => void handleExportProjectJson()}
+        onImportProjectJson={() => projectImportRef.current?.click()}
+        onOpenShortcuts={() => setShortcutsOpen(true)}
+        commentsOpen={commentsOpen}
+        onToggleComments={() => setCommentsOpen((v) => !v)}
+        unresolvedCommentCount={unresolvedCommentCount}
+        onOpenShare={() => setShareOpen(true)}
+        onOpenPresent={() => void openPresent()}
+        userKit={userKit}
+        onOpenYourKit={() => {
+          setCropDraft(null);
+          setEraserLayerId(null);
+          setActiveTab('brand');
+          setDrawerCollapsed(false);
+        }}
+      />
+
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        {/* LEFT RAIL (Isolated, never moves when canvas scrolls) */}
+        <EditorLeftRail
+          activeTab={activeTab}
+          disabled={mode !== 'editing'}
+          kitName={userKit.name}
+          kitPrimaryColor={userKit.primaryColor}
+          onSelectTab={(tab) => {
+            setCropDraft(null);
+            setEraserLayerId(null);
+            if (tab === 'tools') {
+              setActiveTab((cur) => (cur === 'tools' ? null : 'tools'));
+              setDrawerCollapsed(false);
+              return;
+            }
+            if (activeTab === tab && !drawerCollapsed) {
+              setDrawerCollapsed(true);
+            } else {
+              setActiveTab(tab);
+              setDrawerCollapsed(false);
+            }
+          }}
+        />
+
+        {/* EXPANDABLE SIDE DRAWER (Responsive overlay on mobile, docked panel on md+) */}
+        {showDrawer && (
+          <>
+            <div
+              onClick={() => {
+                if (cropDraft) setCropDraft(null);
+                else if (eraserLayerId) {
+                  setEraserLayerId(null);
+                  eraserSessionRef.current = null;
+                } else {
+                  setDrawerCollapsed(true);
+                }
+              }}
+              className="fixed inset-0 left-[62px] z-30 bg-black/50 backdrop-blur-[1px] md:hidden"
+            />
+            <aside
+              key={cropDraft ? 'crop' : eraserLayerId ? 'eraser' : activeTab || 'none'}
+              className="fixed inset-y-12 left-[62px] z-40 flex w-[min(300px,calc(100vw-62px))] shrink-0 flex-col border-r border-[#262626] bg-[#141414] shadow-2xl md:static md:inset-auto md:z-20 md:w-[290px] md:shadow-none lg:w-[320px]"
+            >
+            {cropDraft ? (
+              <CropPanel
+                draft={cropDraft}
+                naturalAspect={(() => {
+                  const target = activePage?.layers.find((l) => l.id === cropDraft.layerId);
+                  return (target?.naturalWidth || 1) / Math.max(1, target?.naturalHeight || 1);
+                })()}
+                busy={cropBusy}
+                onChange={setCropDraft}
+                onSmartCrop={() => void handleSmartCrop()}
+                onCancel={() => setCropDraft(null)}
+                onDone={() => void applyCropDraft()}
+              />
+            ) : eraserLayerId ? (
+              <PixelEraserPanel
+                mode={eraserMode}
+                size={eraserSize}
+                hasEdits={Boolean(activePage?.layers.find((l) => l.id === eraserLayerId)?.eraseMaskSrc)}
+                onModeChange={setEraserMode}
+                onSizeChange={setEraserSize}
+                onResetEdits={resetPixelEraserEdits}
+                onDone={() => {
+                  setEraserLayerId(null);
+                  eraserSessionRef.current = null;
+                }}
+              />
+            ) : (
+              <>
+            {activeTab === 'templates' && (
+              <TemplatesDrawer
+                query={templateQuery}
+                activeFormat={currentFormat}
+                docMode={docMode}
+                onQueryChange={setTemplateQuery}
+                onApplyTemplate={(tplId: StarterTemplateId) => {
+                  if (hasActiveCanvasContent()) {
+                    setPendingTemplateId(tplId);
+                    return;
+                  }
+                  applyTemplateWithStrategy(tplId, 'replace');
+                }}
+              />
+            )}
+
+            {activeTab === 'elements' && (
+              <ElementsDrawer
+                recentKeys={recentElementKeys}
+                onAddPreset={addElementPreset}
+                onAddVectorShape={addVectorShape}
+                onAddAnimatedIcon={(spec) => void addAnimatedIcon(spec)}
+                onAddPixabotsAsset={addPixabotsAsset}
+                onAddRasterIllustration={addRasterIllustration}
+                onAddDepthText={addDepthText}
+                onAddSignature={addSignature}
+                onAddIconScout={addIconScout}
+                onAddStudioIcon={addStudioIcon}
+                onAddFrameOrGrid={addFrameOrGrid}
+                initialCategory={initialElementCategory}
+                initialIconsSource={initialIconsSource}
+                onClearRecent={() => {
+                  setRecentElementKeys([]);
+                  window.localStorage.removeItem(RECENT_ELEMENTS_KEY);
+                }}
+              />
+            )}
+
+            {activeTab === 'text' && (
+              <TextDrawer
+                fonts={allFonts}
+                selectedTextLayer={selectedLayer?.kind === 'text' ? selectedLayer : null}
+                recentComboIds={recentComboIds}
+                onAddTextBox={addTextBox}
+                onAddDynamicText={addDynamicText}
+                onAddFontCombination={addFontCombination}
+                onAddDepthText={addDepthText}
+                onUpdateSelectedText={(changes) => {
+                  if (selectedLayer?.kind === 'text') {
+                    saveHistory();
+                    updateLayer(selectedLayer.id, changes);
+                  }
+                }}
+                onUploadFontClick={() => fontInputRef.current?.click()}
+                onDeleteCustomFont={(fontId) => void handleDeleteCustomFont(fontId)}
+              />
+            )}
+
+            {activeTab === 'brand' && (
+              <YourKitDrawer
+                kit={userKit}
+                liveSync={kitLiveSync}
+                onLiveSyncChange={setKitLiveSync}
+                fonts={allFonts}
+                selectedLayer={selectedLayer}
+                pageBackground={pageBg}
+                savedLabel={kitSavedLabel}
+                onRenameKit={(name) => commitKitUpdate((prev) => ({ ...prev, name }))}
+                onSetBackground={(bg) => {
+                  if (kitLiveSync && docMode !== 'auto') {
+                    saveHistory();
+                    setPages((cur) => propagateKitBackgroundToPages(cur, pageIndex, bg));
+                  }
+                  commitKitUpdate((prev) => ({ ...prev, backgroundColor: bg }));
+                }}
+                onSetPrimaryColor={(hex) => {
+                  if (kitLiveSync && docMode !== 'auto') {
+                    saveHistory();
+                    setPages((cur) =>
+                      propagateKitPrimaryColorToPages(cur, hex, userKit.primaryColor)
+                    );
+                  }
+                  commitKitUpdate((prev) => ({ ...prev, primaryColor: hex }));
+                }}
+                onSetAccentColor={(hex) => {
+                  commitKitUpdate((prev) => ({ ...prev, accentColor: hex }));
+                }}
+                onAddCustomColor={(hex) => {
+                  commitKitUpdate((prev) => ({
+                    ...prev,
+                    colors: prev.colors.some((c) => c.toLowerCase() === hex.toLowerCase())
+                      ? prev.colors
+                      : [...prev.colors, hex].slice(0, 16),
+                  }));
+                }}
+                onRemoveCustomColor={(hex) => {
+                  commitKitUpdate((prev) => ({
+                    ...prev,
+                    colors: prev.colors.filter((c) => c.toLowerCase() !== hex.toLowerCase()),
+                  }));
+                }}
+                onApplyColorToSelected={(hex, target) => {
+                  if (!selectedLayer) return;
+                  saveHistory();
+                  if (target === 'border') {
+                    updateLayer(selectedLayer.id, {
+                      strokeColor: hex,
+                      strokeWidth: selectedLayer.strokeWidth || 2,
+                    });
+                  } else if (
+                    selectedLayer.elementKind === 'vector-shape' &&
+                    selectedLayer.shapeSpec
+                  ) {
+                    updateLayer(selectedLayer.id, {
+                      color: hex,
+                      gradientFill: undefined,
+                      shapeSpec: { ...selectedLayer.shapeSpec, colorMode: 'solid' },
+                    });
+                  } else {
+                    updateLayer(selectedLayer.id, { color: hex });
+                  }
+                  pushToast('success', `${getKitDisplayName(userKit)} updated`);
+                }}
+                onSetHeadingFont={(fontId) => {
+                  if (kitLiveSync && docMode !== 'auto') {
+                    saveHistory();
+                    setPages((cur) =>
+                      propagateKitFontToPages(cur, 'heading', fontId, Boolean(userKit.bodyFont))
+                    );
+                  }
+                  commitKitUpdate((prev) => ({ ...prev, headingFont: fontId }));
+                }}
+                onSetBodyFont={(fontId) => {
+                  if (kitLiveSync && docMode !== 'auto') {
+                    saveHistory();
+                    setPages((cur) => propagateKitFontToPages(cur, 'body', fontId, true));
+                  }
+                  commitKitUpdate((prev) => ({ ...prev, bodyFont: fontId }));
+                }}
+                onUploadFontClick={() => fontInputRef.current?.click()}
+                onDeleteCustomFont={(fontId) => void handleDeleteCustomFont(fontId)}
+                onAddKitHeadline={(fontFamily, color) =>
+                  addTextBox('Your Headline', 0.068, {
+                    fontFamily,
+                    bold: true,
+                    ...(color ? { color } : {}),
+                  })
+                }
+                onResetKit={() => {
+                  const cleared = saveUserKit({ ...DEFAULT_USER_KIT });
+                  setUserKit(cleared);
+                  setKitSavedLabel(null);
+                  pushToast('info', 'Your Kit cleared');
+                }}
+              />
+            )}
+
+            {activeTab === 'uploads' && (
+              <UploadsDrawer
+                uploads={uploads}
+                onTriggerUpload={() => uploadInputRef.current?.click()}
+                onInsertUpload={(upload) => {
+                  if (!upload.url) return;
+                  if (docMode === 'auto' && docWorkspaceRef.current) {
+                    if (upload.blob) {
+                      const reader = new FileReader();
+                      reader.onload = () => {
+                        const dataUrl = typeof reader.result === 'string' ? reader.result : upload.url || '';
+                        if (dataUrl) docWorkspaceRef.current?.insertImage(dataUrl, upload.name);
+                      };
+                      reader.readAsDataURL(upload.blob);
+                    } else {
+                      docWorkspaceRef.current.insertImage(upload.url, upload.name);
+                    }
+                    pushToast('success', 'Image inserted into document', upload.name);
+                    return;
+                  }
+                  const aspect = upload.width / Math.max(1, upload.height);
+                  const wNorm = 0.55;
+                  const hNorm = (wNorm * (width / Math.max(1, height))) / aspect;
+                  addLayer({
+                    kind: 'image',
+                    name: upload.name,
+                    x: (1 - wNorm) / 2,
+                    y: (1 - hNorm) / 2,
+                    w: wNorm,
+                    h: hNorm,
+                    color: '#ffffff',
+                    src: upload.url,
+                    blob: upload.blob,
+                    uploadId: upload.id,
+                    naturalWidth: upload.width,
+                    naturalHeight: upload.height,
+                    aspectLocked: true,
+                  });
+                }}
+                onDeleteUpload={(id) => void handleDeleteUpload(id)}
+              />
+            )}
+
+            {activeTab === 'projects' && (
+              <ProjectsDrawer
+                projects={localProjects}
+                currentProjectId={currentProjectId}
+                projectBusy={projectBusy}
+                hasUnsavedChanges={hasUnsavedChanges}
+                lastSaveMessage={lastSaveMessage}
+                onSave={(asCopy) => void handleSaveProject(asCopy)}
+                onOpenProject={(id) => void openProject(id)}
+                onDeleteProject={(id) => void handleDeleteProject(id)}
+              />
+            )}
+
+            {activeTab === 'apps' && (
+              <AppsDrawer
+                selectedImageLayer={selectedImageLayer}
+                backgroundRemovalRunning={backgroundRemovalRunning}
+                backgroundRemovalProgress={backgroundRemovalProgress}
+                onRunBackgroundRemoval={() => void removeBgFromSelected()}
+                onOpenAiTool={(tool) => void openAiTool(tool)}
+                onAddDepthText={addDepthText}
+                onAddSignature={addSignature}
+                onAddIconScout={addIconScout}
+              />
+            )}
+
+            {activeTab === 'position' && (
+              <PositionDrawer
+                layers={activePage?.layers || []}
+                selectedLayer={selectedLayer}
+                canvasWidth={width}
+                canvasHeight={height}
+                onSelectLayer={(id) => setSelectedIds([id])}
+                onReorderLayer={handleReorderLayer}
+                onMoveLayer={handleMoveLayer}
+                onUpdateLayer={updateLayer}
+                onBeginHistoryStep={saveHistory}
+                onDuplicateLayer={duplicateLayerById}
+                onDeleteLayer={deleteLayerById}
+                onClose={() => setActiveTab('elements')}
+              />
+            )}
+              </>
+            )}
+
+            {!cropDraft && !eraserLayerId && (
+              <button
+                type="button"
+                onClick={() => setDrawerCollapsed(true)}
+                aria-label="Collapse side panel"
+                title="Collapse side panel"
+                className="absolute -right-3.5 top-1/2 z-30 hidden h-12 w-3.5 -translate-y-1/2 cursor-pointer place-items-center rounded-r-lg border border-l-0 border-[#262626] bg-[#141414] text-[#888888] hover:text-white md:grid"
+              >
+                <ChevronLeft size={11} />
+              </button>
+            )}
+          </aside>
+          </>
+        )}
+
+        {mode === 'editing' && drawerCollapsed && activeTab && (
+          <button
+            type="button"
+            onClick={() => setDrawerCollapsed(false)}
+            aria-label="Expand side panel"
+            title="Expand side panel"
+            className="z-20 my-auto hidden h-12 w-3.5 cursor-pointer place-items-center rounded-r-lg border border-l-0 border-[#262626] bg-[#141414] text-[#888888] hover:text-white md:grid"
+          >
+            <ChevronRight size={11} />
+          </button>
+        )}
+
+        {/* CENTER STAGE COLUMN (Contextual bar floats over viewport, Footer fixed below, ONLY StageCanvas scrolls!) */}
+        <section
+          aria-label="Design canvas"
+          className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-[#090909]"
+        >
+          {/* Isolated Canvas Viewport + Floating Contextual Bar above artboard */}
+          {docMode === 'auto' ? (
+            <DocWorkspace
+              ref={docWorkspaceRef}
+              docContent={docContent}
+              templateKey={String(docTemplateKey)}
+              zoom={zoom}
+              mode={mode}
+              fonts={allFonts}
+              outlineOpen={outlineOpen}
+              onCloseOutline={() => setOutlineOpen(false)}
+              onChange={setDocContent}
+              onRequestImageUpload={() => uploadInputRef.current?.click()}
+              onUploadFontClick={() => fontInputRef.current?.click()}
+              onDeleteCustomFont={(id) => void handleDeleteCustomFont(id)}
+            />
+          ) : (
+          <div className="relative flex min-h-0 flex-1 overflow-hidden">
+            {/* Floating Contextual Bar (z-40 above StageCanvas z-10 isolate so popovers never get covered!) */}
+            {(selectedLayer && mode === 'editing' && !cropDraft && !eraserLayerId) || mode !== 'editing' ? (
+              <div className="pointer-events-none absolute left-1/2 top-1.5 z-40 flex w-full max-w-[calc(100%-16px)] -translate-x-1/2 justify-center px-2">
+                {mode === 'editing' && selectedLayer ? (
+                  <ContextualToolbar
+                    layer={selectedLayer}
+                    multiSelectionCount={selectedIds.length}
+                    hasGroup={hasGroupSelected}
+                    fonts={allFonts}
+                    isStyleCopyActive={Boolean(copiedStyle)}
+                    backgroundRemovalRunning={backgroundRemovalRunning}
+                    tableSelection={tableSelection}
+                    onBeginHistoryStep={saveHistory}
+                    onPopoverChange={setToolbarPopoverOpen}
+                    onUpdate={(changes) => updateLayer(selectedLayer.id, changes)}
+                    onStartInlineEdit={() => setInlineEditId(selectedLayer.id)}
+                    onUploadFontClick={() => fontInputRef.current?.click()}
+                    onDeleteCustomFont={(id) => void handleDeleteCustomFont(id)}
+                    onOpenPosition={() => {
+                      setActiveTab('position');
+                      setDrawerCollapsed(false);
+                    }}
+                    onToggleStyleCopy={toggleStyleCopy}
+                    onGroupSelected={handleGroupSelected}
+                    onUngroupSelected={handleUngroupSelected}
+                    onReplaceImage={() => replaceInputRef.current?.click()}
+                    onRemoveBg={() => void removeBgFromSelected()}
+                    onOpenAiTool={(tool) => void openAiTool(tool)}
+                    onOpenPixelEraser={() => void openPixelEraserForLayer(selectedLayer.id)}
+                    onOpenCrop={() => startCropForLayer(selectedLayer.id)}
+                    onDelete={deleteSelectedLayers}
+                  />
+                ) : (
+                  <div className="pointer-events-auto inline-flex items-center gap-2 rounded-full border border-[#262626] bg-[#141414]/92 px-3 py-1 text-[11px] text-[#0099ff] shadow-[0_8px_24px_rgba(0,0,0,0.6)] backdrop-blur-xl">
+                    <span className="font-medium">
+                      {mode === 'viewing'
+                        ? 'Viewing mode — edits locked'
+                        : 'Commenting mode — click anywhere on a page to pin feedback'}
+                    </span>
+                  </div>
+                )}
+              </div>
+            ) : null}
+
+            {mode === 'editing' && activeTab === 'tools' && (
+              <DrawToolsToolbar
+                activeTool={activeDrawTool}
+                brushColor={brushColor}
+                brushWidth={brushWidth}
+                onSelectTool={setActiveDrawTool}
+                onBrushColorChange={setBrushColor}
+                onBrushWidthChange={setBrushWidth}
+                onQuickAddShape={addToolShape}
+                onQuickAddLine={addToolLine}
+                onQuickAddSticky={addStickyNote}
+                onQuickAddText={() => addTextBox('New text', 0.045)}
+                onOpenSignature={() => {
+                  setActiveTab('apps');
+                  setDrawerCollapsed(false);
+                }}
+                onQuickAddTable={() => addRealTable(5, 4)}
+                onClose={() => {
+                  setActiveDrawTool('select');
+                  setActiveTab(null);
+                }}
+              />
+            )}
+
+            <StageCanvas
+              pages={pages}
+              pageIndex={pageIndex}
+              pageFlow={pageFlow}
+              width={width}
+              height={height}
+              zoom={zoom}
+              mode={mode}
+              selectedIds={selectedIds}
+              inlineEditId={inlineEditId}
+              activeDrawTool={activeTab === 'tools' ? activeDrawTool : null}
+              brushColor={brushColor}
+              brushWidth={brushWidth}
+              styleCopyActive={Boolean(copiedStyle)}
+              hideSelectionPill={toolbarPopoverOpen}
+              safeZone={currentFormat?.safeZone ?? null}
+              showSafeZones={showSafeZones}
+              docMode={docMode}
+              comments={comments}
+              showCommentPins={commentsOpen}
+              activeCommentId={activeCommentId}
+              tableSelection={tableSelection}
+              cropDraft={cropDraft}
+              eraserTargetLayerId={eraserLayerId}
+              eraserSize={eraserSize}
+              onZoomChange={(z) => setZoom(Math.max(0.25, Math.min(2.5, z)))}
+              onDropImageFiles={(files) => {
+                files.forEach((f) => addImageFile(f));
+              }}
+              onTextAutoGrow={handleTextAutoGrow}
+              onToggleStyleCopy={toggleStyleCopy}
+              onGroupSelected={handleGroupSelected}
+              onUngroupSelected={handleUngroupSelected}
+              onChangeCropDraft={setCropDraft}
+              onStartCrop={startCropForLayer}
+              onEraserPointer={(phase, lId, u, v) => void handleEraserPointer(phase, lId, u, v)}
+              onSelectTableRange={setTableSelection}
+              onSelectPage={(idx) => setPageIndex(idx)}
+              onSelectLayers={(ids) => setSelectedIds(ids)}
+              onStartInlineEdit={(id) => setInlineEditId(id)}
+              onCreateTextAt={(xNorm, yNorm) => {
+                const createdId = addTextBox('Type here', 0.045, {
+                  x: Math.min(0.65, Math.max(0.05, xNorm)),
+                  y: Math.min(0.85, Math.max(0.05, yNorm)),
+                  align: 'left',
+                });
+                if (createdId) setInlineEditId(createdId);
+              }}
+              onBeginHistoryStep={saveHistory}
+              onUpdateLayer={updateLayer}
+              onBatchUpdateLayers={batchUpdateLayers}
+              onDeleteSelected={deleteSelectedLayers}
+              onDuplicateSelected={duplicateSelectedLayers}
+              onReorderLayer={handleReorderLayer}
+              onPasteStyleToLayer={pasteStyleToLayer}
+              onOpenPosition={() => {
+                setActiveTab('position');
+                setDrawerCollapsed(false);
+              }}
+              onCommitStroke={commitBrushStroke}
+              onEraseStrokeAt={eraseBrushAt}
+              onAddCommentAt={addCommentAt}
+              onSelectComment={(cId) => {
+                setActiveCommentId(cId);
+                setCommentsOpen(true);
+              }}
+              onUpdatePageMeta={(pageId, changes) =>
+                setPages((cur) => cur.map((p) => (p.id === pageId ? { ...p, ...changes } : p)))
+              }
+              onMovePage={movePage}
+              onDuplicatePage={duplicatePage}
+              onDeletePage={deletePage}
+              onAddPage={addPage}
+              onTriggerUpload={() => uploadInputRef.current?.click()}
+            />
+          </div>
+          )}
+
+          <CanvasFooter
+            pages={pages}
+            pageIndex={pageIndex}
+            pageFlow={pageFlow}
+            zoom={zoom}
+            mode={mode}
+            width={width}
+            height={height}
+            docMode={docMode}
+            hasSafeZone={Boolean(currentFormat?.safeZone)}
+            showSafeZones={showSafeZones}
+            notice={notice}
+            onSelectPage={(idx) => {
+              setPageIndex(idx);
+              setSelectedIds([]);
+            }}
+            onAddPage={addPage}
+            onDeletePage={deletePage}
+            onPageFlowChange={setPageFlow}
+            onZoomChange={(z) => setZoom(Math.max(0.25, Math.min(2.5, z)))}
+            onUpdatePageNotes={(pageId, notes) =>
+              setPages((cur) => cur.map((p) => (p.id === pageId ? { ...p, notes } : p)))
+            }
+            onToggleSafeZones={() => setShowSafeZones((v) => !v)}
+            outlineOpen={outlineOpen}
+            onToggleOutline={() => setOutlineOpen((v) => !v)}
+            onOpenPresent={() => void openPresent()}
+            onOpenGrid={() => setGridOpen(true)}
+          />
+        </section>
+
+        {commentsOpen && (
+          <CommentsPanel
+            pages={pages}
+            activePageId={activePage?.id || ''}
+            comments={comments}
+            activeCommentId={activeCommentId}
+            onSelectComment={(cId, pIdx) => {
+              setActiveCommentId(cId);
+              setPageIndex(pIdx);
+            }}
+            onAddComment={(text) => {
+              if (!activePage) return;
+              const comment: StudioComment = {
+                id: uid(),
+                pageId: activePage.id,
+                x: 50,
+                y: 50,
+                author: 'You',
+                text,
+                createdAt: Date.now(),
+                resolved: false,
+                replies: [],
+              };
+              setComments((prev) => [comment, ...prev]);
+              setActiveCommentId(comment.id);
+            }}
+            onReplyComment={(commentId, text) =>
+              setComments((prev) =>
+                prev.map((c) =>
+                  c.id === commentId
+                    ? {
+                        ...c,
+                        replies: [
+                          ...c.replies,
+                          { id: uid(), author: 'You', text, createdAt: Date.now() },
+                        ],
+                      }
+                    : c
+                )
+              )
+            }
+            onToggleResolve={(commentId) =>
+              setComments((prev) =>
+                prev.map((c) => (c.id === commentId ? { ...c, resolved: !c.resolved } : c))
+              )
+            }
+            onDeleteComment={(commentId) =>
+              setComments((prev) => prev.filter((c) => c.id !== commentId))
+            }
+            onClose={() => setCommentsOpen(false)}
+          />
+        )}
+      </div>
+
+      {/* RESIZE MODAL (Expanded with all social, presentation, resume & docs presets) */}
+      {resizeOpen && (
+        <div
+          className="fixed inset-0 z-[105] grid place-items-center bg-black/70 p-4 backdrop-blur-sm"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setResizeOpen(false);
+          }}
+        >
+          <form
+            onSubmit={applyResize}
+            className="studio-modal w-full max-w-[560px] rounded-[20px] border border-[#262626] bg-[#141414] p-5 shadow-[0_24px_80px_rgba(0,0,0,0.8)]"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="resize-title"
+          >
+            <div className="mb-3.5 flex items-start justify-between">
+              <div>
+                <h2 id="resize-title" className="text-[16px] font-semibold text-white">
+                  Resize canvas
+                </h2>
+                <p className="mt-1 text-[11px] text-[#888888]">
+                  Choose any platform preset or enter custom pixel dimensions (max 24 MP).
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setResizeOpen(false)}
+                aria-label="Close resize dialog"
+                className="grid h-8 w-8 place-items-center rounded-full text-[#999999] hover:bg-[#1c1c1c] hover:text-white"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="studio-hover-scroll mb-2.5 flex gap-1 overflow-x-auto pb-1">
+              {RESIZE_PLATFORM_FILTERS.map((plat) => (
+                <button
+                  key={plat.id}
+                  type="button"
+                  onClick={() => setResizePlatform(plat.id)}
+                  className={`shrink-0 cursor-pointer rounded-full px-2.5 py-1 text-[10.5px] font-medium transition-colors active:scale-[0.97] ${
+                    resizePlatform === plat.id
+                      ? 'bg-white text-black'
+                      : 'border border-[#262626] bg-[#090909] text-[#999999] hover:text-white'
+                  }`}
+                >
+                  {plat.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="studio-hover-scroll mb-4 grid max-h-48 grid-cols-1 gap-1.5 overflow-y-auto pr-1 sm:grid-cols-2">
+              {STUDIO_FORMAT_PRESETS.filter((p) =>
+                resizePlatform === 'featured' ? p.featured : p.platform === resizePlatform
+              ).map((p) => {
+                const selected = Number(resizeWidth) === p.width && Number(resizeHeight) === p.height && resizeFormatId === p.id;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => {
+                      setResizeWidth(String(p.width));
+                      setResizeHeight(String(p.height));
+                      setResizeFormatId(p.id);
+                      setResizeDocMode(p.docMode || null);
+                    }}
+                    className={`flex cursor-pointer items-center justify-between gap-2 rounded-[10px] border px-2.5 py-2 text-left text-[11px] transition-colors active:scale-[0.98] ${
+                      selected
+                        ? 'border-[#0099ff] bg-[#0099ff]/15 text-white'
+                        : 'border-[#262626] bg-[#1c1c1c] text-[#cccccc] hover:border-[#3a3a3a] hover:text-white'
+                    }`}
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium text-white">{p.title}</span>
+                      <span className="block text-[9.5px] text-[#888888]">
+                        {STUDIO_PLATFORM_LABELS[p.platform]} · {p.width}×{p.height}
+                      </span>
+                    </span>
+                    <span className="shrink-0 rounded bg-[#090909] px-1.5 py-0.5 font-mono text-[9.5px] text-[#999999]">
+                      {p.ratio}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <label className="text-[11px] font-medium text-[#999999]">
+                Width (px)
+                <input
+                  type="number"
+                  min={64}
+                  max={MAX_SIDE}
+                  value={resizeWidth}
+                  onChange={(e) => {
+                    setResizeWidth(e.target.value);
+                    setResizeFormatId(null);
+                  }}
+                  className="mt-1.5 h-10 w-full rounded-[10px] border border-[#262626] bg-[#090909] px-3 text-sm text-white outline-none focus:border-[#0099ff]"
+                />
+              </label>
+              <label className="text-[11px] font-medium text-[#999999]">
+                Height (px)
+                <input
+                  type="number"
+                  min={64}
+                  max={MAX_SIDE}
+                  value={resizeHeight}
+                  onChange={(e) => {
+                    setResizeHeight(e.target.value);
+                    setResizeFormatId(null);
+                  }}
+                  className="mt-1.5 h-10 w-full rounded-[10px] border border-[#262626] bg-[#090909] px-3 text-sm text-white outline-none focus:border-[#0099ff]"
+                />
+              </label>
+            </div>
+
+            <label className="mt-3 flex cursor-pointer items-center gap-2 text-[11.5px] text-[#cccccc]">
+              <input
+                type="checkbox"
+                checked={scaleLayersOnResize}
+                onChange={(e) => setScaleLayersOnResize(e.target.checked)}
+                className="h-4 w-4 accent-[#0099ff]"
+              />
+              <span>Scale typography proportionally to new width</span>
+            </label>
+
+            <div className="mt-5 flex items-center gap-2">
+              <button
+                type="submit"
+                className="h-10 flex-1 cursor-pointer rounded-full bg-white text-[12.5px] font-semibold text-black transition hover:bg-white/90 active:scale-[0.98]"
+              >
+                Apply size
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* KEYBOARD SHORTCUTS MODAL */}
+      {shortcutsOpen && (
+        <div
+          className="fixed inset-0 z-[105] grid place-items-center bg-black/70 p-4 backdrop-blur-sm"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setShortcutsOpen(false);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Keyboard shortcuts"
+            className="studio-modal w-full max-w-[440px] rounded-[20px] border border-[#262626] bg-[#141414] p-5 shadow-[0_24px_80px_rgba(0,0,0,0.85)]"
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Keyboard size={16} className="text-[#0099ff]" />
+                <h2 className="text-[15px] font-semibold text-white">Keyboard Shortcuts</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShortcutsOpen(false)}
+                className="grid h-8 w-8 place-items-center rounded-full text-[#999999] hover:bg-[#1c1c1c] hover:text-white"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className="space-y-2 text-[12px]">
+              {[
+                ['Save locally', 'Ctrl / Cmd + S'],
+                ['Undo / Redo', 'Ctrl / Cmd + Z / + Shift + Z'],
+                ['Copy / Paste layers', 'Ctrl / Cmd + C / V'],
+                ['Duplicate selection', 'Ctrl / Cmd + D'],
+                ['Delete selection', 'Delete / Backspace'],
+                ['Nudge 1px / 10px', 'Arrow keys / Shift + Arrow'],
+                ['Multi-select', 'Shift + Click or Drag Marquee'],
+                ['Zoom in / out', 'Ctrl / Cmd + Scroll'],
+                ['Pan canvas', 'Hold Space + Drag'],
+                ['Exit text edit / Deselect', 'Esc'],
+                ['Toggle this guide', '?'],
+              ].map(([action, shortcut]) => (
+                <div key={action} className="flex items-center justify-between rounded-[9px] bg-[#090909] px-3 py-2">
+                  <span className="text-[#cccccc]">{action}</span>
+                  <kbd className="rounded border border-[#262626] bg-[#141414] px-2 py-0.5 font-mono text-[10.5px] text-white">
+                    {shortcut}
+                  </kbd>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* GRID VIEW MODAL */}
+      {gridOpen && (
+        <div
+          className="fixed inset-0 z-[105] flex flex-col bg-[#090909]/95 p-6 backdrop-blur-md"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Pages grid view"
+        >
+          <div className="mb-6 flex items-center justify-between">
+            <div>
+              <h2 className="text-[18px] font-semibold text-white">All Pages ({pages.length})</h2>
+              <p className="text-[12px] text-[#888888]">
+                Click a page to open it, duplicate, or delete unwanted pages.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setGridOpen(false)}
+              className="grid h-9 w-9 cursor-pointer place-items-center rounded-full border border-[#262626] bg-[#141414] text-white hover:bg-[#1c1c1c]"
+            >
+              <X size={18} />
+            </button>
+          </div>
+          <div className="grid flex-1 grid-cols-2 gap-4 overflow-y-auto sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+            {pages.map((p, idx) => (
+              <div
+                key={p.id}
+                className={`group flex flex-col rounded-[16px] border bg-[#141414] p-3 ${
+                  idx === pageIndex ? 'border-[#0099ff]' : 'border-[#262626]'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPageIndex(idx);
+                    setGridOpen(false);
+                  }}
+                  className="relative flex aspect-square w-full cursor-pointer items-center justify-center overflow-hidden rounded-[10px] border border-white/10 bg-[#090909] p-2"
+                >
+                  <PageMiniPreview page={p} width={width} height={height} className="max-h-full max-w-full" />
+                  <span className="absolute bottom-2 left-2 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-semibold text-white">
+                    {p.layers.length} {p.layers.length === 1 ? 'layer' : 'layers'}
+                  </span>
+                  {p.locked && <Lock size={14} className="absolute right-2 top-2 text-[#0099ff]" />}
+                </button>
+                <div className="mt-2.5 flex items-center justify-between text-[11.5px]">
+                  <span className="truncate font-medium text-white">
+                    Page {idx + 1} {p.title ? `· ${p.title}` : ''}
+                  </span>
+                  <div className="flex gap-1">
+                    <button
+                      type="button"
+                      onClick={() => duplicatePage(idx)}
+                      title="Duplicate page"
+                      className="grid h-6 w-6 cursor-pointer place-items-center rounded text-[#888888] hover:bg-[#1c1c1c] hover:text-white"
+                    >
+                      <Copy size={12} />
+                    </button>
+                    {pages.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => deletePage(idx)}
+                        title="Delete page"
+                        className="grid h-6 w-6 cursor-pointer place-items-center rounded text-[#888888] hover:bg-[#ff5577]/20 hover:text-[#ff5577]"
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
+            <button
+              type="button"
+              onClick={addPage}
+              className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-2 rounded-[16px] border border-dashed border-[#262626] bg-[#141414] text-[#999999] hover:border-[#0099ff] hover:text-white"
+            >
+              <Plus size={24} />
+              <span className="text-[12px] font-medium">Add page</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* INLINE AI TOOLS MODAL */}
+      {inlineAiTool && inlineAiSourceFile && (
+        <div className="fixed inset-0 z-[110] overflow-y-auto bg-[#090909] text-white">
+          <button
+            type="button"
+            onClick={() => {
+              setInlineAiTool(null);
+              setInlineAiSourceFile(null);
+            }}
+            aria-label="Return to design canvas"
+            className="fixed right-3 top-3 z-[120] grid h-9 w-9 cursor-pointer place-items-center rounded-full border border-[#262626] bg-[#141414] text-white shadow-lg hover:bg-[#1c1c1c]"
+          >
+            <X size={17} />
+          </button>
+          <div className="mx-auto min-h-full w-full max-w-[1600px] px-2 pb-8 pt-14 sm:px-4">
+            {inlineAiTool === 'upscaler' && (
+              <InlineUpscalerWorkspace
+                initialFile={inlineAiSourceFile}
+                onApplyToCanvas={(blob) => applyImageBlobToLayer(blob)}
+              />
+            )}
+            {inlineAiTool === 'face-enhancer' && (
+              <FaceEnhancerWorkspace
+                inlineMode
+                initialFile={inlineAiSourceFile}
+                onApplyToCanvas={(blob) => applyImageBlobToLayer(blob)}
+              />
+            )}
+            {inlineAiTool === 'object-remover' && (
+              <ObjectRemoverWorkspace
+                inlineMode
+                initialFile={inlineAiSourceFile}
+                onApplyToCanvas={(blob) => applyImageBlobToLayer(blob)}
+              />
+            )}
+            {inlineAiTool === 'photo-colorizer' && (
+              <PhotoColorizerWorkspace
+                inlineMode
+                initialFile={inlineAiSourceFile}
+                onApplyToCanvas={(blob) => applyImageBlobToLayer(blob)}
+              />
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TEMPLATE APPLY CONFIRMATION MODAL */}
+      {pendingTemplateId && (() => {
+        const pendingTpl = STUDIO_TEMPLATES.find((t) => t.id === pendingTemplateId);
+        const canAddAsNewPage = (docMode === 'auto') === Boolean(pendingTpl?.docContent);
+        return (
+          <div
+            className="fixed inset-0 z-[108] grid place-items-center bg-black/70 p-4 backdrop-blur-sm"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget) setPendingTemplateId(null);
+            }}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="template-apply-title"
+              className="studio-modal relative w-full max-w-[390px] rounded-[20px] border border-[#262626] bg-[#141414] p-6 shadow-[0_24px_80px_rgba(0,0,0,0.85)]"
+            >
+              <button
+                type="button"
+                onClick={() => setPendingTemplateId(null)}
+                aria-label="Cancel adding template"
+                className="absolute -right-2.5 -top-2.5 grid h-8 w-8 cursor-pointer place-items-center rounded-full border border-[#262626] bg-[#1c1c1c] text-[#999999] shadow-lg transition-colors hover:border-[#3a3a3a] hover:bg-[#262626] hover:text-white"
+              >
+                <X size={15} />
+              </button>
+              <h2
+                id="template-apply-title"
+                className="text-[18px] font-semibold tracking-tight text-white"
+              >
+                {canAddAsNewPage ? 'Add template as new page?' : 'Replace current design?'}
+              </h2>
+              {pendingTpl?.title && (
+                <p className="mt-1.5 text-[12.5px] text-[#999999]">
+                  Applying <span className="font-medium text-white">{pendingTpl.title}</span>
+                </p>
+              )}
+              <div className="mt-5 flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const id = pendingTemplateId;
+                    setPendingTemplateId(null);
+                    applyTemplateWithStrategy(id, 'replace');
+                  }}
+                  className="h-10 flex-1 cursor-pointer rounded-full border border-[#262626] bg-[#1c1c1c] px-4 text-[13px] font-medium text-white transition-colors hover:border-[#3a3a3a] hover:bg-[#262626] active:scale-[0.98]"
+                >
+                  Replace current page
+                </button>
+                {canAddAsNewPage && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const id = pendingTemplateId;
+                      setPendingTemplateId(null);
+                      applyTemplateWithStrategy(id, 'new-page');
+                    }}
+                    className="h-10 flex-1 cursor-pointer rounded-full bg-white px-4 text-[13px] font-semibold text-black transition-colors hover:bg-white/90 active:scale-[0.98]"
+                  >
+                    Add as new page
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* SHARE & PRESENT */}
+      <ShareDialog
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        title={fileName || 'Pixelify Studio'}
+        fileName={`${fileName || 'pixelify-design'}.png`}
+        getBlob={() =>
+          activePage
+            ? renderStudioPageToBlob(activePage, pageIndex, pages.length, width, height, 'png')
+            : Promise.resolve(null)
+        }
+      />
+
+      <PresentMode
+        open={presentOpen}
+        onClose={() => setPresentOpen(false)}
+        slides={presentSlides}
+        title={fileName || 'Pixelify Studio'}
+        notesKey={`studio:${currentProjectId || fileName}`}
+      />
+
+      {/* Hidden File Inputs */}
+      <input
+        ref={uploadInputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/avif"
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) addImageFile(f);
+          e.target.value = '';
+        }}
+      />
+      <input
+        ref={replaceInputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/avif"
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f && selectedImageLayer) addImageFile(f, selectedImageLayer.id);
+          e.target.value = '';
+        }}
+      />
+      <input
+        ref={fontInputRef}
+        type="file"
+        accept=".ttf,.otf,.woff,.woff2"
+        className="hidden"
+        onChange={(e) => void handleFontUpload(e)}
+      />
+      <input
+        ref={projectImportRef}
+        type="file"
+        accept=".json,.pixelify.json,application/json"
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) void handleImportProjectJson(f);
+          e.target.value = '';
+        }}
+      />
+    </main>
+  );
+}

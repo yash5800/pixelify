@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title desc">
+  <title id="title">Celebration campfire bounce animation 11</title><desc id="desc">Original Pixelify vector asset. Scales cleanly at any size.</desc>
+  <style>
+      .motion { transform-box: fill-box; transform-origin: center; }
+      @media (prefers-reduced-motion: reduce) { .motion { animation-play-state: paused !important; } }
+    </style><style>
+              .hero { animation: bounce 1.8s cubic-bezier(.34,1.56,.64,1) infinite; }
+              .spark-a { animation: twinkle 1.4s ease-in-out infinite alternate; transform-origin:center; }
+              .spark-b { animation: twinkle 1.8s ease-in-out .2s infinite alternate; transform-origin:center; }
+              .spark-c { animation: twinkle 1.6s ease-in-out .4s infinite alternate; transform-origin:center; }
+              .ping { animation: ping 2s ease-out infinite; transform-origin:center; }
+              @keyframes float { to { transform: translateY(-8px) rotate(-3deg); } }
+              @keyframes pulse { 50% { transform: scale(1.08); } }
+              @keyframes spin { to { transform: rotate(360deg); } }
+              @keyframes bounce { 50% { transform: translateY(-9px) scale(1.03); } }
+              @keyframes twinkle { to { transform: scale(.65) rotate(18deg); opacity: .45; } }
+              @keyframes ping { to { transform: scale(1.22); opacity: 0; } }
+              @media (prefers-reduced-motion: reduce) { .hero,.spark-a,.spark-b,.spark-c,.ping { animation: none !important; } }
+            </style><circle class="spark spark-a" cx="23" cy="29" r="5" fill="#00A6FB"/><circle class="spark spark-b" cx="104" cy="32" r="4" fill="#FFFFFF"/><path class="spark spark-c" d="m22 94 7-12 7 12Zm69 8 5-9 5 9Z" fill="#00A6FB"/><g class="hero" style="transform-origin:64px 64px"><path d="M65 23c12 21-4 21 6 34 7-4 10-12 8-20 19 19 24 33 17 46-6 12-18 19-34 19-22 0-39-14-36-34 2-13 11-21 21-32-1 11 2 18 8 20 8-10-2-19 10-33Z" fill="#90BE6D" stroke="#202238" stroke-width="3"/><path d="M48 94 83 78m-38 0 36 17" stroke="#202238" stroke-width="5" stroke-linecap="round"/></g>
+</svg>

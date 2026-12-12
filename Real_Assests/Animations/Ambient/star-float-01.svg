@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title desc">
+  <title id="title">Ambient star float animation 01</title><desc id="desc">Original Pixelify vector asset. Scales cleanly at any size.</desc>
+  <style>
+      .motion { transform-box: fill-box; transform-origin: center; }
+      @media (prefers-reduced-motion: reduce) { .motion { animation-play-state: paused !important; } }
+    </style><style>
+              .hero { animation: float 3.2s ease-in-out infinite alternate; }
+              .spark-a { animation: twinkle 1.4s ease-in-out infinite alternate; transform-origin:center; }
+              .spark-b { animation: twinkle 1.8s ease-in-out .2s infinite alternate; transform-origin:center; }
+              .spark-c { animation: twinkle 1.6s ease-in-out .4s infinite alternate; transform-origin:center; }
+              .ping { animation: ping 2s ease-out infinite; transform-origin:center; }
+              @keyframes float { to { transform: translateY(-8px) rotate(-3deg); } }
+              @keyframes pulse { 50% { transform: scale(1.08); } }
+              @keyframes spin { to { transform: rotate(360deg); } }
+              @keyframes bounce { 50% { transform: translateY(-9px) scale(1.03); } }
+              @keyframes twinkle { to { transform: scale(.65) rotate(18deg); opacity: .45; } }
+              @keyframes ping { to { transform: scale(1.22); opacity: 0; } }
+              @media (prefers-reduced-motion: reduce) { .hero,.spark-a,.spark-b,.spark-c,.ping { animation: none !important; } }
+            </style><circle cx="25" cy="40" r="3" fill="#FF5C8A"/><circle cx="102" cy="85" r="4" fill="#FF5C8A"/><path d="m91 20 4 9 9 4-9 4-4 9-4-9-9-4 9-4Z" fill="#FFFFFF"/><g class="hero" style="transform-origin:64px 64px"><path d="m64 24 10 25 27 2-21 17 7 27-23-15-23 15 7-27-21-17 27-2Z" fill="#00A6FB" stroke="#202238" stroke-width="3" stroke-linejoin="round"/></g>
+</svg>

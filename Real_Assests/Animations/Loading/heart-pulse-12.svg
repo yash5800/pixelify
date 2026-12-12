@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title desc">
+  <title id="title">Loading heart pulse animation 12</title><desc id="desc">Original Pixelify vector asset. Scales cleanly at any size.</desc>
+  <style>
+      .motion { transform-box: fill-box; transform-origin: center; }
+      @media (prefers-reduced-motion: reduce) { .motion { animation-play-state: paused !important; } }
+    </style><style>
+              .hero { animation: pulse 2.4s ease-in-out infinite; }
+              .spark-a { animation: twinkle 1.4s ease-in-out infinite alternate; transform-origin:center; }
+              .spark-b { animation: twinkle 1.8s ease-in-out .2s infinite alternate; transform-origin:center; }
+              .spark-c { animation: twinkle 1.6s ease-in-out .4s infinite alternate; transform-origin:center; }
+              .ping { animation: ping 2s ease-out infinite; transform-origin:center; }
+              @keyframes float { to { transform: translateY(-8px) rotate(-3deg); } }
+              @keyframes pulse { 50% { transform: scale(1.08); } }
+              @keyframes spin { to { transform: rotate(360deg); } }
+              @keyframes bounce { 50% { transform: translateY(-9px) scale(1.03); } }
+              @keyframes twinkle { to { transform: scale(.65) rotate(18deg); opacity: .45; } }
+              @keyframes ping { to { transform: scale(1.22); opacity: 0; } }
+              @media (prefers-reduced-motion: reduce) { .hero,.spark-a,.spark-b,.spark-c,.ping { animation: none !important; } }
+            </style><circle cx="41" cy="111" r="3" fill="#06D6A0"/><circle cx="64" cy="111" r="3" fill="#F15BB5"/><circle cx="87" cy="111" r="3" fill="#06D6A0"/><style>.dot { animation: dot 1.1s ease-in-out infinite; } .dot:nth-of-type(2){animation-delay:.15s}.dot:nth-of-type(3){animation-delay:.3s}@keyframes dot{50%{opacity:.25;transform:translateY(-5px)}}</style><circle class="dot" cx="41" cy="111" r="3" fill="#06D6A0"/><circle class="dot" cx="64" cy="111" r="3" fill="#F15BB5"/><circle class="dot" cx="87" cy="111" r="3" fill="#06D6A0"/><g class="hero" style="transform-origin:64px 64px"><path d="M64 91 34 63C15 43 44 24 64 47 84 24 113 43 94 63Z" fill="#06D6A0" stroke="#202238" stroke-width="3" stroke-linejoin="round"/></g>
+</svg>

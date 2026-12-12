@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title desc">
+  <title id="title">Emphasis book pulse animation 23</title><desc id="desc">Original Pixelify vector asset. Scales cleanly at any size.</desc>
+  <style>
+      .motion { transform-box: fill-box; transform-origin: center; }
+      @media (prefers-reduced-motion: reduce) { .motion { animation-play-state: paused !important; } }
+    </style><style>
+              .hero { animation: pulse 2.4s ease-in-out infinite; }
+              .spark-a { animation: twinkle 1.4s ease-in-out infinite alternate; transform-origin:center; }
+              .spark-b { animation: twinkle 1.8s ease-in-out .2s infinite alternate; transform-origin:center; }
+              .spark-c { animation: twinkle 1.6s ease-in-out .4s infinite alternate; transform-origin:center; }
+              .ping { animation: ping 2s ease-out infinite; transform-origin:center; }
+              @keyframes float { to { transform: translateY(-8px) rotate(-3deg); } }
+              @keyframes pulse { 50% { transform: scale(1.08); } }
+              @keyframes spin { to { transform: rotate(360deg); } }
+              @keyframes bounce { 50% { transform: translateY(-9px) scale(1.03); } }
+              @keyframes twinkle { to { transform: scale(.65) rotate(18deg); opacity: .45; } }
+              @keyframes ping { to { transform: scale(1.22); opacity: 0; } }
+              @media (prefers-reduced-motion: reduce) { .hero,.spark-a,.spark-b,.spark-c,.ping { animation: none !important; } }
+            </style><path d="M15 64h17m64 0h17M64 13v17m0 68v17" stroke="#43AA8B" stroke-width="4" stroke-linecap="round"/><circle class="ping" cx="64" cy="64" r="47" fill="none" stroke="#43AA8B" stroke-width="3" opacity=".6"/><g class="hero" style="transform-origin:64px 64px"><path d="M28 34q18-7 36 5 18-12 36-5v58q-18-7-36 5-18-12-36-5Z" fill="#5BC0EB" stroke="#202238" stroke-width="3"/><path d="M64 39v58M38 48q11-3 19 2m-19 10q11-3 19 2m33-14q-11-3-19 2m19 10q-11-3-19 2" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/></g>
+</svg>

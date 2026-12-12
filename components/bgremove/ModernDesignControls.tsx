@@ -29,9 +29,10 @@ const FONT_SIZE_PRESETS = [
 export interface FontSizeControlProps {
   value: number;
   onChange: (newSize: number) => void;
+  compact?: boolean;
 }
 
-export function FontSizeControl({ value, onChange }: FontSizeControlProps) {
+export function FontSizeControl({ value, onChange, compact = false }: FontSizeControlProps) {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
 
@@ -118,20 +119,27 @@ export function FontSizeControl({ value, onChange }: FontSizeControlProps) {
   }, [isDropdownOpen]);
 
   return (
-    <div className="relative flex items-center rounded-[12px] border border-[#262626] bg-[#141414] p-1" ref={dropdownRef}>
+    <div
+      className={`relative flex items-center border border-[#262626] bg-[#141414] ${
+        compact ? 'h-7 rounded-[9px] px-0.5' : 'rounded-[12px] p-1'
+      }`}
+      ref={dropdownRef}
+    >
       {/* Decrease Button with Hold-to-repeat */}
       <button
         type="button"
         {...buttonHandlers(-1)}
-        className="flex h-7 w-7 items-center justify-center rounded-lg text-white/80 transition-[background-color,transform] duration-150 hover:bg-[#1c1c1c] active:scale-95"
+        className={`flex items-center justify-center rounded-md text-white/80 transition-[background-color,transform] duration-150 hover:bg-[#1c1c1c] active:scale-95 ${
+          compact ? 'h-6 w-5' : 'h-7 w-7 rounded-lg'
+        }`}
         title="Decrease font size by 1 (hold to rapidly decrease)"
         aria-label="Decrease font size"
       >
-        <Minus className="h-3.5 w-3.5 stroke-[2.5]" />
+        <Minus className={compact ? 'h-3 w-3 stroke-[2.5]' : 'h-3.5 w-3.5 stroke-[2.5]'} />
       </button>
 
       {/* Numerical Direct Input */}
-      <div className="flex items-center px-1">
+      <div className={`flex items-center ${compact ? 'px-0.5' : 'px-1'}`}>
         <input
           type="number"
           min={1}
@@ -143,18 +151,22 @@ export function FontSizeControl({ value, onChange }: FontSizeControlProps) {
               onChange(Math.max(1, Math.min(1000, parsed)));
             }
           }}
-          className="w-12 bg-transparent text-center font-mono text-xs font-medium text-white outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+          className={`bg-transparent text-center font-mono font-medium text-white outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${
+            compact ? 'w-8 text-[11px]' : 'w-12 text-xs'
+          }`}
           title="Directly enter font size (1 - 1000)"
           aria-label="Font size value"
         />
-        <span className="text-[10px] font-medium text-[#999999]">px</span>
+        {!compact && <span className="text-[10px] font-medium text-[#999999]">px</span>}
       </div>
 
       {/* Preset Dropdown Trigger */}
       <button
         type="button"
         onClick={() => setIsDropdownOpen((prev) => !prev)}
-        className="flex h-7 w-5 items-center justify-center rounded-md text-[#999999] transition-colors hover:bg-[#1c1c1c] hover:text-white"
+        className={`flex items-center justify-center rounded-md text-[#999999] transition-colors hover:bg-[#1c1c1c] hover:text-white ${
+          compact ? 'h-6 w-4' : 'h-7 w-5'
+        }`}
         title="Choose from preset font sizes"
         aria-label="Font size presets"
       >
@@ -165,11 +177,13 @@ export function FontSizeControl({ value, onChange }: FontSizeControlProps) {
       <button
         type="button"
         {...buttonHandlers(1)}
-        className="flex h-7 w-7 items-center justify-center rounded-lg text-white/80 transition-[background-color,transform] duration-150 hover:bg-[#1c1c1c] active:scale-95"
+        className={`flex items-center justify-center rounded-md text-white/80 transition-[background-color,transform] duration-150 hover:bg-[#1c1c1c] active:scale-95 ${
+          compact ? 'h-6 w-5' : 'h-7 w-7 rounded-lg'
+        }`}
         title="Increase font size by 1 (hold to rapidly increase)"
         aria-label="Increase font size"
       >
-        <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
+        <Plus className={compact ? 'h-3 w-3 stroke-[2.5]' : 'h-3.5 w-3.5 stroke-[2.5]'} />
       </button>
 
       {/* Presets Popover Menu */}
@@ -212,6 +226,8 @@ export interface ModernFontPickerProps {
   fonts: FontPreset[];
   onSelectFont: (fontId: string) => void;
   onUploadClick: () => void;
+  onDeleteFont?: (fontId: string) => void;
+  compact?: boolean;
 }
 
 export function ModernFontPicker({
@@ -219,6 +235,8 @@ export function ModernFontPicker({
   fonts,
   onSelectFont,
   onUploadClick,
+  onDeleteFont,
+  compact = false,
 }: ModernFontPickerProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -271,26 +289,28 @@ export function ModernFontPicker({
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        className="flex w-full items-center justify-between gap-2 rounded-[12px] border border-[#262626] bg-[#141414] px-3 py-2 text-left transition-colors hover:border-[#363636]"
+        className={`flex w-full items-center justify-between border border-[#262626] bg-[#141414] text-left transition-colors hover:border-[#363636] ${
+          compact ? 'h-7 gap-1 rounded-[9px] px-2 py-0.5' : 'gap-2 rounded-[12px] px-3 py-2'
+        }`}
         aria-label="Font family selector"
       >
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="flex min-w-0 items-center gap-1.5">
           <span
-            className="truncate text-sm font-medium text-white"
+            className={`truncate font-medium text-white ${compact ? 'text-[11.5px]' : 'text-sm'}`}
             style={{ fontFamily: currentPreset?.id }}
           >
             {currentPreset?.label || selectedFontId}
           </span>
-          {currentPreset?.isCustom && (
+          {currentPreset?.isCustom && !compact && (
             <span className="rounded-md bg-[#1c1c1c] border border-[#262626] px-1.5 py-0.5 text-[9px] font-medium text-[#0099ff]">
               CUSTOM
             </span>
           )}
         </div>
         <ChevronDown
-          className={`h-4 w-4 shrink-0 text-[#999999] transition-transform duration-150 ${
-            isOpen ? 'rotate-180 text-[#0099ff]' : ''
-          }`}
+          className={`shrink-0 text-[#999999] transition-transform duration-150 ${
+            compact ? 'h-3 w-3' : 'h-4 w-4'
+          } ${isOpen ? 'rotate-180 text-[#0099ff]' : ''}`}
         />
       </button>
 
@@ -374,9 +394,33 @@ export function ModernFontPicker({
                       </span>
                       <div className="flex items-center gap-1.5 shrink-0">
                         {font.isCustom ? (
-                          <span className="rounded bg-[#141414] border border-[#262626] px-1.5 py-0.5 text-[9px] font-medium text-[#0099ff]">
-                            UPLOADED
-                          </span>
+                          <>
+                            <span className="rounded bg-[#141414] border border-[#262626] px-1.5 py-0.5 text-[9px] font-medium text-[#0099ff]">
+                              UPLOADED
+                            </span>
+                            {onDeleteFont && (
+                              <span
+                                role="button"
+                                tabIndex={0}
+                                aria-label={`Delete font ${font.label}`}
+                                title={`Delete custom font ${font.label}`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onDeleteFont(font.id);
+                                }}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter' || e.key === ' ') {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    onDeleteFont(font.id);
+                                  }
+                                }}
+                                className="grid h-5 w-5 place-items-center rounded text-[#999999] transition-colors hover:bg-[#ff5577]/20 hover:text-[#ff5577]"
+                              >
+                                <Trash2 className="h-3 w-3" />
+                              </span>
+                            )}
+                          </>
                         ) : (
                           <span className="text-[10px] font-medium uppercase tracking-wider text-[#999999]">
                             {font.category}
@@ -838,6 +882,16 @@ export function ModernElementInspector({
           </button>
         </div>
       </div>
+
+      {layer.kind === 'image' && (
+        <div className="flex items-start gap-2 rounded-[10px] border border-white/[0.07] bg-[#141414] px-2.5 py-2 text-[10px] leading-relaxed text-[#8c8c8c]">
+          <span className="mt-0.5 h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-300/80" />
+          <span>
+            IconScout asset by <strong className="font-medium text-[#c9c9c9]">{layer.imageContributor || 'IconScout creator'}</strong>
+            {layer.imageAttributionRequired ? ' · creator credit required' : ' · no credit flag from API'}
+          </span>
+        </div>
+      )}
 
       {/* Badge Text (if Badge type) */}
       {layer.type === 'badge' && (

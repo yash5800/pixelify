@@ -1406,7 +1406,13 @@ export default function AppProvider({ children }: { children: React.ReactNode })
     setIsMobileNavOpen(true);
   }, []);
 
-  const mobileHidden = activeTab === 'upscaler' && step !== 'upload';
+  const workspaceEditing =
+    (activeTab === 'bg_remove' && bgJobs.length > 0) ||
+    (activeTab === 'upscaler' && step !== 'upload') ||
+    activeTab === 'objectRemover' ||
+    activeTab === 'faceEnhancer' ||
+    activeTab === 'photoColorizer';
+  const mobileHidden = workspaceEditing;
 
   const value = useMemo<AppContextValue>(() => ({
     activeTab,
@@ -1531,8 +1537,8 @@ export default function AppProvider({ children }: { children: React.ReactNode })
           }}
         />
 
-        {/* STICKY NAVBAR - hides on mobile while the upscaler workspace owns the screen, and hidden on docs/overview routes */}
-        {!(pathname === '/docs' || pathname?.startsWith('/docs/') || pathname === '/overview' || pathname?.startsWith('/overview/') || /^\/[a-z]{2}\/(docs|overview)(\/|$)/.test(pathname || '')) && (
+        {/* STICKY NAVBAR - hides on mobile while the upscaler workspace owns the screen, and hidden on docs/overview/editor routes */}
+        {!workspaceEditing && !(pathname === '/docs' || pathname?.startsWith('/docs/') || pathname === '/overview' || pathname?.startsWith('/overview/') || pathname === '/editor' || pathname?.startsWith('/editor/') || /^\/[a-z]{2}\/(docs|overview|editor)(\/|$)/.test(pathname || '')) && (
           <Navbar
             activeTab={activeTab}
             onTabChange={navigateTo}
@@ -1554,7 +1560,7 @@ export default function AppProvider({ children }: { children: React.ReactNode })
         )}
 
         {/* MOBILE NAVIGATION SIDEBAR (replaces the old bottom nav on < md) */}
-        {!(pathname === '/docs' || pathname?.startsWith('/docs/') || pathname === '/overview' || pathname?.startsWith('/overview/') || /^\/[a-z]{2}\/(docs|overview)(\/|$)/.test(pathname || '')) && (
+        {!workspaceEditing && !(pathname === '/docs' || pathname?.startsWith('/docs/') || pathname === '/overview' || pathname?.startsWith('/overview/') || pathname === '/editor' || pathname?.startsWith('/editor/') || /^\/[a-z]{2}\/(docs|overview|editor)(\/|$)/.test(pathname || '')) && (
           <MobileSidebar
             open={isMobileNavOpen}
             onClose={() => setIsMobileNavOpen(false)}
@@ -1575,7 +1581,7 @@ export default function AppProvider({ children }: { children: React.ReactNode })
         </main>
 
         {/* SCROLL TO TOP - Only for browsing pages (Home, Blogs), STOPPED on editing workspaces where it blocks design features */}
-        {activeTab !== 'bg_remove' && (activeTab !== 'upscaler' || step === 'upload') && (
+        {activeTab !== 'bg_remove' && (activeTab !== 'upscaler' || step === 'upload') && !(pathname === '/editor' || pathname?.startsWith('/editor/') || /^\/[a-z]{2}\/editor(\/|$)/.test(pathname || '')) && (
           <ScrollToTopButton />
         )}
 

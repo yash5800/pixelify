@@ -3,7 +3,7 @@ import gsap from 'gsap';
 import { SplitText } from 'gsap/SplitText';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ThinkingOrb } from 'thinking-orbs';
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { useApp } from './AppProvider';
 import { useTranslation } from '@/locales';
@@ -27,7 +27,7 @@ export default function PixelifyHero({
   onLaunchBGRemove,
 }: PixelifyHeroProps) {
   const rootRef = useRef<HTMLElement>(null);
-  const { warmup } = useApp();
+  const { warmup, currentLang } = useApp();
   const { t } = useTranslation();
   const [milestoneExpiresAt, setMilestoneExpiresAt] = useState<string | null>(() => {
     const m = getLatestPublicStats()?.milestone1000;
@@ -340,6 +340,14 @@ export default function PixelifyHero({
 
             {/* ACTIONS */}
             <div className="hero-actions">
+              <Link
+                href={currentLang === 'en' ? '/create/' : `/${currentLang}/create/`}
+                className="hero-secondary"
+              >
+                <Sparkles size={15} aria-hidden="true" />
+                Create
+                <span>↗</span>
+              </Link>
               <button
                 type="button"
                 className="hero-secondary"

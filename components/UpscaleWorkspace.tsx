@@ -23,11 +23,11 @@ import {
   SlidersHorizontal,
   Volume2,
   VolumeX,
-  Menu,
   X,
   Images,
 } from "lucide-react";
 import StageZoomControls from "./StageZoomControls";
+import WorkspaceChrome from "./workspace/WorkspaceChrome";
 import {
   isSoundEnabled,
   setSoundEnabled,
@@ -86,10 +86,12 @@ interface UpscaleWorkspaceProps {
   onDownload: (id: string, format?: "png" | "webp" | "jpeg") => Promise<void> | void;
   onReset?: () => void;
 
-  /** MOBILE: opens the navigation sidebar drawer (hamburger icon, top-left) */
-  onOpenMobileSidebar?: () => void;
   /** MOBILE: close the editor and return to the upscaler home (upload step) */
   onExitWorkspace?: () => void;
+  /** Apply the active finished result to the editor that opened this workspace. */
+  onApplyToCanvas?: (result: Blob) => void | Promise<void>;
+  /** Hide route-switching chrome when this workspace is embedded in the editor. */
+  inlineMode?: boolean;
 }
 
 /* ============================================================
@@ -338,8 +340,9 @@ export default function UpscaleWorkspace({
   onCancel,
   onDownload,
   onReset,
-  onOpenMobileSidebar,
   onExitWorkspace,
+  onApplyToCanvas,
+  inlineMode = false,
 }: UpscaleWorkspaceProps) {
   const { t } = useTranslation();
   const [advancedOpen, setAdvancedOpen] = useState(false);
@@ -349,6 +352,7 @@ export default function UpscaleWorkspace({
   // so a large re-encode cannot be triggered twice from a double click.
   const [downloadMenuOpen, setDownloadMenuOpen] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [applyingToCanvas, setApplyingToCanvas] = useState(false);
   const downloadMenuRef = useRef<HTMLDivElement | null>(null);
   const downloadingRef = useRef(false);
 
@@ -1041,22 +1045,10 @@ export default function UpscaleWorkspace({
           - Docked bottom action bar: Enhance button is ALWAYS visible!
           - No nested internal scrolling cards.
          ======================================================== */}
-      <div className="lg:hidden fixed inset-0 z-40 flex w-full flex-col bg-[#090909]">
-        {/* TOP BAR: sidebar menu (left) · Sound toggle + cancel (right) */}
+      <div className="lg:hidden fixed inset-x-0 top-[58px] bottom-0 z-40 flex w-full flex-col bg-[#090909]">
+        {/* Workspace status · Sound toggle + exit (the shared studio bar sits above) */}
         <div className="flex h-12 w-full shrink-0 items-center justify-between px-3 border-b border-[#1a1a1a] bg-[#090909]/95 backdrop-blur-md">
-          {/* SIDEBAR MENU ICON */}
-          <button
-            type="button"
-            onClick={onOpenMobileSidebar}
-            aria-label="Open navigation menu"
-            className="
-              flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center
-              rounded-full border border-[#262626] bg-[#141414] text-white
-              transition-transform duration-150 active:scale-95
-            "
-          >
-            <Menu className="h-4 w-4" />
-          </button>
+          <span className="min-w-0 truncate text-[12px] font-medium text-white/70">{activeItem.name || 'Untitled image'}</span>
 
           <div className="flex items-center gap-2">
             {/* SOUND EFFECT TOGGLE */}
@@ -1263,6 +1255,71 @@ export default function UpscaleWorkspace({
           {actionArea}
         </div>
       </div>
+
+      {/* Shared workspace chrome: switch tools, send the result onward, share */}
+      {!inlineMode ? <div className="w-full">
+        <WorkspaceChrome
+          workspace="upscaler"
+          image={{
+            fileName: activeItem.name,
+            url: resultUrl || imageUrl || null,
+          }}
+          slides={items
+            .filter((item) => Boolean(item.result?.blobUrl))
+            .map((item) => ({
+              id: item.id,
+              label: item.name,
+              src: item.result?.blobUrl as string,
+            }))}
+        >
+          {onApplyToCanvas && resultUrl ? (
+            <button
+              type="button"
+              disabled={applyingToCanvas}
+              onClick={async () => {
+                if (applyingToCanvas) return;
+                setApplyingToCanvas(true);
+                try {
+                  const response = await fetch(resultUrl);
+                  if (!response.ok) throw new Error('Could not read the upscaled image.');
+                  await onApplyToCanvas(await response.blob());
+                } catch (error) {
+                  console.error('Could not apply upscale result to the editor:', error);
+                } finally {
+                  setApplyingToCanvas(false);
+                }
+              }}
+              className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white px-3 text-[11px] font-semibold text-black transition hover:bg-white/90 disabled:opacity-50"
+            >
+              <Check size={13} /> {applyingToCanvas ? 'Applying…' : 'Apply to canvas'}
+            </button>
+          ) : null}
+        </WorkspaceChrome>
+      </div> : null}
+      {inlineMode && onApplyToCanvas && resultUrl ? (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            disabled={applyingToCanvas}
+            onClick={async () => {
+              if (applyingToCanvas) return;
+              setApplyingToCanvas(true);
+              try {
+                const response = await fetch(resultUrl);
+                if (!response.ok) throw new Error('Could not read the upscaled image.');
+                await onApplyToCanvas(await response.blob());
+              } catch (error) {
+                console.error('Could not apply upscale result to the editor:', error);
+              } finally {
+                setApplyingToCanvas(false);
+              }
+            }}
+            className="inline-flex h-9 items-center gap-2 rounded-full bg-white px-4 text-[12px] font-semibold text-black transition hover:bg-white/90 disabled:opacity-50"
+          >
+            <Check size={14} /> {applyingToCanvas ? 'Applying…' : 'Apply to canvas'}
+          </button>
+        </div>
+      ) : null}
 
       {/* ========================================================
           DESKTOP LAYOUT (lg+): unchanged two-column workspace

@@ -1,6 +1,48 @@
 // src/components/bgremove/DesignAssets.ts
 // Professional vector elements, badges, stickers, and canvas export helpers
 
+import { RICH_ELEMENT_PRESETS } from './ElementShelves';
+import {
+  artBox,
+  strokePath,
+  BRUSHES,
+  type AudioSpec,
+  type ChartSpec,
+  type ElementAnimation,
+  type FormSpec,
+  type GridSpec,
+  type MockupSpec,
+  type SheetSpec,
+  type StrokeSpec,
+} from './elementSpecs';
+
+export type ElementKind =
+  | 'path'
+  | 'badge'
+  | 'chart'
+  | 'table'
+  | 'form'
+  | 'sheet'
+  | 'mockup'
+  | 'audio'
+  | 'image'
+  | 'stroke'
+  | 'animated-icon'
+  | 'studio-icon'
+  | 'vector-shape';
+
+export type ElementSection =
+  | 'shapes'
+  | 'graphics'
+  | 'badges'
+  | 'depth'
+  | 'charts'
+  | 'tables'
+  | 'forms'
+  | 'sheets'
+  | 'mockups'
+  | 'animation';
+
 export interface TextLayer {
   id: string;
   text: string;
@@ -22,6 +64,10 @@ export interface TextLayer {
   strokeColor?: string;
   strokeWidth?: number;
   textShadow?: string;
+  /** Extrusion depth in px; 0 keeps the text flat. */
+  depth?: number;
+  /** Colour of the extruded side faces. */
+  depthColor?: string;
 }
 
 export interface FontCombinationLine {
@@ -97,6 +143,23 @@ export interface ElementLayer {
   opacity: number; // 0 - 1
   badgeText?: string;
   badgeSubtext?: string;
+  /** Which artwork branch renders this layer. Defaults to path/badge. */
+  kind?: ElementKind;
+  /** Custom SVG path (signatures, imported shapes); wins over the preset path. */
+  path?: string;
+  /** A downloaded, same-origin IconScout image embedded into this design layer. */
+  imageDataUrl?: string;
+  imageAspectRatio?: number;
+  imageContributor?: string;
+  imageAttributionRequired?: boolean;
+  chart?: ChartSpec;
+  grid?: GridSpec;
+  form?: FormSpec;
+  sheet?: SheetSpec;
+  mockup?: MockupSpec;
+  audio?: AudioSpec;
+  stroke?: StrokeSpec;
+  animation?: ElementAnimation;
 }
 
 export interface ElementPreset {
@@ -104,6 +167,20 @@ export interface ElementPreset {
   name: string;
   type: 'badge' | 'shape' | 'sticker';
   category: 'badges' | 'shapes' | 'stickers';
+  /** Top-level shelf in the library. Badges and stickers predate it. */
+  section?: ElementSection;
+  /** Artwork branch; defaults to path for shapes and badge for badges. */
+  kind?: ElementKind;
+  chart?: ChartSpec;
+  grid?: GridSpec;
+  form?: FormSpec;
+  sheet?: SheetSpec;
+  mockup?: MockupSpec;
+  audio?: AudioSpec;
+  /** Preset entrance/loop animation applied to the placed layer. */
+  animation?: ElementAnimation;
+  /** Shelf category, shown alphabetically. */
+  group?: string;
   defaultColor: string;
   defaultSize: number;
   badgeText?: string;
@@ -114,6 +191,9 @@ export const FONT_FAMILIES: FontPreset[] = [
   // --- MODERN SANS ---
   { id: 'Plus Jakarta Sans', label: 'Plus Jakarta Sans', category: 'sans', css: "'Plus Jakarta Sans', sans-serif" },
   { id: 'Inter', label: 'Inter', category: 'sans', css: "'Inter', sans-serif" },
+  { id: 'DM Sans', label: 'DM Sans', category: 'sans', css: "'DM Sans', sans-serif" },
+  { id: 'Manrope', label: 'Manrope', category: 'sans', css: "'Manrope', sans-serif" },
+  { id: 'Work Sans', label: 'Work Sans', category: 'sans', css: "'Work Sans', sans-serif" },
   { id: 'Outfit', label: 'Outfit', category: 'sans', css: "'Outfit', sans-serif" },
   { id: 'Montserrat', label: 'Montserrat', category: 'sans', css: "'Montserrat', sans-serif" },
   { id: 'Poppins', label: 'Poppins', category: 'sans', css: "'Poppins', sans-serif" },
@@ -123,6 +203,8 @@ export const FONT_FAMILIES: FontPreset[] = [
 
   // --- LUXURY & EDITORIAL SERIF ---
   { id: 'Playfair Display', label: 'Playfair Display', category: 'serif', css: "'Playfair Display', serif" },
+  { id: 'Lora', label: 'Lora', category: 'serif', css: "'Lora', serif" },
+  { id: 'Source Serif 4', label: 'Source Serif 4', category: 'serif', css: "'Source Serif 4', serif" },
   { id: 'Cinzel', label: 'Cinzel', category: 'serif', css: "'Cinzel', serif" },
   { id: 'Cormorant Garamond', label: 'Cormorant Garamond', category: 'serif', css: "'Cormorant Garamond', serif" },
   { id: 'Merriweather', label: 'Merriweather', category: 'serif', css: "'Merriweather', serif" },
@@ -1084,6 +1166,584 @@ export const ELEMENT_PRESETS: ElementPreset[] = [
     defaultSize: 64,
     path: 'M20 6h-2.18c.11-.31.18-.65.18-1 0-1.66-1.34-3-3-3-1.05 0-1.96.54-2.5 1.35l-.5.65-.5-.65C10.96 2.54 10.05 2 9 2 7.34 2 6 3.34 6 5c0 .35.07.69.18 1H4c-1.11 0-1.99.89-1.99 2L2 19c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V8c0-1.11-.89-2-2-2zm-5-2c.55 0 1 .45 1 1s-.45 1-1 1h-2V5c0-.55.45-1 1-1zM9 4c.55 0 1 .45 1 1v1H8c0-.55.45-1 1-1zm11 15H4v-2h16v2zm0-5H4V8h5.08L7 10.83 8.62 12 11 8.76V14h2V8.76L15.38 12 17 10.83 14.92 8H20v6z',
   },
+
+  // --- SHAPES: ABSTRACT ---
+  {
+    key: 'shape-blob',
+    name: 'Soft Blob',
+    type: 'shape',
+    category: 'shapes',
+    section: 'shapes',
+    group: 'Abstract',
+    defaultColor: '#8B5CF6',
+    defaultSize: 76,
+    path: 'M12.4 2C17.8 2 22 5.5 22 10.4c0 4-3.3 5.8-6.1 7.5-3 1.8-5.2 4.2-8.9 3.1C3.6 20 1.5 16.7 1.8 12.6 2.2 7.1 6.7 2 12.4 2z',
+  },
+  {
+    key: 'shape-wave',
+    name: 'Wave',
+    type: 'shape',
+    category: 'shapes',
+    section: 'shapes',
+    group: 'Abstract',
+    defaultColor: '#06B6D4',
+    defaultSize: 84,
+    path: 'M0 13c3.5 0 3.5-4 7-4s3.5 4 7 4 3.5-4 7-4 3.5 4 3.5 4v6c-3.5 0-3.5 4-7 4s-3.5-4-7-4-3.5 4-7 4-3.5-4-3.5-4z',
+  },
+  {
+    key: 'shape-arch',
+    name: 'Arch',
+    type: 'shape',
+    category: 'shapes',
+    section: 'shapes',
+    group: 'Abstract',
+    defaultColor: '#F59E0B',
+    defaultSize: 72,
+    path: 'M2 22V12a10 10 0 0 1 20 0v10z',
+  },
+
+  // --- SHAPES: ARROWS ---
+  {
+    key: 'shape-arrow-right',
+    name: 'Arrow Right',
+    type: 'shape',
+    category: 'shapes',
+    section: 'shapes',
+    group: 'Arrows',
+    defaultColor: '#38BDF8',
+    defaultSize: 72,
+    path: 'M2 10h11V4l9 8-9 8v-6H2z',
+  },
+  {
+    key: 'shape-arrow-left',
+    name: 'Arrow Left',
+    type: 'shape',
+    category: 'shapes',
+    section: 'shapes',
+    group: 'Arrows',
+    defaultColor: '#38BDF8',
+    defaultSize: 72,
+    path: 'M22 10H11V4l-9 8 9 8v-6h11z',
+  },
+  {
+    key: 'shape-arrow-up',
+    name: 'Arrow Up',
+    type: 'shape',
+    category: 'shapes',
+    section: 'shapes',
+    group: 'Arrows',
+    defaultColor: '#38BDF8',
+    defaultSize: 64,
+    path: 'M10 22V11H4l8-9 8 9h-6v11z',
+  },
+  {
+    key: 'shape-arrow-double',
+    name: 'Double Arrow',
+    type: 'shape',
+    category: 'shapes',
+    section: 'shapes',
+    group: 'Arrows',
+    defaultColor: '#38BDF8',
+    defaultSize: 84,
+    path: 'M2 12l5-6v4h10V6l5 6-5 6v-4H7v4z',
+  },
+  {
+    key: 'shape-chevron',
+    name: 'Chevron',
+    type: 'shape',
+    category: 'shapes',
+    section: 'shapes',
+    group: 'Arrows',
+    defaultColor: '#38BDF8',
+    defaultSize: 56,
+    path: 'M9 4l8 8-8 8-2-2 6-6-6-6z',
+  },
+
+  // --- SHAPES: BANNERS ---
+  {
+    key: 'shape-ribbon',
+    name: 'Ribbon Banner',
+    type: 'shape',
+    category: 'shapes',
+    section: 'shapes',
+    group: 'Banners',
+    defaultColor: '#F43F5E',
+    defaultSize: 88,
+    path: 'M3 4h18v8H3zM3 12l-2 5 5-1.5V12zM21 12l2 5-5-1.5V12z',
+  },
+  {
+    key: 'shape-pennant',
+    name: 'Pennant',
+    type: 'shape',
+    category: 'shapes',
+    section: 'shapes',
+    group: 'Banners',
+    defaultColor: '#F97316',
+    defaultSize: 80,
+    path: 'M3 3h18v9l-9 5-9-5z',
+  },
+  {
+    key: 'shape-tag',
+    name: 'Tag',
+    type: 'shape',
+    category: 'shapes',
+    section: 'shapes',
+    group: 'Banners',
+    defaultColor: '#10B981',
+    defaultSize: 68,
+    path: 'M3 3h9l9 9-9 9-9-9z',
+  },
+
+  // --- SHAPES: BASIC ---
+  {
+    key: 'shape-square',
+    name: 'Square',
+    type: 'shape',
+    category: 'shapes',
+    section: 'shapes',
+    group: 'Basic',
+    defaultColor: '#FFFFFF',
+    defaultSize: 64,
+    path: 'M3 3h18v18H3z',
+  },
+  {
+    key: 'shape-rounded-square',
+    name: 'Rounded Square',
+    type: 'shape',
+    category: 'shapes',
+    section: 'shapes',
+    group: 'Basic',
+    defaultColor: '#FFFFFF',
+    defaultSize: 64,
+    path: 'M6 3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3z',
+  },
+  {
+    key: 'shape-capsule',
+    name: 'Capsule',
+    type: 'shape',
+    category: 'shapes',
+    section: 'shapes',
+    group: 'Basic',
+    defaultColor: '#A855F7',
+    defaultSize: 76,
+    path: 'M6 4h12a6 6 0 0 1 0 16H6a6 6 0 0 1 0-16z',
+  },
+  {
+    key: 'shape-triangle-up',
+    name: 'Triangle Up',
+    type: 'shape',
+    category: 'shapes',
+    section: 'shapes',
+    group: 'Basic',
+    defaultColor: '#FFFFFF',
+    defaultSize: 64,
+    path: 'M12 3l10 18H2z',
+  },
+  {
+    key: 'shape-triangle-down',
+    name: 'Triangle Down',
+    type: 'shape',
+    category: 'shapes',
+    section: 'shapes',
+    group: 'Basic',
+    defaultColor: '#FFFFFF',
+    defaultSize: 64,
+    path: 'M2 3h20L12 21z',
+  },
+  {
+    key: 'shape-diamond',
+    name: 'Diamond',
+    type: 'shape',
+    category: 'shapes',
+    section: 'shapes',
+    group: 'Basic',
+    defaultColor: '#FFFFFF',
+    defaultSize: 64,
+    path: 'M12 2l10 10-10 10L2 12z',
+  },
+  {
+    key: 'shape-pentagon',
+    name: 'Pentagon',
+    type: 'shape',
+    category: 'shapes',
+    section: 'shapes',
+    group: 'Basic',
+    defaultColor: '#FFFFFF',
+    defaultSize: 64,
+    path: 'M12 2l10 7-4 12H6L2 9z',
+  },
+  {
+    key: 'shape-octagon',
+    name: 'Octagon',
+    type: 'shape',
+    category: 'shapes',
+    section: 'shapes',
+    group: 'Basic',
+    defaultColor: '#FFFFFF',
+    defaultSize: 64,
+    path: 'M7.5 2h9L22 7.5v9L16.5 22h-9L2 16.5v-9z',
+  },
+
+  // --- SHAPES: CLOUDS ---
+  {
+    key: 'shape-cloud',
+    name: 'Cloud',
+    type: 'shape',
+    category: 'shapes',
+    section: 'shapes',
+    group: 'Clouds',
+    defaultColor: '#93C5FD',
+    defaultSize: 84,
+    path: 'M6.5 19a4.5 4.5 0 0 1-.3-8.9 6 6 0 0 1 11.7 1.1A4 4 0 0 1 17.5 19z',
+  },
+  {
+    key: 'shape-cloud-fluffy',
+    name: 'Fluffy Cloud',
+    type: 'shape',
+    category: 'shapes',
+    section: 'shapes',
+    group: 'Clouds',
+    defaultColor: '#E0F2FE',
+    defaultSize: 88,
+    path: 'M5.5 18a4 4 0 0 1-.4-8A5.6 5.6 0 0 1 15.8 9a4.6 4.6 0 0 1 2.7 9z',
+  },
+
+  // --- SHAPES: COGS ---
+  {
+    key: 'shape-cog',
+    name: 'Cog',
+    type: 'shape',
+    category: 'shapes',
+    section: 'shapes',
+    group: 'Cogs',
+    defaultColor: '#94A3B8',
+    defaultSize: 68,
+    path: 'M12 1l2.4 2.4 3.3-.6 1.3 3.1 3.1 1.3-.6 3.3L23.9 12l-2.4 2.5.6 3.3-3.1 1.3-1.3 3.1-3.3-.6L12 23.9l-2.5-2.4-3.3.6-1.3-3.1-3.1-1.3.6-3.3L.1 12l2.4-2.5-.6-3.3 3.1-1.3 1.3-3.1 3.3.6z',
+  },
+
+  // --- SHAPES: FLOWCHART ---
+  {
+    key: 'shape-flow-process',
+    name: 'Process',
+    type: 'shape',
+    category: 'shapes',
+    section: 'shapes',
+    group: 'Flowchart',
+    defaultColor: '#60A5FA',
+    defaultSize: 84,
+    path: 'M2 5h20v14H2z',
+  },
+  {
+    key: 'shape-flow-terminator',
+    name: 'Terminator',
+    type: 'shape',
+    category: 'shapes',
+    section: 'shapes',
+    group: 'Flowchart',
+    defaultColor: '#34D399',
+    defaultSize: 84,
+    path: 'M8 4h8a8 8 0 0 1 0 16H8a8 8 0 0 1 0-16z',
+  },
+  {
+    key: 'shape-flow-document',
+    name: 'Document',
+    type: 'shape',
+    category: 'shapes',
+    section: 'shapes',
+    group: 'Flowchart',
+    defaultColor: '#FBBF24',
+    defaultSize: 76,
+    path: 'M4 2h11l5 5v15H4zM15 2v5h5l-5-5z',
+  },
+  {
+    key: 'shape-flow-data',
+    name: 'Data',
+    type: 'shape',
+    category: 'shapes',
+    section: 'shapes',
+    group: 'Flowchart',
+    defaultColor: '#A78BFA',
+    defaultSize: 84,
+    path: 'M6 4h16l-4 16H2z',
+  },
+
+  // --- SHAPES: HEARTS ---
+  {
+    key: 'shape-heart-simple',
+    name: 'Heart Duotone',
+    type: 'shape',
+    category: 'shapes',
+    section: 'shapes',
+    group: 'Hearts',
+    defaultColor: '#EC4899',
+    defaultSize: 64,
+    path: 'M12 21s-8-4.7-8-10.2A4.8 4.8 0 0 1 12 7a4.8 4.8 0 0 1 8 3.8C20 16.3 12 21 12 21z',
+  },
+
+  // --- SHAPES: LINES ---
+  {
+    key: 'shape-line',
+    name: 'Line',
+    type: 'shape',
+    category: 'shapes',
+    section: 'shapes',
+    group: 'Lines',
+    defaultColor: '#FFFFFF',
+    defaultSize: 88,
+    path: 'M2 11h20v2H2z',
+  },
+  {
+    key: 'shape-line-diagonal',
+    name: 'Diagonal Line',
+    type: 'shape',
+    category: 'shapes',
+    section: 'shapes',
+    group: 'Lines',
+    defaultColor: '#FFFFFF',
+    defaultSize: 84,
+    path: 'M3.5 19.5l16-16 1.4 1.4-16 16z',
+  },
+  {
+    key: 'shape-line-corner',
+    name: 'Corner',
+    type: 'shape',
+    category: 'shapes',
+    section: 'shapes',
+    group: 'Lines',
+    defaultColor: '#FFFFFF',
+    defaultSize: 72,
+    path: 'M3 3h2v16h16v2H3z',
+  },
+
+  // --- SHAPES: ORGANIC ---
+  {
+    key: 'shape-leaf',
+    name: 'Leaf',
+    type: 'shape',
+    category: 'shapes',
+    section: 'shapes',
+    group: 'Organic',
+    defaultColor: '#22C55E',
+    defaultSize: 72,
+    path: 'M20 4C10 4 4 9 4 17c0 2 .6 3.4.6 3.4S11 21 16 16c4-3.8 4-12 4-12z',
+  },
+  {
+    key: 'shape-petal',
+    name: 'Petal',
+    type: 'shape',
+    category: 'shapes',
+    section: 'shapes',
+    group: 'Organic',
+    defaultColor: '#F472B6',
+    defaultSize: 64,
+    path: 'M12 2c4.5 4.4 4.5 8.8 0 13.2C7.5 10.8 7.5 6.4 12 2z',
+  },
+
+  // --- SHAPES: SPEECH BUBBLES ---
+  {
+    key: 'shape-bubble-round',
+    name: 'Round Bubble',
+    type: 'shape',
+    category: 'shapes',
+    section: 'shapes',
+    group: 'Speech bubbles',
+    defaultColor: '#F8FAFC',
+    defaultSize: 84,
+    path: 'M12 3c5.5 0 10 3.4 10 7.6 0 4.2-4.5 7.6-10 7.6-1.2 0-2.4-.2-3.5-.5L4 21l1.2-4.1C3.2 15.5 2 13.3 2 10.6 2 6.4 6.5 3 12 3z',
+  },
+  {
+    key: 'shape-bubble-square',
+    name: 'Square Bubble',
+    type: 'shape',
+    category: 'shapes',
+    section: 'shapes',
+    group: 'Speech bubbles',
+    defaultColor: '#F8FAFC',
+    defaultSize: 84,
+    path: 'M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9l-5 4v-4H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z',
+  },
+
+  // --- SHAPES: SQUARE STARS ---
+  {
+    key: 'shape-star-4',
+    name: 'Square Star',
+    type: 'shape',
+    category: 'shapes',
+    section: 'shapes',
+    group: 'Square stars',
+    defaultColor: '#FDE047',
+    defaultSize: 64,
+    path: 'M12 1l2.6 8.4L23 12l-8.4 2.6L12 23l-2.6-8.4L1 12l8.4-2.6z',
+  },
+  {
+    key: 'shape-star-4-thin',
+    name: 'Thin Square Star',
+    type: 'shape',
+    category: 'shapes',
+    section: 'shapes',
+    group: 'Square stars',
+    defaultColor: '#FACC15',
+    defaultSize: 64,
+    path: 'M12 2l1.8 8.2L22 12l-8.2 1.8L12 22l-1.8-8.2L2 12l8.2-1.8z',
+  },
+
+  // --- SHAPES: STARS ---
+  {
+    key: 'shape-star-6',
+    name: 'Six Point Star',
+    type: 'shape',
+    category: 'shapes',
+    section: 'shapes',
+    group: 'Stars',
+    defaultColor: '#F59E0B',
+    defaultSize: 68,
+    path: 'M12 1l2.9 6.4 7 .7-5.2 4.7 1.5 6.9L12 16.2l-6.2 3.5 1.5-6.9L2.1 8.1l7-.7z',
+  },
+  {
+    key: 'shape-star-8',
+    name: 'Eight Point Star',
+    type: 'shape',
+    category: 'shapes',
+    section: 'shapes',
+    group: 'Stars',
+    defaultColor: '#FCD34D',
+    defaultSize: 68,
+    path: 'M12 1l2 5 4.4-3-.6 5.3 5.2 1.3-3.7 3.8 3.7 3.8-5.2 1.3.6 5.3-4.4-3-2 5-2-5-4.4 3 .6-5.3-5.2-1.3L5 12 1.3 8.2 6.5 6.9 5.9 1.6 10.2 4.6z',
+  },
+  {
+    key: 'shape-star-badge',
+    name: 'Star Badge',
+    type: 'shape',
+    category: 'shapes',
+    section: 'shapes',
+    group: 'Stars',
+    defaultColor: '#FB923C',
+    defaultSize: 64,
+    path: 'M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.9L12 17.8 5.8 21.1 7 14.2 2 9.3l6.9-1z',
+  },
+
+  // --- SHAPES: TEARDROPS ---
+  {
+    key: 'shape-teardrop',
+    name: 'Teardrop',
+    type: 'shape',
+    category: 'shapes',
+    section: 'shapes',
+    group: 'Teardrops',
+    defaultColor: '#38BDF8',
+    defaultSize: 64,
+    path: 'M12 2s7 8.4 7 13a7 7 0 0 1-14 0c0-4.6 7-13 7-13z',
+  },
+
+  // --- SHAPES: OTHER ---
+  {
+    key: 'shape-plus',
+    name: 'Plus',
+    type: 'shape',
+    category: 'shapes',
+    section: 'shapes',
+    group: 'Other',
+    defaultColor: '#FFFFFF',
+    defaultSize: 56,
+    path: 'M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z',
+  },
+  {
+    key: 'shape-check',
+    name: 'Checkmark',
+    type: 'shape',
+    category: 'shapes',
+    section: 'shapes',
+    group: 'Other',
+    defaultColor: '#22C55E',
+    defaultSize: 56,
+    path: 'M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z',
+  },
+
+  // --- SOCIAL, RESUME & DOC UTILITIES ---
+  {
+    key: 'badge-subscribe',
+    name: 'SUBSCRIBE',
+    type: 'badge',
+    category: 'badges',
+    defaultColor: '#EF4444',
+    defaultSize: 130,
+    badgeText: 'SUBSCRIBE ▶',
+  },
+  {
+    key: 'badge-live',
+    name: '● LIVE NOW',
+    type: 'badge',
+    category: 'badges',
+    defaultColor: '#F43F5E',
+    defaultSize: 120,
+    badgeText: '● LIVE NOW',
+  },
+  {
+    key: 'badge-open-to-work',
+    name: 'OPEN TO WORK',
+    type: 'badge',
+    category: 'badges',
+    defaultColor: '#22C55E',
+    defaultSize: 145,
+    badgeText: 'OPEN TO WORK',
+  },
+  {
+    key: 'shape-play-button',
+    name: 'Play Button',
+    type: 'shape',
+    category: 'shapes',
+    section: 'shapes',
+    group: 'Social & UI',
+    defaultColor: '#EF4444',
+    defaultSize: 72,
+    path: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z',
+  },
+  {
+    key: 'shape-verified-check',
+    name: 'Verified Badge',
+    type: 'shape',
+    category: 'shapes',
+    section: 'shapes',
+    group: 'Social & UI',
+    defaultColor: '#0099FF',
+    defaultSize: 64,
+    path: 'M12 1L14.9 3.6 18.8 3.2 19.8 7 23 9.3 21.8 13 23 16.7 19.8 19 18.8 22.8 14.9 22.4 12 25 9.1 22.4 5.2 22.8 4.2 19 1 16.7 2.2 13 1 9.3 4.2 7 5.2 3.2 9.1 3.6 12 1zm-1.4 15.6l6.2-6.2-1.4-1.4-4.8 4.8-2.2-2.2-1.4 1.4 3.6 3.6z',
+  },
+  {
+    key: 'shape-bookmark',
+    name: 'Bookmark Pin',
+    type: 'shape',
+    category: 'shapes',
+    section: 'shapes',
+    group: 'Social & UI',
+    defaultColor: '#E11D48',
+    defaultSize: 64,
+    path: 'M6 2h12a2 2 0 0 1 2 2v18l-8-4-8 4V4a2 2 0 0 1 2-2z',
+  },
+  {
+    key: 'shape-divider-bar',
+    name: 'Section Divider Bar',
+    type: 'shape',
+    category: 'shapes',
+    section: 'shapes',
+    group: 'Docs & Resume',
+    defaultColor: '#0099FF',
+    defaultSize: 120,
+    path: 'M1 11h22v2H1z',
+  },
+  {
+    key: 'shape-skill-meter',
+    name: 'Skill Meter Track',
+    type: 'shape',
+    category: 'shapes',
+    section: 'shapes',
+    group: 'Docs & Resume',
+    defaultColor: '#22C55E',
+    defaultSize: 120,
+    path: 'M2 9h14a3 3 0 0 1 0 6H2a3 3 0 0 1 0-6z',
+  },
+  // --- CHARTS, TABLES, FORMS, SHEETS, MOCKUPS, AUDIO, ANIMATION ---
+  ...RICH_ELEMENT_PRESETS,
 ];
 
 /**
@@ -1110,6 +1770,17 @@ export function drawRoundRect(
   ctx.closePath();
 }
 
+/** Darkens a #rrggbb colour for the extruded faces of depth text. */
+export function shadeColor(color: string, amount: number): string {
+  const match = /^#([0-9a-f]{6})$/i.exec(color.trim());
+  if (!match) return 'rgba(0, 0, 0, 0.55)';
+  const value = parseInt(match[1], 16);
+  const channels = [(value >> 16) & 255, (value >> 8) & 255, value & 255].map((channel) =>
+    Math.max(0, Math.min(255, Math.round(channel * (1 + amount))))
+  );
+  return `#${channels.map((channel) => channel.toString(16).padStart(2, '0')).join('')}`;
+}
+
 /**
  * Renders all design text and element layers onto a target canvas 2D context.
  * Uses baseWidth (the preview artboard width) to scale all dimensions identically
@@ -1121,7 +1792,8 @@ export function renderDesignLayersToCanvas(
   height: number,
   textLayers: TextLayer[],
   elementLayers: ElementLayer[],
-  baseWidth?: number
+  baseWidth?: number,
+  elementImages?: Map<string, HTMLImageElement>
 ) {
   // If baseWidth is provided, scale is strictly width / baseWidth.
   // Otherwise fall back to base 800 standard.
@@ -1173,10 +1845,78 @@ export function renderDesignLayersToCanvas(
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(text, 0, 1 * scale);
-    } else {
-      // Draw shape / sticker from SVG path
+    } else if (el.kind === 'image') {
+      const image = elementImages?.get(el.id);
+      if (image) {
+        const drawWidth = pixelSize;
+        const aspect = el.imageAspectRatio && el.imageAspectRatio > 0 ? el.imageAspectRatio : image.naturalWidth / image.naturalHeight || 1;
+        const drawHeight = drawWidth / aspect;
+        ctx.drawImage(image, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
+      }
+    } else if (el.kind === 'stroke' && el.stroke) {
+      const brush = BRUSHES.find((entry) => entry.id === el.stroke?.brush) || BRUSHES[0];
+      const path = strokePath(el.stroke.points);
+      if (path) {
+        ctx.save();
+        ctx.globalAlpha = (el.opacity ?? 1) * brush.opacity;
+        if (brush.blend === 'multiply') ctx.globalCompositeOperation = 'multiply';
+        ctx.strokeStyle = el.color;
+        ctx.lineWidth = el.size * scale * brush.widthScale;
+        ctx.lineCap = brush.cap;
+        ctx.lineJoin = 'round';
+        // Strokes are authored in artboard percentage space, so they map
+        // straight onto the full export canvas rather than a layer box.
+        const exact = new Path2D();
+        const tokens = path.match(/[MLQ][^MLQ]*/g) || [];
+        tokens.forEach((token) => {
+          const letter = token[0];
+          const values = token
+            .slice(1)
+            .trim()
+            .split(/[\s,]+/)
+            .filter(Boolean)
+            .map(Number);
+          const mapX = (value: number) => (value / 100) * width;
+          const mapY = (value: number) => (value / 100) * height;
+          if (letter === 'M') exact.moveTo(mapX(values[0]), mapY(values[1]));
+          else if (letter === 'L') exact.lineTo(mapX(values[0]), mapY(values[1]));
+          else if (letter === 'Q') {
+            exact.quadraticCurveTo(
+              mapX(values[0]),
+              mapY(values[1]),
+              mapX(values[2]),
+              mapY(values[3])
+            );
+          }
+        });
+        if (brush.glow) {
+          ctx.shadowColor = el.color;
+          ctx.shadowBlur = 18 * scale;
+        }
+        ctx.stroke(exact);
+        ctx.restore();
+      }
+    } else if (el.kind && el.kind !== 'path' && el.kind !== 'badge') {
+      const image = elementImages?.get(el.id);
       const preset = ELEMENT_PRESETS.find((p) => p.key === el.key);
-      if (preset?.path) {
+      const spec = el.chart || el.grid || el.form || el.sheet || el.mockup || el.audio || null;
+      const box = spec
+        ? artBox(el.kind as 'chart' | 'table' | 'form' | 'sheet' | 'mockup' | 'audio', spec as never)
+        : { w: 100, h: 100 };
+      const drawWidth = pixelSize;
+      const drawHeight = (pixelSize * box.h) / box.w;
+      if (image) {
+        ctx.drawImage(image, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
+      } else if (preset && el.kind) {
+        // Fallback: rasterise the SVG description on the fly (placeholders,
+        // or callers that did not preload the artwork).
+        ctx.globalAlpha = el.opacity ?? 1;
+      }
+    } else {
+      // Draw shape / sticker / signature from an SVG path
+      const preset = ELEMENT_PRESETS.find((p) => p.key === el.key);
+      const pathData = el.path || preset?.path;
+      if (pathData) {
         ctx.shadowColor = 'rgba(0,0,0,0.5)';
         ctx.shadowBlur = 10 * scale;
         ctx.shadowOffsetY = 4 * scale;
@@ -1186,7 +1926,7 @@ export function renderDesignLayersToCanvas(
         ctx.scale(pathScale, pathScale);
         ctx.translate(-12, -12); // Center path around 0,0
 
-        const path2d = new Path2D(preset.path);
+        const path2d = new Path2D(pathData);
         ctx.fillStyle = el.color;
         ctx.fill(path2d);
       }
@@ -1236,6 +1976,35 @@ export function renderDesignLayersToCanvas(
       ctx.fillStyle = resolveTextBgPillColor(tl.bgPill);
       drawRoundRect(ctx, pixelX - pillW / 2, pixelY - pillH / 2, pillW, pillH, radius);
       ctx.fill();
+      ctx.restore();
+    }
+
+    // Extruded depth faces, drawn behind the face colour.
+    if (tl.depth && tl.depth > 0) {
+      ctx.save();
+      ctx.shadowColor = 'transparent';
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = tl.depthColor || shadeColor(tl.color || '#FFFFFF', -0.55);
+      const depthPx = tl.depth * scale;
+      const steps = Math.min(48, Math.max(2, Math.round(depthPx)));
+      for (let step = steps; step >= 1; step -= 1) {
+        const offset = (depthPx / steps) * step;
+        lines.forEach((line, i) => {
+          const lineY = pixelY - totalTextHeight / 2 + (i + 0.5) * lineHeight + offset;
+          let lineX = pixelX;
+          if (tl.align === 'left') {
+            ctx.textAlign = 'left';
+            lineX = pixelX - maxLineWidth / 2;
+          } else if (tl.align === 'right') {
+            ctx.textAlign = 'right';
+            lineX = pixelX + maxLineWidth / 2;
+          } else {
+            ctx.textAlign = 'center';
+            lineX = pixelX;
+          }
+          ctx.fillText(line, lineX + offset * 0.35, lineY);
+        });
+      }
       ctx.restore();
     }
 

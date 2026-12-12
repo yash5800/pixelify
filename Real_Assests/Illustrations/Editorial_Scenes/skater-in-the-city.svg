@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640" role="img" aria-labelledby="title desc">
+<title id="title">Skater moving through the city</title><desc id="desc">Original Pixelify editorial illustration; transparent outside the artwork.</desc>
+<path d="M53 112h534v378H53z" fill="#E8EFF0"/><path d="M53 352h534v138H53z" fill="#C9D9DA"/><path d="M96 145h117v207H96zm147-32h95v239h-95zm126 66h157v173H369z" fill="#D7B7A2"/><path d="M119 173h26v42h-26zm54 0h23v42h-23zm-54 71h26v42h-26zm54 0h23v42h-23zm93-91h26v48h-26zm50 0h22v48h-22zm82 56h29v44h-29zm59 0h29v44h-29zm-59 68h29v44h-29zm59 0h29v44h-29z" fill="#F7E9D4"/>
+<path d="M96 475q133-42 244 0t247-6" fill="none" stroke="#F6F1E7" stroke-width="11"/>
+<path d="M250 299q51-43 93-5l43 41-31 31-42-29-48 51-61-17 6-43Z" fill="#48A6B3" stroke="#29354B" stroke-width="6"/>
+<path d="m339 365 59 49 71 9q17 2 15 13-2 11-18 11l-81-6-73-47m-65-14-58 48-57 10q-13 2-11 14 2 10 16 8l76-9 74-45" fill="#D59A79" stroke="#29354B" stroke-width="6" stroke-linejoin="round"/>
+<path d="m248 310-14-62-53-43q-10-9-3-17 8-9 19-2l70 44 40 65m61 8 46-42 24-54q5-12 15-8 11 4 7 17l-21 67-48 50" fill="#D59A79" stroke="#29354B" stroke-width="6" stroke-linejoin="round"/>
+<path d="M251 290q-8-28 8-47l39-22 36 17 9 35-29 30Z" fill="#D59A79" stroke="#29354B" stroke-width="5"/><path d="M247 248q-7-53 38-63 45 4 49 51l-21-10-18-17-32 29Z" fill="#352C38"/>
+<path d="m166 446 42-12 9 19-43 10zm252 0 42-9 7 19-42 10z" fill="#28354C"/><circle cx="188" cy="471" r="11" fill="#E7645B"/><circle cx="440" cy="469" r="11" fill="#E7645B"/>
+</svg>

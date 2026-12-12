@@ -26,9 +26,20 @@ import {
   setSoundEnabled,
 } from '@/utils/notifications';
 import StageZoomControls from '@/components/StageZoomControls';
+import WorkspaceChrome from '@/components/workspace/WorkspaceChrome';
+import type { WorkspaceId } from '@/components/workspace/tools';
 import AiJobStrip, { type AiJobStripItem } from './AiJobStrip';
 
 interface AiWorkspaceFrameProps {
+  /** Which workspace this frame belongs to; enables the shared chrome. */
+  workspace?: WorkspaceId;
+  /** Finished canvas, offered to Share / Present / Send to. */
+  resultCanvas?: HTMLCanvasElement | null;
+  /** Apply a finished AI result to the editor that opened this tool. */
+  onApplyToCanvas?: (result: Blob) => void | Promise<void>;
+  /** Hide route-switching chrome when this tool is embedded in the editor. */
+  inlineMode?: boolean;
+
   /** Rail header identity. */
   title: string;
   subtitle: string;
@@ -114,6 +125,10 @@ function statusBadge(
  * per-image editor state; this component only owns layout and chrome.
  */
 export default function AiWorkspaceFrame({
+  workspace,
+  resultCanvas,
+  onApplyToCanvas,
+  inlineMode = false,
   title,
   subtitle,
   icon,
@@ -141,6 +156,8 @@ export default function AiWorkspaceFrame({
   const [panEnabled, setPanEnabled] = useState(false);
   const [isPanning, setIsPanning] = useState(false);
   const [soundOn, setSoundOn] = useState(true);
+  const [applying, setApplying] = useState(false);
+
   const clipRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const panOriginRef = useRef<{
@@ -162,6 +179,22 @@ export default function AiWorkspaceFrame({
     setSoundOn(next);
     setSoundEnabled(next);
     if (next) playSuccessChime();
+  };
+
+  const applyToCanvas = async () => {
+    if (!onApplyToCanvas || !resultCanvas || applying) return;
+    setApplying(true);
+    try {
+      const blob = await new Promise<Blob | null>((resolve) => {
+        try { resultCanvas.toBlob(resolve, 'image/png'); } catch { resolve(null); }
+      });
+      if (!blob) throw new Error('Could not prepare the edited image.');
+      await onApplyToCanvas(blob);
+    } catch (error) {
+      console.error('Could not apply AI result to the editor:', error);
+    } finally {
+      setApplying(false);
+    }
   };
 
   // A new image always starts at a neutral zoom and with the hand tool off.
@@ -291,7 +324,43 @@ export default function AiWorkspaceFrame({
   );
 
   return (
-    <div className="flex w-full flex-col gap-5 lg:flex-row lg:items-start">
+    <div className="flex w-full flex-col gap-4">
+      {workspace && !inlineMode ? (
+        <WorkspaceChrome
+          workspace={workspace}
+          image={{
+            fileName: activeSource.name,
+            url: activeSource.url,
+            canvas: resultCanvas ?? null,
+          }}
+        >
+          {onApplyToCanvas && resultCanvas ? (
+            <button
+              type="button"
+              onClick={() => void applyToCanvas()}
+              disabled={applying || status === 'processing'}
+              className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white px-3 text-[11px] font-semibold text-black transition hover:bg-white/90 disabled:opacity-50"
+            >
+              <Check size={13} /> {applying ? 'Applying…' : 'Apply to canvas'}
+            </button>
+          ) : null}
+        </WorkspaceChrome>
+      ) : null}
+
+      {inlineMode && onApplyToCanvas && resultCanvas ? (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={() => void applyToCanvas()}
+            disabled={applying || status === 'processing'}
+            className="inline-flex h-9 items-center gap-2 rounded-full bg-white px-4 text-[12px] font-semibold text-black transition hover:bg-white/90 disabled:opacity-50"
+          >
+            <Check size={14} /> {applying ? 'Applying…' : 'Apply to canvas'}
+          </button>
+        </div>
+      ) : null}
+
+      <div className="flex w-full flex-col gap-5 lg:flex-row lg:items-start">
       {/* ============================================================
           LEFT: stage + filmstrip
          ============================================================ */}
@@ -410,7 +479,8 @@ export default function AiWorkspaceFrame({
         <div className="mt-auto shrink-0 border-t border-[#262626] pt-4">
           {action}
         </div>
-      </aside>
+        </aside>
+      </div>
     </div>
   );
 }

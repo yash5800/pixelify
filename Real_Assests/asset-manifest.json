@@ -1,0 +1,3913 @@
+{
+  "title": "Pixelify Real Assets",
+  "version": 1,
+  "generated_by": "scripts/generate_real_assets.py",
+  "description": "Original local vector art, animations, and synthesized audio for Pixelify. No external media files are embedded.",
+  "total_assets": 508,
+  "assets": [
+    {
+      "domain": "Animations",
+      "category": "Ambient",
+      "name": "Ambient badge spin animation 15",
+      "path": "Animations/Ambient/badge-spin-15.svg",
+      "format": "animated-svg",
+      "motion": "spin"
+    },
+    {
+      "domain": "Animations",
+      "category": "Ambient",
+      "name": "Ambient book bounce animation 16",
+      "path": "Animations/Ambient/book-bounce-16.svg",
+      "format": "animated-svg",
+      "motion": "bounce"
+    },
+    {
+      "domain": "Animations",
+      "category": "Ambient",
+      "name": "Ambient camera spin animation 11",
+      "path": "Animations/Ambient/camera-spin-11.svg",
+      "format": "animated-svg",
+      "motion": "spin"
+    },
+    {
+      "domain": "Animations",
+      "category": "Ambient",
+      "name": "Ambient campfire pulse animation 14",
+      "path": "Animations/Ambient/campfire-pulse-14.svg",
+      "format": "animated-svg",
+      "motion": "pulse"
+    },
+    {
+      "domain": "Animations",
+      "category": "Ambient",
+      "name": "Ambient cloud float animation 05",
+      "path": "Animations/Ambient/cloud-float-05.svg",
+      "format": "animated-svg",
+      "motion": "float"
+    },
+    {
+      "domain": "Animations",
+      "category": "Ambient",
+      "name": "Ambient cloud float animation 21",
+      "path": "Animations/Ambient/cloud-float-21.svg",
+      "format": "animated-svg",
+      "motion": "float"
+    },
+    {
+      "domain": "Animations",
+      "category": "Ambient",
+      "name": "Ambient flower spin animation 03",
+      "path": "Animations/Ambient/flower-spin-03.svg",
+      "format": "animated-svg",
+      "motion": "spin"
+    },
+    {
+      "domain": "Animations",
+      "category": "Ambient",
+      "name": "Ambient flower spin animation 19",
+      "path": "Animations/Ambient/flower-spin-19.svg",
+      "format": "animated-svg",
+      "motion": "spin"
+    },
+    {
+      "domain": "Animations",
+      "category": "Ambient",
+      "name": "Ambient gift float animation 13",
+      "path": "Animations/Ambient/gift-float-13.svg",
+      "format": "animated-svg",
+      "motion": "float"
+    },
+    {
+      "domain": "Animations",
+      "category": "Ambient",
+      "name": "Ambient globe bounce animation 12",
+      "path": "Animations/Ambient/globe-bounce-12.svg",
+      "format": "animated-svg",
+      "motion": "bounce"
+    },
+    {
+      "domain": "Animations",
+      "category": "Ambient",
+      "name": "Ambient heart pulse animation 02",
+      "path": "Animations/Ambient/heart-pulse-02.svg",
+      "format": "animated-svg",
+      "motion": "pulse"
+    },
+    {
+      "domain": "Animations",
+      "category": "Ambient",
+      "name": "Ambient heart pulse animation 18",
+      "path": "Animations/Ambient/heart-pulse-18.svg",
+      "format": "animated-svg",
+      "motion": "pulse"
+    },
+    {
+      "domain": "Animations",
+      "category": "Ambient",
+      "name": "Ambient leaf spin animation 07",
+      "path": "Animations/Ambient/leaf-spin-07.svg",
+      "format": "animated-svg",
+      "motion": "spin"
+    },
+    {
+      "domain": "Animations",
+      "category": "Ambient",
+      "name": "Ambient leaf spin animation 23",
+      "path": "Animations/Ambient/leaf-spin-23.svg",
+      "format": "animated-svg",
+      "motion": "spin"
+    },
+    {
+      "domain": "Animations",
+      "category": "Ambient",
+      "name": "Ambient lightning pulse animation 10",
+      "path": "Animations/Ambient/lightning-pulse-10.svg",
+      "format": "animated-svg",
+      "motion": "pulse"
+    },
+    {
+      "domain": "Animations",
+      "category": "Ambient",
+      "name": "Ambient music float animation 09",
+      "path": "Animations/Ambient/music-float-09.svg",
+      "format": "animated-svg",
+      "motion": "float"
+    },
+    {
+      "domain": "Animations",
+      "category": "Ambient",
+      "name": "Ambient rocket pulse animation 06",
+      "path": "Animations/Ambient/rocket-pulse-06.svg",
+      "format": "animated-svg",
+      "motion": "pulse"
+    },
+    {
+      "domain": "Animations",
+      "category": "Ambient",
+      "name": "Ambient rocket pulse animation 22",
+      "path": "Animations/Ambient/rocket-pulse-22.svg",
+      "format": "animated-svg",
+      "motion": "pulse"
+    },
+    {
+      "domain": "Animations",
+      "category": "Ambient",
+      "name": "Ambient smile bounce animation 08",
+      "path": "Animations/Ambient/smile-bounce-08.svg",
+      "format": "animated-svg",
+      "motion": "bounce"
+    },
+    {
+      "domain": "Animations",
+      "category": "Ambient",
+      "name": "Ambient smile bounce animation 24",
+      "path": "Animations/Ambient/smile-bounce-24.svg",
+      "format": "animated-svg",
+      "motion": "bounce"
+    },
+    {
+      "domain": "Animations",
+      "category": "Ambient",
+      "name": "Ambient sparkle bounce animation 04",
+      "path": "Animations/Ambient/sparkle-bounce-04.svg",
+      "format": "animated-svg",
+      "motion": "bounce"
+    },
+    {
+      "domain": "Animations",
+      "category": "Ambient",
+      "name": "Ambient sparkle bounce animation 20",
+      "path": "Animations/Ambient/sparkle-bounce-20.svg",
+      "format": "animated-svg",
+      "motion": "bounce"
+    },
+    {
+      "domain": "Animations",
+      "category": "Ambient",
+      "name": "Ambient star float animation 01",
+      "path": "Animations/Ambient/star-float-01.svg",
+      "format": "animated-svg",
+      "motion": "float"
+    },
+    {
+      "domain": "Animations",
+      "category": "Ambient",
+      "name": "Ambient star float animation 17",
+      "path": "Animations/Ambient/star-float-17.svg",
+      "format": "animated-svg",
+      "motion": "float"
+    },
+    {
+      "domain": "Animations",
+      "category": "Celebration",
+      "name": "Celebration badge float animation 12",
+      "path": "Animations/Celebration/badge-float-12.svg",
+      "format": "animated-svg",
+      "motion": "float"
+    },
+    {
+      "domain": "Animations",
+      "category": "Celebration",
+      "name": "Celebration book pulse animation 13",
+      "path": "Animations/Celebration/book-pulse-13.svg",
+      "format": "animated-svg",
+      "motion": "pulse"
+    },
+    {
+      "domain": "Animations",
+      "category": "Celebration",
+      "name": "Celebration camera float animation 08",
+      "path": "Animations/Celebration/camera-float-08.svg",
+      "format": "animated-svg",
+      "motion": "float"
+    },
+    {
+      "domain": "Animations",
+      "category": "Celebration",
+      "name": "Celebration camera float animation 24",
+      "path": "Animations/Celebration/camera-float-24.svg",
+      "format": "animated-svg",
+      "motion": "float"
+    },
+    {
+      "domain": "Animations",
+      "category": "Celebration",
+      "name": "Celebration campfire bounce animation 11",
+      "path": "Animations/Celebration/campfire-bounce-11.svg",
+      "format": "animated-svg",
+      "motion": "bounce"
+    },
+    {
+      "domain": "Animations",
+      "category": "Celebration",
+      "name": "Celebration cloud spin animation 02",
+      "path": "Animations/Celebration/cloud-spin-02.svg",
+      "format": "animated-svg",
+      "motion": "spin"
+    },
+    {
+      "domain": "Animations",
+      "category": "Celebration",
+      "name": "Celebration cloud spin animation 18",
+      "path": "Animations/Celebration/cloud-spin-18.svg",
+      "format": "animated-svg",
+      "motion": "spin"
+    },
+    {
+      "domain": "Animations",
+      "category": "Celebration",
+      "name": "Celebration flower float animation 16",
+      "path": "Animations/Celebration/flower-float-16.svg",
+      "format": "animated-svg",
+      "motion": "float"
+    },
+    {
+      "domain": "Animations",
+      "category": "Celebration",
+      "name": "Celebration gift spin animation 10",
+      "path": "Animations/Celebration/gift-spin-10.svg",
+      "format": "animated-svg",
+      "motion": "spin"
+    },
+    {
+      "domain": "Animations",
+      "category": "Celebration",
+      "name": "Celebration globe pulse animation 09",
+      "path": "Animations/Celebration/globe-pulse-09.svg",
+      "format": "animated-svg",
+      "motion": "pulse"
+    },
+    {
+      "domain": "Animations",
+      "category": "Celebration",
+      "name": "Celebration heart bounce animation 15",
+      "path": "Animations/Celebration/heart-bounce-15.svg",
+      "format": "animated-svg",
+      "motion": "bounce"
+    },
+    {
+      "domain": "Animations",
+      "category": "Celebration",
+      "name": "Celebration leaf float animation 04",
+      "path": "Animations/Celebration/leaf-float-04.svg",
+      "format": "animated-svg",
+      "motion": "float"
+    },
+    {
+      "domain": "Animations",
+      "category": "Celebration",
+      "name": "Celebration leaf float animation 20",
+      "path": "Animations/Celebration/leaf-float-20.svg",
+      "format": "animated-svg",
+      "motion": "float"
+    },
+    {
+      "domain": "Animations",
+      "category": "Celebration",
+      "name": "Celebration lightning bounce animation 07",
+      "path": "Animations/Celebration/lightning-bounce-07.svg",
+      "format": "animated-svg",
+      "motion": "bounce"
+    },
+    {
+      "domain": "Animations",
+      "category": "Celebration",
+      "name": "Celebration lightning bounce animation 23",
+      "path": "Animations/Celebration/lightning-bounce-23.svg",
+      "format": "animated-svg",
+      "motion": "bounce"
+    },
+    {
+      "domain": "Animations",
+      "category": "Celebration",
+      "name": "Celebration music spin animation 06",
+      "path": "Animations/Celebration/music-spin-06.svg",
+      "format": "animated-svg",
+      "motion": "spin"
+    },
+    {
+      "domain": "Animations",
+      "category": "Celebration",
+      "name": "Celebration music spin animation 22",
+      "path": "Animations/Celebration/music-spin-22.svg",
+      "format": "animated-svg",
+      "motion": "spin"
+    },
+    {
+      "domain": "Animations",
+      "category": "Celebration",
+      "name": "Celebration rocket bounce animation 03",
+      "path": "Animations/Celebration/rocket-bounce-03.svg",
+      "format": "animated-svg",
+      "motion": "bounce"
+    },
+    {
+      "domain": "Animations",
+      "category": "Celebration",
+      "name": "Celebration rocket bounce animation 19",
+      "path": "Animations/Celebration/rocket-bounce-19.svg",
+      "format": "animated-svg",
+      "motion": "bounce"
+    },
+    {
+      "domain": "Animations",
+      "category": "Celebration",
+      "name": "Celebration smile pulse animation 05",
+      "path": "Animations/Celebration/smile-pulse-05.svg",
+      "format": "animated-svg",
+      "motion": "pulse"
+    },
+    {
+      "domain": "Animations",
+      "category": "Celebration",
+      "name": "Celebration smile pulse animation 21",
+      "path": "Animations/Celebration/smile-pulse-21.svg",
+      "format": "animated-svg",
+      "motion": "pulse"
+    },
+    {
+      "domain": "Animations",
+      "category": "Celebration",
+      "name": "Celebration sparkle pulse animation 01",
+      "path": "Animations/Celebration/sparkle-pulse-01.svg",
+      "format": "animated-svg",
+      "motion": "pulse"
+    },
+    {
+      "domain": "Animations",
+      "category": "Celebration",
+      "name": "Celebration sparkle pulse animation 17",
+      "path": "Animations/Celebration/sparkle-pulse-17.svg",
+      "format": "animated-svg",
+      "motion": "pulse"
+    },
+    {
+      "domain": "Animations",
+      "category": "Celebration",
+      "name": "Celebration star spin animation 14",
+      "path": "Animations/Celebration/star-spin-14.svg",
+      "format": "animated-svg",
+      "motion": "spin"
+    },
+    {
+      "domain": "Animations",
+      "category": "Emphasis",
+      "name": "Emphasis badge float animation 06",
+      "path": "Animations/Emphasis/badge-float-06.svg",
+      "format": "animated-svg",
+      "motion": "float"
+    },
+    {
+      "domain": "Animations",
+      "category": "Emphasis",
+      "name": "Emphasis badge float animation 22",
+      "path": "Animations/Emphasis/badge-float-22.svg",
+      "format": "animated-svg",
+      "motion": "float"
+    },
+    {
+      "domain": "Animations",
+      "category": "Emphasis",
+      "name": "Emphasis book pulse animation 07",
+      "path": "Animations/Emphasis/book-pulse-07.svg",
+      "format": "animated-svg",
+      "motion": "pulse"
+    },
+    {
+      "domain": "Animations",
+      "category": "Emphasis",
+      "name": "Emphasis book pulse animation 23",
+      "path": "Animations/Emphasis/book-pulse-23.svg",
+      "format": "animated-svg",
+      "motion": "pulse"
+    },
+    {
+      "domain": "Animations",
+      "category": "Emphasis",
+      "name": "Emphasis camera float animation 02",
+      "path": "Animations/Emphasis/camera-float-02.svg",
+      "format": "animated-svg",
+      "motion": "float"
+    },
+    {
+      "domain": "Animations",
+      "category": "Emphasis",
+      "name": "Emphasis camera float animation 18",
+      "path": "Animations/Emphasis/camera-float-18.svg",
+      "format": "animated-svg",
+      "motion": "float"
+    },
+    {
+      "domain": "Animations",
+      "category": "Emphasis",
+      "name": "Emphasis campfire bounce animation 05",
+      "path": "Animations/Emphasis/campfire-bounce-05.svg",
+      "format": "animated-svg",
+      "motion": "bounce"
+    },
+    {
+      "domain": "Animations",
+      "category": "Emphasis",
+      "name": "Emphasis campfire bounce animation 21",
+      "path": "Animations/Emphasis/campfire-bounce-21.svg",
+      "format": "animated-svg",
+      "motion": "bounce"
+    },
+    {
+      "domain": "Animations",
+      "category": "Emphasis",
+      "name": "Emphasis cloud spin animation 12",
+      "path": "Animations/Emphasis/cloud-spin-12.svg",
+      "format": "animated-svg",
+      "motion": "spin"
+    },
+    {
+      "domain": "Animations",
+      "category": "Emphasis",
+      "name": "Emphasis flower float animation 10",
+      "path": "Animations/Emphasis/flower-float-10.svg",
+      "format": "animated-svg",
+      "motion": "float"
+    },
+    {
+      "domain": "Animations",
+      "category": "Emphasis",
+      "name": "Emphasis gift spin animation 04",
+      "path": "Animations/Emphasis/gift-spin-04.svg",
+      "format": "animated-svg",
+      "motion": "spin"
+    },
+    {
+      "domain": "Animations",
+      "category": "Emphasis",
+      "name": "Emphasis gift spin animation 20",
+      "path": "Animations/Emphasis/gift-spin-20.svg",
+      "format": "animated-svg",
+      "motion": "spin"
+    },
+    {
+      "domain": "Animations",
+      "category": "Emphasis",
+      "name": "Emphasis globe pulse animation 03",
+      "path": "Animations/Emphasis/globe-pulse-03.svg",
+      "format": "animated-svg",
+      "motion": "pulse"
+    },
+    {
+      "domain": "Animations",
+      "category": "Emphasis",
+      "name": "Emphasis globe pulse animation 19",
+      "path": "Animations/Emphasis/globe-pulse-19.svg",
+      "format": "animated-svg",
+      "motion": "pulse"
+    },
+    {
+      "domain": "Animations",
+      "category": "Emphasis",
+      "name": "Emphasis heart bounce animation 09",
+      "path": "Animations/Emphasis/heart-bounce-09.svg",
+      "format": "animated-svg",
+      "motion": "bounce"
+    },
+    {
+      "domain": "Animations",
+      "category": "Emphasis",
+      "name": "Emphasis leaf float animation 14",
+      "path": "Animations/Emphasis/leaf-float-14.svg",
+      "format": "animated-svg",
+      "motion": "float"
+    },
+    {
+      "domain": "Animations",
+      "category": "Emphasis",
+      "name": "Emphasis lightning bounce animation 01",
+      "path": "Animations/Emphasis/lightning-bounce-01.svg",
+      "format": "animated-svg",
+      "motion": "bounce"
+    },
+    {
+      "domain": "Animations",
+      "category": "Emphasis",
+      "name": "Emphasis lightning bounce animation 17",
+      "path": "Animations/Emphasis/lightning-bounce-17.svg",
+      "format": "animated-svg",
+      "motion": "bounce"
+    },
+    {
+      "domain": "Animations",
+      "category": "Emphasis",
+      "name": "Emphasis music spin animation 16",
+      "path": "Animations/Emphasis/music-spin-16.svg",
+      "format": "animated-svg",
+      "motion": "spin"
+    },
+    {
+      "domain": "Animations",
+      "category": "Emphasis",
+      "name": "Emphasis rocket bounce animation 13",
+      "path": "Animations/Emphasis/rocket-bounce-13.svg",
+      "format": "animated-svg",
+      "motion": "bounce"
+    },
+    {
+      "domain": "Animations",
+      "category": "Emphasis",
+      "name": "Emphasis smile pulse animation 15",
+      "path": "Animations/Emphasis/smile-pulse-15.svg",
+      "format": "animated-svg",
+      "motion": "pulse"
+    },
+    {
+      "domain": "Animations",
+      "category": "Emphasis",
+      "name": "Emphasis sparkle pulse animation 11",
+      "path": "Animations/Emphasis/sparkle-pulse-11.svg",
+      "format": "animated-svg",
+      "motion": "pulse"
+    },
+    {
+      "domain": "Animations",
+      "category": "Emphasis",
+      "name": "Emphasis star spin animation 08",
+      "path": "Animations/Emphasis/star-spin-08.svg",
+      "format": "animated-svg",
+      "motion": "spin"
+    },
+    {
+      "domain": "Animations",
+      "category": "Emphasis",
+      "name": "Emphasis star spin animation 24",
+      "path": "Animations/Emphasis/star-spin-24.svg",
+      "format": "animated-svg",
+      "motion": "spin"
+    },
+    {
+      "domain": "Animations",
+      "category": "Loading",
+      "name": "Loading badge spin animation 09",
+      "path": "Animations/Loading/badge-spin-09.svg",
+      "format": "animated-svg",
+      "motion": "spin"
+    },
+    {
+      "domain": "Animations",
+      "category": "Loading",
+      "name": "Loading book bounce animation 10",
+      "path": "Animations/Loading/book-bounce-10.svg",
+      "format": "animated-svg",
+      "motion": "bounce"
+    },
+    {
+      "domain": "Animations",
+      "category": "Loading",
+      "name": "Loading camera spin animation 05",
+      "path": "Animations/Loading/camera-spin-05.svg",
+      "format": "animated-svg",
+      "motion": "spin"
+    },
+    {
+      "domain": "Animations",
+      "category": "Loading",
+      "name": "Loading camera spin animation 21",
+      "path": "Animations/Loading/camera-spin-21.svg",
+      "format": "animated-svg",
+      "motion": "spin"
+    },
+    {
+      "domain": "Animations",
+      "category": "Loading",
+      "name": "Loading campfire pulse animation 08",
+      "path": "Animations/Loading/campfire-pulse-08.svg",
+      "format": "animated-svg",
+      "motion": "pulse"
+    },
+    {
+      "domain": "Animations",
+      "category": "Loading",
+      "name": "Loading campfire pulse animation 24",
+      "path": "Animations/Loading/campfire-pulse-24.svg",
+      "format": "animated-svg",
+      "motion": "pulse"
+    },
+    {
+      "domain": "Animations",
+      "category": "Loading",
+      "name": "Loading cloud float animation 15",
+      "path": "Animations/Loading/cloud-float-15.svg",
+      "format": "animated-svg",
+      "motion": "float"
+    },
+    {
+      "domain": "Animations",
+      "category": "Loading",
+      "name": "Loading flower spin animation 13",
+      "path": "Animations/Loading/flower-spin-13.svg",
+      "format": "animated-svg",
+      "motion": "spin"
+    },
+    {
+      "domain": "Animations",
+      "category": "Loading",
+      "name": "Loading gift float animation 07",
+      "path": "Animations/Loading/gift-float-07.svg",
+      "format": "animated-svg",
+      "motion": "float"
+    },
+    {
+      "domain": "Animations",
+      "category": "Loading",
+      "name": "Loading gift float animation 23",
+      "path": "Animations/Loading/gift-float-23.svg",
+      "format": "animated-svg",
+      "motion": "float"
+    },
+    {
+      "domain": "Animations",
+      "category": "Loading",
+      "name": "Loading globe bounce animation 06",
+      "path": "Animations/Loading/globe-bounce-06.svg",
+      "format": "animated-svg",
+      "motion": "bounce"
+    },
+    {
+      "domain": "Animations",
+      "category": "Loading",
+      "name": "Loading globe bounce animation 22",
+      "path": "Animations/Loading/globe-bounce-22.svg",
+      "format": "animated-svg",
+      "motion": "bounce"
+    },
+    {
+      "domain": "Animations",
+      "category": "Loading",
+      "name": "Loading heart pulse animation 12",
+      "path": "Animations/Loading/heart-pulse-12.svg",
+      "format": "animated-svg",
+      "motion": "pulse"
+    },
+    {
+      "domain": "Animations",
+      "category": "Loading",
+      "name": "Loading leaf spin animation 01",
+      "path": "Animations/Loading/leaf-spin-01.svg",
+      "format": "animated-svg",
+      "motion": "spin"
+    },
+    {
+      "domain": "Animations",
+      "category": "Loading",
+      "name": "Loading leaf spin animation 17",
+      "path": "Animations/Loading/leaf-spin-17.svg",
+      "format": "animated-svg",
+      "motion": "spin"
+    },
+    {
+      "domain": "Animations",
+      "category": "Loading",
+      "name": "Loading lightning pulse animation 04",
+      "path": "Animations/Loading/lightning-pulse-04.svg",
+      "format": "animated-svg",
+      "motion": "pulse"
+    },
+    {
+      "domain": "Animations",
+      "category": "Loading",
+      "name": "Loading lightning pulse animation 20",
+      "path": "Animations/Loading/lightning-pulse-20.svg",
+      "format": "animated-svg",
+      "motion": "pulse"
+    },
+    {
+      "domain": "Animations",
+      "category": "Loading",
+      "name": "Loading music float animation 03",
+      "path": "Animations/Loading/music-float-03.svg",
+      "format": "animated-svg",
+      "motion": "float"
+    },
+    {
+      "domain": "Animations",
+      "category": "Loading",
+      "name": "Loading music float animation 19",
+      "path": "Animations/Loading/music-float-19.svg",
+      "format": "animated-svg",
+      "motion": "float"
+    },
+    {
+      "domain": "Animations",
+      "category": "Loading",
+      "name": "Loading rocket pulse animation 16",
+      "path": "Animations/Loading/rocket-pulse-16.svg",
+      "format": "animated-svg",
+      "motion": "pulse"
+    },
+    {
+      "domain": "Animations",
+      "category": "Loading",
+      "name": "Loading smile bounce animation 02",
+      "path": "Animations/Loading/smile-bounce-02.svg",
+      "format": "animated-svg",
+      "motion": "bounce"
+    },
+    {
+      "domain": "Animations",
+      "category": "Loading",
+      "name": "Loading smile bounce animation 18",
+      "path": "Animations/Loading/smile-bounce-18.svg",
+      "format": "animated-svg",
+      "motion": "bounce"
+    },
+    {
+      "domain": "Animations",
+      "category": "Loading",
+      "name": "Loading sparkle bounce animation 14",
+      "path": "Animations/Loading/sparkle-bounce-14.svg",
+      "format": "animated-svg",
+      "motion": "bounce"
+    },
+    {
+      "domain": "Animations",
+      "category": "Loading",
+      "name": "Loading star float animation 11",
+      "path": "Animations/Loading/star-float-11.svg",
+      "format": "animated-svg",
+      "motion": "float"
+    },
+    {
+      "domain": "Audio",
+      "category": "Music_Loops/Bright",
+      "name": "Bright music loop 01",
+      "path": "Audio/Music_Loops/bright/bright-loop-01.wav",
+      "format": "wav",
+      "sample_rate": 22050,
+      "loop": true,
+      "bpm": 112
+    },
+    {
+      "domain": "Audio",
+      "category": "Music_Loops/Bright",
+      "name": "Bright music loop 02",
+      "path": "Audio/Music_Loops/bright/bright-loop-02.wav",
+      "format": "wav",
+      "sample_rate": 22050,
+      "loop": true,
+      "bpm": 114
+    },
+    {
+      "domain": "Audio",
+      "category": "Music_Loops/Bright",
+      "name": "Bright music loop 03",
+      "path": "Audio/Music_Loops/bright/bright-loop-03.wav",
+      "format": "wav",
+      "sample_rate": 22050,
+      "loop": true,
+      "bpm": 116
+    },
+    {
+      "domain": "Audio",
+      "category": "Music_Loops/Bright",
+      "name": "Bright music loop 04",
+      "path": "Audio/Music_Loops/bright/bright-loop-04.wav",
+      "format": "wav",
+      "sample_rate": 22050,
+      "loop": true,
+      "bpm": 118
+    },
+    {
+      "domain": "Audio",
+      "category": "Music_Loops/Bright",
+      "name": "Bright music loop 05",
+      "path": "Audio/Music_Loops/bright/bright-loop-05.wav",
+      "format": "wav",
+      "sample_rate": 22050,
+      "loop": true,
+      "bpm": 120
+    },
+    {
+      "domain": "Audio",
+      "category": "Music_Loops/Bright",
+      "name": "Bright music loop 06",
+      "path": "Audio/Music_Loops/bright/bright-loop-06.wav",
+      "format": "wav",
+      "sample_rate": 22050,
+      "loop": true,
+      "bpm": 122
+    },
+    {
+      "domain": "Audio",
+      "category": "Music_Loops/Bright",
+      "name": "Bright music loop 07",
+      "path": "Audio/Music_Loops/bright/bright-loop-07.wav",
+      "format": "wav",
+      "sample_rate": 22050,
+      "loop": true,
+      "bpm": 124
+    },
+    {
+      "domain": "Audio",
+      "category": "Music_Loops/Bright",
+      "name": "Bright music loop 08",
+      "path": "Audio/Music_Loops/bright/bright-loop-08.wav",
+      "format": "wav",
+      "sample_rate": 22050,
+      "loop": true,
+      "bpm": 126
+    },
+    {
+      "domain": "Audio",
+      "category": "Music_Loops/Calm",
+      "name": "Calm music loop 01",
+      "path": "Audio/Music_Loops/calm/calm-loop-01.wav",
+      "format": "wav",
+      "sample_rate": 22050,
+      "loop": true,
+      "bpm": 82
+    },
+    {
+      "domain": "Audio",
+      "category": "Music_Loops/Calm",
+      "name": "Calm music loop 02",
+      "path": "Audio/Music_Loops/calm/calm-loop-02.wav",
+      "format": "wav",
+      "sample_rate": 22050,
+      "loop": true,
+      "bpm": 83
+    },
+    {
+      "domain": "Audio",
+      "category": "Music_Loops/Calm",
+      "name": "Calm music loop 03",
+      "path": "Audio/Music_Loops/calm/calm-loop-03.wav",
+      "format": "wav",
+      "sample_rate": 22050,
+      "loop": true,
+      "bpm": 84
+    },
+    {
+      "domain": "Audio",
+      "category": "Music_Loops/Calm",
+      "name": "Calm music loop 04",
+      "path": "Audio/Music_Loops/calm/calm-loop-04.wav",
+      "format": "wav",
+      "sample_rate": 22050,
+      "loop": true,
+      "bpm": 85
+    },
+    {
+      "domain": "Audio",
+      "category": "Music_Loops/Calm",
+      "name": "Calm music loop 05",
+      "path": "Audio/Music_Loops/calm/calm-loop-05.wav",
+      "format": "wav",
+      "sample_rate": 22050,
+      "loop": true,
+      "bpm": 86
+    },
+    {
+      "domain": "Audio",
+      "category": "Music_Loops/Calm",
+      "name": "Calm music loop 06",
+      "path": "Audio/Music_Loops/calm/calm-loop-06.wav",
+      "format": "wav",
+      "sample_rate": 22050,
+      "loop": true,
+      "bpm": 87
+    },
+    {
+      "domain": "Audio",
+      "category": "Music_Loops/Calm",
+      "name": "Calm music loop 07",
+      "path": "Audio/Music_Loops/calm/calm-loop-07.wav",
+      "format": "wav",
+      "sample_rate": 22050,
+      "loop": true,
+      "bpm": 88
+    },
+    {
+      "domain": "Audio",
+      "category": "Music_Loops/Calm",
+      "name": "Calm music loop 08",
+      "path": "Audio/Music_Loops/calm/calm-loop-08.wav",
+      "format": "wav",
+      "sample_rate": 22050,
+      "loop": true,
+      "bpm": 89
+    },
+    {
+      "domain": "Audio",
+      "category": "Music_Loops/Focus",
+      "name": "Focus music loop 01",
+      "path": "Audio/Music_Loops/focus/focus-loop-01.wav",
+      "format": "wav",
+      "sample_rate": 22050,
+      "loop": true,
+      "bpm": 96
+    },
+    {
+      "domain": "Audio",
+      "category": "Music_Loops/Focus",
+      "name": "Focus music loop 02",
+      "path": "Audio/Music_Loops/focus/focus-loop-02.wav",
+      "format": "wav",
+      "sample_rate": 22050,
+      "loop": true,
+      "bpm": 97
+    },
+    {
+      "domain": "Audio",
+      "category": "Music_Loops/Focus",
+      "name": "Focus music loop 03",
+      "path": "Audio/Music_Loops/focus/focus-loop-03.wav",
+      "format": "wav",
+      "sample_rate": 22050,
+      "loop": true,
+      "bpm": 98
+    },
+    {
+      "domain": "Audio",
+      "category": "Music_Loops/Focus",
+      "name": "Focus music loop 04",
+      "path": "Audio/Music_Loops/focus/focus-loop-04.wav",
+      "format": "wav",
+      "sample_rate": 22050,
+      "loop": true,
+      "bpm": 99
+    },
+    {
+      "domain": "Audio",
+      "category": "Music_Loops/Focus",
+      "name": "Focus music loop 05",
+      "path": "Audio/Music_Loops/focus/focus-loop-05.wav",
+      "format": "wav",
+      "sample_rate": 22050,
+      "loop": true,
+      "bpm": 100
+    },
+    {
+      "domain": "Audio",
+      "category": "Music_Loops/Focus",
+      "name": "Focus music loop 06",
+      "path": "Audio/Music_Loops/focus/focus-loop-06.wav",
+      "format": "wav",
+      "sample_rate": 22050,
+      "loop": true,
+      "bpm": 101
+    },
+    {
+      "domain": "Audio",
+      "category": "Music_Loops/Focus",
+      "name": "Focus music loop 07",
+      "path": "Audio/Music_Loops/focus/focus-loop-07.wav",
+      "format": "wav",
+      "sample_rate": 22050,
+      "loop": true,
+      "bpm": 102
+    },
+    {
+      "domain": "Audio",
+      "category": "Music_Loops/Focus",
+      "name": "Focus music loop 08",
+      "path": "Audio/Music_Loops/focus/focus-loop-08.wav",
+      "format": "wav",
+      "sample_rate": 22050,
+      "loop": true,
+      "bpm": 103
+    },
+    {
+      "domain": "Audio",
+      "category": "Music_Loops/Playful",
+      "name": "Playful music loop 01",
+      "path": "Audio/Music_Loops/playful/playful-loop-01.wav",
+      "format": "wav",
+      "sample_rate": 22050,
+      "loop": true,
+      "bpm": 118
+    },
+    {
+      "domain": "Audio",
+      "category": "Music_Loops/Playful",
+      "name": "Playful music loop 02",
+      "path": "Audio/Music_Loops/playful/playful-loop-02.wav",
+      "format": "wav",
+      "sample_rate": 22050,
+      "loop": true,
+      "bpm": 120
+    },
+    {
+      "domain": "Audio",
+      "category": "Music_Loops/Playful",
+      "name": "Playful music loop 03",
+      "path": "Audio/Music_Loops/playful/playful-loop-03.wav",
+      "format": "wav",
+      "sample_rate": 22050,
+      "loop": true,
+      "bpm": 122
+    },
+    {
+      "domain": "Audio",
+      "category": "Music_Loops/Playful",
+      "name": "Playful music loop 04",
+      "path": "Audio/Music_Loops/playful/playful-loop-04.wav",
+      "format": "wav",
+      "sample_rate": 22050,
+      "loop": true,
+      "bpm": 124
+    },
+    {
+      "domain": "Audio",
+      "category": "Music_Loops/Playful",
+      "name": "Playful music loop 05",
+      "path": "Audio/Music_Loops/playful/playful-loop-05.wav",
+      "format": "wav",
+      "sample_rate": 22050,
+      "loop": true,
+      "bpm": 126
+    },
+    {
+      "domain": "Audio",
+      "category": "Music_Loops/Playful",
+      "name": "Playful music loop 06",
+      "path": "Audio/Music_Loops/playful/playful-loop-06.wav",
+      "format": "wav",
+      "sample_rate": 22050,
+      "loop": true,
+      "bpm": 128
+    },
+    {
+      "domain": "Audio",
+      "category": "Music_Loops/Playful",
+      "name": "Playful music loop 07",
+      "path": "Audio/Music_Loops/playful/playful-loop-07.wav",
+      "format": "wav",
+      "sample_rate": 22050,
+      "loop": true,
+      "bpm": 130
+    },
+    {
+      "domain": "Audio",
+      "category": "Music_Loops/Playful",
+      "name": "Playful music loop 08",
+      "path": "Audio/Music_Loops/playful/playful-loop-08.wav",
+      "format": "wav",
+      "sample_rate": 22050,
+      "loop": true,
+      "bpm": 132
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Chime",
+      "name": "Chime sound effect 01",
+      "path": "Audio/Sound_Effects/chime/chime-01.wav",
+      "format": "wav",
+      "duration_seconds": 0.2,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Chime",
+      "name": "Chime sound effect 02",
+      "path": "Audio/Sound_Effects/chime/chime-02.wav",
+      "format": "wav",
+      "duration_seconds": 0.26,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Chime",
+      "name": "Chime sound effect 03",
+      "path": "Audio/Sound_Effects/chime/chime-03.wav",
+      "format": "wav",
+      "duration_seconds": 0.42,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Chime",
+      "name": "Chime sound effect 04",
+      "path": "Audio/Sound_Effects/chime/chime-04.wav",
+      "format": "wav",
+      "duration_seconds": 0.75,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Chime",
+      "name": "Chime sound effect 05",
+      "path": "Audio/Sound_Effects/chime/chime-05.wav",
+      "format": "wav",
+      "duration_seconds": 0.95,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Chime",
+      "name": "Chime sound effect 06",
+      "path": "Audio/Sound_Effects/chime/chime-06.wav",
+      "format": "wav",
+      "duration_seconds": 1.25,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Chime",
+      "name": "Chime sound effect 07",
+      "path": "Audio/Sound_Effects/chime/chime-07.wav",
+      "format": "wav",
+      "duration_seconds": 0.2,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Chime",
+      "name": "Chime sound effect 08",
+      "path": "Audio/Sound_Effects/chime/chime-08.wav",
+      "format": "wav",
+      "duration_seconds": 0.26,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Click",
+      "name": "Click sound effect 01",
+      "path": "Audio/Sound_Effects/click/click-01.wav",
+      "format": "wav",
+      "duration_seconds": 0.2,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Click",
+      "name": "Click sound effect 02",
+      "path": "Audio/Sound_Effects/click/click-02.wav",
+      "format": "wav",
+      "duration_seconds": 0.26,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Click",
+      "name": "Click sound effect 03",
+      "path": "Audio/Sound_Effects/click/click-03.wav",
+      "format": "wav",
+      "duration_seconds": 0.42,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Click",
+      "name": "Click sound effect 04",
+      "path": "Audio/Sound_Effects/click/click-04.wav",
+      "format": "wav",
+      "duration_seconds": 0.75,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Click",
+      "name": "Click sound effect 05",
+      "path": "Audio/Sound_Effects/click/click-05.wav",
+      "format": "wav",
+      "duration_seconds": 0.95,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Click",
+      "name": "Click sound effect 06",
+      "path": "Audio/Sound_Effects/click/click-06.wav",
+      "format": "wav",
+      "duration_seconds": 1.25,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Click",
+      "name": "Click sound effect 07",
+      "path": "Audio/Sound_Effects/click/click-07.wav",
+      "format": "wav",
+      "duration_seconds": 0.2,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Click",
+      "name": "Click sound effect 08",
+      "path": "Audio/Sound_Effects/click/click-08.wav",
+      "format": "wav",
+      "duration_seconds": 0.26,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Drumroll",
+      "name": "Drumroll sound effect 01",
+      "path": "Audio/Sound_Effects/drumroll/drumroll-01.wav",
+      "format": "wav",
+      "duration_seconds": 0.2,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Drumroll",
+      "name": "Drumroll sound effect 02",
+      "path": "Audio/Sound_Effects/drumroll/drumroll-02.wav",
+      "format": "wav",
+      "duration_seconds": 0.26,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Drumroll",
+      "name": "Drumroll sound effect 03",
+      "path": "Audio/Sound_Effects/drumroll/drumroll-03.wav",
+      "format": "wav",
+      "duration_seconds": 0.42,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Drumroll",
+      "name": "Drumroll sound effect 04",
+      "path": "Audio/Sound_Effects/drumroll/drumroll-04.wav",
+      "format": "wav",
+      "duration_seconds": 0.75,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Drumroll",
+      "name": "Drumroll sound effect 05",
+      "path": "Audio/Sound_Effects/drumroll/drumroll-05.wav",
+      "format": "wav",
+      "duration_seconds": 0.95,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Drumroll",
+      "name": "Drumroll sound effect 06",
+      "path": "Audio/Sound_Effects/drumroll/drumroll-06.wav",
+      "format": "wav",
+      "duration_seconds": 1.25,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Drumroll",
+      "name": "Drumroll sound effect 07",
+      "path": "Audio/Sound_Effects/drumroll/drumroll-07.wav",
+      "format": "wav",
+      "duration_seconds": 0.2,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Drumroll",
+      "name": "Drumroll sound effect 08",
+      "path": "Audio/Sound_Effects/drumroll/drumroll-08.wav",
+      "format": "wav",
+      "duration_seconds": 0.26,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Impact",
+      "name": "Impact sound effect 01",
+      "path": "Audio/Sound_Effects/impact/impact-01.wav",
+      "format": "wav",
+      "duration_seconds": 0.2,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Impact",
+      "name": "Impact sound effect 02",
+      "path": "Audio/Sound_Effects/impact/impact-02.wav",
+      "format": "wav",
+      "duration_seconds": 0.26,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Impact",
+      "name": "Impact sound effect 03",
+      "path": "Audio/Sound_Effects/impact/impact-03.wav",
+      "format": "wav",
+      "duration_seconds": 0.42,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Impact",
+      "name": "Impact sound effect 04",
+      "path": "Audio/Sound_Effects/impact/impact-04.wav",
+      "format": "wav",
+      "duration_seconds": 0.75,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Impact",
+      "name": "Impact sound effect 05",
+      "path": "Audio/Sound_Effects/impact/impact-05.wav",
+      "format": "wav",
+      "duration_seconds": 0.95,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Impact",
+      "name": "Impact sound effect 06",
+      "path": "Audio/Sound_Effects/impact/impact-06.wav",
+      "format": "wav",
+      "duration_seconds": 1.25,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Impact",
+      "name": "Impact sound effect 07",
+      "path": "Audio/Sound_Effects/impact/impact-07.wav",
+      "format": "wav",
+      "duration_seconds": 0.2,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Impact",
+      "name": "Impact sound effect 08",
+      "path": "Audio/Sound_Effects/impact/impact-08.wav",
+      "format": "wav",
+      "duration_seconds": 0.26,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Pop",
+      "name": "Pop sound effect 01",
+      "path": "Audio/Sound_Effects/pop/pop-01.wav",
+      "format": "wav",
+      "duration_seconds": 0.2,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Pop",
+      "name": "Pop sound effect 02",
+      "path": "Audio/Sound_Effects/pop/pop-02.wav",
+      "format": "wav",
+      "duration_seconds": 0.26,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Pop",
+      "name": "Pop sound effect 03",
+      "path": "Audio/Sound_Effects/pop/pop-03.wav",
+      "format": "wav",
+      "duration_seconds": 0.42,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Pop",
+      "name": "Pop sound effect 04",
+      "path": "Audio/Sound_Effects/pop/pop-04.wav",
+      "format": "wav",
+      "duration_seconds": 0.75,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Pop",
+      "name": "Pop sound effect 05",
+      "path": "Audio/Sound_Effects/pop/pop-05.wav",
+      "format": "wav",
+      "duration_seconds": 0.95,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Pop",
+      "name": "Pop sound effect 06",
+      "path": "Audio/Sound_Effects/pop/pop-06.wav",
+      "format": "wav",
+      "duration_seconds": 1.25,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Pop",
+      "name": "Pop sound effect 07",
+      "path": "Audio/Sound_Effects/pop/pop-07.wav",
+      "format": "wav",
+      "duration_seconds": 0.2,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Pop",
+      "name": "Pop sound effect 08",
+      "path": "Audio/Sound_Effects/pop/pop-08.wav",
+      "format": "wav",
+      "duration_seconds": 0.26,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Riser",
+      "name": "Riser sound effect 01",
+      "path": "Audio/Sound_Effects/riser/riser-01.wav",
+      "format": "wav",
+      "duration_seconds": 0.2,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Riser",
+      "name": "Riser sound effect 02",
+      "path": "Audio/Sound_Effects/riser/riser-02.wav",
+      "format": "wav",
+      "duration_seconds": 0.26,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Riser",
+      "name": "Riser sound effect 03",
+      "path": "Audio/Sound_Effects/riser/riser-03.wav",
+      "format": "wav",
+      "duration_seconds": 0.42,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Riser",
+      "name": "Riser sound effect 04",
+      "path": "Audio/Sound_Effects/riser/riser-04.wav",
+      "format": "wav",
+      "duration_seconds": 0.75,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Riser",
+      "name": "Riser sound effect 05",
+      "path": "Audio/Sound_Effects/riser/riser-05.wav",
+      "format": "wav",
+      "duration_seconds": 0.95,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Riser",
+      "name": "Riser sound effect 06",
+      "path": "Audio/Sound_Effects/riser/riser-06.wav",
+      "format": "wav",
+      "duration_seconds": 1.25,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Riser",
+      "name": "Riser sound effect 07",
+      "path": "Audio/Sound_Effects/riser/riser-07.wav",
+      "format": "wav",
+      "duration_seconds": 0.2,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Riser",
+      "name": "Riser sound effect 08",
+      "path": "Audio/Sound_Effects/riser/riser-08.wav",
+      "format": "wav",
+      "duration_seconds": 0.26,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Sparkle",
+      "name": "Sparkle sound effect 01",
+      "path": "Audio/Sound_Effects/sparkle/sparkle-01.wav",
+      "format": "wav",
+      "duration_seconds": 0.2,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Sparkle",
+      "name": "Sparkle sound effect 02",
+      "path": "Audio/Sound_Effects/sparkle/sparkle-02.wav",
+      "format": "wav",
+      "duration_seconds": 0.26,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Sparkle",
+      "name": "Sparkle sound effect 03",
+      "path": "Audio/Sound_Effects/sparkle/sparkle-03.wav",
+      "format": "wav",
+      "duration_seconds": 0.42,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Sparkle",
+      "name": "Sparkle sound effect 04",
+      "path": "Audio/Sound_Effects/sparkle/sparkle-04.wav",
+      "format": "wav",
+      "duration_seconds": 0.75,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Sparkle",
+      "name": "Sparkle sound effect 05",
+      "path": "Audio/Sound_Effects/sparkle/sparkle-05.wav",
+      "format": "wav",
+      "duration_seconds": 0.95,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Sparkle",
+      "name": "Sparkle sound effect 06",
+      "path": "Audio/Sound_Effects/sparkle/sparkle-06.wav",
+      "format": "wav",
+      "duration_seconds": 1.25,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Sparkle",
+      "name": "Sparkle sound effect 07",
+      "path": "Audio/Sound_Effects/sparkle/sparkle-07.wav",
+      "format": "wav",
+      "duration_seconds": 0.2,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Sparkle",
+      "name": "Sparkle sound effect 08",
+      "path": "Audio/Sound_Effects/sparkle/sparkle-08.wav",
+      "format": "wav",
+      "duration_seconds": 0.26,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Whoosh",
+      "name": "Whoosh sound effect 01",
+      "path": "Audio/Sound_Effects/whoosh/whoosh-01.wav",
+      "format": "wav",
+      "duration_seconds": 0.2,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Whoosh",
+      "name": "Whoosh sound effect 02",
+      "path": "Audio/Sound_Effects/whoosh/whoosh-02.wav",
+      "format": "wav",
+      "duration_seconds": 0.26,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Whoosh",
+      "name": "Whoosh sound effect 03",
+      "path": "Audio/Sound_Effects/whoosh/whoosh-03.wav",
+      "format": "wav",
+      "duration_seconds": 0.42,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Whoosh",
+      "name": "Whoosh sound effect 04",
+      "path": "Audio/Sound_Effects/whoosh/whoosh-04.wav",
+      "format": "wav",
+      "duration_seconds": 0.75,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Whoosh",
+      "name": "Whoosh sound effect 05",
+      "path": "Audio/Sound_Effects/whoosh/whoosh-05.wav",
+      "format": "wav",
+      "duration_seconds": 0.95,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Whoosh",
+      "name": "Whoosh sound effect 06",
+      "path": "Audio/Sound_Effects/whoosh/whoosh-06.wav",
+      "format": "wav",
+      "duration_seconds": 1.25,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Whoosh",
+      "name": "Whoosh sound effect 07",
+      "path": "Audio/Sound_Effects/whoosh/whoosh-07.wav",
+      "format": "wav",
+      "duration_seconds": 0.2,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Audio",
+      "category": "Sound_Effects/Whoosh",
+      "name": "Whoosh sound effect 08",
+      "path": "Audio/Sound_Effects/whoosh/whoosh-08.wav",
+      "format": "wav",
+      "duration_seconds": 0.26,
+      "sample_rate": 22050
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Animals",
+      "name": "Animals character 01",
+      "path": "Graphic_Characters/Animals/animals-01.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Animals",
+      "name": "Animals character 02",
+      "path": "Graphic_Characters/Animals/animals-02.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Animals",
+      "name": "Animals character 03",
+      "path": "Graphic_Characters/Animals/animals-03.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Animals",
+      "name": "Animals character 04",
+      "path": "Graphic_Characters/Animals/animals-04.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Animals",
+      "name": "Animals character 05",
+      "path": "Graphic_Characters/Animals/animals-05.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Animals",
+      "name": "Animals character 06",
+      "path": "Graphic_Characters/Animals/animals-06.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Animals",
+      "name": "Animals character 07",
+      "path": "Graphic_Characters/Animals/animals-07.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Animals",
+      "name": "Animals character 08",
+      "path": "Graphic_Characters/Animals/animals-08.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Animals",
+      "name": "Animals character 09",
+      "path": "Graphic_Characters/Animals/animals-09.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Animals",
+      "name": "Animals character 10",
+      "path": "Graphic_Characters/Animals/animals-10.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Animals",
+      "name": "Animals character 11",
+      "path": "Graphic_Characters/Animals/animals-11.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Animals",
+      "name": "Animals character 12",
+      "path": "Graphic_Characters/Animals/animals-12.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Animals",
+      "name": "Animals character 13",
+      "path": "Graphic_Characters/Animals/animals-13.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Animals",
+      "name": "Animals character 14",
+      "path": "Graphic_Characters/Animals/animals-14.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Animals",
+      "name": "Animals character 15",
+      "path": "Graphic_Characters/Animals/animals-15.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Animals",
+      "name": "Animals character 16",
+      "path": "Graphic_Characters/Animals/animals-16.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Animals",
+      "name": "Animals character 17",
+      "path": "Graphic_Characters/Animals/animals-17.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Animals",
+      "name": "Animals character 18",
+      "path": "Graphic_Characters/Animals/animals-18.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Animals",
+      "name": "Animals character 19",
+      "path": "Graphic_Characters/Animals/animals-19.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Animals",
+      "name": "Animals character 20",
+      "path": "Graphic_Characters/Animals/animals-20.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Animals",
+      "name": "Animals character 21",
+      "path": "Graphic_Characters/Animals/animals-21.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Animals",
+      "name": "Animals character 22",
+      "path": "Graphic_Characters/Animals/animals-22.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Animals",
+      "name": "Animals character 23",
+      "path": "Graphic_Characters/Animals/animals-23.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Animals",
+      "name": "Animals character 24",
+      "path": "Graphic_Characters/Animals/animals-24.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Fantasy",
+      "name": "Fantasy character 01",
+      "path": "Graphic_Characters/Fantasy/fantasy-01.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Fantasy",
+      "name": "Fantasy character 02",
+      "path": "Graphic_Characters/Fantasy/fantasy-02.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Fantasy",
+      "name": "Fantasy character 03",
+      "path": "Graphic_Characters/Fantasy/fantasy-03.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Fantasy",
+      "name": "Fantasy character 04",
+      "path": "Graphic_Characters/Fantasy/fantasy-04.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Fantasy",
+      "name": "Fantasy character 05",
+      "path": "Graphic_Characters/Fantasy/fantasy-05.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Fantasy",
+      "name": "Fantasy character 06",
+      "path": "Graphic_Characters/Fantasy/fantasy-06.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Fantasy",
+      "name": "Fantasy character 07",
+      "path": "Graphic_Characters/Fantasy/fantasy-07.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Fantasy",
+      "name": "Fantasy character 08",
+      "path": "Graphic_Characters/Fantasy/fantasy-08.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Fantasy",
+      "name": "Fantasy character 09",
+      "path": "Graphic_Characters/Fantasy/fantasy-09.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Fantasy",
+      "name": "Fantasy character 10",
+      "path": "Graphic_Characters/Fantasy/fantasy-10.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Fantasy",
+      "name": "Fantasy character 11",
+      "path": "Graphic_Characters/Fantasy/fantasy-11.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Fantasy",
+      "name": "Fantasy character 12",
+      "path": "Graphic_Characters/Fantasy/fantasy-12.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Fantasy",
+      "name": "Fantasy character 13",
+      "path": "Graphic_Characters/Fantasy/fantasy-13.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Fantasy",
+      "name": "Fantasy character 14",
+      "path": "Graphic_Characters/Fantasy/fantasy-14.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Fantasy",
+      "name": "Fantasy character 15",
+      "path": "Graphic_Characters/Fantasy/fantasy-15.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Fantasy",
+      "name": "Fantasy character 16",
+      "path": "Graphic_Characters/Fantasy/fantasy-16.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Fantasy",
+      "name": "Fantasy character 17",
+      "path": "Graphic_Characters/Fantasy/fantasy-17.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Fantasy",
+      "name": "Fantasy character 18",
+      "path": "Graphic_Characters/Fantasy/fantasy-18.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Fantasy",
+      "name": "Fantasy character 19",
+      "path": "Graphic_Characters/Fantasy/fantasy-19.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Fantasy",
+      "name": "Fantasy character 20",
+      "path": "Graphic_Characters/Fantasy/fantasy-20.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Fantasy",
+      "name": "Fantasy character 21",
+      "path": "Graphic_Characters/Fantasy/fantasy-21.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Fantasy",
+      "name": "Fantasy character 22",
+      "path": "Graphic_Characters/Fantasy/fantasy-22.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Fantasy",
+      "name": "Fantasy character 23",
+      "path": "Graphic_Characters/Fantasy/fantasy-23.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Fantasy",
+      "name": "Fantasy character 24",
+      "path": "Graphic_Characters/Fantasy/fantasy-24.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "People",
+      "name": "People character 01",
+      "path": "Graphic_Characters/People/people-01.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "People",
+      "name": "People character 02",
+      "path": "Graphic_Characters/People/people-02.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "People",
+      "name": "People character 03",
+      "path": "Graphic_Characters/People/people-03.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "People",
+      "name": "People character 04",
+      "path": "Graphic_Characters/People/people-04.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "People",
+      "name": "People character 05",
+      "path": "Graphic_Characters/People/people-05.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "People",
+      "name": "People character 06",
+      "path": "Graphic_Characters/People/people-06.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "People",
+      "name": "People character 07",
+      "path": "Graphic_Characters/People/people-07.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "People",
+      "name": "People character 08",
+      "path": "Graphic_Characters/People/people-08.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "People",
+      "name": "People character 09",
+      "path": "Graphic_Characters/People/people-09.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "People",
+      "name": "People character 10",
+      "path": "Graphic_Characters/People/people-10.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "People",
+      "name": "People character 11",
+      "path": "Graphic_Characters/People/people-11.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "People",
+      "name": "People character 12",
+      "path": "Graphic_Characters/People/people-12.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "People",
+      "name": "People character 13",
+      "path": "Graphic_Characters/People/people-13.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "People",
+      "name": "People character 14",
+      "path": "Graphic_Characters/People/people-14.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "People",
+      "name": "People character 15",
+      "path": "Graphic_Characters/People/people-15.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "People",
+      "name": "People character 16",
+      "path": "Graphic_Characters/People/people-16.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "People",
+      "name": "People character 17",
+      "path": "Graphic_Characters/People/people-17.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "People",
+      "name": "People character 18",
+      "path": "Graphic_Characters/People/people-18.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "People",
+      "name": "People character 19",
+      "path": "Graphic_Characters/People/people-19.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "People",
+      "name": "People character 20",
+      "path": "Graphic_Characters/People/people-20.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "People",
+      "name": "People character 21",
+      "path": "Graphic_Characters/People/people-21.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "People",
+      "name": "People character 22",
+      "path": "Graphic_Characters/People/people-22.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "People",
+      "name": "People character 23",
+      "path": "Graphic_Characters/People/people-23.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "People",
+      "name": "People character 24",
+      "path": "Graphic_Characters/People/people-24.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Robots",
+      "name": "Robots character 01",
+      "path": "Graphic_Characters/Robots/robots-01.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Robots",
+      "name": "Robots character 02",
+      "path": "Graphic_Characters/Robots/robots-02.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Robots",
+      "name": "Robots character 03",
+      "path": "Graphic_Characters/Robots/robots-03.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Robots",
+      "name": "Robots character 04",
+      "path": "Graphic_Characters/Robots/robots-04.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Robots",
+      "name": "Robots character 05",
+      "path": "Graphic_Characters/Robots/robots-05.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Robots",
+      "name": "Robots character 06",
+      "path": "Graphic_Characters/Robots/robots-06.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Robots",
+      "name": "Robots character 07",
+      "path": "Graphic_Characters/Robots/robots-07.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Robots",
+      "name": "Robots character 08",
+      "path": "Graphic_Characters/Robots/robots-08.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Robots",
+      "name": "Robots character 09",
+      "path": "Graphic_Characters/Robots/robots-09.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Robots",
+      "name": "Robots character 10",
+      "path": "Graphic_Characters/Robots/robots-10.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Robots",
+      "name": "Robots character 11",
+      "path": "Graphic_Characters/Robots/robots-11.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Robots",
+      "name": "Robots character 12",
+      "path": "Graphic_Characters/Robots/robots-12.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Robots",
+      "name": "Robots character 13",
+      "path": "Graphic_Characters/Robots/robots-13.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Robots",
+      "name": "Robots character 14",
+      "path": "Graphic_Characters/Robots/robots-14.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Robots",
+      "name": "Robots character 15",
+      "path": "Graphic_Characters/Robots/robots-15.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Robots",
+      "name": "Robots character 16",
+      "path": "Graphic_Characters/Robots/robots-16.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Robots",
+      "name": "Robots character 17",
+      "path": "Graphic_Characters/Robots/robots-17.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Robots",
+      "name": "Robots character 18",
+      "path": "Graphic_Characters/Robots/robots-18.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Robots",
+      "name": "Robots character 19",
+      "path": "Graphic_Characters/Robots/robots-19.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Robots",
+      "name": "Robots character 20",
+      "path": "Graphic_Characters/Robots/robots-20.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Robots",
+      "name": "Robots character 21",
+      "path": "Graphic_Characters/Robots/robots-21.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Robots",
+      "name": "Robots character 22",
+      "path": "Graphic_Characters/Robots/robots-22.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Robots",
+      "name": "Robots character 23",
+      "path": "Graphic_Characters/Robots/robots-23.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphic_Characters",
+      "category": "Robots",
+      "name": "Robots character 24",
+      "path": "Graphic_Characters/Robots/robots-24.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Graphics",
+      "category": "Artistic_Marks",
+      "name": "Cobalt ink burst",
+      "path": "Graphics/Artistic_Marks/abstract-cobalt-burst.svg",
+      "format": "svg",
+      "style": "curated-editorial"
+    },
+    {
+      "domain": "Graphics",
+      "category": "Artistic_Marks",
+      "name": "Coral and cobalt paint splatter",
+      "path": "Graphics/Artistic_Marks/coral-and-cobalt-splatter.svg",
+      "format": "svg",
+      "style": "curated-editorial"
+    },
+    {
+      "domain": "Graphics",
+      "category": "Artistic_Marks",
+      "name": "Expressive blue painted handprint",
+      "path": "Graphics/Artistic_Marks/blue-handprint.svg",
+      "format": "svg",
+      "style": "curated-editorial"
+    },
+    {
+      "domain": "Graphics",
+      "category": "Artistic_Marks",
+      "name": "Expressive pink painted handprint",
+      "path": "Graphics/Artistic_Marks/pink-handprint.svg",
+      "format": "svg",
+      "style": "curated-editorial"
+    },
+    {
+      "domain": "Graphics",
+      "category": "Artistic_Marks",
+      "name": "Hand-painted rainbow brush marks",
+      "path": "Graphics/Artistic_Marks/painterly-rainbow.svg",
+      "format": "svg",
+      "style": "curated-editorial"
+    },
+    {
+      "domain": "Graphics",
+      "category": "Artistic_Marks",
+      "name": "Layered flowing gradient ribbon",
+      "path": "Graphics/Artistic_Marks/organic-gradient-ribbon.svg",
+      "format": "svg",
+      "style": "curated-editorial"
+    },
+    {
+      "domain": "Graphics",
+      "category": "Artistic_Marks",
+      "name": "Minimal botanical branch illustration",
+      "path": "Graphics/Artistic_Marks/botanical-branch.svg",
+      "format": "svg",
+      "style": "curated-editorial"
+    },
+    {
+      "domain": "Graphics",
+      "category": "Artistic_Marks",
+      "name": "Soft blue watercolor cloud",
+      "path": "Graphics/Artistic_Marks/soft-sky-wash.svg",
+      "format": "svg",
+      "style": "curated-editorial"
+    },
+    {
+      "domain": "Graphics",
+      "category": "Product_Cutouts",
+      "name": "Coral smartphone product illustration",
+      "path": "Graphics/Product_Cutouts/smartphone-coral.svg",
+      "format": "svg",
+      "style": "curated-editorial"
+    },
+    {
+      "domain": "Graphics",
+      "category": "Product_Cutouts",
+      "name": "Instant film camera",
+      "path": "Graphics/Product_Cutouts/instant-camera.svg",
+      "format": "svg",
+      "style": "curated-editorial"
+    },
+    {
+      "domain": "Graphics",
+      "category": "Product_Cutouts",
+      "name": "Laptop with editorial display",
+      "path": "Graphics/Product_Cutouts/open-laptop.svg",
+      "format": "svg",
+      "style": "curated-editorial"
+    },
+    {
+      "domain": "Graphics",
+      "category": "Product_Cutouts",
+      "name": "Mirrorless camera",
+      "path": "Graphics/Product_Cutouts/mirrorless-camera.svg",
+      "format": "svg",
+      "style": "curated-editorial"
+    },
+    {
+      "domain": "Graphics",
+      "category": "Product_Cutouts",
+      "name": "Reusable glass water bottle",
+      "path": "Graphics/Product_Cutouts/glass-water-bottle.svg",
+      "format": "svg",
+      "style": "curated-editorial"
+    },
+    {
+      "domain": "Graphics",
+      "category": "Product_Cutouts",
+      "name": "Studio headphones",
+      "path": "Graphics/Product_Cutouts/studio-headphones.svg",
+      "format": "svg",
+      "style": "curated-editorial"
+    },
+    {
+      "domain": "Graphics",
+      "category": "Product_Cutouts",
+      "name": "Technical running sneaker illustration",
+      "path": "Graphics/Product_Cutouts/sneaker-studio.svg",
+      "format": "svg",
+      "style": "curated-editorial"
+    },
+    {
+      "domain": "Illustrations",
+      "category": "Editorial_Scenes",
+      "name": "Artist painting a mural",
+      "path": "Illustrations/Editorial_Scenes/artist-painting-mural.svg",
+      "format": "svg",
+      "style": "curated-editorial"
+    },
+    {
+      "domain": "Illustrations",
+      "category": "Editorial_Scenes",
+      "name": "Chef finishing a plated dish",
+      "path": "Illustrations/Editorial_Scenes/chef-finishing-a-dish.svg",
+      "format": "svg",
+      "style": "curated-editorial"
+    },
+    {
+      "domain": "Illustrations",
+      "category": "Editorial_Scenes",
+      "name": "Content creator recording on phone",
+      "path": "Illustrations/Editorial_Scenes/phone-content-creator.svg",
+      "format": "svg",
+      "style": "curated-editorial"
+    },
+    {
+      "domain": "Illustrations",
+      "category": "Editorial_Scenes",
+      "name": "Creative director at work",
+      "path": "Illustrations/Editorial_Scenes/creative-director-desk.svg",
+      "format": "svg",
+      "style": "curated-editorial"
+    },
+    {
+      "domain": "Illustrations",
+      "category": "Editorial_Scenes",
+      "name": "Gardener tending plants",
+      "path": "Illustrations/Editorial_Scenes/gardener-at-work.svg",
+      "format": "svg",
+      "style": "curated-editorial"
+    },
+    {
+      "domain": "Illustrations",
+      "category": "Editorial_Scenes",
+      "name": "Photographer on location",
+      "path": "Illustrations/Editorial_Scenes/photographer-on-location.svg",
+      "format": "svg",
+      "style": "curated-editorial"
+    },
+    {
+      "domain": "Illustrations",
+      "category": "Editorial_Scenes",
+      "name": "Presenter explaining a dashboard",
+      "path": "Illustrations/Editorial_Scenes/presenter-with-dashboard.svg",
+      "format": "svg",
+      "style": "curated-editorial"
+    },
+    {
+      "domain": "Illustrations",
+      "category": "Editorial_Scenes",
+      "name": "Remote worker at a sunny window",
+      "path": "Illustrations/Editorial_Scenes/remote-worker-window.svg",
+      "format": "svg",
+      "style": "curated-editorial"
+    },
+    {
+      "domain": "Illustrations",
+      "category": "Editorial_Scenes",
+      "name": "Runner sprinting",
+      "path": "Illustrations/Editorial_Scenes/sprinter-in-motion.svg",
+      "format": "svg",
+      "style": "curated-editorial"
+    },
+    {
+      "domain": "Illustrations",
+      "category": "Editorial_Scenes",
+      "name": "Skater moving through the city",
+      "path": "Illustrations/Editorial_Scenes/skater-in-the-city.svg",
+      "format": "svg",
+      "style": "curated-editorial"
+    },
+    {
+      "domain": "Illustrations",
+      "category": "Editorial_Scenes",
+      "name": "Streamer at a neon gaming setup",
+      "path": "Illustrations/Editorial_Scenes/gamer-streamer.svg",
+      "format": "svg",
+      "style": "curated-editorial"
+    },
+    {
+      "domain": "Illustrations",
+      "category": "Editorial_Scenes",
+      "name": "Student studying at a desk",
+      "path": "Illustrations/Editorial_Scenes/student-study-session.svg",
+      "format": "svg",
+      "style": "curated-editorial"
+    },
+    {
+      "domain": "Illustrations",
+      "category": "Editorial_Scenes",
+      "name": "Team reviewing a project",
+      "path": "Illustrations/Editorial_Scenes/team-review-session.svg",
+      "format": "svg",
+      "style": "curated-editorial"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Celebrations",
+      "name": "Celebrations badge sticker 06",
+      "path": "Stickers/celebrations/badge-06.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Celebrations",
+      "name": "Celebrations badge sticker 14",
+      "path": "Stickers/celebrations/badge-14.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Celebrations",
+      "name": "Celebrations badge sticker 22",
+      "path": "Stickers/celebrations/badge-22.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Celebrations",
+      "name": "Celebrations flower sticker 04",
+      "path": "Stickers/celebrations/flower-04.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Celebrations",
+      "name": "Celebrations flower sticker 12",
+      "path": "Stickers/celebrations/flower-12.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Celebrations",
+      "name": "Celebrations flower sticker 20",
+      "path": "Stickers/celebrations/flower-20.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Celebrations",
+      "name": "Celebrations gift sticker 01",
+      "path": "Stickers/celebrations/gift-01.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Celebrations",
+      "name": "Celebrations gift sticker 09",
+      "path": "Stickers/celebrations/gift-09.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Celebrations",
+      "name": "Celebrations gift sticker 17",
+      "path": "Stickers/celebrations/gift-17.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Celebrations",
+      "name": "Celebrations heart sticker 05",
+      "path": "Stickers/celebrations/heart-05.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Celebrations",
+      "name": "Celebrations heart sticker 13",
+      "path": "Stickers/celebrations/heart-13.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Celebrations",
+      "name": "Celebrations heart sticker 21",
+      "path": "Stickers/celebrations/heart-21.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Celebrations",
+      "name": "Celebrations music sticker 07",
+      "path": "Stickers/celebrations/music-07.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Celebrations",
+      "name": "Celebrations music sticker 15",
+      "path": "Stickers/celebrations/music-15.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Celebrations",
+      "name": "Celebrations music sticker 23",
+      "path": "Stickers/celebrations/music-23.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Celebrations",
+      "name": "Celebrations smile sticker 08",
+      "path": "Stickers/celebrations/smile-08.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Celebrations",
+      "name": "Celebrations smile sticker 16",
+      "path": "Stickers/celebrations/smile-16.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Celebrations",
+      "name": "Celebrations smile sticker 24",
+      "path": "Stickers/celebrations/smile-24.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Celebrations",
+      "name": "Celebrations sparkle sticker 03",
+      "path": "Stickers/celebrations/sparkle-03.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Celebrations",
+      "name": "Celebrations sparkle sticker 11",
+      "path": "Stickers/celebrations/sparkle-11.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Celebrations",
+      "name": "Celebrations sparkle sticker 19",
+      "path": "Stickers/celebrations/sparkle-19.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Celebrations",
+      "name": "Celebrations star sticker 02",
+      "path": "Stickers/celebrations/star-02.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Celebrations",
+      "name": "Celebrations star sticker 10",
+      "path": "Stickers/celebrations/star-10.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Celebrations",
+      "name": "Celebrations star sticker 18",
+      "path": "Stickers/celebrations/star-18.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Food_and_Drink",
+      "name": "Food and Drink coffee sticker 01",
+      "path": "Stickers/food-and-drink/coffee-01.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Food_and_Drink",
+      "name": "Food and Drink coffee sticker 09",
+      "path": "Stickers/food-and-drink/coffee-09.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Food_and_Drink",
+      "name": "Food and Drink coffee sticker 17",
+      "path": "Stickers/food-and-drink/coffee-17.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Food_and_Drink",
+      "name": "Food and Drink flower sticker 07",
+      "path": "Stickers/food-and-drink/flower-07.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Food_and_Drink",
+      "name": "Food and Drink flower sticker 15",
+      "path": "Stickers/food-and-drink/flower-15.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Food_and_Drink",
+      "name": "Food and Drink flower sticker 23",
+      "path": "Stickers/food-and-drink/flower-23.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Food_and_Drink",
+      "name": "Food and Drink gift sticker 06",
+      "path": "Stickers/food-and-drink/gift-06.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Food_and_Drink",
+      "name": "Food and Drink gift sticker 14",
+      "path": "Stickers/food-and-drink/gift-14.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Food_and_Drink",
+      "name": "Food and Drink gift sticker 22",
+      "path": "Stickers/food-and-drink/gift-22.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Food_and_Drink",
+      "name": "Food and Drink heart sticker 03",
+      "path": "Stickers/food-and-drink/heart-03.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Food_and_Drink",
+      "name": "Food and Drink heart sticker 11",
+      "path": "Stickers/food-and-drink/heart-11.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Food_and_Drink",
+      "name": "Food and Drink heart sticker 19",
+      "path": "Stickers/food-and-drink/heart-19.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Food_and_Drink",
+      "name": "Food and Drink pizza sticker 02",
+      "path": "Stickers/food-and-drink/pizza-02.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Food_and_Drink",
+      "name": "Food and Drink pizza sticker 10",
+      "path": "Stickers/food-and-drink/pizza-10.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Food_and_Drink",
+      "name": "Food and Drink pizza sticker 18",
+      "path": "Stickers/food-and-drink/pizza-18.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Food_and_Drink",
+      "name": "Food and Drink smile sticker 04",
+      "path": "Stickers/food-and-drink/smile-04.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Food_and_Drink",
+      "name": "Food and Drink smile sticker 12",
+      "path": "Stickers/food-and-drink/smile-12.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Food_and_Drink",
+      "name": "Food and Drink smile sticker 20",
+      "path": "Stickers/food-and-drink/smile-20.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Food_and_Drink",
+      "name": "Food and Drink sparkle sticker 08",
+      "path": "Stickers/food-and-drink/sparkle-08.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Food_and_Drink",
+      "name": "Food and Drink sparkle sticker 16",
+      "path": "Stickers/food-and-drink/sparkle-16.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Food_and_Drink",
+      "name": "Food and Drink sparkle sticker 24",
+      "path": "Stickers/food-and-drink/sparkle-24.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Food_and_Drink",
+      "name": "Food and Drink star sticker 05",
+      "path": "Stickers/food-and-drink/star-05.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Food_and_Drink",
+      "name": "Food and Drink star sticker 13",
+      "path": "Stickers/food-and-drink/star-13.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Food_and_Drink",
+      "name": "Food and Drink star sticker 21",
+      "path": "Stickers/food-and-drink/star-21.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Labels_and_Badges",
+      "name": "Labels and Badges badge sticker 01",
+      "path": "Stickers/labels-and-badges/badge-01.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Labels_and_Badges",
+      "name": "Labels and Badges badge sticker 09",
+      "path": "Stickers/labels-and-badges/badge-09.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Labels_and_Badges",
+      "name": "Labels and Badges badge sticker 17",
+      "path": "Stickers/labels-and-badges/badge-17.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Labels_and_Badges",
+      "name": "Labels and Badges book sticker 07",
+      "path": "Stickers/labels-and-badges/book-07.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Labels_and_Badges",
+      "name": "Labels and Badges book sticker 15",
+      "path": "Stickers/labels-and-badges/book-15.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Labels_and_Badges",
+      "name": "Labels and Badges book sticker 23",
+      "path": "Stickers/labels-and-badges/book-23.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Labels_and_Badges",
+      "name": "Labels and Badges gift sticker 06",
+      "path": "Stickers/labels-and-badges/gift-06.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Labels_and_Badges",
+      "name": "Labels and Badges gift sticker 14",
+      "path": "Stickers/labels-and-badges/gift-14.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Labels_and_Badges",
+      "name": "Labels and Badges gift sticker 22",
+      "path": "Stickers/labels-and-badges/gift-22.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Labels_and_Badges",
+      "name": "Labels and Badges globe sticker 08",
+      "path": "Stickers/labels-and-badges/globe-08.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Labels_and_Badges",
+      "name": "Labels and Badges globe sticker 16",
+      "path": "Stickers/labels-and-badges/globe-16.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Labels_and_Badges",
+      "name": "Labels and Badges globe sticker 24",
+      "path": "Stickers/labels-and-badges/globe-24.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Labels_and_Badges",
+      "name": "Labels and Badges heart sticker 03",
+      "path": "Stickers/labels-and-badges/heart-03.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Labels_and_Badges",
+      "name": "Labels and Badges heart sticker 11",
+      "path": "Stickers/labels-and-badges/heart-11.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Labels_and_Badges",
+      "name": "Labels and Badges heart sticker 19",
+      "path": "Stickers/labels-and-badges/heart-19.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Labels_and_Badges",
+      "name": "Labels and Badges sparkle sticker 04",
+      "path": "Stickers/labels-and-badges/sparkle-04.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Labels_and_Badges",
+      "name": "Labels and Badges sparkle sticker 12",
+      "path": "Stickers/labels-and-badges/sparkle-12.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Labels_and_Badges",
+      "name": "Labels and Badges sparkle sticker 20",
+      "path": "Stickers/labels-and-badges/sparkle-20.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Labels_and_Badges",
+      "name": "Labels and Badges speech sticker 05",
+      "path": "Stickers/labels-and-badges/speech-05.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Labels_and_Badges",
+      "name": "Labels and Badges speech sticker 13",
+      "path": "Stickers/labels-and-badges/speech-13.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Labels_and_Badges",
+      "name": "Labels and Badges speech sticker 21",
+      "path": "Stickers/labels-and-badges/speech-21.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Labels_and_Badges",
+      "name": "Labels and Badges star sticker 02",
+      "path": "Stickers/labels-and-badges/star-02.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Labels_and_Badges",
+      "name": "Labels and Badges star sticker 10",
+      "path": "Stickers/labels-and-badges/star-10.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Labels_and_Badges",
+      "name": "Labels and Badges star sticker 18",
+      "path": "Stickers/labels-and-badges/star-18.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Learning",
+      "name": "Learning badge sticker 06",
+      "path": "Stickers/learning/badge-06.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Learning",
+      "name": "Learning badge sticker 14",
+      "path": "Stickers/learning/badge-14.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Learning",
+      "name": "Learning badge sticker 22",
+      "path": "Stickers/learning/badge-22.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Learning",
+      "name": "Learning book sticker 01",
+      "path": "Stickers/learning/book-01.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Learning",
+      "name": "Learning book sticker 09",
+      "path": "Stickers/learning/book-09.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Learning",
+      "name": "Learning book sticker 17",
+      "path": "Stickers/learning/book-17.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Learning",
+      "name": "Learning globe sticker 05",
+      "path": "Stickers/learning/globe-05.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Learning",
+      "name": "Learning globe sticker 13",
+      "path": "Stickers/learning/globe-13.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Learning",
+      "name": "Learning globe sticker 21",
+      "path": "Stickers/learning/globe-21.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Learning",
+      "name": "Learning heart sticker 07",
+      "path": "Stickers/learning/heart-07.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Learning",
+      "name": "Learning heart sticker 15",
+      "path": "Stickers/learning/heart-15.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Learning",
+      "name": "Learning heart sticker 23",
+      "path": "Stickers/learning/heart-23.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Learning",
+      "name": "Learning smile sticker 08",
+      "path": "Stickers/learning/smile-08.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Learning",
+      "name": "Learning smile sticker 16",
+      "path": "Stickers/learning/smile-16.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Learning",
+      "name": "Learning smile sticker 24",
+      "path": "Stickers/learning/smile-24.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Learning",
+      "name": "Learning sparkle sticker 03",
+      "path": "Stickers/learning/sparkle-03.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Learning",
+      "name": "Learning sparkle sticker 11",
+      "path": "Stickers/learning/sparkle-11.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Learning",
+      "name": "Learning sparkle sticker 19",
+      "path": "Stickers/learning/sparkle-19.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Learning",
+      "name": "Learning speech sticker 04",
+      "path": "Stickers/learning/speech-04.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Learning",
+      "name": "Learning speech sticker 12",
+      "path": "Stickers/learning/speech-12.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Learning",
+      "name": "Learning speech sticker 20",
+      "path": "Stickers/learning/speech-20.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Learning",
+      "name": "Learning star sticker 02",
+      "path": "Stickers/learning/star-02.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Learning",
+      "name": "Learning star sticker 10",
+      "path": "Stickers/learning/star-10.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Learning",
+      "name": "Learning star sticker 18",
+      "path": "Stickers/learning/star-18.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Nature",
+      "name": "Nature cloud sticker 03",
+      "path": "Stickers/nature/cloud-03.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Nature",
+      "name": "Nature cloud sticker 11",
+      "path": "Stickers/nature/cloud-11.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Nature",
+      "name": "Nature cloud sticker 19",
+      "path": "Stickers/nature/cloud-19.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Nature",
+      "name": "Nature flower sticker 02",
+      "path": "Stickers/nature/flower-02.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Nature",
+      "name": "Nature flower sticker 10",
+      "path": "Stickers/nature/flower-10.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Nature",
+      "name": "Nature flower sticker 18",
+      "path": "Stickers/nature/flower-18.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Nature",
+      "name": "Nature globe sticker 05",
+      "path": "Stickers/nature/globe-05.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Nature",
+      "name": "Nature globe sticker 13",
+      "path": "Stickers/nature/globe-13.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Nature",
+      "name": "Nature globe sticker 21",
+      "path": "Stickers/nature/globe-21.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Nature",
+      "name": "Nature heart sticker 07",
+      "path": "Stickers/nature/heart-07.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Nature",
+      "name": "Nature heart sticker 15",
+      "path": "Stickers/nature/heart-15.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Nature",
+      "name": "Nature heart sticker 23",
+      "path": "Stickers/nature/heart-23.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Nature",
+      "name": "Nature leaf sticker 01",
+      "path": "Stickers/nature/leaf-01.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Nature",
+      "name": "Nature leaf sticker 09",
+      "path": "Stickers/nature/leaf-09.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Nature",
+      "name": "Nature leaf sticker 17",
+      "path": "Stickers/nature/leaf-17.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Nature",
+      "name": "Nature mountain sticker 04",
+      "path": "Stickers/nature/mountain-04.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Nature",
+      "name": "Nature mountain sticker 12",
+      "path": "Stickers/nature/mountain-12.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Nature",
+      "name": "Nature mountain sticker 20",
+      "path": "Stickers/nature/mountain-20.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Nature",
+      "name": "Nature sparkle sticker 06",
+      "path": "Stickers/nature/sparkle-06.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Nature",
+      "name": "Nature sparkle sticker 14",
+      "path": "Stickers/nature/sparkle-14.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Nature",
+      "name": "Nature sparkle sticker 22",
+      "path": "Stickers/nature/sparkle-22.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Nature",
+      "name": "Nature sun sticker 08",
+      "path": "Stickers/nature/sun-08.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Nature",
+      "name": "Nature sun sticker 16",
+      "path": "Stickers/nature/sun-16.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Nature",
+      "name": "Nature sun sticker 24",
+      "path": "Stickers/nature/sun-24.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Reactions",
+      "name": "Reactions badge sticker 06",
+      "path": "Stickers/reactions/badge-06.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Reactions",
+      "name": "Reactions badge sticker 14",
+      "path": "Stickers/reactions/badge-14.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Reactions",
+      "name": "Reactions badge sticker 22",
+      "path": "Stickers/reactions/badge-22.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Reactions",
+      "name": "Reactions cat sticker 05",
+      "path": "Stickers/reactions/cat-05.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Reactions",
+      "name": "Reactions cat sticker 13",
+      "path": "Stickers/reactions/cat-13.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Reactions",
+      "name": "Reactions cat sticker 21",
+      "path": "Stickers/reactions/cat-21.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Reactions",
+      "name": "Reactions heart sticker 02",
+      "path": "Stickers/reactions/heart-02.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Reactions",
+      "name": "Reactions heart sticker 10",
+      "path": "Stickers/reactions/heart-10.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Reactions",
+      "name": "Reactions heart sticker 18",
+      "path": "Stickers/reactions/heart-18.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Reactions",
+      "name": "Reactions music sticker 08",
+      "path": "Stickers/reactions/music-08.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Reactions",
+      "name": "Reactions music sticker 16",
+      "path": "Stickers/reactions/music-16.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Reactions",
+      "name": "Reactions music sticker 24",
+      "path": "Stickers/reactions/music-24.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Reactions",
+      "name": "Reactions smile sticker 01",
+      "path": "Stickers/reactions/smile-01.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Reactions",
+      "name": "Reactions smile sticker 09",
+      "path": "Stickers/reactions/smile-09.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Reactions",
+      "name": "Reactions smile sticker 17",
+      "path": "Stickers/reactions/smile-17.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Reactions",
+      "name": "Reactions sparkle sticker 04",
+      "path": "Stickers/reactions/sparkle-04.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Reactions",
+      "name": "Reactions sparkle sticker 12",
+      "path": "Stickers/reactions/sparkle-12.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Reactions",
+      "name": "Reactions sparkle sticker 20",
+      "path": "Stickers/reactions/sparkle-20.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Reactions",
+      "name": "Reactions speech sticker 07",
+      "path": "Stickers/reactions/speech-07.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Reactions",
+      "name": "Reactions speech sticker 15",
+      "path": "Stickers/reactions/speech-15.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Reactions",
+      "name": "Reactions speech sticker 23",
+      "path": "Stickers/reactions/speech-23.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Reactions",
+      "name": "Reactions star sticker 03",
+      "path": "Stickers/reactions/star-03.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Reactions",
+      "name": "Reactions star sticker 11",
+      "path": "Stickers/reactions/star-11.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Reactions",
+      "name": "Reactions star sticker 19",
+      "path": "Stickers/reactions/star-19.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Social",
+      "name": "Social camera sticker 01",
+      "path": "Stickers/social/camera-01.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Social",
+      "name": "Social camera sticker 09",
+      "path": "Stickers/social/camera-09.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Social",
+      "name": "Social camera sticker 17",
+      "path": "Stickers/social/camera-17.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Social",
+      "name": "Social globe sticker 04",
+      "path": "Stickers/social/globe-04.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Social",
+      "name": "Social globe sticker 12",
+      "path": "Stickers/social/globe-12.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Social",
+      "name": "Social globe sticker 20",
+      "path": "Stickers/social/globe-20.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Social",
+      "name": "Social heart sticker 03",
+      "path": "Stickers/social/heart-03.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Social",
+      "name": "Social heart sticker 11",
+      "path": "Stickers/social/heart-11.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Social",
+      "name": "Social heart sticker 19",
+      "path": "Stickers/social/heart-19.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Social",
+      "name": "Social music sticker 06",
+      "path": "Stickers/social/music-06.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Social",
+      "name": "Social music sticker 14",
+      "path": "Stickers/social/music-14.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Social",
+      "name": "Social music sticker 22",
+      "path": "Stickers/social/music-22.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Social",
+      "name": "Social smile sticker 07",
+      "path": "Stickers/social/smile-07.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Social",
+      "name": "Social smile sticker 15",
+      "path": "Stickers/social/smile-15.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Social",
+      "name": "Social smile sticker 23",
+      "path": "Stickers/social/smile-23.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Social",
+      "name": "Social sparkle sticker 08",
+      "path": "Stickers/social/sparkle-08.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Social",
+      "name": "Social sparkle sticker 16",
+      "path": "Stickers/social/sparkle-16.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Social",
+      "name": "Social sparkle sticker 24",
+      "path": "Stickers/social/sparkle-24.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Social",
+      "name": "Social speech sticker 02",
+      "path": "Stickers/social/speech-02.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Social",
+      "name": "Social speech sticker 10",
+      "path": "Stickers/social/speech-10.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Social",
+      "name": "Social speech sticker 18",
+      "path": "Stickers/social/speech-18.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Social",
+      "name": "Social star sticker 05",
+      "path": "Stickers/social/star-05.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Social",
+      "name": "Social star sticker 13",
+      "path": "Stickers/social/star-13.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Social",
+      "name": "Social star sticker 21",
+      "path": "Stickers/social/star-21.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Travel_and_Camping",
+      "name": "Travel and Camping campfire sticker 01",
+      "path": "Stickers/travel-and-camping/campfire-01.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Travel_and_Camping",
+      "name": "Travel and Camping campfire sticker 09",
+      "path": "Stickers/travel-and-camping/campfire-09.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Travel_and_Camping",
+      "name": "Travel and Camping campfire sticker 17",
+      "path": "Stickers/travel-and-camping/campfire-17.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Travel_and_Camping",
+      "name": "Travel and Camping cloud sticker 04",
+      "path": "Stickers/travel-and-camping/cloud-04.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Travel_and_Camping",
+      "name": "Travel and Camping cloud sticker 12",
+      "path": "Stickers/travel-and-camping/cloud-12.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Travel_and_Camping",
+      "name": "Travel and Camping cloud sticker 20",
+      "path": "Stickers/travel-and-camping/cloud-20.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Travel_and_Camping",
+      "name": "Travel and Camping globe sticker 03",
+      "path": "Stickers/travel-and-camping/globe-03.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Travel_and_Camping",
+      "name": "Travel and Camping globe sticker 11",
+      "path": "Stickers/travel-and-camping/globe-11.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Travel_and_Camping",
+      "name": "Travel and Camping globe sticker 19",
+      "path": "Stickers/travel-and-camping/globe-19.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Travel_and_Camping",
+      "name": "Travel and Camping leaf sticker 07",
+      "path": "Stickers/travel-and-camping/leaf-07.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Travel_and_Camping",
+      "name": "Travel and Camping leaf sticker 15",
+      "path": "Stickers/travel-and-camping/leaf-15.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Travel_and_Camping",
+      "name": "Travel and Camping leaf sticker 23",
+      "path": "Stickers/travel-and-camping/leaf-23.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Travel_and_Camping",
+      "name": "Travel and Camping mountain sticker 02",
+      "path": "Stickers/travel-and-camping/mountain-02.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Travel_and_Camping",
+      "name": "Travel and Camping mountain sticker 10",
+      "path": "Stickers/travel-and-camping/mountain-10.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Travel_and_Camping",
+      "name": "Travel and Camping mountain sticker 18",
+      "path": "Stickers/travel-and-camping/mountain-18.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Travel_and_Camping",
+      "name": "Travel and Camping rocket sticker 06",
+      "path": "Stickers/travel-and-camping/rocket-06.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Travel_and_Camping",
+      "name": "Travel and Camping rocket sticker 14",
+      "path": "Stickers/travel-and-camping/rocket-14.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Travel_and_Camping",
+      "name": "Travel and Camping rocket sticker 22",
+      "path": "Stickers/travel-and-camping/rocket-22.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Travel_and_Camping",
+      "name": "Travel and Camping sparkle sticker 08",
+      "path": "Stickers/travel-and-camping/sparkle-08.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Travel_and_Camping",
+      "name": "Travel and Camping sparkle sticker 16",
+      "path": "Stickers/travel-and-camping/sparkle-16.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Travel_and_Camping",
+      "name": "Travel and Camping sparkle sticker 24",
+      "path": "Stickers/travel-and-camping/sparkle-24.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Travel_and_Camping",
+      "name": "Travel and Camping star sticker 05",
+      "path": "Stickers/travel-and-camping/star-05.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Travel_and_Camping",
+      "name": "Travel and Camping star sticker 13",
+      "path": "Stickers/travel-and-camping/star-13.svg",
+      "format": "svg"
+    },
+    {
+      "domain": "Stickers",
+      "category": "Travel_and_Camping",
+      "name": "Travel and Camping star sticker 21",
+      "path": "Stickers/travel-and-camping/star-21.svg",
+      "format": "svg"
+    }
+  ]
+}

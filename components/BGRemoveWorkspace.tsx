@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Scissors, Image as ImageIcon, Sparkles, SlidersHorizontal, PanelsTopLeft, Columns2, Undo2, Redo2, Download as DownloadIcon, ChevronDown, ChevronLeft, ChevronRight, RotateCcw, RotateCw, Crop as CropIcon, Plus, FlipHorizontal, FlipVertical, Check, X, Upload, Copy, Trash2, Layers, Focus, Zap, Type } from 'lucide-react';
+import { Scissors, Image as ImageIcon, Sparkles, SlidersHorizontal, PanelsTopLeft, Columns2, Undo2, Redo2, Download as DownloadIcon, ChevronDown, ChevronLeft, ChevronRight, RotateCcw, RotateCw, Crop as CropIcon, Plus, FlipHorizontal, FlipVertical, Check, X, Upload, Copy, Trash2, Layers, Focus, Zap, Type, Brush, Shapes, MousePointer2, Eraser, FolderOpen, Save, ScanFace, Palette, WandSparkles } from 'lucide-react';
 import UploadArea from './UploadArea';
 import BGComparator, { ImageAdjustments, ImageEffects } from './BGComparator';
 import StageZoomControls from './StageZoomControls';
@@ -18,7 +18,6 @@ import {
   FontPreset,
   FONT_FAMILIES,
   COLOR_PALETTE,
-  ELEMENT_PRESETS,
   FONT_COMBINATIONS,
   FontCombination,
   renderDesignLayersToCanvas,
@@ -30,6 +29,19 @@ import {
 } from './bgremove/ModernDesignControls';
 import { useTranslation } from '@/locales';
 import { awardPoint } from '@/lib/visitor';
+import WorkspaceChrome from './workspace/WorkspaceChrome';
+import ElementsLibrary from './bgremove/ElementsLibrary';
+import type { IconScoutAsset } from './bgremove/IconScoutLibrary';
+import type { DepthTextPreset } from './bgremove/ElementShelves';
+import type { SignatureResult } from './bgremove/SignaturePad';
+import { preloadElementArtwork } from './bgremove/elementArtwork';
+import { BRUSHES, type BrushId, type StrokePoint } from './bgremove/elementSpecs';
+import LocalProjectsDialog from './workspace/LocalProjectsDialog';
+import { readLocalProject, saveLocalProject } from '@/lib/localProjects';
+import FaceEnhancerWorkspace from './ai/FaceEnhancerWorkspace';
+import ObjectRemoverWorkspace from './ai/ObjectRemoverWorkspace';
+import PhotoColorizerWorkspace from './ai/PhotoColorizerWorkspace';
+import InlineUpscalerWorkspace from './ai/InlineUpscalerWorkspace';
 
 interface BGRemoveWorkspaceProps {
   jobs: BGJob[];
@@ -41,7 +53,8 @@ interface BGRemoveWorkspaceProps {
   onEngineReport?: (engine: 'wasm' | 'webgpu', webgpuAvailable: boolean) => void;
 }
 
-type TabType = 'cutout' | 'background' | 'effects' | 'adjust' | 'design';
+type TabType = 'cutout' | 'background' | 'effects' | 'adjust' | 'design' | 'draw';
+type InlineAiTool = 'upscaler' | 'face-enhancer' | 'object-remover' | 'photo-colorizer';
 type BgSubTab = 'photo' | 'color';
 type DesignSubTab = 'text' | 'elements' | 'layers';
 type CropRatio = FabricCropRatio;
@@ -324,6 +337,7 @@ interface EditorSnapshot {
   effects: ImageEffects;
   rotation: number;
   cropRatio: CropRatio;
+  customCanvasSize?: { width: number; height: number } | null;
   textLayers: TextLayer[];
   elementLayers: ElementLayer[];
   selectedLayerId: string | null;
@@ -331,6 +345,8 @@ interface EditorSnapshot {
   resultBlob: Blob | null;
   subjectTransform?: SubjectTransform;
 }
+
+type SavedEditorState = Omit<EditorSnapshot, 'selectedJobId' | 'resultBlob'> & { editorType?: 'cutout' };
 
 const PHOTO_PRESETS = [
   { id: 'stock-1', label: 'Stock 1', url: '/bgremove/stock/1.jpg' },
@@ -368,7 +384,6 @@ export default function BGRemoveWorkspace({
   const [activeTab, setActiveTab] = useState<TabType>('cutout');
   const [bgSubTab, setBgSubTab] = useState<BgSubTab>('photo');
   const [designSubTab, setDesignSubTab] = useState<DesignSubTab>('text');
-  const [elementCategory, setElementCategory] = useState<'all' | 'badges' | 'shapes' | 'stickers'>('all');
   const [fontComboCategory, setFontComboCategory] = useState<string>('all');
   const fontComboStripRef = useRef<HTMLDivElement | null>(null);
   const [fontComboScroll, setFontComboScroll] = useState<{ left: boolean; right: boolean }>({ left: false, right: true });
@@ -380,7 +395,7 @@ export default function BGRemoveWorkspace({
   const [isDownloading, setIsDownloading] = useState(false);
   const [downloadMenuOpen, setDownloadMenuOpen] = useState(false);
   const downloadMenuRef = useRef<HTMLDivElement | null>(null);
-  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
+  const [mobileSheetOpen, setMobileSheetOpen] = useState(true);
   const [mobileDownloadOpen, setMobileDownloadOpen] = useState(false);
   const mobileDownloadMenuRef = useRef<HTMLDivElement | null>(null);
 
@@ -394,6 +409,7 @@ export default function BGRemoveWorkspace({
   const [canRedoEditor, setCanRedoEditor] = useState(false);
   const [rotation, setRotation] = useState(0);
   const [cropRatio, setCropRatio] = useState<CropRatio>('free');
+  const [customCanvasSize, setCustomCanvasSize] = useState<{ width: number; height: number } | null>(null);
   const [fabricEditMode, setFabricEditMode] = useState<FabricEditMode | null>(null);
   const [fabricCropRatioDraft, setFabricCropRatioDraft] = useState<CropRatio>('free');
   const [cropRotationDraft, setCropRotationDraft] = useState(0);
@@ -461,8 +477,18 @@ export default function BGRemoveWorkspace({
   // Design layers (Text and Vector Elements)
   const [textLayers, setTextLayers] = useState<TextLayer[]>([]);
   const [elementLayers, setElementLayers] = useState<ElementLayer[]>([]);
+  // Freehand design brush (pen, marker, highlighter, pencil, calligraphy, neon, spray)
+  const [activeBrush, setActiveBrush] = useState<BrushId>('pen');
+  const [brushColor, setBrushColor] = useState('#ffffff');
+  const [brushWidth, setBrushWidth] = useState(10);
+  const [brushMode, setBrushMode] = useState<'paint' | 'erase'>('paint');
   const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
   const [uploadedFonts, setUploadedFonts] = useState<FontPreset[]>([]);
+  const [localProjectsOpen, setLocalProjectsOpen] = useState(false);
+  const [inlineAiTool, setInlineAiTool] = useState<InlineAiTool | null>(null);
+  const [inlineAiSourceFile, setInlineAiSourceFile] = useState<File | null>(null);
+  const [localProjectBusy, setLocalProjectBusy] = useState(false);
+  const pendingProjectRestoreRef = useRef<{ jobId: string; snapshot: EditorSnapshot } | null>(null);
   const fontFileInputRef = useRef<HTMLInputElement>(null);
 
   const strokeColorInputRef = useRef<HTMLInputElement>(null);
@@ -520,42 +546,154 @@ export default function BGRemoveWorkspace({
 
   // Reset stage settings when switching images
   useEffect(() => {
+    if (!selectedId && !pendingProjectRestoreRef.current) return;
     setShowDiabloConfirm(false);
     if (selected?.model) {
       setBgModelKey(selected.model);
     }
-    setSelectedBg(COLOR_PRESETS[0]);
-    setCustomBgColor(undefined);
-    setCustomBgImage(undefined);
-    setSubjectBgBlur(0);
-    setBgBlur(0);
-    setBgDarken(0);
-    setRotation(0);
-    setCropRatio('free');
-    setCutoutTool('erase');
-    setAdjustments({ brightness: 100, contrast: 100, saturation: 100, blur: 0 });
-    setEffects({
-      shadow: false,
-      shadowBlur: 16,
-      shadowOffsetY: 14,
-      shadowOpacity: 50,
-      shadowColor: '#000000',
-      stroke: false,
-      strokeColor: '#00FF85',
-      strokeWidth: 4,
-      glow: false,
-      glowColor: '#00FF85',
-    });
-    setTextLayers([]);
-    setElementLayers([]);
-    setSelectedLayerId(null);
+    const pending = pendingProjectRestoreRef.current;
+    const snapshot = pending?.jobId === selectedId ? pending.snapshot : null;
+    let savedRatio: string | null = null;
+    if (typeof window !== 'undefined') {
+      try { savedRatio = window.sessionStorage.getItem('pixelify_pending_canvas_ratio'); } catch { /* Storage can be disabled in private browsing. */ }
+    }
+    const ratioQuery = typeof window !== 'undefined'
+      ? new URL(window.location.href).searchParams.get('ratio') || savedRatio
+      : null;
+    const requestedRatio: CropRatio | null = ratioQuery === '1:1' || ratioQuery === '4:5' || ratioQuery === '16:9' || ratioQuery === '9:16'
+      ? ratioQuery
+      : null;
+    const requestedSize = typeof window !== 'undefined' ? (() => {
+      const url = new URL(window.location.href);
+      let width = Number(url.searchParams.get('width'));
+      let height = Number(url.searchParams.get('height'));
+      if (!width || !height) {
+        try {
+          const pending = JSON.parse(window.sessionStorage.getItem('pixelify_pending_canvas_size') || 'null') as { width?: number; height?: number } | null;
+          width = Number(pending?.width);
+          height = Number(pending?.height);
+        } catch { /* Invalid local handoff is ignored. */ }
+      }
+      return Number.isInteger(width) && Number.isInteger(height) && width >= 64 && height >= 64 && width <= 8192 && height <= 8192 && width * height <= 24_000_000
+        ? { width, height }
+        : null;
+    })() : null;
+    const ratio = requestedSize ? `${requestedSize.width}:${requestedSize.height}` as CropRatio : requestedRatio;
+    let templateId: string | null = typeof window !== 'undefined'
+      ? new URL(window.location.href).searchParams.get('template')
+      : null;
+    if (!templateId && typeof window !== 'undefined') {
+      try { templateId = window.sessionStorage.getItem('pixelify_pending_canvas_template'); } catch { /* Storage can be disabled. */ }
+    }
+    const templateStyle = templateId === 'product-spotlight'
+      ? { label: 'NEW ARRIVAL', headline: 'Made to stand out', background: '#e8f0e8', ink: '#14261d' }
+      : templateId === 'event-flyer'
+        ? { label: 'SAVE THE DATE', headline: 'A night to remember', background: '#f2e9dc', ink: '#3c211e' }
+        : templateId === 'creator-cover'
+          ? { label: 'THE CREATOR EDITION', headline: 'Make it memorable', background: '#e9e8f4', ink: '#221d45' }
+          : null;
+    if (snapshot) {
+      pendingProjectRestoreRef.current = null;
+      setSelectedBg(snapshot.selectedBg);
+      setCustomBgColor(snapshot.customBgColor);
+      setCustomBgImage(snapshot.customBgImage);
+      setSubjectBgBlur(snapshot.subjectBgBlur);
+      setBgBlur(snapshot.bgBlur);
+      setBgDarken(snapshot.bgDarken);
+      setRotation(snapshot.rotation);
+      setCropRatio(snapshot.cropRatio);
+      setCustomCanvasSize(snapshot.customCanvasSize || null);
+      setFabricCropRatioDraft(snapshot.cropRatio);
+      setAdjustments(snapshot.adjustments);
+      setEffects(snapshot.effects);
+      setTextLayers(snapshot.textLayers);
+      setElementLayers(snapshot.elementLayers);
+      setSelectedLayerId(snapshot.selectedLayerId);
+      if (snapshot.subjectTransform) setSubjectTransform(snapshot.subjectTransform);
+      setCutoutTool('erase');
+    } else {
+      setSelectedBg(COLOR_PRESETS[0]);
+      setCustomBgColor(undefined);
+      setCustomBgImage(undefined);
+      setSubjectBgBlur(0);
+      setBgBlur(0);
+      setBgDarken(0);
+      setRotation(0);
+      setCropRatio(ratio || 'free');
+      setFabricCropRatioDraft(ratio || 'free');
+      setCustomCanvasSize(requestedSize);
+      setCutoutTool('erase');
+      setAdjustments({ brightness: 100, contrast: 100, saturation: 100, blur: 0 });
+      setEffects({
+        shadow: false,
+        shadowBlur: 16,
+        shadowOffsetY: 14,
+        shadowOpacity: 50,
+        shadowColor: '#000000',
+        stroke: false,
+        strokeColor: '#00FF85',
+        strokeWidth: 4,
+        glow: false,
+        glowColor: '#00FF85',
+      });
+      setTextLayers(templateStyle ? [
+        {
+          id: `text-${makeId()}`,
+          text: templateStyle.label,
+          x: 50,
+          y: 16,
+          fontSize: 20,
+          fontFamily: 'Inter',
+          fontWeight: '800',
+          letterSpacing: 2,
+          color: templateStyle.ink,
+          align: 'center',
+          bgPill: 'none',
+        },
+        {
+          id: `text-${makeId()}`,
+          text: templateStyle.headline,
+          x: 50,
+          y: 82,
+          fontSize: 46,
+          fontFamily: 'Plus Jakarta Sans',
+          fontWeight: '800',
+          lineHeight: 1,
+          color: templateStyle.ink,
+          align: 'center',
+          bgPill: 'none',
+        },
+      ] : []);
+      setCustomBgColor(templateStyle?.background);
+      setElementLayers([]);
+      setSelectedLayerId(null);
+    }
+    if ((requestedRatio || requestedSize || templateStyle) && typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('ratio');
+      url.searchParams.delete('width');
+      url.searchParams.delete('height');
+      url.searchParams.delete('template');
+      window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+      try {
+        window.sessionStorage.removeItem('pixelify_pending_canvas_ratio');
+        window.sessionStorage.removeItem('pixelify_pending_canvas_size');
+        window.sessionStorage.removeItem('pixelify_pending_canvas_template');
+      } catch { /* URL parameters were still consumed. */ }
+    }
     editorHistoryRef.current = { past: [], future: [] };
     setCanUndoEditor(false);
     setCanRedoEditor(false);
   }, [selectedId]);
 
   const updateJob = (id: string, changes: Partial<BGJob>) => {
-    setJobs((items) => items.map((item) => (item.id === id ? { ...item, ...changes } : item)));
+    setJobs((items) => items.map((item) => {
+      if (item.id !== id) return item;
+      if (Object.prototype.hasOwnProperty.call(changes, 'resultUrl') && item.resultUrl && item.resultUrl !== changes.resultUrl && item.resultUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(item.resultUrl);
+      }
+      return { ...item, ...changes };
+    }));
   };
 
   async function processJob(job: BGJob, modelKey: BgModelKey = bgModelKey) {
@@ -1037,6 +1175,45 @@ export default function BGRemoveWorkspace({
     addToast('success', `Added "${combo.name}" font preset!`);
   }
 
+  /** Commits a finished freehand stroke as a normal, undoable layer. */
+  function commitBrushStroke(points: StrokePoint[]) {
+    if (points.length < 2) return;
+    recordEditorEdit();
+    const brush = BRUSHES.find((entry) => entry.id === activeBrush);
+    const layer: ElementLayer = {
+      id: `el-${makeId()}`,
+      type: 'sticker',
+      kind: 'stroke',
+      name: `${brush?.label || 'Pen'} stroke`,
+      key: `stroke-${makeId()}`,
+      x: 0,
+      y: 0,
+      size: brushWidth,
+      color: brushColor,
+      rotation: 0,
+      opacity: 1,
+      stroke: { brush: activeBrush, points },
+    };
+    setElementLayers((prev) => [...prev, layer]);
+  }
+
+  /** Eraser: drops every stroke the pointer passes over. */
+  function eraseBrushAt(point: StrokePoint) {
+    const radius = Math.max(2, brushWidth / 8);
+    let removed = false;
+    setElementLayers((prev) =>
+      prev.filter((layer) => {
+        if (layer.kind !== 'stroke' || !layer.stroke) return true;
+        const hit = layer.stroke.points.some(
+          (entry) => Math.hypot(entry.x - point.x, entry.y - point.y) < radius
+        );
+        if (hit) removed = true;
+        return !hit;
+      })
+    );
+    if (removed) recordEditorEdit();
+  }
+
   function addElementPreset(preset: ElementPreset) {
     recordEditorEdit();
     const newLayer: ElementLayer = {
@@ -1051,10 +1228,115 @@ export default function BGRemoveWorkspace({
       rotation: 0,
       opacity: 1,
       badgeText: preset.badgeText,
+      kind: preset.kind || (preset.type === 'badge' ? 'badge' : 'path'),
+      chart: preset.chart,
+      grid: preset.grid,
+      form: preset.form,
+      sheet: preset.sheet,
+      mockup: preset.mockup,
+      audio: preset.audio,
+      animation: preset.animation,
     };
     setElementLayers((prev) => [...prev, newLayer]);
     setSelectedLayerId(newLayer.id);
     addToast('success', `Added element: ${preset.name}`);
+  }
+
+  function addIconScoutAsset(asset: IconScoutAsset, imageDataUrl: string) {
+    recordEditorEdit();
+    const width = Number(asset.dimensions?.width) || 512;
+    const height = Number(asset.dimensions?.height) || 512;
+    const newLayer: ElementLayer = {
+      id: `el-${makeId()}`,
+      type: 'sticker',
+      kind: 'image',
+      name: asset.name,
+      key: `iconscout-${asset.uuid}`,
+      x: 50,
+      y: 64,
+      size: asset.asset === 'icon' ? 96 : 176,
+      color: '#ffffff',
+      rotation: 0,
+      opacity: 1,
+      imageDataUrl,
+      imageAspectRatio: width / height,
+      imageContributor: asset.contributor,
+      imageAttributionRequired: asset.attributionRequired,
+    };
+    setElementLayers((previous) => [...previous, newLayer]);
+    setSelectedLayerId(newLayer.id);
+    addToast('success', `Added “${asset.name}” to canvas${asset.attributionRequired ? ' · creator attribution required' : ''}`);
+  }
+
+  /** Depth text presets create a normal, editable text layer with extrusion. */
+  function addDepthText(preset: DepthTextPreset) {
+    recordEditorEdit();
+    const newLayer: TextLayer = {
+      id: `text-${makeId()}`,
+      text: preset.text,
+      x: 50,
+      y: 46,
+      fontSize: preset.fontSize,
+      fontFamily: preset.fontFamily,
+      fontWeight: preset.fontWeight,
+      letterSpacing: preset.letterSpacing,
+      lineHeight: 1.15,
+      uppercase: preset.uppercase,
+      color: preset.color,
+      align: 'center',
+      bgPill: preset.bgPill || 'none',
+      strokeColor: preset.strokeColor,
+      strokeWidth: preset.strokeWidth,
+      depth: preset.depth,
+      depthColor: preset.depthColor,
+    };
+    setTextLayers((prev) => [...prev, newLayer]);
+    setSelectedLayerId(newLayer.id);
+    setDesignSubTab('text');
+    addToast('success', `Added depth text: ${preset.name}`);
+  }
+
+  /** Hand-drawn or typed signatures become regular design layers. */
+  function addSignature(result: SignatureResult) {
+    recordEditorEdit();
+    if (result.path) {
+      const newLayer: ElementLayer = {
+        id: `el-${makeId()}`,
+        type: 'shape',
+        kind: 'path',
+        name: 'Signature',
+        key: `signature-${makeId()}`,
+        path: result.path,
+        x: 50,
+        y: 72,
+        size: 220,
+        color: result.color,
+        rotation: 0,
+        opacity: 1,
+      };
+      setElementLayers((prev) => [...prev, newLayer]);
+      setSelectedLayerId(newLayer.id);
+      addToast('success', 'Signature added to the design.');
+      return;
+    }
+    const newLayer: TextLayer = {
+      id: `text-${makeId()}`,
+      text: result.text || 'Signature',
+      x: 50,
+      y: 72,
+      fontSize: 42,
+      fontFamily: result.fontFamily || 'Segoe Script',
+      fontWeight: 'normal',
+      italic: false,
+      lineHeight: 1.1,
+      color: result.color,
+      align: 'center',
+      bgPill: 'none',
+    };
+    setTextLayers((prev) => [...prev, newLayer]);
+    setSelectedLayerId(newLayer.id);
+    setDesignSubTab('text');
+    addToast('success', 'Signature added to the design.');
   }
 
   function updateTextLayer(id: string, changes: Partial<TextLayer>) {
@@ -1211,6 +1493,7 @@ export default function BGRemoveWorkspace({
       effects,
       rotation,
       cropRatio,
+      customCanvasSize,
       textLayers,
       elementLayers,
       selectedLayerId,
@@ -1243,16 +1526,131 @@ export default function BGRemoveWorkspace({
     setEffects(snapshot.effects);
     setRotation(snapshot.rotation);
     setCropRatio(snapshot.cropRatio);
+    setCustomCanvasSize(snapshot.customCanvasSize || null);
     setTextLayers(snapshot.textLayers);
     setElementLayers(snapshot.elementLayers);
     setSelectedLayerId(snapshot.selectedLayerId);
     if (snapshot.subjectTransform) setSubjectTransform(snapshot.subjectTransform);
-    if (snapshot.selectedJobId && snapshot.resultBlob) {
-      updateJob(snapshot.selectedJobId, {
+    if (snapshot.selectedJobId) {
+      updateJob(snapshot.selectedJobId, snapshot.resultBlob ? {
         resultBlob: snapshot.resultBlob,
         resultUrl: URL.createObjectURL(snapshot.resultBlob),
         status: 'done',
+        progress: 100,
+      } : {
+        resultBlob: null,
+        resultUrl: null,
+        status: 'ready',
+        progress: 0,
       });
+    }
+  }
+
+  function openInlineAiTool(tool: InlineAiTool) {
+    if (!selected || isWorkspaceBusy) return;
+    // The cutout worker is idle while another on-device model runs. Releasing
+    // its arena avoids keeping two large model runtimes resident together.
+    void bgRemoverService.recycleIdleWorker();
+    setInlineAiSourceFile(selected.resultBlob
+      ? new File([selected.resultBlob], selected.name.replace(/\.[^.]+$/, '.png'), { type: selected.resultBlob.type || 'image/png' })
+      : selected.file);
+    setInlineAiTool(tool);
+  }
+
+  function applyInlineAiResult(blob: Blob) {
+    if (!selected) return;
+    recordEditorEdit();
+    updateJob(selected.id, {
+      resultBlob: blob,
+      resultUrl: URL.createObjectURL(blob),
+      status: 'done',
+      progress: 100,
+      message: 'AI edit applied to the canvas',
+    });
+    setInlineAiTool(null);
+    setInlineAiSourceFile(null);
+    addToast('success', 'AI result applied to the current canvas. Undo to restore the previous image.');
+  }
+
+  async function saveCurrentLocalProject(name: string) {
+    if (!selected) throw new Error('Open an image in Cutout Studio before saving a project.');
+    let customBackground: Blob | undefined;
+    if (customBgImage) {
+      try {
+        const response = await fetch(customBgImage);
+        if (response.ok) customBackground = await response.blob();
+      } catch {
+        // A missing custom background should not prevent saving the rest of the design.
+      }
+    }
+    const snapshot = captureEditorSnapshot();
+    const state: SavedEditorState = {
+      editorType: 'cutout',
+      selectedBg: snapshot.selectedBg,
+      customBgColor: snapshot.customBgColor,
+      customBgImage: undefined,
+      subjectBgBlur: snapshot.subjectBgBlur,
+      bgBlur: snapshot.bgBlur,
+      bgDarken: snapshot.bgDarken,
+      adjustments: snapshot.adjustments,
+      effects: snapshot.effects,
+      rotation: snapshot.rotation,
+      cropRatio: snapshot.cropRatio,
+      customCanvasSize: snapshot.customCanvasSize,
+      textLayers: snapshot.textLayers,
+      elementLayers: snapshot.elementLayers,
+      selectedLayerId: snapshot.selectedLayerId,
+      subjectTransform: snapshot.subjectTransform,
+    };
+    await saveLocalProject({
+      id: typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : makeId(),
+      name,
+      sourceName: selected.name,
+      updatedAt: Date.now(),
+      hasResult: Boolean(selected.resultBlob),
+      source: selected.file,
+      result: selected.resultBlob || undefined,
+      customBackground,
+      state,
+    });
+    addToast('success', 'Project saved in this browser.');
+  }
+
+  async function openLocalProject(projectId: string) {
+    setLocalProjectBusy(true);
+    try {
+      const project = await readLocalProject<SavedEditorState>(projectId);
+      if (!project) throw new Error('This local project could not be found. It may have been cleared from browser storage.');
+      const file = new File([project.source], project.sourceName, { type: project.source.type || 'image/png' });
+      const id = makeId();
+      const resultUrl = project.result ? URL.createObjectURL(project.result) : null;
+      const customBackgroundUrl = project.customBackground ? URL.createObjectURL(project.customBackground) : undefined;
+      const snapshot: EditorSnapshot = {
+        ...project.state,
+        customBgImage: customBackgroundUrl,
+        selectedJobId: id,
+        resultBlob: project.result || null,
+      };
+      pendingProjectRestoreRef.current = { jobId: id, snapshot };
+      const job: BGJob = {
+        id,
+        file,
+        name: project.sourceName,
+        sourceUrl: URL.createObjectURL(file),
+        resultUrl,
+        resultBlob: project.result || null,
+        status: project.result ? 'done' : 'ready',
+        progress: 100,
+        message: project.result ? 'Saved project reopened' : 'Saved project reopened; ready to process',
+      };
+      setJobs((current) => [...current, job]);
+      setSelectedId(id);
+      setActiveTab('design');
+      setDesignSubTab('layers');
+      setMobileSheetOpen(true);
+      addToast('success', `Opened “${project.name}” from this browser.`);
+    } finally {
+      setLocalProjectBusy(false);
     }
   }
 
@@ -1358,6 +1756,10 @@ export default function BGRemoveWorkspace({
           }
         }
       }
+      if (customCanvasSize) {
+        exportWidth = customCanvasSize.width;
+        exportHeight = customCanvasSize.height;
+      }
 
       canvas.width = exportWidth;
       canvas.height = exportHeight;
@@ -1457,13 +1859,17 @@ export default function BGRemoveWorkspace({
       } catch (e) {
         // Fallback for environments without document.fonts
       }
+      // Rich elements (charts, tables, forms, mockups) are vector artwork:
+      // rasterise them at export size before drawing so nothing is blurred.
+      const elementImages = await preloadElementArtwork(elementLayers);
       renderDesignLayersToCanvas(
         ctx,
         exportWidth,
         exportHeight,
         textLayers,
         elementLayers,
-        artboardDisplaySizeRef.current.width
+        artboardDisplaySizeRef.current.width,
+        elementImages
       );
 
       // 4. Export Blob
@@ -1535,11 +1941,6 @@ export default function BGRemoveWorkspace({
     addToast('success', `Image ready: ${file.name}.`);
     setActiveTab('cutout');
   };
-
-  const filteredElements = ELEMENT_PRESETS.filter((p) => {
-    if (elementCategory === 'all') return true;
-    return p.category === elementCategory;
-  });
 
   const filteredFontCombinations = FONT_COMBINATIONS.filter((c) => {
     if (fontComboCategory === 'all') return true;
@@ -1730,8 +2131,98 @@ export default function BGRemoveWorkspace({
     if (value <= 1) setPanEnabled(false);
   };
 
+  const selectFeature = (tab: TabType, subTab?: DesignSubTab) => {
+    if (isWorkspaceBusy) return;
+    if (activeTab === 'adjust' && fabricEditorRef.current?.getCurrentTransform) {
+      const currentTransform = fabricEditorRef.current.getCurrentTransform();
+      if (currentTransform) setSubjectTransform(currentTransform);
+    }
+    if (tab === 'adjust') {
+      if (!fabricEditMode) {
+        savedTransformBeforeEditRef.current = subjectTransform;
+        setFabricEditMode('transform');
+      }
+    } else if (fabricEditMode) {
+      setFabricEditMode(null);
+    }
+    const sameTool = activeTab === tab && (!subTab || designSubTab === subTab);
+    if (sameTool && mobileSheetOpen) {
+      setMobileSheetOpen(false);
+      return;
+    }
+    setActiveTab(tab);
+    if (subTab) setDesignSubTab(subTab);
+    setMobileSheetOpen(true);
+  };
+
   return (
-    <div className="flex w-full flex-col items-center gap-2 pb-24 lg:pb-0">
+    <div className="flex w-full flex-col items-stretch gap-2 pb-24 lg:pb-6">
+      {inlineAiTool && selected && (
+        <div className="fixed inset-0 z-[120] overflow-y-auto bg-[#090909] text-white">
+          <button
+            type="button"
+            onClick={() => { setInlineAiTool(null); setInlineAiSourceFile(null); }}
+            aria-label="Close AI tool and return to the canvas"
+            className="fixed right-3 top-3 z-[130] grid h-9 w-9 place-items-center rounded-full border border-[#333] bg-[#17181e] text-white/75 shadow-lg transition hover:bg-[#26272e] hover:text-white"
+          >
+            <X size={17} />
+          </button>
+          <div className="mx-auto min-h-full w-full max-w-[1600px] px-2 pb-8 pt-14 sm:px-4">
+            {inlineAiTool === 'upscaler' ? <InlineUpscalerWorkspace initialFile={inlineAiSourceFile || selected.file} onApplyToCanvas={applyInlineAiResult} /> : null}
+            {inlineAiTool === 'face-enhancer' ? <FaceEnhancerWorkspace inlineMode initialFile={inlineAiSourceFile || selected.file} onApplyToCanvas={applyInlineAiResult} /> : null}
+            {inlineAiTool === 'object-remover' ? <ObjectRemoverWorkspace inlineMode initialFile={inlineAiSourceFile || selected.file} onApplyToCanvas={applyInlineAiResult} /> : null}
+            {inlineAiTool === 'photo-colorizer' ? <PhotoColorizerWorkspace inlineMode initialFile={inlineAiSourceFile || selected.file} onApplyToCanvas={applyInlineAiResult} /> : null}
+          </div>
+        </div>
+      )}
+      {/* Shared workspace chrome: switch tools, send the cutout onward, share */}
+      <div className="w-full">
+        <WorkspaceChrome
+          workspace="bg_remove"
+          image={{
+            fileName: selected?.name || 'cutout.png',
+            url: selected?.resultUrl || selected?.sourceUrl || null,
+            blob: selected?.resultBlob || null,
+          }}
+          slides={jobs
+            .filter((job) => Boolean(job.resultUrl))
+            .map((job) => ({
+              id: job.id,
+              label: job.name,
+              src: job.resultUrl as string,
+            }))}
+        >
+          <button
+            type="button"
+            onClick={() => setLocalProjectsOpen(true)}
+            aria-label="Open or save local projects"
+            title="Local projects"
+            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#262626] bg-[#141414] px-3 text-[11px] font-medium text-white/75 transition hover:border-[#3a3a3a] hover:bg-[#1c1c1c] hover:text-white"
+          >
+            <FolderOpen size={13} />
+            <span className="hidden sm:inline">Projects</span>
+          </button>
+          <button
+            type="button"
+            disabled={!selected || isWorkspaceBusy}
+            onClick={() => setLocalProjectsOpen(true)}
+            aria-label="Save current design"
+            title="Save this design on this device"
+            className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white px-3 text-[11px] font-semibold text-black transition hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-35"
+          >
+            <Save size={13} />
+            <span className="hidden sm:inline">Save</span>
+          </button>
+        </WorkspaceChrome>
+      </div>
+      <LocalProjectsDialog
+        open={localProjectsOpen}
+        canSave={Boolean(selected)}
+        busy={localProjectBusy || isWorkspaceBusy}
+        onClose={() => setLocalProjectsOpen(false)}
+        onSave={saveCurrentLocalProject}
+        onOpen={openLocalProject}
+      />
       {/* ========================================================================= */}
       {/* 1. TOP FLOATING NAVBAR / TOOLBAR PILL - DESKTOP ONLY */}
       {/* ========================================================================= */}
@@ -1739,52 +2230,12 @@ export default function BGRemoveWorkspace({
         initial={{ opacity: 0, y: -12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.24, ease: [0.23, 1, 0.32, 1] }}
-        className="hidden lg:flex w-full sticky max-w-4xl bg-[#141414]/95 border border-[#262626] text-white rounded-full px-4 py-2 shadow-[0_12px_36px_rgba(0,0,0,0.45)] backdrop-blur-2xl flex-wrap items-center justify-between gap-3 z-30"
+        className="hidden lg:flex sticky top-[58px] z-50 mx-auto w-fit max-w-full items-center justify-between gap-3 rounded-[14px] border border-[#303039] bg-[#17181e]/95 px-3 py-2 text-white shadow-[0_12px_36px_rgba(0,0,0,0.35)] backdrop-blur-2xl"
       >
-        {/* LEFT SIDE: FEATURE TABS */}
-        <div className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto scrollbar-none">
-          {[
-            { id: 'cutout' as TabType, label: t.bgRemove.tabCutout || 'Cutout', Icon: Scissors },
-            { id: 'background' as TabType, label: t.bgRemove.tabBackdrop || 'Background', Icon: ImageIcon },
-            { id: 'effects' as TabType, label: 'Effects', Icon: Sparkles },
-            { id: 'adjust' as TabType, label: t.bgRemove.tabRefine || 'Adjust', Icon: SlidersHorizontal },
-            { id: 'design' as TabType, label: t.bgRemove.tabText || 'Design', Icon: PanelsTopLeft },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              disabled={isWorkspaceBusy}
-              onClick={() => {
-                if (isWorkspaceBusy) return;
-                if (activeTab === 'adjust' && fabricEditorRef.current?.getCurrentTransform) {
-                  const curTf = fabricEditorRef.current.getCurrentTransform();
-                  if (curTf) setSubjectTransform(curTf);
-                }
-                if (tab.id === 'adjust') {
-                  if (!fabricEditMode) {
-                    savedTransformBeforeEditRef.current = subjectTransform;
-                    setFabricEditMode('transform');
-                  }
-                } else if (fabricEditMode) {
-                  setFabricEditMode(null);
-                }
-                setActiveTab(tab.id);
-              }}
-              aria-current={activeTab === tab.id ? 'page' : undefined}
-              className={`px-3.5 py-2 rounded-full text-[13px] font-medium transition-[background-color,color,transform,opacity] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] flex items-center gap-1.5 shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100 ${activeTab === tab.id
-                ? 'bg-white/20 text-white font-semibold shadow-sm'
-                : 'text-[#999999] hover:text-white hover:bg-white/10 disabled:hover:bg-transparent disabled:hover:text-[#999999]'
-                }`}
-            >
-              <tab.Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>{tab.label}</span>
-            </button>
-          ))}
-        </div>
-
-        {/* RIGHT SIDE: UTILITIES (COMPARE, UNDO, REDO) + PRIMARY DOWNLOAD BUTTON */}
+        {/* CONTEXTUAL ACTIONS: COMPARE, HISTORY + EXPORT */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <div className="hidden sm:block w-px h-5 bg-[#262626]" />
+          <span className="px-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-white/40">Edit image</span>
+          <div className="hidden sm:block w-px h-5 bg-[#303039]" />
 
           {/* COMPARE SPLIT TOGGLE [|] */}
           <button
@@ -1901,28 +2352,7 @@ export default function BGRemoveWorkspace({
       {/* 1b. MOBILE TOP TOOLBAR (IMAGE 2 UI REFERENCE) */}
       {/* ========================================================================= */}
       <div className="flex lg:hidden w-full items-center justify-between px-3.5 py-2 bg-[#141414]/95 border border-[#262626] rounded-[15px] shadow-lg backdrop-blur-xl z-20">
-        {/* Left: Layers / Design Button */}
-        <button
-          type="button"
-          disabled={isWorkspaceBusy}
-          onClick={() => {
-            if (isWorkspaceBusy) return;
-            if (activeTab === 'design' && mobileSheetOpen) {
-              setMobileSheetOpen(false);
-            } else {
-              setActiveTab('design');
-              setMobileSheetOpen(true);
-            }
-          }}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-[background-color,color,border-color,transform,opacity] duration-150 active:scale-[0.97] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${activeTab === 'design' && mobileSheetOpen
-              ? 'bg-white/20 text-white border border-white/25'
-              : 'bg-[#1c1c1c] text-[#999999] hover:text-white border border-[#262626]'
-            }`}
-          title="Layers & Design"
-        >
-          <Layers className="h-4 w-4" />
-          <span>Layers {textLayers.length + elementLayers.length > 0 ? `(${textLayers.length + elementLayers.length})` : ''}</span>
-        </button>
+        <span className="min-w-0 max-w-[45%] truncate px-1 text-[11px] font-medium text-white/65">{selected?.name || 'Untitled image'}</span>
 
         {/* Right: Compare, Undo, Redo */}
         <div className="flex items-center gap-1.5">
@@ -1973,7 +2403,101 @@ export default function BGRemoveWorkspace({
         </div>
       </div>
 
-      <div className="bgremove-workspace-grid">
+      <div className={`bgremove-workspace-grid ${mobileSheetOpen ? 'panel-open' : 'panel-closed'}`}>
+
+        {/* Left feature rail. Grouped so image repair and design live apart. */}
+        <nav className="bgremove-feature-rail hidden lg:flex" aria-label="Image editing tools">
+          {(
+            [
+              {
+                group: 'Image',
+                items: [
+                  { id: 'cutout' as TabType, subTab: undefined, label: 'Cutout', Icon: MousePointer2 },
+                  { id: 'background' as TabType, subTab: undefined, label: 'Background', Icon: ImageIcon },
+                  { id: 'adjust' as TabType, subTab: undefined, label: 'Adjust', Icon: SlidersHorizontal },
+                  { id: 'effects' as TabType, subTab: undefined, label: 'Effects', Icon: Sparkles },
+                ],
+              },
+              {
+                group: 'Design',
+                items: [
+                  { id: 'design' as TabType, subTab: 'text' as DesignSubTab, label: 'Text', Icon: Type },
+                  { id: 'design' as TabType, subTab: 'elements' as DesignSubTab, label: 'Elements', Icon: Shapes },
+                  { id: 'design' as TabType, subTab: 'layers' as DesignSubTab, label: 'Layers', Icon: Layers },
+                ],
+              },
+              {
+                group: 'Draw',
+                items: [
+                  { id: 'draw' as TabType, subTab: undefined, label: 'Brushes', Icon: Brush },
+                ],
+              },
+            ]
+          ).map(({ group, items }) => (
+            <div key={group} className="flex w-full flex-col items-center">
+              <span className="w-full px-1 pb-0.5 pt-1.5 text-center text-[8px] font-semibold uppercase tracking-[0.14em] text-[#4d4d4d]">
+                {group}
+              </span>
+              {items.map(({ id, subTab, label, Icon }) => {
+                const active =
+                  activeTab === id &&
+                  (id !== 'design' || !subTab || designSubTab === subTab) &&
+                  mobileSheetOpen;
+                return (
+                  <button
+                    key={`${id}-${subTab || 'main'}`}
+                    type="button"
+                    disabled={isWorkspaceBusy}
+                    onClick={() => selectFeature(id, subTab)}
+                    aria-label={label}
+                    aria-pressed={active}
+                    title={label}
+                    className={`bgremove-feature-button group ${active ? 'is-active' : ''}`}
+                  >
+                    <span className="bgremove-feature-icon">
+                      <Icon size={19} strokeWidth={active ? 2.2 : 1.8} />
+                    </span>
+                    <span className="bgremove-feature-label">{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+          <div className="flex w-full flex-col items-center">
+            <span className="w-full px-1 pb-0.5 pt-1.5 text-center text-[8px] font-semibold uppercase tracking-[0.14em] text-[#4d4d4d]">AI</span>
+            {([
+              { id: 'upscaler' as const, label: 'Upscale', Icon: Sparkles },
+              { id: 'face-enhancer' as const, label: 'Face restore', Icon: ScanFace },
+              { id: 'object-remover' as const, label: 'Object remove', Icon: WandSparkles },
+              { id: 'photo-colorizer' as const, label: 'Colorize', Icon: Palette },
+            ]).map(({ id, label, Icon }) => (
+              <button
+                key={id}
+                type="button"
+                disabled={!selected || isWorkspaceBusy}
+                onClick={() => openInlineAiTool(id)}
+                aria-label={label}
+                aria-pressed={inlineAiTool === id}
+                title={label}
+                className={`bgremove-feature-button group ${inlineAiTool === id ? 'is-active' : ''}`}
+              >
+                <span className="bgremove-feature-icon"><Icon size={19} strokeWidth={inlineAiTool === id ? 2.2 : 1.8} /></span>
+                <span className="bgremove-feature-label">{label}</span>
+              </button>
+            ))}
+          </div>
+          <span className="bgremove-feature-divider" />
+          <button
+            type="button"
+            onClick={() => onOpenPicker()}
+            aria-label="Upload images"
+            title="Uploads"
+            className="bgremove-feature-button mt-auto"
+          >
+            <span className="bgremove-feature-icon"><Upload size={18} /></span>
+            <span className="bgremove-feature-label">Uploads</span>
+          </button>
+        </nav>
 
         <div className="bgremove-canvas-column">
           {/* STAGE HEADER BAR */}
@@ -2007,6 +2531,15 @@ export default function BGRemoveWorkspace({
               panEnabled={panEnabled}
               onPanEnabledChange={setPanEnabled}
             />
+          </div>
+
+          <div className="flex gap-2 overflow-x-auto px-2 pt-2 lg:hidden" aria-label="AI image tools">
+            {([
+              { id: 'upscaler' as const, label: 'Upscale', Icon: Sparkles },
+              { id: 'face-enhancer' as const, label: 'Face restore', Icon: ScanFace },
+              { id: 'object-remover' as const, label: 'Remove object', Icon: WandSparkles },
+              { id: 'photo-colorizer' as const, label: 'Colorize', Icon: Palette },
+            ]).map(({ id, label, Icon }) => <button key={id} type="button" disabled={!selected || isWorkspaceBusy} onClick={() => openInlineAiTool(id)} className="inline-flex h-9 shrink-0 items-center gap-2 rounded-full border border-[#303039] bg-[#17181e] px-3 text-[11px] font-medium text-white/75 hover:border-[#0099ff]/50 hover:text-white disabled:opacity-40"><Icon size={14} />{label}</button>)}
           </div>
 
           {/* THE UNIFIED STAGE (NO DUPLICATE IMAGES!) */}
@@ -2054,6 +2587,18 @@ export default function BGRemoveWorkspace({
               onBrushStroke={handleBrushStroke}
               textLayers={textLayers}
               elementLayers={elementLayers}
+              designBrush={
+                activeTab === 'draw'
+                  ? {
+                      brush: activeBrush,
+                      color: brushColor,
+                      width: brushWidth,
+                      mode: brushMode,
+                    }
+                  : null
+              }
+              onDesignStroke={commitBrushStroke}
+              onDesignErase={eraseBrushAt}
               selectedLayerId={selectedLayerId}
               onRetry={() => {
                 if (selected) {
@@ -2140,7 +2685,7 @@ export default function BGRemoveWorkspace({
         <div
           className={`bgremove-settings-column ${mobileSheetOpen
               ? 'fixed inset-x-0 bottom-0 z-50 max-h-[82vh] rounded-t-[24px] border-t border-[#262626] bg-[#141414]/98 p-4 pt-3 shadow-[0_-12px_40px_rgba(0,0,0,0.8)] backdrop-blur-2xl flex flex-col lg:relative lg:inset-auto lg:z-auto lg:max-h-none lg:rounded-none lg:border-none lg:bg-transparent lg:p-0 lg:shadow-none'
-              : 'hidden lg:block'
+              : 'hidden'
             }`}
         >
           {/* BIG FLOATING OUTSIDE CLOSE BUTTON (MATCHING USER SCREENSHOT) */}
@@ -2173,7 +2718,9 @@ export default function BGRemoveWorkspace({
                         ? 'Effects & Shadows'
                         : activeTab === 'adjust'
                           ? 'Adjust & Transform'
-                          : 'Design & Text Layers'}
+                          : activeTab === 'draw'
+                            ? 'Brushes & Drawing'
+                            : 'Design & Text Layers'}
                 </span>
               </div>
             </div>
@@ -3244,6 +3791,145 @@ export default function BGRemoveWorkspace({
                   </motion.div>
                 )}
 
+                {/* TAB 4b: FREEHAND BRUSHES */}
+                {activeTab === 'draw' && (
+                  <motion.div
+                    key="tab-draw"
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -6 }}
+                    className="flex flex-col gap-4 text-xs font-semibold"
+                  >
+                    <div className="flex flex-col gap-2">
+                      <span className="text-[11px] font-medium uppercase tracking-wider text-[#999999]">
+                        Brush type
+                      </span>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {BRUSHES.map((brush) => {
+                          const active = brushMode === 'paint' && activeBrush === brush.id;
+                          return (
+                            <button
+                              key={brush.id}
+                              type="button"
+                              onClick={() => {
+                                setActiveBrush(brush.id);
+                                setBrushMode('paint');
+                              }}
+                              aria-pressed={active}
+                              title={brush.hint}
+                              className={`flex cursor-pointer flex-col items-start gap-1 rounded-[12px] border px-2.5 py-2 text-left transition-colors ${
+                                active
+                                  ? 'border-[#0099ff]/60 bg-[#111c28]'
+                                  : 'border-[#262626] bg-[#1c1c1c] hover:border-[#363636]'
+                              }`}
+                            >
+                              <span className="flex w-full items-center gap-1.5">
+                                <span className="text-[11.5px] font-medium text-white">{brush.label}</span>
+                              </span>
+                              <svg
+                                aria-hidden="true"
+                                viewBox="0 0 60 8"
+                                className="h-2 w-full"
+                                preserveAspectRatio="none"
+                              >
+                                <path
+                                  d="M2 4 Q 16 -1 30 4 T 58 4"
+                                  fill="none"
+                                  stroke={brushColor}
+                                  strokeWidth={Math.max(0.8, brush.widthScale * 2.2)}
+                                  strokeLinecap={brush.cap}
+                                  strokeOpacity={brush.opacity}
+                                  strokeDasharray={brush.dashed ? '2 2' : undefined}
+                                />
+                              </svg>
+                            </button>
+                          );
+                        })}
+                        <button
+                          type="button"
+                          onClick={() => setBrushMode('erase')}
+                          aria-pressed={brushMode === 'erase'}
+                          className={`col-span-2 flex cursor-pointer items-center justify-center gap-2 rounded-[12px] border px-2.5 py-2 text-[11.5px] font-medium transition-colors ${
+                            brushMode === 'erase'
+                              ? 'border-[#ff5577]/60 bg-[#2a1219] text-white'
+                              : 'border-[#262626] bg-[#1c1c1c] text-[#999999] hover:text-white'
+                          }`}
+                        >
+                          <Eraser size={12} /> Eraser — drag over a stroke to remove it
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col gap-2">
+                      <div className="flex items-center justify-between text-[10px] font-medium uppercase tracking-wider text-[#999999]">
+                        <span>Stroke width</span>
+                        <span className="text-white">{brushWidth}px</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={2}
+                        max={48}
+                        value={brushWidth}
+                        onChange={(event) => setBrushWidth(Number(event.target.value))}
+                        className="w-full cursor-pointer accent-[#0099ff]"
+                        aria-label="Brush width"
+                      />
+                    </div>
+
+                    <div className="flex flex-col gap-2">
+                      <span className="text-[10px] font-medium uppercase tracking-wider text-[#999999]">
+                        Ink colour
+                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <label
+                          className="relative flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg border border-[#262626] bg-gradient-to-tr from-rose-500 via-amber-400 via-emerald-400 to-indigo-500 text-white shadow-sm transition-transform hover:scale-110"
+                          title="Pick custom ink colour"
+                        >
+                          <Plus className="h-3.5 w-3.5 stroke-[3] text-white drop-shadow" />
+                          <input
+                            type="color"
+                            value={brushColor}
+                            onChange={(event) => setBrushColor(event.target.value)}
+                            className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                          />
+                        </label>
+                        {COLOR_PALETTE.map((color) => (
+                          <button
+                            key={color}
+                            type="button"
+                            onClick={() => setBrushColor(color)}
+                            className={`h-6 w-6 cursor-pointer rounded-lg border border-[#262626] transition-transform hover:scale-110 ${
+                              brushColor.toLowerCase() === color.toLowerCase()
+                                ? 'ring-2 ring-[#0099ff] ring-offset-2 ring-offset-[#1c1c1c]'
+                                : ''
+                            }`}
+                            style={{ backgroundColor: color }}
+                            title={color}
+                          />
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col gap-2 pt-1 border-t border-[#262626]">
+                      <p className="text-[11px] font-normal leading-relaxed text-[#999999]">
+                        Draw directly on the artwork. Every stroke is a separate layer, so it can be
+                        undone, exported at full resolution, or removed with the eraser.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          recordEditorEdit();
+                          setElementLayers((prev) => prev.filter((layer) => layer.kind !== 'stroke'));
+                          addToast('info', 'All brush strokes cleared.');
+                        }}
+                        className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[#262626] bg-[#1c1c1c] px-3 py-2 text-[11px] font-medium text-[#999999] transition-colors hover:text-white"
+                      >
+                        <Trash2 size={12} /> Clear all strokes
+                      </button>
+                    </div>
+                  </motion.div>
+                )}
+
                 {/* TAB 5: DESIGN (TEXT & ELEMENTS) */}
                 {activeTab === 'design' && (
                   <motion.div
@@ -3474,63 +4160,15 @@ export default function BGRemoveWorkspace({
                       </div>
                     )}
 
-                    {/* DESIGN: ELEMENTS & BADGES SECTION */}
+                    {/* DESIGN: ELEMENTS LIBRARY */}
                     {designSubTab === 'elements' && (
                       <div className="flex flex-col gap-3">
-                        {/* Category Filter Pills */}
-                        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-                          {[
-                            { id: 'all', label: 'All' },
-                            { id: 'badges', label: 'Badges' },
-                            { id: 'shapes', label: 'Shapes' },
-                            { id: 'stickers', label: 'Stickers' },
-                          ].map((cat) => (
-                            <button
-                              key={cat.id}
-                              type="button"
-                              onClick={() => setElementCategory(cat.id as any)}
-                              className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors shrink-0 ${elementCategory === cat.id
-                                ? 'bg-white text-black'
-                                : 'bg-[#1c1c1c] text-[#999999] hover:text-white'
-                                }`}
-                            >
-                              {cat.label}
-                            </button>
-                          ))}
-                        </div>
-
-                        {/* Grid of Elements */}
-                        <div className="grid grid-cols-3 gap-2 max-h-56 overflow-y-auto pr-1">
-                          {filteredElements.map((el) => (
-                            <button
-                              key={el.key}
-                              type="button"
-                              onClick={() => addElementPreset(el)}
-                              className="p-2.5 rounded-[12px] bg-[#1c1c1c] hover:bg-[#242424] border border-[#262626] flex flex-col items-center justify-center gap-1.5 text-center transition-[background-color,transform] duration-150 active:scale-[0.97] group cursor-pointer"
-                              title={`Add ${el.name}`}
-                            >
-                              {el.type === 'badge' ? (
-                                <span
-                                  className="px-2 py-0.5 rounded-full font-bold text-[10px] border shadow"
-                                  style={{ borderColor: el.defaultColor, color: el.defaultColor }}
-                                >
-                                  {el.badgeText || el.name}
-                                </span>
-                              ) : el.path ? (
-                                <svg
-                                  viewBox="0 0 24 24"
-                                  className="w-6 h-6 group-hover:scale-110 transition-transform duration-150"
-                                  fill={el.defaultColor}
-                                >
-                                  <path d={el.path} />
-                                </svg>
-                              ) : null}
-                              <span className="text-[10px] text-[#999999] group-hover:text-white font-medium truncate max-w-full">
-                                {el.name}
-                              </span>
-                            </button>
-                          ))}
-                        </div>
+                        <ElementsLibrary
+                          onAdd={addElementPreset}
+                          onAddDepthText={addDepthText}
+                          onAddSignature={addSignature}
+                          onAddIconScout={addIconScoutAsset}
+                        />
 
                         {/* Selected Element Inspector */}
                         {selectedElementLayer && (
@@ -3764,40 +4402,22 @@ export default function BGRemoveWorkspace({
         {/* FEATURE TABS: BACKGROUND, CUTOUT, ADJUST, EFFECTS, DESIGN */}
         <div className="flex items-center gap-1 sm:gap-3 overflow-x-auto scrollbar-none flex-1 justify-around">
           {[
-            { id: 'background' as TabType, label: 'Background', Icon: ImageIcon },
-            { id: 'cutout' as TabType, label: 'Cutout', Icon: Scissors },
-            { id: 'adjust' as TabType, label: 'Adjust', Icon: SlidersHorizontal },
-            { id: 'effects' as TabType, label: 'Effects', Icon: Sparkles },
-            { id: 'design' as TabType, label: 'Design', Icon: PanelsTopLeft },
+            { id: 'cutout' as TabType, subTab: undefined, label: 'Cutout', Icon: MousePointer2 },
+            { id: 'background' as TabType, subTab: undefined, label: 'Background', Icon: ImageIcon },
+            { id: 'effects' as TabType, subTab: undefined, label: 'Effects', Icon: Brush },
+            { id: 'adjust' as TabType, subTab: undefined, label: 'Adjust', Icon: SlidersHorizontal },
+            { id: 'draw' as TabType, subTab: undefined, label: 'Brushes', Icon: Brush },
+            { id: 'design' as TabType, subTab: 'text' as DesignSubTab, label: 'Text', Icon: Type },
+            { id: 'design' as TabType, subTab: 'elements' as DesignSubTab, label: 'Elements', Icon: Shapes },
+            { id: 'design' as TabType, subTab: 'layers' as DesignSubTab, label: 'Layers', Icon: Layers },
           ].map((tab) => {
-            const isActive = activeTab === tab.id && mobileSheetOpen;
+            const isActive = activeTab === tab.id && (!tab.subTab || designSubTab === tab.subTab) && mobileSheetOpen;
             return (
               <button
                 key={tab.id}
                 type="button"
                 disabled={isWorkspaceBusy}
-                onClick={() => {
-                  if (isWorkspaceBusy) return;
-                  if (activeTab === 'adjust' && fabricEditorRef.current?.getCurrentTransform) {
-                    const curTf = fabricEditorRef.current.getCurrentTransform();
-                    if (curTf) setSubjectTransform(curTf);
-                  }
-                  if (tab.id === 'adjust') {
-                    if (!fabricEditMode) {
-                      savedTransformBeforeEditRef.current = subjectTransform;
-                      setFabricEditMode('transform');
-                    }
-                  } else if (fabricEditMode) {
-                    setFabricEditMode(null);
-                  }
-
-                  if (activeTab === tab.id && mobileSheetOpen) {
-                    setMobileSheetOpen(false);
-                  } else {
-                    setActiveTab(tab.id);
-                    setMobileSheetOpen(true);
-                  }
-                }}
+                onClick={() => selectFeature(tab.id, tab.subTab)}
                 className={`flex flex-col items-center justify-center gap-1 py-1 px-2 rounded-xl transition-colors cursor-pointer shrink-0 disabled:opacity-40 disabled:cursor-not-allowed ${isActive ? 'text-white' : 'text-[#999999] hover:text-white'
                   }`}
               >

@@ -55,6 +55,7 @@ function loadModelCache({ storage = createStorage(), cacheNames = [] } = {}) {
     exports: module.exports,
     require: (id) => {
       if (id === './runtime') return { RUNTIME_CACHE: 'ort-runtime' };
+      if (id === './modelParts') return { clearModelParts: async () => undefined };
       throw new Error(`Unexpected require: ${id}`);
     },
     window: { localStorage: storage },

@@ -1,0 +1,935 @@
+'use client';
+
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
+import {
+  Check,
+  ChevronDown,
+  Eraser,
+  FolderOpen,
+  HardDrive,
+  Heart,
+  Image as ImageIcon,
+  Maximize2,
+  MoreHorizontal,
+  PenLine,
+  Save,
+  ScanFace,
+  Scissors,
+  Search,
+  SlidersHorizontal,
+  Sparkles,
+  Trash2,
+  Upload,
+  WandSparkles,
+  X,
+} from 'lucide-react';
+import { DEPTH_TEXT_PRESETS, type DepthTextPreset } from '@/components/bgremove/ElementShelves';
+import SignaturePad, { type SignatureResult } from '@/components/bgremove/SignaturePad';
+import IconScoutLibrary, { type IconScoutAsset } from '@/components/bgremove/IconScoutLibrary';
+import { STUDIO_STORAGE_LABEL, type LocalProjectSummary } from '@/lib/localProjects';
+import type { StudioLayer, StudioUploadSummary } from '@/lib/studioTypes';
+import type { StudioFormatPlatform, StudioFormatPreset } from '@/lib/studioFormats';
+import HorizontalPillScroll from './HorizontalPillScroll';
+import {
+  getTemplateAspectRatio,
+  matchesTemplateSearchTag,
+  STUDIO_TEMPLATES,
+  TEMPLATE_SEARCH_FILTER_OPTIONS,
+  type StarterTemplateId,
+} from '@/Real_Assests/templates/studioTemplates';
+
+export { STUDIO_TEMPLATES, type StarterTemplateId };
+
+function TemplateArtwork({
+  template,
+  className = '',
+  style,
+}: {
+  template: (typeof STUDIO_TEMPLATES)[number];
+  className?: string;
+  style?: CSSProperties;
+}) {
+  return <span className={`relative isolate block overflow-hidden ${className}`} style={{ background: template.bg, color: template.ink, ...style }}>
+    {template.layers.filter((layer) => layer.visible !== false).map((layer, index) => {
+      const scale = (layer as typeof layer & { fontSizeScale?: number }).fontSizeScale;
+      const shared: CSSProperties = { position: 'absolute', left: `${layer.x * 100}%`, top: `${layer.y * 100}%`, width: `${layer.w * 100}%`, height: `${layer.h * 100}%`, opacity: layer.opacity ?? 1, transform: layer.rotation ? `rotate(${layer.rotation}deg)` : undefined };
+      if (layer.kind === 'text') return <span key={`${layer.name}-${index}`} style={{ ...shared, display: 'flex', alignItems: 'center', justifyContent: layer.align === 'center' ? 'center' : layer.align === 'right' ? 'flex-end' : 'flex-start', overflow: 'hidden', whiteSpace: 'pre-wrap', fontFamily: layer.fontFamily || template.headlineFont, fontSize: `${Math.max(4, (scale || (layer.fontSize || 18) / 1080) * 240)}px`, fontWeight: layer.fontWeight || '700', lineHeight: layer.lineHeight || 1, color: layer.gradientFill ? 'transparent' : layer.color, backgroundImage: layer.gradientFill, backgroundClip: layer.gradientFill ? 'text' : undefined, WebkitBackgroundClip: layer.gradientFill ? 'text' : undefined, textAlign: layer.align || 'left', letterSpacing: layer.letterSpacing ? `${layer.letterSpacing * 0.22}px` : undefined }}>{layer.text}</span>;
+      if (layer.kind === 'image' && layer.src) return <img key={`${layer.name}-${index}`} src={layer.src} alt="" loading="lazy" draggable={false} style={{ ...shared, objectFit: layer.objectFit || 'contain', clipPath: layer.imageMask === 'circle' ? 'circle(50%)' : layer.imageMask === 'hexagon' ? 'polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)' : undefined }} />;
+      if (layer.kind === 'circle' || layer.kind === 'rect') return <span key={`${layer.name}-${index}`} style={{ ...shared, background: layer.gradientFill || layer.color, borderRadius: layer.kind === 'circle' ? '50%' : `${Math.min(20, (layer.borderRadius || 0) * 0.2)}px`, boxShadow: layer.glow ? `0 0 12px ${layer.color}` : undefined }} />;
+      if (layer.kind === 'line') return <span key={`${layer.name}-${index}`} style={{ ...shared, height: `${Math.max(1, layer.strokeWidth || 1)}px`, background: layer.color }} />;
+      if (layer.kind === 'element') {
+        if (layer.elementType === 'badge') {
+          return (
+            <span
+              key={`${layer.name}-${index}`}
+              style={{
+                ...shared,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderRadius: 999,
+                background: '#09090D',
+                border: `1px solid ${layer.color}`,
+                color: layer.color,
+                fontSize: '6px',
+                fontWeight: 800,
+              }}
+            >
+              {layer.badgeText || layer.name}
+            </span>
+          );
+        }
+        return (
+          <span
+            key={`${layer.name}-${index}`}
+            style={{
+              ...shared,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderRadius: '8px',
+              background: `${layer.color}22`,
+              border: `1px dashed ${layer.color}88`,
+            }}
+          />
+        );
+      }
+      return null;
+    })}
+  </span>;
+}
+
+const TEMPLATE_FILTER_PILLS: { id: string; label: string; platform?: StudioFormatPlatform }[] = [
+  { id: 'for-format', label: 'For this format' },
+  { id: 'All', label: 'All' },
+  { id: 'Motion & Video', label: 'Motion' },
+  { id: 'docs', label: 'Docs', platform: 'docs' },
+  { id: 'instagram', label: 'Instagram', platform: 'instagram' },
+  { id: 'youtube', label: 'YouTube', platform: 'youtube' },
+  { id: 'facebook', label: 'Facebook', platform: 'facebook' },
+  { id: 'whatsapp', label: 'WhatsApp', platform: 'whatsapp' },
+  { id: 'x', label: 'X', platform: 'x' },
+  { id: 'pinterest', label: 'Pinterest', platform: 'pinterest' },
+  { id: 'linkedin', label: 'LinkedIn', platform: 'linkedin' },
+  { id: 'presentation', label: 'Slides', platform: 'presentation' },
+  { id: 'resume', label: 'Resume', platform: 'resume' },
+  { id: 'Favorites', label: 'Favorites' },
+  { id: 'Recent', label: 'Recent' },
+];
+
+export function TemplatesDrawer({
+  query,
+  activeFormat,
+  docMode,
+  onQueryChange,
+  onApplyTemplate,
+}: {
+  query: string;
+  activeFormat?: StudioFormatPreset | null;
+  docMode?: 'auto' | null;
+  onQueryChange: (q: string) => void;
+  onApplyTemplate: (templateId: StarterTemplateId) => void;
+}) {
+  const hasContext = Boolean(activeFormat || docMode === 'auto');
+  const [filterId, setFilterId] = useState<string>(hasContext ? 'for-format' : 'All');
+  const [searchTagFilter, setSearchTagFilter] = useState<string>('all');
+  const [searchDropdownOpen, setSearchDropdownOpen] = useState(false);
+  const [infoCardId, setInfoCardId] = useState<string | null>(null);
+  const [favorites, setFavorites] = useState<string[]>([]);
+  const [recent, setRecent] = useState<string[]>([]);
+  const [previewId, setPreviewId] = useState<string | null>(null);
+  const searchDropdownRef = useRef<HTMLDivElement>(null);
+  const infoPopoverRef = useRef<HTMLDivElement>(null);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    scrollContainerRef.current?.scrollTo({ top: 0 });
+  }, [filterId, searchTagFilter, query]);
+
+  useEffect(() => {
+    setFilterId(hasContext ? 'for-format' : 'All');
+  }, [activeFormat?.id, docMode, hasContext]);
+
+  useEffect(() => {
+    try {
+      setFavorites(JSON.parse(localStorage.getItem('pixelify.studio.template_favorites') || '[]'));
+      setRecent(JSON.parse(localStorage.getItem('pixelify.studio.template_recent') || '[]'));
+    } catch { /* local template preferences are optional */ }
+  }, []);
+
+  useEffect(() => {
+    if (!searchDropdownOpen && !infoCardId) return;
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as Node;
+      if (searchDropdownOpen && !searchDropdownRef.current?.contains(target)) {
+        setSearchDropdownOpen(false);
+      }
+      if (infoCardId && !infoPopoverRef.current?.contains(target)) {
+        setInfoCardId(null);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setSearchDropdownOpen(false);
+        setInfoCardId(null);
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [infoCardId, searchDropdownOpen]);
+
+  const matchesContext = (t: (typeof STUDIO_TEMPLATES)[number]) => {
+    if (docMode === 'auto') return t.ratio === 'doc' || Boolean(t.platforms?.includes('docs'));
+    if (!activeFormat) return true;
+    const platMatch = Boolean(t.platforms?.includes(activeFormat.platform));
+    const ratioMatch = t.ratio === activeFormat.ratio;
+    return platMatch || ratioMatch;
+  };
+
+  const filtered = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    const selectedPill = TEMPLATE_FILTER_PILLS.find((p) => p.id === filterId);
+    const list = STUDIO_TEMPLATES.filter((t) => {
+      const matchesQuery =
+        !needle ||
+        [t.title, t.headline, t.category, ...(t.tags || []), ...(t.platforms || [])]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase()
+          .includes(needle);
+      if (!matchesQuery) return false;
+      if (!matchesTemplateSearchTag(t, searchTagFilter)) return false;
+      if (filterId === 'All') return true;
+      if (filterId === 'Favorites') return favorites.includes(t.id);
+      if (filterId === 'Recent') return recent.includes(t.id);
+      if (filterId === 'for-format') return matchesContext(t);
+      if (selectedPill?.platform) return Boolean(t.platforms?.includes(selectedPill.platform));
+      return t.category === filterId;
+    });
+
+    if (filterId === 'for-format' && activeFormat) {
+      return [...list].sort((a, b) => {
+        const aExact = Number(Boolean(a.platforms?.includes(activeFormat.platform)) && a.ratio === activeFormat.ratio);
+        const bExact = Number(Boolean(b.platforms?.includes(activeFormat.platform)) && b.ratio === activeFormat.ratio);
+        if (aExact !== bExact) return bExact - aExact;
+        const aPlat = Number(Boolean(a.platforms?.includes(activeFormat.platform)));
+        const bPlat = Number(Boolean(b.platforms?.includes(activeFormat.platform)));
+        return bPlat - aPlat;
+      });
+    }
+    return list;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeFormat, docMode, favorites, filterId, query, recent, searchTagFilter]);
+
+  const preview = previewId ? STUDIO_TEMPLATES.find((t) => t.id === previewId) : null;
+  const previewAspect = preview ? getTemplateAspectRatio(preview.ratio) : null;
+  const toggleFavorite = (id: string) => {
+    const next = favorites.includes(id) ? favorites.filter((v) => v !== id) : [id, ...favorites];
+    setFavorites(next);
+    try { localStorage.setItem('pixelify.studio.template_favorites', JSON.stringify(next)); } catch { /* optional */ }
+  };
+  const applyTemplate = (id: StarterTemplateId) => {
+    const next = [id, ...recent.filter((v) => v !== id)].slice(0, 12);
+    setRecent(next);
+    try { localStorage.setItem('pixelify.studio.template_recent', JSON.stringify(next)); } catch { /* optional */ }
+    onApplyTemplate(id);
+  };
+
+  return (
+    <div className="flex h-full flex-col">
+      <div className="border-b border-[#262626] p-3.5">
+        <div ref={searchDropdownRef} className="relative">
+          <div className="flex items-center gap-1.5">
+            <label className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-[10px] border border-[#262626] bg-[#090909] px-2.5 transition-colors focus-within:border-[#0099ff]">
+              <Search size={14} className="shrink-0 text-[#999999]" />
+              <input
+                value={query}
+                onChange={(e) => onQueryChange(e.target.value)}
+                placeholder="Search YouTube outro card"
+                className="studio-no-focus-ring min-w-0 flex-1 bg-transparent text-[12.5px] text-white outline-none placeholder:text-[#666666]"
+              />
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => onQueryChange('')}
+                  aria-label="Clear template search"
+                  className="studio-no-focus-ring grid h-5 w-5 shrink-0 cursor-pointer place-items-center rounded text-[#999999] transition-colors hover:text-white"
+                >
+                  <X size={13} />
+                </button>
+              )}
+            </label>
+            <button
+              type="button"
+              onClick={() => setSearchDropdownOpen((open) => !open)}
+              aria-haspopup="listbox"
+              aria-expanded={searchDropdownOpen}
+              aria-label="Filter templates by type"
+              className={`studio-no-focus-ring flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-[10px] border px-2.5 text-[11.5px] font-medium transition-colors ${
+                searchTagFilter !== 'all' || searchDropdownOpen
+                  ? 'border-[#0099ff] bg-[#0099ff]/15 text-[#0099ff]'
+                  : 'border-[#262626] bg-[#1c1c1c] text-white hover:border-[#3a3a3a] hover:bg-[#262626]'
+              }`}
+            >
+              <SlidersHorizontal size={13} className="shrink-0" />
+              <span className="max-w-[58px] truncate">
+                {searchTagFilter === 'all' ? 'Filter' : searchTagFilter}
+              </span>
+              <ChevronDown
+                size={12}
+                className={`shrink-0 opacity-75 transition-transform duration-150 ${
+                  searchDropdownOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+          </div>
+          {searchDropdownOpen && (
+            <div
+              role="listbox"
+              aria-label="Template type filters"
+              className="studio-popover origin-top-right absolute right-0 top-[calc(100%+6px)] z-30 w-40 rounded-[12px] border border-[#262626] bg-[#141414] p-1 shadow-[0_16px_40px_rgba(0,0,0,0.75)]"
+            >
+              <button
+                type="button"
+                role="option"
+                aria-selected={searchTagFilter === 'all'}
+                onClick={() => {
+                  setSearchTagFilter('all');
+                  setSearchDropdownOpen(false);
+                }}
+                className={`flex w-full cursor-pointer items-center justify-between rounded-[8px] px-2.5 py-1.5 text-left text-[12px] transition-colors ${
+                  searchTagFilter === 'all'
+                    ? 'bg-[#1c1c1c] font-medium text-white'
+                    : 'text-[#999999] hover:bg-[#1c1c1c] hover:text-white'
+                }`}
+              >
+                <span>All types</span>
+                {searchTagFilter === 'all' && <Check size={12} className="text-[#0099ff]" />}
+              </button>
+              {TEMPLATE_SEARCH_FILTER_OPTIONS.map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  role="option"
+                  aria-selected={searchTagFilter === tag}
+                  onClick={() => {
+                    setSearchTagFilter((cur) => (cur === tag ? 'all' : tag));
+                    setSearchDropdownOpen(false);
+                  }}
+                  className={`flex w-full cursor-pointer items-center justify-between rounded-[8px] px-2.5 py-1.5 text-left text-[12px] transition-colors ${
+                    searchTagFilter === tag
+                      ? 'bg-[#1c1c1c] font-medium text-white'
+                      : 'text-[#999999] hover:bg-[#1c1c1c] hover:text-white'
+                  }`}
+                >
+                  <span>{tag}</span>
+                  {searchTagFilter === tag && <Check size={12} className="text-[#0099ff]" />}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        <HorizontalPillScroll
+          ariaLabel="Template categories"
+          className="mt-2.5"
+          arrowVariant="plain"
+          stripClassName="flex gap-1.5 overflow-x-auto py-0.5 scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {TEMPLATE_FILTER_PILLS.filter((p) => p.id !== 'for-format' || hasContext).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setFilterId(item.id)}
+              aria-pressed={filterId === item.id}
+              className={`inline-flex h-7 shrink-0 cursor-pointer items-center rounded-full px-3 text-[12px] font-medium tracking-[-0.01em] whitespace-nowrap transition-colors active:scale-[0.98] ${
+                filterId === item.id
+                  ? 'bg-white font-semibold text-[#0a0a0a]'
+                  : 'bg-[#1b1b20] text-[#b4b4bc] hover:bg-[#26262d] hover:text-white'
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </HorizontalPillScroll>
+      </div>
+      <div ref={scrollContainerRef} className="studio-templates-scroll min-h-0 flex-1 space-y-3 overflow-y-auto p-3.5">
+        {recent.length > 0 && !query && searchTagFilter === 'all' && filterId === 'All' && (
+          <>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#8c8c96]">Recently used</p>
+            <div className="flex flex-wrap gap-1.5">
+              {recent.slice(0, 4).map((id) => {
+                const item = STUDIO_TEMPLATES.find((t) => t.id === id);
+                return item ? (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => applyTemplate(item.id)}
+                    className="rounded-full border border-[#303038] px-2.5 py-1 text-[11px] text-[#d4d4dc] hover:border-[#3b82f6] hover:text-white"
+                  >
+                    {item.title}
+                  </button>
+                ) : null;
+              })}
+            </div>
+          </>
+        )}
+        <div className="flex items-center justify-between text-[12px] font-medium text-[#b4b4bc]">
+          <span>
+            {filterId === 'for-format'
+              ? docMode === 'auto'
+                ? 'Doc templates'
+                : 'For this format'
+              : TEMPLATE_FILTER_PILLS.find((p) => p.id === filterId)?.label || 'Browse'}
+          </span>
+          <span className="tabular-nums text-[#7c7c88]">{filtered.length}</span>
+        </div>
+        <div className="grid grid-cols-2 gap-2.5">
+          {filtered.map((tpl, idx) => {
+            const isInfoOpen = infoCardId === tpl.id;
+            const isRightCol = idx % 2 === 1;
+            return (
+              <div
+                key={tpl.id}
+                className={`group relative rounded-[12px] border-[1.5px] bg-[#1e1f24] p-1.5 text-left transition-[border-color,background-color,box-shadow] duration-150 ${
+                  isInfoOpen
+                    ? 'border-[#3b82f6] bg-[#25272e] shadow-[0_0_0_1px_rgba(59,130,246,0.45)]'
+                    : 'border-[#2c2c34] hover:border-[#3b82f6] hover:bg-[#25272e] hover:shadow-[0_0_0_1px_rgba(59,130,246,0.45),0_8px_20px_rgba(0,0,0,0.45)]'
+                }`}
+              >
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => applyTemplate(tpl.id)}
+                    aria-label={`Apply ${tpl.title}`}
+                    className="block w-full cursor-pointer overflow-hidden rounded-[8px] text-left focus-visible:outline-none"
+                  >
+                    <TemplateArtwork template={tpl} className="aspect-[4/3] rounded-[8px]" />
+                  </button>
+                  <div ref={isInfoOpen ? infoPopoverRef : undefined}>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setInfoCardId((cur) => (cur === tpl.id ? null : tpl.id));
+                      }}
+                      aria-label={`Template details for ${tpl.title}`}
+                      aria-expanded={isInfoOpen}
+                      title="Template info"
+                      className={`absolute right-1.5 top-1.5 z-10 grid h-6 w-6 cursor-pointer place-items-center rounded-md bg-black/70 text-white backdrop-blur-sm transition-opacity duration-150 hover:bg-black/90 ${
+                        isInfoOpen
+                          ? 'opacity-100'
+                          : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100'
+                      }`}
+                    >
+                      <MoreHorizontal size={13} />
+                    </button>
+                    {isInfoOpen && (
+                      <div
+                        onClick={(e) => e.stopPropagation()}
+                        className={`studio-popover absolute top-8 z-30 w-52 rounded-[11px] border border-[#34343f] bg-[#17171c] p-2.5 text-left shadow-[0_18px_40px_rgba(0,0,0,0.85)] ${
+                          isRightCol ? 'right-1.5 origin-top-right' : 'left-1.5 origin-top-left'
+                        }`}
+                      >
+                        <p className="text-[12px] font-semibold leading-snug text-white">
+                          {tpl.title}
+                        </p>
+                        <p className="mt-1 text-[11px] text-[#9c9ca8]">
+                          Ratio: <span className="font-medium text-[#e4e4ea]">{tpl.ratio || '1:1'}</span>
+                          {tpl.category ? ` · ${tpl.category}` : ''}
+                        </p>
+                        {tpl.platforms && tpl.platforms.length > 0 && (
+                          <p className="mt-0.5 text-[10.5px] capitalize text-[#8c8c98]">
+                            Formats: {tpl.platforms.join(', ')}
+                          </p>
+                        )}
+                        {tpl.tags && tpl.tags.length > 0 && (
+                          <div className="mt-2 flex flex-wrap gap-1">
+                            {tpl.tags.slice(0, 6).map((tag) => (
+                              <span
+                                key={tag}
+                                className="rounded-md border border-[#2c2c35] bg-[#222229] px-1.5 py-0.5 text-[10px] text-[#c8c8d2]"
+                              >
+                                {tag}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+                <span className="mt-1.5 flex items-center justify-between gap-1 px-0.5">
+                  <span className="block truncate text-[12.5px] font-medium tracking-[-0.01em] text-[#f4f4f6]" title={tpl.title}>
+                    {tpl.title}
+                  </span>
+                  <span className="flex shrink-0 items-center">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewId(tpl.id)}
+                      aria-label={`Preview ${tpl.title}`}
+                      title="Preview"
+                      className="grid h-6 w-6 cursor-pointer place-items-center rounded text-[#9c9ca8] transition-colors hover:bg-[#32343e] hover:text-white"
+                    >
+                      <Maximize2 size={12} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => toggleFavorite(tpl.id)}
+                      aria-label={favorites.includes(tpl.id) ? `Remove ${tpl.title} from favorites` : `Favorite ${tpl.title}`}
+                      aria-pressed={favorites.includes(tpl.id)}
+                      title="Favorite"
+                      className={`grid h-6 w-6 cursor-pointer place-items-center rounded transition-colors hover:bg-[#32343e] ${favorites.includes(tpl.id) ? 'text-pink-400' : 'text-[#9c9ca8] hover:text-white'}`}
+                    >
+                      <Heart size={12} fill={favorites.includes(tpl.id) ? 'currentColor' : 'none'} />
+                    </button>
+                  </span>
+                </span>
+              </div>
+            );
+          })}
+        </div>
+        {filtered.length > 0 && (
+          <p className="rounded-[10px] border border-dashed border-[#262626] bg-[#141414] px-3 py-3 text-center text-[11.5px] leading-relaxed text-[#999999]">
+            More templates are coming soon — we&apos;re adding new designs regularly.
+          </p>
+        )}
+        {filtered.length === 0 && <p className="py-8 text-center text-[12.5px] text-[#999999]">No templates match this search.</p>}
+      </div>
+      {preview && previewAspect && (
+        <div
+          className="fixed inset-0 z-[120] grid place-items-center bg-black/80 p-4"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setPreviewId(null);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`${preview.title} preview`}
+            className="studio-modal w-full max-w-[680px] rounded-2xl border border-[#33333d] bg-[#141418] p-4 shadow-2xl"
+          >
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h3 className="truncate text-[14px] font-semibold text-white">{preview.title}</h3>
+                <p className="text-[11.5px] text-[#9c9ca8]">
+                  {preview.category || 'Studio template'} · {preview.ratio || '1:1'}
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPreviewId(null);
+                    applyTemplate(preview.id);
+                  }}
+                  className="cursor-pointer rounded-lg bg-[#0099ff] px-3.5 py-1.5 text-[12px] font-semibold text-white transition-colors hover:bg-[#1aa3ff] active:scale-[0.98]"
+                >
+                  Use template
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreviewId(null)}
+                  className="cursor-pointer rounded-lg px-3 py-1.5 text-[12px] font-medium text-[#d4d4dc] transition-colors hover:bg-[#26262e] hover:text-white"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+            <div className="flex max-h-[70vh] w-full items-center justify-center overflow-hidden rounded-xl bg-[#0c0c10] p-2">
+              <TemplateArtwork
+                template={preview}
+                className="rounded-lg shadow-lg"
+                style={{
+                  aspectRatio: `${previewAspect.w} / ${previewAspect.h}`,
+                  width: `min(100%, calc(66vh * ${(previewAspect.w / previewAspect.h).toFixed(4)}))`,
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function UploadsDrawer({
+  uploads,
+  onTriggerUpload,
+  onInsertUpload,
+  onDeleteUpload,
+}: {
+  uploads: StudioUploadSummary[];
+  onTriggerUpload: () => void;
+  onInsertUpload: (upload: StudioUploadSummary) => void;
+  onDeleteUpload: (id: string) => void;
+}) {
+  return (
+    <div className="flex h-full flex-col">
+      <div className="border-b border-[#262626] p-4">
+        <h2 className="text-[15px] font-semibold tracking-tight text-white">Uploads</h2>
+        <button
+          type="button"
+          onClick={onTriggerUpload}
+          className="mt-3 flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-white text-[12.5px] font-semibold text-black transition hover:bg-white/90"
+        >
+          <Upload size={14} />
+          <span>Upload files</span>
+        </button>
+        <p className="mt-2 text-[10.5px] text-[#777777]">
+          PNG, JPEG, WebP, AVIF · Stored locally on this device.
+        </p>
+      </div>
+
+      <div className="studio-hover-scroll min-h-0 flex-1 overflow-y-auto p-4">
+        {uploads.length === 0 ? (
+          <div className="rounded-[14px] border border-dashed border-[#262626] bg-[#141414] p-6 text-center">
+            <ImageIcon size={24} className="mx-auto mb-2 text-[#555555]" />
+            <p className="text-[12px] font-medium text-white">No uploaded images yet</p>
+            <p className="mt-1 text-[11px] text-[#777777]">
+              Uploaded images appear here so you can reuse or delete them anytime.
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-2.5">
+            {uploads.map((upload) => (
+              <div
+                key={upload.id}
+                className="group relative overflow-hidden rounded-[12px] border border-[#262626] bg-[#1c1c1c]"
+              >
+                <button
+                  type="button"
+                  onClick={() => onInsertUpload(upload)}
+                  className="block aspect-square w-full cursor-pointer overflow-hidden bg-[#090909]"
+                  title={`Add ${upload.name} to canvas`}
+                >
+                  {upload.url && (
+                    <img
+                      src={upload.url}
+                      alt={upload.name}
+                      className="h-full w-full object-contain transition-transform duration-150 group-hover:scale-105"
+                    />
+                  )}
+                </button>
+                <div className="flex items-center justify-between gap-1 px-2 py-1.5">
+                  <span className="truncate text-[10px] text-[#cccccc]" title={upload.name}>
+                    {upload.name}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onDeleteUpload(upload.id)}
+                    aria-label={`Delete uploaded image ${upload.name}`}
+                    title="Delete upload"
+                    className="grid h-5 w-5 shrink-0 cursor-pointer place-items-center rounded text-[#888888] hover:bg-[#ff5577]/20 hover:text-[#ff5577]"
+                  >
+                    <Trash2 size={11} />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function ProjectsDrawer({
+  projects,
+  currentProjectId,
+  projectBusy,
+  hasUnsavedChanges,
+  lastSaveMessage,
+  onSave,
+  onOpenProject,
+  onDeleteProject,
+}: {
+  projects: LocalProjectSummary[];
+  currentProjectId: string | null;
+  projectBusy: boolean;
+  hasUnsavedChanges: boolean;
+  lastSaveMessage: string;
+  onSave: (asCopy?: boolean) => void;
+  onOpenProject: (id: string) => void;
+  onDeleteProject: (id: string) => void;
+}) {
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  return (
+    <div className="flex h-full flex-col">
+      <div className="border-b border-[#262626] p-4">
+        <h2 className="text-[15px] font-semibold tracking-tight text-white">Projects</h2>
+        <div className="mt-3 flex gap-2">
+          <button
+            type="button"
+            disabled={projectBusy}
+            onClick={() => onSave(false)}
+            className="flex h-9 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-white text-[12px] font-semibold text-black transition hover:bg-white/90 disabled:opacity-50"
+          >
+            <Save size={13} />
+            <span>{projectBusy ? 'Saving…' : currentProjectId ? 'Update project' : 'Save project'}</span>
+          </button>
+          {currentProjectId && (
+            <button
+              type="button"
+              disabled={projectBusy || !hasUnsavedChanges}
+              onClick={() => onSave(true)}
+              title="Save as a separate copy"
+              className="h-9 cursor-pointer rounded-full border border-[#262626] bg-[#1c1c1c] px-3 text-[11px] font-medium text-white hover:border-[#3a3a3a] disabled:opacity-40"
+            >
+              Copy
+            </button>
+          )}
+        </div>
+        <div className="mt-3 flex items-start gap-2 rounded-[10px] border border-[#262626] bg-[#090909] p-2.5 text-[10.5px] leading-relaxed text-[#999999]">
+          <HardDrive size={13} className="mt-0.5 shrink-0 text-[#0099ff]" />
+          <div>
+            <span className="font-medium text-white">Storage location:</span> {STUDIO_STORAGE_LABEL}
+            {lastSaveMessage && (
+              <p className="mt-1 text-[#22c55e]">{lastSaveMessage}</p>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className="studio-hover-scroll min-h-0 flex-1 space-y-2 overflow-y-auto p-4">
+        {projects.length === 0 ? (
+          <div className="rounded-[14px] border border-dashed border-[#262626] bg-[#141414] p-6 text-center">
+            <FolderOpen size={22} className="mx-auto mb-2 text-[#555555]" />
+            <p className="text-[12px] font-medium text-white">No saved projects yet</p>
+            <p className="mt-1 text-[11px] text-[#777777]">
+              Save your design to keep all pages, layers, comments, and custom assets locally.
+            </p>
+          </div>
+        ) : (
+          projects.map((project) => {
+            const isCurrent = project.id === currentProjectId;
+            const isConfirming = confirmDeleteId === project.id;
+            return (
+              <div
+                key={project.id}
+                className={`group rounded-[12px] border p-2.5 transition ${
+                  isCurrent
+                    ? 'border-[#0099ff]/60 bg-[#0099ff]/10'
+                    : 'border-[#262626] bg-[#1c1c1c] hover:border-[#3a3a3a]'
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={projectBusy}
+                    onClick={() => onOpenProject(project.id)}
+                    className="min-w-0 flex-1 cursor-pointer text-left disabled:opacity-50"
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <span className="truncate text-[12px] font-semibold text-white">
+                        {project.name}
+                      </span>
+                      {isCurrent && (
+                        <span className="inline-flex items-center gap-0.5 rounded-full bg-[#0099ff]/20 px-1.5 py-0.5 text-[9px] font-semibold text-[#66c2ff]">
+                          <Check size={9} /> Open
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1 truncate text-[10px] text-[#888888]">
+                      {project.width && project.height ? `${project.width}×${project.height} · ` : ''}
+                      {project.pageCount ? `${project.pageCount}p · ` : ''}
+                      {new Date(project.updatedAt).toLocaleDateString()}
+                    </p>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={projectBusy}
+                    onClick={() => setConfirmDeleteId(isConfirming ? null : project.id)}
+                    aria-label={`Delete project ${project.name}`}
+                    title="Delete project"
+                    className="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-[8px] text-[#888888] transition hover:bg-[#ff5577]/20 hover:text-[#ff5577]"
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                </div>
+
+                {isConfirming && (
+                  <div className="mt-2.5 rounded-[10px] border border-[#ff5577]/40 bg-[#ff5577]/10 p-2.5 text-[11px]">
+                    <p className="font-medium text-[#ff9bb0]">
+                      {isCurrent
+                        ? 'This project is currently open. Deleting it will permanently remove it and clear your canvas.'
+                        : 'Delete this project permanently from this device?'}
+                    </p>
+                    <div className="mt-2 flex items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(null)}
+                        className="cursor-pointer rounded-full border border-[#262626] bg-[#141414] px-2.5 py-1 text-[10.5px] font-medium text-[#cccccc] hover:text-white"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        disabled={projectBusy}
+                        onClick={() => {
+                          setConfirmDeleteId(null);
+                          onDeleteProject(project.id);
+                        }}
+                        className="cursor-pointer rounded-full bg-[#ff5577] px-3 py-1 text-[10.5px] font-semibold text-white hover:bg-[#ff4066]"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function AppsDrawer({
+  selectedImageLayer,
+  backgroundRemovalRunning,
+  backgroundRemovalProgress,
+  onRunBackgroundRemoval,
+  onOpenAiTool,
+  onAddDepthText,
+  onAddSignature,
+  onAddIconScout,
+}: {
+  selectedImageLayer: StudioLayer | null;
+  backgroundRemovalRunning: boolean;
+  backgroundRemovalProgress: number;
+  onRunBackgroundRemoval: () => void;
+  onOpenAiTool: (tool: 'upscaler' | 'face-enhancer' | 'object-remover' | 'photo-colorizer') => void;
+  onAddDepthText: (preset: DepthTextPreset) => void;
+  onAddSignature: (result: SignatureResult) => void;
+  onAddIconScout: (asset: IconScoutAsset, imageDataUrl: string) => void;
+}) {
+  const [subApp, setSubApp] = useState<'ai' | 'depth' | 'signature' | 'iconscout'>('ai');
+
+  return (
+    <div className="flex h-full flex-col">
+      <div className="border-b border-[#262626] p-4">
+        <h2 className="text-[15px] font-semibold tracking-tight text-white">Apps &amp; AI Tools</h2>
+        <div className="mt-3 grid grid-cols-2 gap-1.5">
+          {([
+            { id: 'ai' as const, label: 'AI Studio' },
+            { id: 'depth' as const, label: 'DepthText' },
+            { id: 'signature' as const, label: 'Signature' },
+            { id: 'iconscout' as const, label: 'IconScout' },
+          ]).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setSubApp(tab.id)}
+              className={`cursor-pointer rounded-full border py-1.5 text-[11px] font-medium transition ${
+                subApp === tab.id
+                  ? 'border-white bg-white font-semibold text-black'
+                  : 'border-[#262626] bg-[#1c1c1c] text-[#999999] hover:text-white'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="studio-hover-scroll min-h-0 flex-1 overflow-y-auto p-4">
+        {subApp === 'ai' && (
+          <div className="space-y-2.5">
+            <p className="text-[11px] leading-relaxed text-[#888888]">
+              Run on-device AI directly on the selected image layer and apply back to this canvas.
+            </p>
+            <button
+              type="button"
+              disabled={!selectedImageLayer || backgroundRemovalRunning}
+              onClick={onRunBackgroundRemoval}
+              className="w-full cursor-pointer rounded-[12px] border border-[#262626] bg-[#1c1c1c] p-3 text-left transition hover:border-[#0099ff] disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              <div className="flex items-center gap-2 text-[12px] font-semibold text-white">
+                <Scissors size={14} className="text-[#0099ff]" />
+                <span>BG Remover (Chopper AI)</span>
+              </div>
+              <p className="mt-1 text-[10.5px] text-[#888888]">
+                {backgroundRemovalRunning
+                  ? `Removing background… ${Math.round(backgroundRemovalProgress)}%`
+                  : selectedImageLayer
+                    ? 'Isolate subject on-device'
+                    : 'Select or upload an image first'}
+              </p>
+              {backgroundRemovalRunning && (
+                <span className="mt-2 block h-1 overflow-hidden rounded-full bg-[#090909]">
+                  <span
+                    className="block h-full rounded-full bg-[#0099ff] transition-[width]"
+                    style={{ width: `${backgroundRemovalProgress}%` }}
+                  />
+                </span>
+              )}
+            </button>
+
+            {([
+              { id: 'upscaler' as const, label: 'AI Upscaler', detail: 'Enlarge 4× with Vitality / Pixel-Dance', Icon: Sparkles },
+              { id: 'face-enhancer' as const, label: 'Face Restore', detail: 'Recover sharp portrait detail', Icon: ScanFace },
+              { id: 'object-remover' as const, label: 'Magic Eraser', detail: 'Paint away unwanted objects', Icon: Eraser },
+              { id: 'photo-colorizer' as const, label: 'Photo Colorizer', detail: 'Colorize black & white photos', Icon: WandSparkles },
+            ]).map(({ id, label, detail, Icon }) => (
+              <button
+                key={id}
+                type="button"
+                disabled={!selectedImageLayer || backgroundRemovalRunning}
+                onClick={() => onOpenAiTool(id)}
+                className="w-full cursor-pointer rounded-[12px] border border-[#262626] bg-[#1c1c1c] p-3 text-left transition hover:border-[#0099ff] disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                <div className="flex items-center gap-2 text-[12px] font-semibold text-white">
+                  <Icon size={14} className="text-[#0099ff]" />
+                  <span>{label}</span>
+                </div>
+                <p className="mt-1 text-[10.5px] text-[#888888]">
+                  {selectedImageLayer ? detail : 'Select or upload an image first'}
+                </p>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {subApp === 'depth' && (
+          <div className="grid grid-cols-2 gap-2">
+            {DEPTH_TEXT_PRESETS.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => onAddDepthText(preset)}
+                className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[12px] border border-[#262626] bg-[#1c1c1c] p-3 hover:border-[#0099ff]"
+              >
+                <span
+                  className="text-[15px] font-black leading-none"
+                  style={{ color: preset.color, textShadow: `2px 2px 0 ${preset.depthColor}` }}
+                >
+                  {preset.text}
+                </span>
+                <span className="text-[10px] text-[#999999]">{preset.name}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {subApp === 'signature' && (
+          <div className="space-y-2">
+            <p className="flex items-center gap-1.5 text-[11px] text-[#888888]">
+              <PenLine size={12} className="text-[#0099ff]" /> Draw or type a crisp vector signature.
+            </p>
+            <SignaturePad onInsert={onAddSignature} />
+          </div>
+        )}
+
+        {subApp === 'iconscout' && <IconScoutLibrary onAdd={onAddIconScout} />}
+      </div>
+    </div>
+  );
+}

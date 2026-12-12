@@ -1,0 +1,1096 @@
+import {
+  drawRoundRect,
+  ELEMENT_PRESETS,
+  FONT_FAMILIES,
+  resolveTextBgPillColor,
+  shadeColor,
+} from '@/components/bgremove/DesignAssets';
+import { elementArtwork } from '@/components/bgremove/elementArtwork';
+import { resolveAnimatedIconSvgMarkup } from './animatedIcons';
+import { buildStudioIconDataUri, buildStudioIconMarkup, placeStudioIconMarkup } from './studioIcons';
+import { buildStudioShapeDataUri, buildStudioShapeMarkup, placeStudioShapeMarkup } from './studioShapes';
+import { BRUSHES, strokePath } from '@/components/bgremove/elementSpecs';
+import { computeLayerMotionTransform } from './studioAnimationMath';
+import {
+  cellKey,
+  resolveDynamicText,
+  type StudioLayer,
+  type StudioPage,
+} from './studioTypes';
+
+function loadImage(src: string): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
+function paintPageBackground(
+  ctx: CanvasRenderingContext2D,
+  background: string,
+  width: number,
+  height: number
+) {
+  const bg = (background || '#ffffff').trim();
+  if (bg === 'transparent') {
+    ctx.clearRect(0, 0, width, height);
+    return;
+  }
+  const linearMatch = /^linear-gradient\(\s*([-\d.]+)deg\s*,\s*(.+)\)$/i.exec(bg);
+  if (linearMatch) {
+    const angleDeg = parseFloat(linearMatch[1]) || 135;
+    const stopsRaw = linearMatch[2].split(/,(?![^(]*\))/).map((s) => s.trim());
+    const angleRad = ((angleDeg - 90) * Math.PI) / 180;
+    const cx = width / 2;
+    const cy = height / 2;
+    const diag = Math.sqrt(width * width + height * height) / 2;
+    const grad = ctx.createLinearGradient(
+      cx - Math.cos(angleRad) * diag,
+      cy - Math.sin(angleRad) * diag,
+      cx + Math.cos(angleRad) * diag,
+      cy + Math.sin(angleRad) * diag
+    );
+    stopsRaw.forEach((stop, index) => {
+      const parts = stop.split(/\s+(?=[\d.]+%$)/);
+      const color = parts[0];
+      const offset = parts[1]
+        ? Math.max(0, Math.min(1, parseFloat(parts[1]) / 100))
+        : stopsRaw.length === 1
+          ? 0
+          : index / (stopsRaw.length - 1);
+      try {
+        grad.addColorStop(offset, color);
+      } catch {
+        // Ignore invalid stop
+      }
+    });
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, width, height);
+    return;
+  }
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, width, height);
+}
+
+function gradientForRect(ctx: CanvasRenderingContext2D, value: string, x: number, y: number, w: number, h: number): CanvasGradient | null {
+  const match = /^linear-gradient\(\s*([-\d.]+)deg\s*,\s*(.+)\)$/i.exec(value.trim());
+  if (!match) return null;
+  const angle = ((parseFloat(match[1]) - 90) * Math.PI) / 180;
+  const cx = x + w / 2;
+  const cy = y + h / 2;
+  const reach = Math.sqrt(w * w + h * h) / 2;
+  const gradient = ctx.createLinearGradient(cx - Math.cos(angle) * reach, cy - Math.sin(angle) * reach, cx + Math.cos(angle) * reach, cy + Math.sin(angle) * reach);
+  const stops = match[2].split(/,(?![^()]*\))/).map((item) => item.trim());
+  stops.forEach((stop, index) => {
+    const parts = stop.match(/^(.*?)(?:\s+([\d.]+)%)?$/);
+    if (!parts?.[1]) return;
+    const offset = parts[2] ? Math.max(0, Math.min(1, Number(parts[2]) / 100)) : index / Math.max(1, stops.length - 1);
+    try { gradient.addColorStop(offset, parts[1].trim()); } catch { /* ignore invalid authored stops */ }
+  });
+  return gradient;
+}
+
+function wrapTextLines(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number
+): string[] {
+  const rawParagraphs = text.split('\n');
+  if (maxWidth <= 0) return rawParagraphs;
+  const wrapped: string[] = [];
+
+  for (const paragraph of rawParagraphs) {
+    if (!paragraph) {
+      wrapped.push('');
+      continue;
+    }
+    const words = paragraph.split(/(\s+)/);
+    let currentLine = '';
+    for (const token of words) {
+      const candidate = currentLine + token;
+      if (currentLine && ctx.measureText(candidate.trimEnd()).width > maxWidth) {
+        wrapped.push(currentLine.trimEnd());
+        currentLine = token.trimStart();
+      } else {
+        currentLine = candidate;
+      }
+    }
+    wrapped.push(currentLine.trimEnd());
+  }
+  return wrapped;
+}
+
+export type StudioImageSource = HTMLImageElement | ImageBitmap | HTMLCanvasElement;
+
+export async function preloadStudioPageAssets(
+  page: StudioPage,
+  targetWidth: number,
+  targetHeight: number
+): Promise<Map<string, StudioImageSource>> {
+  const visibleLayers = page.layers.filter((layer) => layer.visible !== false);
+  const preloadedImages = new Map<string, StudioImageSource>();
+
+  await Promise.all(
+    visibleLayers.map(async (layer) => {
+      if (layer.kind === 'image' && layer.src) {
+        const img = await loadImage(layer.src);
+        if (img) preloadedImages.set(layer.id, img);
+        return;
+      }
+      if (layer.kind === 'element') {
+        if (layer.elementKind === 'studio-icon' && layer.studioIcon) {
+          const size = Math.max(128, Math.round(Math.max(layer.w * targetWidth, layer.h * targetHeight) * 2));
+          const img = await loadImage(
+            buildStudioIconDataUri(layer.studioIcon, layer.color, size, `pf-icon-${layer.id}`)
+          );
+          if (img) preloadedImages.set(layer.id, img);
+          return;
+        }
+        if (layer.elementKind === 'vector-shape' && layer.shapeSpec) {
+          const uri = buildStudioShapeDataUri(
+            layer.shapeSpec,
+            {
+              color: layer.color,
+              gradientFill: layer.gradientFill,
+              strokeColor: layer.strokeColor,
+              strokeWidth: layer.strokeWidth,
+              widthPx: layer.w * targetWidth,
+            },
+            `pf-shape-${layer.id}`
+          );
+          const img = await loadImage(uri);
+          if (img) preloadedImages.set(layer.id, img);
+          return;
+        }
+        if (layer.elementKind === 'animated-icon' && layer.animatedIcon) {
+          const markup = await resolveAnimatedIconSvgMarkup(
+            layer.animatedIcon,
+            layer.color || '#0099ff',
+            Math.max(128, Math.round(Math.max(layer.w * targetWidth, layer.h * targetHeight))),
+            false,
+            layer.id
+          );
+          if (markup) {
+            const img = await loadImage(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(markup)}`);
+            if (img) preloadedImages.set(layer.id, img);
+          }
+          return;
+        }
+        if (layer.imageDataUrl) {
+          const img = await loadImage(layer.imageDataUrl);
+          if (img) preloadedImages.set(layer.id, img);
+          return;
+        }
+        if (
+          layer.elementKind &&
+          layer.elementKind !== 'path' &&
+          layer.elementKind !== 'badge' &&
+          layer.elementKind !== 'stroke'
+        ) {
+          const art = elementArtwork({
+            kind: layer.elementKind,
+            chart: layer.chart,
+            grid: layer.grid,
+            form: layer.form,
+            sheet: layer.sheet,
+            mockup: layer.mockup,
+            audio: layer.audio,
+          });
+          if (art) {
+            const markup = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${art.width} ${art.height}" preserveAspectRatio="xMidYMid meet">${art.svg}</svg>`;
+            const img = await loadImage(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(markup)}`);
+            if (img) preloadedImages.set(layer.id, img);
+          }
+        }
+      }
+    })
+  );
+
+  const missingImage = visibleLayers.find(
+    (layer) => layer.kind === 'image' && layer.src && !preloadedImages.has(layer.id)
+  );
+  if (missingImage) {
+    throw new Error(
+      `Could not load image layer “${missingImage.name}”. Replace it or check its source before exporting.`
+    );
+  }
+  return preloadedImages;
+}
+
+export async function renderStudioPageFrameToCanvas(
+  canvas: HTMLCanvasElement,
+  page: StudioPage,
+  pageIndex: number,
+  totalPages: number,
+  canvasWidthBase: number,
+  preloadedImages: Map<string, StudioImageSource>,
+  options?: { elapsedMs?: number; overrideImages?: Map<string, StudioImageSource> }
+): Promise<HTMLCanvasElement> {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas 2D export is unavailable.');
+
+  paintPageBackground(ctx, page.background, canvas.width, canvas.height);
+
+  const scale = canvas.width / Math.max(1, canvasWidthBase);
+  const visibleLayers = page.layers.filter((layer) => layer.visible !== false);
+  const elapsedMs = options?.elapsedMs;
+  const activeMap =
+    options?.overrideImages && options.overrideImages.size > 0
+      ? new Map([...preloadedImages, ...options.overrideImages])
+      : preloadedImages;
+
+  for (const layer of visibleLayers) {
+    await drawStudioLayer(
+      ctx,
+      layer,
+      pageIndex,
+      totalPages,
+      canvas.width,
+      canvas.height,
+      scale,
+      activeMap,
+      elapsedMs
+    );
+  }
+  return canvas;
+}
+
+export async function renderStudioPageToCanvas(
+  page: StudioPage,
+  pageIndex: number,
+  totalPages: number,
+  targetWidth: number,
+  targetHeight: number,
+  canvasWidthBase: number
+): Promise<HTMLCanvasElement> {
+  if (typeof document !== 'undefined' && 'fonts' in document) {
+    try {
+      await document.fonts.ready;
+    } catch {
+      // Continue with available fonts
+    }
+  }
+
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(targetWidth));
+  canvas.height = Math.max(1, Math.round(targetHeight));
+  const preloadedImages = await preloadStudioPageAssets(page, canvas.width, canvas.height);
+  return renderStudioPageFrameToCanvas(
+    canvas,
+    page,
+    pageIndex,
+    totalPages,
+    canvasWidthBase,
+    preloadedImages
+  );
+}
+
+async function drawStudioLayer(
+  ctx: CanvasRenderingContext2D,
+  layer: StudioLayer,
+  pageIndex: number,
+  totalPages: number,
+  canvasWidth: number,
+  canvasHeight: number,
+  scale: number,
+  preloadedImages: Map<string, StudioImageSource>,
+  elapsedMs?: number
+) {
+  // Freehand strokes
+  if (layer.kind === 'element' && layer.elementKind === 'stroke' && layer.stroke) {
+    const brush = BRUSHES.find((entry) => entry.id === layer.stroke?.brush) || BRUSHES[0];
+    const path = strokePath(layer.stroke.points);
+    if (!path) return;
+    ctx.save();
+    ctx.globalAlpha = (layer.opacity ?? 1) * brush.opacity;
+    if (brush.blend === 'multiply') ctx.globalCompositeOperation = 'multiply';
+    ctx.strokeStyle = layer.color;
+    ctx.lineWidth = Math.max(1, (layer.strokeWidth || 10) * scale * brush.widthScale);
+    ctx.lineCap = brush.cap;
+    ctx.lineJoin = 'round';
+    if (brush.dashed) ctx.setLineDash([4 * scale, 6 * scale]);
+    const exact = new Path2D();
+    const tokens = path.match(/[MLQ][^MLQ]*/g) || [];
+    tokens.forEach((token) => {
+      const letter = token[0];
+      const values = token.slice(1).trim().split(/[\s,]+/).filter(Boolean).map(Number);
+      const mapX = (v: number) => (v / 100) * canvasWidth;
+      const mapY = (v: number) => (v / 100) * canvasHeight;
+      if (letter === 'M') exact.moveTo(mapX(values[0]), mapY(values[1]));
+      else if (letter === 'L') exact.lineTo(mapX(values[0]), mapY(values[1]));
+      else if (letter === 'Q') exact.quadraticCurveTo(mapX(values[0]), mapY(values[1]), mapX(values[2]), mapY(values[3]));
+    });
+    if (brush.glow) {
+      ctx.shadowColor = layer.color;
+      ctx.shadowBlur = 18 * scale;
+    }
+    ctx.stroke(exact);
+    ctx.restore();
+    return;
+  }
+
+  const x = layer.x * canvasWidth;
+  const y = layer.y * canvasHeight;
+  const w = Math.max(1, layer.w * canvasWidth);
+  const h = Math.max(1, layer.h * canvasHeight);
+  const cx = x + w / 2;
+  const cy = y + h / 2;
+
+  const motion =
+    elapsedMs !== undefined && layer.animation
+      ? computeLayerMotionTransform(layer.animation, elapsedMs, scale)
+      : null;
+
+  ctx.save();
+  ctx.globalAlpha = (layer.opacity ?? 1) * (motion ? motion.alphaMul : 1);
+  ctx.translate(cx + (motion ? motion.tx : 0), cy + (motion ? motion.ty : 0));
+  if (motion && motion.scaleMul !== 1) ctx.scale(motion.scaleMul, motion.scaleMul);
+  if (layer.rotation || motion?.rotateDeg) {
+    ctx.rotate((((layer.rotation || 0) + (motion?.rotateDeg || 0)) * Math.PI) / 180);
+  }
+  if (layer.flipX || layer.flipY) ctx.scale(layer.flipX ? -1 : 1, layer.flipY ? -1 : 1);
+
+  if (layer.kind === 'line') {
+    const spec = layer.lineSpec || { variant: 'straight' };
+    const lw = Math.max(1.5, (layer.strokeWidth || 4) * scale);
+    ctx.strokeStyle = layer.color || '#0099ff';
+    ctx.fillStyle = layer.color || '#0099ff';
+    ctx.lineWidth = lw;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    if (spec.dash === 'dashed') ctx.setLineDash([lw * 3, lw * 2]);
+    else if (spec.dash === 'dotted') ctx.setLineDash([lw * 0.5, lw * 2]);
+
+    const x0 = -w / 2 + lw;
+    const x1 = w / 2 - lw;
+    const y0 = 0;
+    ctx.beginPath();
+    if (spec.variant === 'curved') {
+      ctx.moveTo(x0, h * 0.25);
+      ctx.bezierCurveTo(-w * 0.15, -h * 0.45, w * 0.15, h * 0.45, x1, -h * 0.25);
+    } else if (spec.variant === 'elbow') {
+      ctx.moveTo(x0, h * 0.25);
+      ctx.lineTo(0, h * 0.25);
+      ctx.lineTo(0, -h * 0.25);
+      ctx.lineTo(x1, -h * 0.25);
+    } else {
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x1, y0);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    const startY = spec.variant === 'straight' ? 0 : h * 0.25;
+    const endY = spec.variant === 'straight' ? 0 : -h * 0.25;
+    if (spec.startCap === 'dot') {
+      ctx.beginPath();
+      ctx.arc(x0, startY, lw * 1.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (spec.endCap === 'dot') {
+      ctx.beginPath();
+      ctx.arc(x1, endY, lw * 1.4, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (spec.endCap === 'arrow') {
+      const sz = lw * 2.6;
+      ctx.beginPath();
+      ctx.moveTo(x1 + lw * 0.6, endY);
+      ctx.lineTo(x1 - sz, endY - sz * 0.65);
+      ctx.lineTo(x1 - sz, endY + sz * 0.65);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+    return;
+  }
+
+  if (layer.kind === 'table' && layer.table) {
+    const t = layer.table;
+    const pad = (t.tableSpacing || 0) * scale;
+    const innerW = Math.max(10, w - pad * 2);
+    const innerH = Math.max(10, h - pad * 2);
+    const startX = -w / 2 + pad;
+    const startY = -h / 2 + pad;
+
+    const colSum = t.colWidths.reduce((a, b) => a + b, 0) || 1;
+    const rowSum = t.rowHeights.reduce((a, b) => a + b, 0) || 1;
+    const colPx = t.colWidths.map((cw) => (cw / colSum) * innerW);
+    const rowPx = t.rowHeights.map((rh) => (rh / rowSum) * innerH);
+
+    const colStarts: number[] = [startX];
+    for (let c = 0; c < t.cols; c++) colStarts.push(colStarts[c] + colPx[c]);
+    const rowStarts: number[] = [startY];
+    for (let r = 0; r < t.rows; r++) rowStarts.push(rowStarts[r] + rowPx[r]);
+
+    const bw = Math.max(0.5, (t.borderWidth || 1.5) * scale);
+    const cellPad = Math.max(2, (t.cellSpacing ?? 4) * scale);
+
+    for (let r = 0; r < t.rows; r++) {
+      for (let c = 0; c < t.cols; c++) {
+        const cell = t.cells[cellKey(r, c)];
+        if (cell?.mergedInto) continue;
+        const cSpan = Math.min(t.cols - c, cell?.colSpan || 1);
+        const rSpan = Math.min(t.rows - r, cell?.rowSpan || 1);
+        const cx0 = colStarts[c];
+        const cy0 = rowStarts[r];
+        const cw = colStarts[c + cSpan] - cx0;
+        const ch = rowStarts[r + rSpan] - cy0;
+
+        const fill = cell?.bgColor || t.defaultBgColor;
+        if (fill && fill !== 'transparent') {
+          ctx.fillStyle = fill;
+          ctx.fillRect(cx0, cy0, cw, ch);
+        }
+
+        // Borders based on borderPreset
+        const preset = t.borderPreset;
+        if (preset !== 'none') {
+          ctx.strokeStyle = t.borderColor || '#1f2937';
+          ctx.lineWidth = bw;
+          const isTop = r === 0;
+          const isBottom = r + rSpan === t.rows;
+          const isLeft = c === 0;
+          const isRight = c + cSpan === t.cols;
+
+          const drawLine = (xA: number, yA: number, xB: number, yB: number) => {
+            ctx.beginPath();
+            ctx.moveTo(xA, yA);
+            ctx.lineTo(xB, yB);
+            ctx.stroke();
+          };
+
+          if (preset === 'all' || (preset === 'outer' && isTop) || (preset === 'top' && isTop) || (preset === 'inner-h' && !isTop)) {
+            drawLine(cx0, cy0, cx0 + cw, cy0);
+          }
+          if (preset === 'all' || (preset === 'outer' && isBottom) || (preset === 'bottom' && isBottom) || (preset === 'inner-h' && !isBottom)) {
+            drawLine(cx0, cy0 + ch, cx0 + cw, cy0 + ch);
+          }
+          if (preset === 'all' || (preset === 'outer' && isLeft) || (preset === 'left' && isLeft) || (preset === 'inner-v' && !isLeft)) {
+            drawLine(cx0, cy0, cx0, cy0 + ch);
+          }
+          if (preset === 'all' || (preset === 'outer' && isRight) || (preset === 'right' && isRight) || (preset === 'inner-v' && !isRight)) {
+            drawLine(cx0 + cw, cy0, cx0 + cw, cy0 + ch);
+          }
+        }
+
+        // Cell Text
+        if (cell?.text) {
+          const fs = Math.max(6, (cell.fontSize || 16) * scale);
+          const fontName = cell.fontFamily || 'Inter';
+          const matched = FONT_FAMILIES.find((f) => f.id === fontName);
+          const fontCss = matched ? matched.css : `'${fontName}', sans-serif`;
+          ctx.font = `${cell.italic ? 'italic ' : ''}${cell.bold ? '700' : '400'} ${fs}px ${fontCss}`;
+          ctx.fillStyle = cell.textColor || '#090909';
+          const textValue = cell.uppercase ? cell.text.toUpperCase() : cell.text;
+          const lines = wrapTextLines(ctx, textValue, Math.max(8, cw - cellPad * 2));
+          const lh = fs * 1.2;
+          const totalH = lines.length * lh;
+          const align = cell.align || 'left';
+          ctx.textAlign = align;
+          ctx.textBaseline = 'top';
+          const tx = align === 'center' ? cx0 + cw / 2 : align === 'right' ? cx0 + cw - cellPad : cx0 + cellPad;
+          const ty = cy0 + Math.max(cellPad, (ch - totalH) / 2);
+          lines.forEach((line, idx) => {
+            const ly = ty + idx * lh;
+            ctx.fillText(line, tx, ly);
+            if (cell.underline || cell.strikethrough) {
+              const lw = ctx.measureText(line).width;
+              const ux = align === 'center' ? tx - lw / 2 : align === 'right' ? tx - lw : tx;
+              if (cell.underline) ctx.fillRect(ux, ly + fs * 0.95, lw, Math.max(1, fs * 0.06));
+              if (cell.strikethrough) ctx.fillRect(ux, ly + fs * 0.52, lw, Math.max(1, fs * 0.06));
+            }
+          });
+        }
+      }
+    }
+    ctx.restore();
+    return;
+  }
+
+  if (layer.kind === 'rect' || layer.kind === 'circle') {
+    if (layer.shadow) {
+      ctx.shadowColor = 'rgba(0,0,0,0.45)';
+      ctx.shadowBlur = 18 * scale;
+      ctx.shadowOffsetY = 6 * scale;
+    } else if (layer.glow) {
+      ctx.shadowColor = layer.color;
+      ctx.shadowBlur = 24 * scale;
+    }
+    ctx.fillStyle = gradientForRect(ctx, layer.gradientFill || layer.color, -w / 2, -h / 2, w, h) || layer.color;
+    if (layer.kind === 'circle') {
+      ctx.beginPath();
+      ctx.ellipse(0, 0, w / 2, h / 2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      if (layer.strokeWidth && layer.strokeColor) {
+        ctx.shadowBlur = 0;
+        ctx.lineWidth = layer.strokeWidth * scale;
+        ctx.strokeStyle = layer.strokeColor;
+        ctx.stroke();
+      }
+    } else {
+      const radius = Math.min(w / 2, h / 2, (layer.borderRadius || 0) * scale);
+      drawRoundRect(ctx, -w / 2, -h / 2, w, h, radius);
+      ctx.fill();
+      if (layer.strokeWidth && layer.strokeColor) {
+        ctx.shadowBlur = 0;
+        ctx.lineWidth = layer.strokeWidth * scale;
+        ctx.strokeStyle = layer.strokeColor;
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+    return;
+  }
+
+  if (layer.kind === 'image') {
+    const img = preloadedImages.get(layer.id);
+    if (img) {
+      const filters = layer.filters;
+      if (filters) {
+        const parts: string[] = [];
+        if (filters.brightness !== 100) parts.push(`brightness(${filters.brightness}%)`);
+        if (filters.contrast !== 100) parts.push(`contrast(${filters.contrast}%)`);
+        if (filters.saturate !== 100) parts.push(`saturate(${filters.saturate}%)`);
+        if (filters.blur > 0) parts.push(`blur(${filters.blur * scale}px)`);
+        if (parts.length) ctx.filter = parts.join(' ');
+      }
+      const radius = Math.min(w / 2, h / 2, (layer.borderRadius || 0) * scale);
+      ctx.save();
+      if (layer.imageMask === 'circle') {
+        ctx.beginPath(); ctx.ellipse(0, 0, w / 2, h / 2, 0, 0, Math.PI * 2); ctx.clip();
+      } else if (layer.imageMask === 'hexagon') {
+        ctx.beginPath();
+        [[-w * .25, -h / 2], [w * .25, -h / 2], [w / 2, 0], [w * .25, h / 2], [-w * .25, h / 2], [-w / 2, 0]].forEach(([px, py], index) => index ? ctx.lineTo(px, py) : ctx.moveTo(px, py));
+        ctx.closePath(); ctx.clip();
+      } else if (radius > 0 || layer.imageMask === 'rounded') {
+        drawRoundRect(ctx, -w / 2, -h / 2, w, h, layer.imageMask === 'rounded' ? Math.min(w, h) * 0.12 : radius);
+        ctx.clip();
+      }
+      const srcW = 'naturalWidth' in img ? img.naturalWidth : img.width;
+      const srcH = 'naturalHeight' in img ? img.naturalHeight : img.height;
+      const imgAspect = srcW / Math.max(1, srcH);
+      const boxAspect = w / h;
+      let dw = w;
+      let dh = h;
+      if (layer.objectFit === 'cover') {
+        if (imgAspect > boxAspect) dw = h * imgAspect;
+        else dh = w / imgAspect;
+      } else {
+        if (imgAspect > boxAspect) dh = w / imgAspect;
+        else dw = h * imgAspect;
+      }
+      ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
+      ctx.restore();
+
+      if (layer.strokeWidth && layer.strokeColor) {
+        ctx.lineWidth = layer.strokeWidth * scale;
+        ctx.strokeStyle = layer.strokeColor;
+        drawRoundRect(ctx, -w / 2, -h / 2, w, h, radius);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+    return;
+  }
+
+  if (layer.kind === 'element') {
+    if (layer.elementType === 'badge') {
+      const text = layer.badgeText || layer.name;
+      const fontSize = Math.max(10, Math.round(h * 0.42));
+      ctx.font = `900 ${fontSize}px 'Plus Jakarta Sans', 'Inter', sans-serif`;
+      const pillW = w;
+      const pillH = h;
+      const radius = pillH / 2;
+      ctx.shadowColor = `${layer.color}66`;
+      ctx.shadowBlur = 18 * scale;
+      ctx.fillStyle = '#09090D';
+      drawRoundRect(ctx, -pillW / 2, -pillH / 2, pillW, pillH, radius);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.lineWidth = Math.max(1.5, (layer.strokeWidth || 2) * scale);
+      ctx.strokeStyle = layer.strokeColor || layer.color;
+      ctx.stroke();
+      ctx.fillStyle = layer.color;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, 0, 1 * scale, pillW - 16 * scale);
+      ctx.restore();
+      return;
+    }
+
+    const richImg = preloadedImages.get(layer.id);
+    if (richImg) {
+      if (layer.shadow) {
+        ctx.shadowColor = 'rgba(0,0,0,0.38)';
+        ctx.shadowBlur = 14 * scale;
+        ctx.shadowOffsetY = 4 * scale;
+      }
+      ctx.drawImage(richImg, -w / 2, -h / 2, w, h);
+      ctx.restore();
+      return;
+    }
+
+    const preset = ELEMENT_PRESETS.find((p) => p.key === layer.elementKey);
+    const pathData = layer.path || preset?.path;
+    if (pathData) {
+      if (layer.shadow) {
+        ctx.shadowColor = 'rgba(0,0,0,0.45)';
+        ctx.shadowBlur = 12 * scale;
+        ctx.shadowOffsetY = 4 * scale;
+      } else if (layer.glow) {
+        ctx.shadowColor = layer.color;
+        ctx.shadowBlur = 22 * scale;
+      }
+      ctx.save();
+      if (layer.elementType === 'signature') {
+        const parts = (layer.signatureViewBox || '0 0 240 100')
+          .split(/\s+/)
+          .map(Number);
+        const vbW = parts[2] > 0 ? parts[2] : 240;
+        const vbH = parts[3] > 0 ? parts[3] : 100;
+        const s = Math.min(w / vbW, h / vbH);
+        ctx.translate((-vbW * s) / 2, (-vbH * s) / 2);
+        ctx.scale(s, s);
+        const path2d = new Path2D(pathData);
+        ctx.strokeStyle = layer.color;
+        ctx.lineWidth = layer.strokeWidth || 3;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.stroke(path2d);
+      } else {
+        ctx.scale(w / 24, h / 24);
+        ctx.translate(-12, -12);
+        const path2d = new Path2D(pathData);
+        ctx.fillStyle = layer.color;
+        ctx.fill(path2d);
+        if (layer.strokeWidth && layer.strokeColor) {
+          ctx.shadowBlur = 0;
+          ctx.lineWidth = (layer.strokeWidth * 24) / Math.max(w, 1);
+          ctx.strokeStyle = layer.strokeColor;
+          ctx.stroke(path2d);
+        }
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+    return;
+  }
+
+  // TEXT & STICKY NOTE LAYER (vertically & horizontally centered inside box)
+  if (layer.kind === 'text') {
+    const scaledFontSize = Math.max(6, (layer.fontSize || 48) * scale);
+    const fontFamily = layer.fontFamily?.trim() || 'Plus Jakarta Sans';
+    const matchedFont = FONT_FAMILIES.find((f) => f.id === fontFamily);
+    const fontCss = matchedFont ? matchedFont.css : `'${fontFamily}', sans-serif`;
+    const fontStyle = layer.italic ? 'italic ' : '';
+    const fontWeight = layer.fontWeight || (layer.bold ? '700' : '400');
+    ctx.font = `${fontStyle}${fontWeight} ${scaledFontSize}px ${fontCss}`;
+    if (layer.letterSpacing && 'letterSpacing' in ctx) {
+      (ctx as unknown as { letterSpacing: string }).letterSpacing = `${layer.letterSpacing * scale}px`;
+    }
+
+    const renderedText = resolveDynamicText(layer, pageIndex, totalPages);
+    const hasBg = Boolean(layer.bgPill && layer.bgPill !== 'none');
+    const padX = hasBg ? 14 * scale : 4 * scale;
+    const padY = hasBg ? 10 * scale : 2 * scale;
+    const lines = wrapTextLines(ctx, renderedText, Math.max(10, w - padX * 2));
+    const lineMult = layer.lineHeight || 1.15;
+    const lineH = scaledFontSize * lineMult;
+    const totalTextH = lines.length * lineH;
+
+    if (hasBg) {
+      ctx.save();
+      if (layer.isStickyNote) {
+        ctx.shadowColor = 'rgba(0,0,0,0.32)';
+        ctx.shadowBlur = 14 * scale;
+        ctx.shadowOffsetY = 6 * scale;
+      }
+      ctx.fillStyle = resolveTextBgPillColor(layer.bgPill);
+      const pillRadius = layer.isStickyNote
+        ? 10 * scale
+        : Math.min(h / 2, (layer.borderRadius ?? 12) * scale);
+      drawRoundRect(ctx, -w / 2, -h / 2, w, h, pillRadius);
+      ctx.fill();
+      if (layer.strokeWidth && layer.strokeColor) {
+        ctx.shadowBlur = 0;
+        ctx.lineWidth = layer.strokeWidth * scale;
+        ctx.strokeStyle = layer.strokeColor;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    const align = layer.align || 'center';
+    const textX = align === 'center' ? 0 : align === 'right' ? w / 2 - padX : -w / 2 + padX;
+    ctx.textAlign = align;
+    ctx.textBaseline = 'top';
+    const startY = Math.max(-h / 2 + padY, -totalTextH / 2);
+
+    if (layer.depth && layer.depth > 0) {
+      ctx.save();
+      ctx.fillStyle = layer.depthColor || shadeColor(layer.color || '#ffffff', -0.55);
+      const depthPx = layer.depth * scale;
+      const steps = Math.min(40, Math.max(2, Math.round(depthPx)));
+      for (let step = steps; step >= 1; step -= 1) {
+        const offset = (depthPx / steps) * step;
+        lines.forEach((line, idx) => {
+          ctx.fillText(line, textX + offset * 0.35, startY + idx * lineH + offset);
+        });
+      }
+      ctx.restore();
+    }
+
+    if (layer.textShadow) {
+      const parts = layer.textShadow.trim().split(/\s+/);
+      ctx.shadowOffsetX = (parseFloat(parts[0]) || 0) * scale;
+      ctx.shadowOffsetY = (parseFloat(parts[1]) || 0) * scale;
+      ctx.shadowBlur = (parseFloat(parts[2]) || 0) * scale;
+      ctx.shadowColor = parts.slice(3).join(' ') || 'rgba(0,0,0,0.8)';
+    } else if (layer.glow) {
+      ctx.shadowColor = layer.color || '#0099ff';
+      ctx.shadowBlur = 22 * scale;
+    } else if (layer.shadow) {
+      ctx.shadowColor = 'rgba(0,0,0,0.72)';
+      ctx.shadowBlur = 12 * scale;
+      ctx.shadowOffsetY = 4 * scale;
+    }
+
+    ctx.fillStyle = gradientForRect(ctx, layer.gradientFill || layer.color, -w / 2, startY, w, Math.max(lineH, totalTextH)) || layer.color || '#090909';
+    if (layer.textCurve && layer.textCurve > 0 && lines.length === 1) {
+      const value = lines[0];
+      const radius = Math.max(scaledFontSize, w / (layer.textCurve * Math.PI / 180));
+      const total = ctx.measureText(value).width;
+      let cursor = -total / 2;
+      for (const glyph of value) {
+        const glyphWidth = ctx.measureText(glyph).width;
+        const angle = cursor / radius;
+        ctx.save();
+        ctx.translate(Math.sin(angle) * radius, startY + radius - Math.cos(angle) * radius);
+        ctx.rotate(angle);
+        ctx.textAlign = 'center';
+        ctx.fillText(glyph, 0, 0);
+        ctx.restore();
+        cursor += glyphWidth;
+      }
+    } else lines.forEach((line, idx) => {
+      const ly = startY + idx * lineH;
+      if (layer.strokeColor && layer.strokeWidth && !hasBg) {
+        ctx.save();
+        ctx.strokeStyle = layer.strokeColor;
+        ctx.lineWidth = layer.strokeWidth * scale * 2;
+        ctx.lineJoin = 'round';
+        ctx.strokeText(line, textX, ly);
+        ctx.restore();
+      }
+      ctx.fillText(line, textX, ly);
+
+      if ((layer.underline || layer.strikethrough) && line.length > 0) {
+        const lw = ctx.measureText(line).width;
+        const ux = align === 'center' ? textX - lw / 2 : align === 'right' ? textX - lw : textX;
+        ctx.save();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = layer.color || '#090909';
+        if (layer.underline) ctx.fillRect(ux, ly + scaledFontSize * 0.96, lw, Math.max(1, scaledFontSize * 0.065));
+        if (layer.strikethrough) ctx.fillRect(ux, ly + scaledFontSize * 0.52, lw, Math.max(1, scaledFontSize * 0.065));
+        ctx.restore();
+      }
+    });
+  }
+
+  ctx.restore();
+}
+
+export async function renderStudioPageToBlob(
+  page: StudioPage,
+  pageIndex: number,
+  totalPages: number,
+  width: number,
+  height: number,
+  format: 'png' | 'jpeg' | 'webp' = 'png',
+  quality = 0.94
+): Promise<Blob> {
+  const canvas = await renderStudioPageToCanvas(page, pageIndex, totalPages, width, height, width);
+  const mime =
+    format === 'jpeg' ? 'image/jpeg' : format === 'webp' ? 'image/webp' : 'image/png';
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, mime, quality));
+  if (!blob) throw new Error(`Could not export ${format.toUpperCase()} image.`);
+  return blob;
+}
+
+const xml = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** Vector-preserving SVG for native text, shape, line, and path layers. Images are embedded when readable. */
+export async function renderStudioPageToSvgBlob(page: StudioPage, pageIndex: number, totalPages: number, width: number, height: number): Promise<Blob> {
+  if (typeof document !== 'undefined' && 'fonts' in document) await document.fonts.ready;
+  const defs: string[] = [];
+  const gradientDefs = (value: string, id: string) => {
+    const match = /^linear-gradient\(\s*([-\d.]+)deg\s*,\s*(.+)\)$/i.exec(value.trim());
+    if (!match) return null;
+    const stops = match[2].split(/,(?![^()]*\))/).map((part, index, all) => {
+      const bits = part.trim().match(/^(.*?)(?:\s+([\d.]+)%)?$/);
+      return bits?.[1] ? `<stop offset="${bits[2] || `${Math.round(index * 100 / Math.max(1, all.length - 1))}%`}" stop-color="${xml(bits[1].trim())}"/>` : '';
+    }).join('');
+    defs.push(`<linearGradient id="${id}" gradientTransform="rotate(${90 - Number(match[1])} .5 .5)">${stops}</linearGradient>`);
+    return `url(#${id})`;
+  };
+  const backgroundFill = gradientDefs(page.background, 'page-gradient') || (page.background === 'transparent' ? 'none' : xml(page.background));
+  const nodes: string[] = [`<rect width="100%" height="100%" fill="${backgroundFill}"/>`];
+  for (const layer of page.layers) {
+    if (layer.visible === false) continue;
+    const opacity = layer.opacity ?? 1;
+
+    if (layer.kind === 'element' && layer.elementKind === 'stroke' && layer.stroke) {
+      const brush = BRUSHES.find((entry) => entry.id === layer.stroke?.brush) || BRUSHES[0];
+      const rawPath = strokePath(layer.stroke.points);
+      if (rawPath) {
+        const mapped = rawPath.replace(
+          /([MLQ])\s*([-\d.]+)\s+([-\d.]+)(?:\s+([-\d.]+)\s+([-\d.]+))?/g,
+          (_all, cmd: string, x1: string, y1: string, x2?: string, y2?: string) => {
+            const mx1 = ((Number(x1) / 100) * width).toFixed(2);
+            const my1 = ((Number(y1) / 100) * height).toFixed(2);
+            if (cmd === 'Q' && x2 !== undefined && y2 !== undefined) {
+              const mx2 = ((Number(x2) / 100) * width).toFixed(2);
+              const my2 = ((Number(y2) / 100) * height).toFixed(2);
+              return `Q ${mx1} ${my1} ${mx2} ${my2}`;
+            }
+            return `${cmd} ${mx1} ${my1}`;
+          }
+        );
+        const sw = Math.max(1, (layer.strokeWidth || 10) * brush.widthScale);
+        const dash = brush.dashed ? ' stroke-dasharray="4 6"' : '';
+        nodes.push(`<path d="${mapped}" fill="none" stroke="${xml(layer.color)}" stroke-width="${sw}" stroke-linecap="${brush.cap}" stroke-linejoin="round" opacity="${opacity * brush.opacity}"${dash}/>`);
+      }
+      continue;
+    }
+
+    const x = layer.x * width;
+    const y = layer.y * height;
+    const w = layer.w * width;
+    const h = layer.h * height;
+    const transform = layer.rotation ? ` transform="rotate(${layer.rotation} ${x + w / 2} ${y + h / 2})"` : '';
+    const fill = gradientDefs(layer.gradientFill || layer.color, `gradient-${xml(layer.id)}`) || xml(layer.color || '#000');
+    if (layer.kind === 'rect' || layer.kind === 'circle') {
+      const strokeAttr = layer.strokeWidth && layer.strokeColor ? ` stroke="${xml(layer.strokeColor)}" stroke-width="${layer.strokeWidth}"` : '';
+      nodes.push(layer.kind === 'circle'
+        ? `<ellipse cx="${x + w / 2}" cy="${y + h / 2}" rx="${w / 2}" ry="${h / 2}" fill="${fill}" opacity="${opacity}"${strokeAttr}${transform}/>`
+        : `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${layer.borderRadius || 0}" fill="${fill}" opacity="${opacity}"${strokeAttr}${transform}/>`);
+    } else if (layer.kind === 'line') {
+      const dash = layer.lineSpec?.dash === 'dashed' ? ' stroke-dasharray="8 6"' : layer.lineSpec?.dash === 'dotted' ? ' stroke-dasharray="2 6"' : '';
+      const d =
+        layer.lineSpec?.variant === 'curved'
+          ? `M ${x + w * 0.04} ${y + h * 0.75} C ${x + w * 0.3} ${y}, ${x + w * 0.7} ${y + h}, ${x + w * 0.96} ${y + h * 0.25}`
+          : layer.lineSpec?.variant === 'elbow'
+            ? `M ${x + w * 0.04} ${y + h * 0.75} L ${x + w * 0.5} ${y + h * 0.75} L ${x + w * 0.5} ${y + h * 0.25} L ${x + w * 0.96} ${y + h * 0.25}`
+            : `M ${x} ${y + h / 2} L ${x + w} ${y + h / 2}`;
+      nodes.push(`<path d="${d}" fill="none" stroke="${fill}" stroke-width="${layer.strokeWidth || 4}" stroke-linecap="round" stroke-linejoin="round" opacity="${opacity}"${dash}${transform}/>`);
+    } else if (layer.kind === 'table' && layer.table) {
+      const t = layer.table;
+      const tSpace = t.tableSpacing || 0;
+      const cSpace = t.cellSpacing || 0;
+      const innerX = x + tSpace;
+      const innerY = y + tSpace;
+      const innerW = Math.max(4, w - tSpace * 2);
+      const innerH = Math.max(4, h - tSpace * 2);
+      const colWidths = t.colWidths?.length === t.cols ? t.colWidths : Array.from({ length: t.cols }, () => 1 / Math.max(1, t.cols));
+      const rowHeights = t.rowHeights?.length === t.rows ? t.rowHeights : Array.from({ length: t.rows }, () => 1 / Math.max(1, t.rows));
+      const colStarts: number[] = [innerX];
+      colWidths.forEach((frac, i) => colStarts.push(colStarts[i] + frac * innerW));
+      const rowStarts: number[] = [innerY];
+      rowHeights.forEach((frac, i) => rowStarts.push(rowStarts[i] + frac * innerH));
+      const tableNodes: string[] = [];
+      for (let r = 0; r < t.rows; r++) {
+        for (let c = 0; c < t.cols; c++) {
+          const cell = t.cells[cellKey(r, c)];
+          if (cell?.mergedInto) continue;
+          const cSpan = Math.min(t.cols - c, cell?.colSpan || 1);
+          const rSpan = Math.min(t.rows - r, cell?.rowSpan || 1);
+          const cx0 = colStarts[c] + cSpace / 2;
+          const cy0 = rowStarts[r] + cSpace / 2;
+          const cw = Math.max(2, colStarts[c + cSpan] - colStarts[c] - cSpace);
+          const ch = Math.max(2, rowStarts[r + rSpan] - rowStarts[r] - cSpace);
+          const cellBg = cell?.bgColor || t.defaultBgColor || 'transparent';
+          const borderAttr = t.borderPreset !== 'none' ? ` stroke="${xml(t.borderColor || '#cbd5e1')}" stroke-width="${t.borderWidth || 1}"` : '';
+          tableNodes.push(`<rect x="${cx0}" y="${cy0}" width="${cw}" height="${ch}" fill="${cellBg === 'transparent' ? 'none' : xml(cellBg)}"${borderAttr}/>`);
+          if (cell?.text) {
+            const cSize = Math.max(8, cell.fontSize || 14);
+            const cColor = xml(cell.textColor || '#111827');
+            const anchor = cell.align === 'center' ? 'middle' : cell.align === 'right' ? 'end' : 'start';
+            const tx = cell.align === 'center' ? cx0 + cw / 2 : cell.align === 'right' ? cx0 + cw - 6 : cx0 + 6;
+            tableNodes.push(`<text x="${tx}" y="${cy0 + ch / 2}" text-anchor="${anchor}" dominant-baseline="middle" font-family="${xml(cell.fontFamily || 'Inter')}" font-size="${cSize}" font-weight="${cell.bold ? '700' : '400'}" fill="${cColor}">${xml(cell.text)}</text>`);
+          }
+        }
+      }
+      nodes.push(`<g opacity="${opacity}"${transform}>${tableNodes.join('')}</g>`);
+    } else if (layer.kind === 'image' && layer.src) {
+      try {
+        const image = await loadImage(layer.src);
+        if (!image) throw new Error(`Could not load image layer “${layer.name}”.`);
+        const canvas = document.createElement('canvas'); canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
+        canvas.getContext('2d')?.drawImage(image, 0, 0);
+        const data = canvas.toDataURL('image/png');
+        let clip = '';
+        if (layer.imageMask && layer.imageMask !== 'none') {
+          const clipId = `clip-${xml(layer.id)}`;
+          const shape = layer.imageMask === 'circle'
+            ? `<ellipse cx="${x + w / 2}" cy="${y + h / 2}" rx="${w / 2}" ry="${h / 2}"/>`
+            : layer.imageMask === 'hexagon'
+              ? `<polygon points="${x + w * .25},${y} ${x + w * .75},${y} ${x + w},${y + h / 2} ${x + w * .75},${y + h} ${x + w * .25},${y + h} ${x},${y + h / 2}"/>`
+              : `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${Math.min(w, h) * .12}"/>`;
+          defs.push(`<clipPath id="${clipId}">${shape}</clipPath>`);
+          clip = ` clip-path="url(#${clipId})"`;
+        }
+        nodes.push(`<image x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="${layer.objectFit === 'cover' ? 'xMidYMid slice' : 'xMidYMid meet'}" href="${data}" opacity="${opacity}"${transform}${clip}/>`);
+      } catch { throw new Error(`Could not embed image layer “${layer.name}” in the SVG export.`); }
+    } else if (layer.kind === 'text') {
+      const text = resolveDynamicText(layer, pageIndex, totalPages);
+      const fontSize = layer.fontSize || 48;
+      const lineStep = fontSize * (layer.lineHeight || 1.15);
+      const anchor = layer.align === 'center' ? 'middle' : layer.align === 'right' ? 'end' : 'start';
+      const tx = layer.align === 'center' ? x + w / 2 : layer.align === 'right' ? x + w : x;
+      const font = FONT_FAMILIES.find((entry) => entry.id === layer.fontFamily);
+      const measure = document.createElement('canvas').getContext('2d');
+      if (measure) measure.font = `${layer.italic ? 'italic ' : ''}${layer.fontWeight || '400'} ${fontSize}px ${font?.css || `'${layer.fontFamily || 'sans-serif'}', sans-serif`}`;
+      const rows = measure ? wrapTextLines(measure, text, w) : text.split('\n');
+      const totalTextH = rows.length * lineStep;
+      const startY = y + Math.max(fontSize * 0.5, (h - totalTextH) / 2 + lineStep * 0.5);
+      const body = rows.map((row, index) => `<tspan x="${tx}" dy="${index ? lineStep : 0}">${xml(row)}</tspan>`).join('');
+      const color = layer.gradientFill ? gradientDefs(layer.gradientFill, `gradient-text-${xml(layer.id)}`) || xml(layer.color) : xml(layer.color);
+      if (layer.textCurve && layer.textCurve > 0 && rows.length === 1) {
+        const curveId = `curve-${xml(layer.id)}`;
+        const radius = Math.max(fontSize, w / (layer.textCurve * Math.PI / 180));
+        defs.push(`<path id="${curveId}" d="M ${x} ${y + radius} A ${radius} ${radius} 0 0 1 ${x + w} ${y + radius}" fill="none"/>`);
+        nodes.push(`<text font-family="${xml(layer.fontFamily || 'sans-serif')}" font-size="${fontSize}" font-weight="${layer.fontWeight || '400'}" font-style="${layer.italic ? 'italic' : 'normal'}" letter-spacing="${layer.letterSpacing || 0}" fill="${color}" opacity="${opacity}"${transform}><textPath href="#${curveId}" startOffset="50%" text-anchor="middle">${xml(rows[0])}</textPath></text>`);
+      } else {
+        nodes.push(`<text x="${tx}" y="${startY}" text-anchor="${anchor}" dominant-baseline="middle" font-family="${xml(layer.fontFamily || 'sans-serif')}" font-size="${fontSize}" font-weight="${layer.fontWeight || '400'}" font-style="${layer.italic ? 'italic' : 'normal'}" letter-spacing="${layer.letterSpacing || 0}" fill="${color}" opacity="${opacity}"${transform}>${body}</text>`);
+      }
+    } else if (layer.kind === 'element') {
+      if (layer.elementType === 'badge') {
+        const label = xml(layer.badgeText || layer.name);
+        const strokeColor = xml(layer.strokeColor || layer.color || '#0099ff');
+        nodes.push(`<g opacity="${opacity}"${transform}><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}" fill="#09090D" stroke="${strokeColor}" stroke-width="${layer.strokeWidth || 2}"/><text x="${x + w / 2}" y="${y + h / 2}" text-anchor="middle" dominant-baseline="middle" font-family="Plus Jakarta Sans, sans-serif" font-weight="900" font-size="${Math.max(10, h * 0.42)}" fill="${fill}">${label}</text></g>`);
+      } else if (layer.elementKind === 'studio-icon' && layer.studioIcon) {
+        const iconSvg = buildStudioIconMarkup(
+          layer.studioIcon,
+          layer.color,
+          Math.max(w, h),
+          `pf-export-${layer.id}`
+        );
+        nodes.push(`<g opacity="${opacity}"${transform}>${placeStudioIconMarkup(iconSvg, x, y, w, h)}</g>`);
+      } else if (layer.elementKind === 'vector-shape' && layer.shapeSpec) {
+        const shapeSvg = buildStudioShapeMarkup(
+          layer.shapeSpec,
+          {
+            color: layer.color,
+            gradientFill: layer.gradientFill,
+            strokeColor: layer.strokeColor,
+            strokeWidth: layer.strokeWidth,
+            widthPx: w,
+          },
+          `pf-export-shape-${layer.id}`
+        );
+        nodes.push(`<g opacity="${opacity}"${transform}>${placeStudioShapeMarkup(shapeSvg, x, y, w, h)}</g>`);
+      } else if (layer.elementKind === 'animated-icon' && layer.animatedIcon) {
+        const iconSvg = await resolveAnimatedIconSvgMarkup(
+          layer.animatedIcon,
+          layer.color || '#0099ff',
+          Math.max(64, Math.round(Math.max(w, h))),
+          true,
+          layer.id
+        );
+        if (iconSvg) {
+          const positioned = iconSvg
+            .replace(/\s(width|height|x|y)=["'][^"']*["']/gi, '')
+            .replace('<svg', `<svg x="${x}" y="${y}" width="${w}" height="${h}"`);
+          nodes.push(`<g opacity="${opacity}"${transform}>${positioned}</g>`);
+        }
+      } else if (layer.elementKind === 'image' && layer.imageDataUrl) {
+        nodes.push(`<image x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet" href="${xml(layer.imageDataUrl)}" opacity="${opacity}"${transform}/>`);
+      } else if (layer.elementKind && layer.elementKind !== 'path' && layer.elementKind !== 'stroke') {
+        const art = elementArtwork({
+          kind: layer.elementKind,
+          chart: layer.chart,
+          grid: layer.grid,
+          form: layer.form,
+          sheet: layer.sheet,
+          mockup: layer.mockup,
+          audio: layer.audio,
+        });
+        if (art) {
+          nodes.push(`<svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="0 0 ${art.width} ${art.height}" preserveAspectRatio="xMidYMid meet" opacity="${opacity}">${art.svg}</svg>`);
+        }
+      } else if (layer.path) {
+        nodes.push(`<path d="${xml(layer.path)}" transform="translate(${x} ${y}) scale(${w / 24} ${h / 24})" fill="${fill}" opacity="${opacity}"${transform}/>`);
+      }
+    }
+  }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><defs>${defs.join('')}</defs>${nodes.join('')}</svg>`;
+  return new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+}
+
+/** Creates a compact multi-page PDF with a high-quality JPEG render for each visible page. */
+export async function renderStudioPagesToPdfBlob(pages: StudioPage[], width: number, height: number, onProgress?: (complete: number, total: number) => void): Promise<Blob> {
+  const visible = pages.map((page, index) => ({ page, index })).filter(({ page }) => !page.hidden);
+  const images: string[] = [];
+  let complete = 0;
+  for (const { page, index } of visible) {
+    const canvas = await renderStudioPageToCanvas(page, index, pages.length, width, height, width);
+    let exportCanvas = canvas;
+    if (page.background === 'transparent') {
+      exportCanvas = document.createElement('canvas'); exportCanvas.width = canvas.width; exportCanvas.height = canvas.height;
+      const context = exportCanvas.getContext('2d');
+      if (!context) throw new Error('Could not prepare the PDF page.');
+      context.fillStyle = '#ffffff'; context.fillRect(0, 0, exportCanvas.width, exportCanvas.height); context.drawImage(canvas, 0, 0);
+    }
+    const blob = await new Promise<Blob | null>((resolve) => exportCanvas.toBlob(resolve, 'image/jpeg', 0.94));
+    if (!blob) throw new Error('Could not render a page for PDF export.');
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    let binary = '';
+    const step = 0x8000;
+    for (let offset = 0; offset < bytes.length; offset += step) binary += String.fromCharCode(...bytes.subarray(offset, offset + step));
+    images.push(binary);
+    complete += 1;
+    onProgress?.(complete, visible.length);
+  }
+  const objects: string[] = [];
+  const pageIds = visible.map((_, i) => 3 + i * 3);
+  objects[1] = '<< /Type /Catalog /Pages 2 0 R >>';
+  objects[2] = `<< /Type /Pages /Count ${pageIds.length} /Kids [${pageIds.map((id) => `${id} 0 R`).join(' ')}] >>`;
+  visible.forEach((_, i) => {
+    const pageId = 3 + i * 3; const imageId = pageId + 1; const contentId = pageId + 2;
+    const image = images[i];
+    const pageWidth = width * 0.75; const pageHeight = height * 0.75;
+    const content = `q\n${pageWidth} 0 0 ${pageHeight} 0 0 cm\n/Im0 Do\nQ`;
+    objects[pageId] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageWidth} ${pageHeight}] /Resources << /XObject << /Im0 ${imageId} 0 R >> >> /Contents ${contentId} 0 R >>`;
+    objects[imageId] = `<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${image.length} >>\nstream\n${image}\nendstream`;
+    objects[contentId] = `<< /Length ${content.length} >>\nstream\n${content}\nendstream`;
+  });
+  let documentText = '%PDF-1.4\n%âãÏÓ\n';
+  const offsets = [0];
+  for (let id = 1; id < objects.length; id++) { offsets[id] = documentText.length; documentText += `${id} 0 obj\n${objects[id]}\nendobj\n`; }
+  const xrefOffset = documentText.length;
+  documentText += `xref\n0 ${objects.length}\n0000000000 65535 f \n`;
+  for (let id = 1; id < objects.length; id++) documentText += `${String(offsets[id]).padStart(10, '0')} 00000 n \n`;
+  documentText += `trailer\n<< /Size ${objects.length} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
+  const bytes = Uint8Array.from(documentText, (character) => character.charCodeAt(0) & 0xff);
+  const buffer = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(buffer).set(bytes);
+  return new Blob([buffer], { type: 'application/pdf' });
+}
+
+export async function renderStudioPageThumbnail(
+  page: StudioPage,
+  pageIndex: number,
+  totalPages: number,
+  width: number,
+  height: number,
+  maxSide = 320
+): Promise<string> {
+  const ratio = width / Math.max(1, height);
+  const thumbW = ratio >= 1 ? maxSide : Math.max(48, Math.round(maxSide * ratio));
+  const thumbH = ratio >= 1 ? Math.max(48, Math.round(maxSide / ratio)) : maxSide;
+  const canvas = await renderStudioPageToCanvas(page, pageIndex, totalPages, thumbW, thumbH, width);
+  return canvas.toDataURL('image/png');
+}

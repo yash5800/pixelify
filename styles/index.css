@@ -1,5 +1,5 @@
 @import url('https://fonts.googleapis.com/css2?family=Abril+Fatface&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=Bungee&family=Caveat:wght@600;700&family=Cinzel:wght@700;900&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=DM+Serif+Display:ital@0;1&family=Dancing+Script:wght@600;700&family=Fira+Code:wght@500;700&family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&family=Lexend:wght@400;600;700&family=Merriweather:ital,wght@0,700;1,700&family=Montserrat:wght@400;600;700;800;900&family=Orbitron:wght@700;900&family=Outfit:wght@400;500;600;700;800;900&family=Pacifico&family=Playfair+Display:ital,wght@0,600;0,700;0,900;1,600;1,700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,600;0,700;0,800;1,400;1,700&family=Poppins:wght@400;600;700;800;900&family=Righteous&family=Russo+One&family=Satisfy&family=Space+Grotesk:wght@500;700&family=Space+Mono:wght@400;700&family=Syne:wght@700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=Bungee&family=Caveat:wght@600;700&family=Cinzel:wght@700;900&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=DM+Sans:ital,wght@0,400;0,500;0,700;1,400&family=DM+Serif+Display:ital@0;1&family=Dancing+Script:wght@600;700&family=Fira+Code:wght@500;700&family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&family=Lexend:wght@400;600;700&family=Lora:ital,wght@0,400;0,600;0,700;1,400&family=Manrope:wght@400;500;600;700;800&family=Merriweather:ital,wght@0,700;1,700&family=Montserrat:wght@400;600;700;800;900&family=Orbitron:wght@700;900&family=Outfit:wght@400;500;600;700;800;900&family=Pacifico&family=Playfair+Display:ital,wght@0,600;0,700;0,900;1,600;1,700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,600;0,700;0,800;1,400;1,700&family=Poppins:wght@400;600;700;800;900&family=Righteous&family=Russo+One&family=Satisfy&family=Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400&family=Space+Grotesk:wght@500;700&family=Space+Mono:wght@400;700&family=Syne:wght@700;800&family=Work+Sans:wght@400;500;600;700&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -1910,6 +1910,87 @@ html.light .gradient-text {
     max-width: 100%;
 }
 
+/* Canva-style cutout workspace: feature rail → docked shelf → canvas. */
+@media (min-width: 1024px) {
+    .bgremove-workspace-grid {
+        display: grid;
+        align-items: stretch;
+        column-gap: 12px;
+        row-gap: 0;
+        min-height: calc(100vh - 110px);
+        padding: 10px 14px 18px 10px;
+    }
+
+    .bgremove-workspace-grid.panel-open {
+        grid-template-columns: 64px minmax(290px, 340px) minmax(0, 1fr);
+    }
+
+    .bgremove-workspace-grid.panel-closed {
+        grid-template-columns: 64px minmax(0, 1fr);
+    }
+
+    .bgremove-feature-rail {
+        grid-column: 1;
+        grid-row: 1;
+        position: sticky;
+        top: 112px;
+        z-index: 20;
+        display: flex;
+        width: 64px;
+        max-height: calc(100vh - 132px);
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+        overflow-y: auto;
+        border: 1px solid rgba(255,255,255,.09);
+        border-radius: 18px;
+        background: rgba(20,20,24,.94);
+        padding: 9px 6px;
+        box-shadow: 0 12px 32px rgba(0,0,0,.28), inset 0 1px rgba(255,255,255,.035);
+        scrollbar-width: thin;
+        scrollbar-color: #414149 transparent;
+    }
+
+    .bgremove-feature-button {
+        display: flex;
+        width: 48px;
+        min-height: 53px;
+        flex-shrink: 0;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        border: 1px solid transparent;
+        border-radius: 13px;
+        color: #a4a4ad;
+        background: transparent;
+        transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease, transform 150ms ease;
+    }
+
+    .bgremove-feature-button:hover { color: #fff; background: rgba(255,255,255,.06); }
+    .bgremove-feature-button:active { transform: scale(.97); }
+    .bgremove-feature-button:focus-visible { outline: 2px solid #0099ff; outline-offset: 2px; }
+    .bgremove-feature-button.is-active {
+        color: #fff;
+        border-color: rgba(0,153,255,.68);
+        background: rgba(0,153,255,.12);
+        box-shadow: inset 0 0 0 1px rgba(0,153,255,.12);
+    }
+    .bgremove-feature-button.is-active .bgremove-feature-icon { color: #69c6ff; }
+    .bgremove-feature-icon { display: grid; place-items: center; height: 24px; color: currentColor; }
+    .bgremove-feature-label { max-width: 100%; overflow: hidden; font-size: 8px; line-height: 1.1; text-overflow: ellipsis; white-space: nowrap; }
+    .bgremove-feature-divider { width: 32px; height: 1px; flex-shrink: 0; margin: 4px 0; background: rgba(255,255,255,.1); }
+
+    .bgremove-canvas-column { grid-column: 3; grid-row: 1; min-height: calc(100vh - 126px); }
+    .bgremove-settings-column { grid-column: 2; grid-row: 1; position: sticky; top: 112px; max-height: calc(100vh - 130px); }
+    .bgremove-settings-column > div { max-height: calc(100vh - 130px); }
+    .bgremove-workspace-grid.panel-closed .bgremove-canvas-column { grid-column: 2; }
+}
+
+@media (max-width: 1023px) {
+    .bgremove-feature-rail { display: none !important; }
+}
+
 /* ============================================================
    DESIGN.MD + EMIL KOWALSKI MOTION / HOVER / TOAST TOKENS
    Scoped tokens and primitives for redesigned studio surfaces.
@@ -2083,4 +2164,119 @@ html.light .gradient-text {
         transition: opacity 160ms ease, background-color 160ms ease, border-color 160ms ease !important;
         transform: none !important;
     }
+}
+
+/* ============================================================
+   ELEMENT ANIMATIONS (library previews + on-canvas playback)
+   Exports stay still images; these play while presenting/editing.
+   ============================================================ */
+@keyframes pixelify-fade-in {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes pixelify-float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-8px); }
+}
+
+@keyframes pixelify-pulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.12); }
+}
+
+@keyframes pixelify-spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+@keyframes pixelify-bounce {
+    0%, 100% { transform: translateY(0); }
+    30% { transform: translateY(-12px); }
+    55% { transform: translateY(0); }
+    75% { transform: translateY(-5px); }
+}
+
+@keyframes pixelify-slide {
+    from { transform: translateX(-26px); opacity: 0; }
+    to { transform: translateX(0); opacity: 1; }
+}
+
+@keyframes pixelify-blink {
+    0%, 45%, 100% { opacity: 1; }
+    50%, 95% { opacity: 0.25; }
+}
+
+.pixelify-anim-fade { animation: pixelify-fade-in 600ms var(--ease-out) both; }
+.pixelify-anim-float { animation: pixelify-float 3.2s ease-in-out infinite; }
+.pixelify-anim-pulse { animation: pixelify-pulse 1.8s ease-in-out infinite; }
+.pixelify-anim-spin { animation: pixelify-spin 6s linear infinite; }
+.pixelify-anim-bounce { animation: pixelify-bounce 2.2s ease-in-out infinite; }
+.pixelify-anim-slide { animation: pixelify-slide 650ms var(--ease-out) both; }
+.pixelify-anim-blink { animation: pixelify-blink 1.8s steps(1, end) infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+    .pixelify-anim-fade,
+    .pixelify-anim-float,
+    .pixelify-anim-pulse,
+    .pixelify-anim-spin,
+    .pixelify-anim-bounce,
+    .pixelify-anim-slide,
+    .pixelify-anim-blink {
+        animation: none !important;
+    }
+}
+
+/* Studio Editor side panels: independent scrollbars visible only on hover */
+.studio-hover-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+}
+.studio-hover-scroll:hover {
+    scrollbar-color: #3a3a44 transparent;
+}
+.studio-hover-scroll::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+.studio-hover-scroll::-webkit-scrollbar-track {
+    background: transparent;
+}
+.studio-hover-scroll::-webkit-scrollbar-thumb {
+    background-color: transparent;
+    border-radius: 9999px;
+    border: 1px solid transparent;
+}
+.studio-hover-scroll:hover::-webkit-scrollbar-thumb {
+    background-color: #3a3a44;
+}
+.studio-hover-scroll:hover::-webkit-scrollbar-thumb:hover {
+    background-color: #52525e;
+}
+
+/* Templates drawer scrollbar: transparent when idle, off-white and clearly visible on hover */
+.studio-templates-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+}
+.studio-templates-scroll:hover {
+    scrollbar-color: rgba(244, 244, 248, 0.45) transparent;
+}
+.studio-templates-scroll::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+.studio-templates-scroll::-webkit-scrollbar-track {
+    background: transparent;
+}
+.studio-templates-scroll::-webkit-scrollbar-thumb {
+    background-color: transparent;
+    border-radius: 9999px;
+    border: 1px solid transparent;
+}
+.studio-templates-scroll:hover::-webkit-scrollbar-thumb {
+    background-color: rgba(244, 244, 248, 0.45);
+}
+.studio-templates-scroll:hover::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(244, 244, 248, 0.68);
 }

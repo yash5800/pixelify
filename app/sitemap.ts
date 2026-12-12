@@ -29,6 +29,7 @@ const DEFAULT_LANG = 'en';
  */
 const STATIC_ROUTES: RouteConfig[] = [
   { path: '/', changeFrequency: 'weekly', priority: 1 },
+  { path: '/create/', changeFrequency: 'weekly', priority: 0.85 },
   { path: '/upscaler/', changeFrequency: 'weekly', priority: 0.9 },
   { path: '/bg_remove/', changeFrequency: 'weekly', priority: 0.9 },
   { path: '/object-remover/', changeFrequency: 'weekly', priority: 0.9 },

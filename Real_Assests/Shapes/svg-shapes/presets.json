@@ -1,0 +1,66 @@
+[
+  [
+    { "color": "#b6e3fc", "pos": 0 },
+    { "color": "#f9f9f9", "pos": 100 }
+  ],
+  [
+    { "color": "#fceabb", "pos": 0 },
+    { "color": "#f8b500", "pos": 100 }
+  ],
+  [
+    { "color": "#c9ffbf", "pos": 0 },
+    { "color": "#fffccc", "pos": 100 }
+  ],
+  [
+    { "color": "#d5dee7", "pos": 0 },
+    { "color": "#fff", "pos": 100 }
+  ],
+  [
+    { "color": "#f6d365", "pos": 0 },
+    { "color": "#fda085", "pos": 100 }
+  ],
+  [
+    { "color": "#e1eec3", "pos": 0 },
+    { "color": "#f05053", "pos": 100 }
+  ],
+  [
+    { "color": "#fbc2eb", "pos": 0 },
+    { "color": "#a6c1ee", "pos": 100 }
+  ],
+  [
+    { "color": "#f7f7f7", "pos": 0 },
+    { "color": "#83c3ff", "pos": 100 }
+  ],
+  [
+    { "color": "#3a7bd5", "pos": 0 },
+    { "color": "#3a6073", "pos": 100 }
+  ],
+  [
+    { "color": "#74ebd5", "pos": 0 },
+    { "color": "#9face6", "pos": 100 }
+  ],
+  [
+    { "color": "#dfe9f3", "pos": 0 },
+    { "color": "#8fa8c9", "pos": 100 }
+  ],
+  [
+    { "color": "#f5f7fa", "pos": 0 },
+    { "color": "#c3cfe2", "pos": 100 }
+  ],
+  [
+    { "color": "#a1c4fd", "pos": 0 },
+    { "color": "#c2e9fb", "pos": 100 }
+  ],
+  [
+    { "color": "#f8f9d2", "pos": 0 },
+    { "color": "#e8dbfc", "pos": 100 }
+  ],
+  [
+    { "color": "#a8edea", "pos": 0 },
+    { "color": "#fed6e3", "pos": 100 }
+  ],
+  [
+    { "color": "#cd9cf2", "pos": 0 },
+    { "color": "#f6f3ff", "pos": 100 }
+  ]
+]

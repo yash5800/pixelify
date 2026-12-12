@@ -8,6 +8,7 @@ import Bgmarquee from '../bgremove/Bgmarquee';
 import { BgSampleGallery, BgShowcase, BgPipeline, BgPrecision, BgFaq } from '../bgremove/BgSections';
 import DeviceRecommendationNotice from '../DeviceRecommendationNotice';
 import { bgRemoverService } from '../../services/bgRemoverService';
+import { useWorkspaceHandoff } from '@/hooks/useWorkspaceHandoff';
 
 export default function BgRemoveView() {
   const {
@@ -21,6 +22,9 @@ export default function BgRemoveView() {
     setBgWebgpuAvailable,
     loadBgSample,
   } = useApp();
+
+  // An image sent from another workspace opens straight into the cutout tool.
+  useWorkspaceHandoff((file) => handleBGFiles([file]));
 
   // Leaving the BG Remover tab should not leave the model's WASM/GPU arena
   // resident in the renderer; the weights stay cached for an instant reload.
@@ -38,10 +42,10 @@ export default function BgRemoveView() {
   );
 
   return (
-    <div className="px-design-page flex flex-col gap-8 w-full px-2 min-h-screen bg-[#090909] text-white">
-      <DeviceRecommendationNotice tool="bg_remove" />
+    <div className={`px-design-page flex w-full min-h-screen bg-[#090909] text-white ${bgJobs.length > 0 ? 'flex-col' : 'flex-col gap-8 px-2'}`}>
+      {bgJobs.length === 0 && <DeviceRecommendationNotice tool="bg_remove" />}
 
-      <div className="mx-auto w-full max-w-[1280px] px-2 sm:px-4 lg:px-6">
+      <div className={bgJobs.length > 0 ? 'w-full min-w-0' : 'mx-auto w-full max-w-[1280px] px-2 sm:px-4 lg:px-6'}>
         <BGRemoveWorkspace
           jobs={bgJobs}
           setJobs={setBgJobs}
@@ -61,7 +65,7 @@ export default function BgRemoveView() {
           <BgFaq />
         </>
       )}
-      <Footer onTabChange={navigateTo} />
+      {bgJobs.length === 0 && <Footer onTabChange={navigateTo} />}
     </div>
   );
 }

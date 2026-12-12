@@ -20,6 +20,7 @@ import {
 import { AI_ACCEPTED_TYPES, AI_TOOLS } from '@/lib/aiTools';
 import { useAiTool } from '@/hooks/useAiTool';
 import { useAiJobs } from '@/hooks/useAiJobs';
+import { useWorkspaceHandoff } from '@/hooks/useWorkspaceHandoff';
 import { useApp } from '@/components/AppProvider';
 import { RailSection } from '@/components/ai/RailSection';
 import UploadArea from '@/components/UploadArea';
@@ -162,7 +163,13 @@ function buildVectorMask(
  * before inference. This also keeps each image's work intact while the user
  * moves through the filmstrip.
  */
-export default function ObjectRemoverWorkspace() {
+interface ObjectRemoverWorkspaceProps {
+  initialFile?: File;
+  onApplyToCanvas?: (result: Blob) => void | Promise<void>;
+  inlineMode?: boolean;
+}
+
+export default function ObjectRemoverWorkspace({ initialFile, onApplyToCanvas, inlineMode }: ObjectRemoverWorkspaceProps = {}) {
   const meta = AI_TOOLS.objectRemover;
   const { addToast } = useApp();
   const {
@@ -285,6 +292,13 @@ export default function ObjectRemoverWorkspace() {
     },
     [addFiles, addToast, selectJob]
   );
+
+  // Picks up an image sent from another workspace (URL handoff token).
+  useWorkspaceHandoff((file) => handleAddFiles([file]));
+
+  useEffect(() => {
+    if (initialFile) handleAddFiles([initialFile]);
+  }, [initialFile, handleAddFiles]);
 
   const handleRemoveJob = useCallback(
     (id: string) => {
@@ -763,6 +777,10 @@ export default function ObjectRemoverWorkspace() {
 
   return (
     <AiWorkspaceFrame
+      workspace="object-remover"
+      onApplyToCanvas={onApplyToCanvas}
+      inlineMode={inlineMode}
+      resultCanvas={activeJob.result?.canvas ?? null}
       title={meta.label}
       subtitle="Erase unwanted clutter seamlessly"
       icon={<Wand2 className="h-[18px] w-[18px]" />}

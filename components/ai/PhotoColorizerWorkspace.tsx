@@ -5,6 +5,7 @@ import { Download, Palette, RotateCcw } from 'lucide-react';
 import { AI_ACCEPTED_TYPES, AI_TOOLS } from '@/lib/aiTools';
 import { useAiTool } from '@/hooks/useAiTool';
 import { useAiJobs } from '@/hooks/useAiJobs';
+import { useWorkspaceHandoff } from '@/hooks/useWorkspaceHandoff';
 import { useApp } from '@/components/AppProvider';
 import UploadArea from '@/components/UploadArea';
 import ImageStage from '@/components/ai/ImageStage';
@@ -95,7 +96,13 @@ function resolveAdjustments(
  * channels, while brightness, contrast and saturation adjust the cached
  * planes. Every control therefore updates without a second inference.
  */
-export default function PhotoColorizerWorkspace() {
+interface PhotoColorizerWorkspaceProps {
+  initialFile?: File;
+  onApplyToCanvas?: (result: Blob) => void | Promise<void>;
+  inlineMode?: boolean;
+}
+
+export default function PhotoColorizerWorkspace({ initialFile, onApplyToCanvas, inlineMode }: PhotoColorizerWorkspaceProps = {}) {
   const meta = AI_TOOLS.photoColorizer;
   const { addToast } = useApp();
   const {
@@ -170,6 +177,13 @@ export default function PhotoColorizerWorkspace() {
     },
     [addFiles, addToast, selectJob]
   );
+
+  // Picks up an image sent from another workspace (URL handoff token).
+  useWorkspaceHandoff((file) => handleAddFiles([file]));
+
+  useEffect(() => {
+    if (initialFile) handleAddFiles([initialFile]);
+  }, [initialFile, handleAddFiles]);
 
   const handleSelectJob = useCallback(
     (id: string | null) => {
@@ -468,6 +482,10 @@ export default function PhotoColorizerWorkspace() {
 
   return (
     <AiWorkspaceFrame
+      workspace="photo-colorizer"
+      onApplyToCanvas={onApplyToCanvas}
+      inlineMode={inlineMode}
+      resultCanvas={activeJob.result?.canvas ?? null}
       title={meta.label}
       subtitle="Add natural color to B&W photos"
       icon={<Palette className="h-[18px] w-[18px]" />}

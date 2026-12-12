@@ -15,6 +15,8 @@ Free on-device AI photo editor: image super-resolution (upscaler) and neural bac
 - WebGPU/WASM runtime with automatic detection
 - Tiled inference for large images
 - Side-by-side before/after comparison slider
+- Create hub with still-image tool entry points, common aspect ratios, and custom pixel canvases
+- Editable Cutout Studio projects saved locally in IndexedDB and reopened in the same browser
 - SEO: per-page metadata, canonical URLs, hreflang alternates, sitemap & robots routes, JSON-LD
 - Download upscaled result as PNG
 
@@ -102,6 +104,10 @@ The build produces the Next.js server output required by the Vercel API routes.
 | Photo Colorizer | Mjolnir.onnx | 110 MB | WebGPU → WASM |
 
 The four AI Studio weights are fetched from `https://huggingface.co/Joker5800/pixelify/resolve/main/`, streamed into the browser's `onnx-models` Cache API with real download progress, and reused on later visits until the user clears downloaded models from the app.
+
+### Local projects
+
+Cutout Studio can save and reopen editable projects in the current browser. The source image, optional cutout and custom background are stored as blobs in IndexedDB alongside the design layers and settings. Projects do not sync across devices; clearing the browser's site data removes them. Custom canvases support pixel dimensions from 64 to 8,192 per side, capped at 24 megapixels to limit memory use.
 
 ## Deployment
 

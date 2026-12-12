@@ -1,0 +1,908 @@
+import type {
+  ElementKind,
+  FontPreset,
+} from '@/components/bgremove/DesignAssets';
+import type {
+  AudioSpec,
+  ChartSpec,
+  ElementAnimation,
+  FormSpec,
+  GridSpec,
+  MockupSpec,
+  SheetSpec,
+  StrokeSpec,
+} from '@/components/bgremove/elementSpecs';
+import type { IconRecord } from '@/data/icons';
+import type { IconStyleOptions } from '@/components/icons/icon-utils';
+
+/** A static, recolourable SVG icon placed on the studio canvas. */
+export interface StudioIconSpec {
+  icon: IconRecord;
+  options: IconStyleOptions;
+  /** Initial placement width as a fraction of the canvas width. */
+  scale: number;
+}
+
+export type StudioShapeSource =
+  | 'basic'
+  | 'coolshapes'
+  | 'shaape'
+  | 'contentshapes'
+  | 'svgshapes'
+  | 'blobs'
+  | 'illustration';
+
+export interface StudioShapeSpec {
+  source: StudioShapeSource;
+  shapeId: string;
+  label: string;
+  category: string;
+  viewBox: string;
+  /** Normalized original SVG markup before per-layer ID namespacing. */
+  svgMarkup: string;
+  /** Original palette/gradient vs. solid color or custom linear gradient override. */
+  colorMode: 'original' | 'solid' | 'gradient';
+  /** Per-color overrides for multi-color illustrations (lowercase source #rrggbb -> replacement hex). */
+  colorReplacements?: Record<string, string>;
+  /** Coolshapes grainy noise overlay toggle. */
+  noise?: boolean;
+  coolshapeType?: string;
+  coolshapeIndex?: number;
+  /** Shaape variant selector ('normal' | 'gradient' | 'grainy'). */
+  shaapeVariant?: 'normal' | 'gradient' | 'grainy';
+  shaapeBaseName?: string;
+}
+
+export type EditorMode = 'editing' | 'viewing' | 'commenting';
+
+export type PageFlowMode = 'single' | 'vertical';
+
+export type ToolTab =
+  | 'templates'
+  | 'elements'
+  | 'text'
+  | 'brand'
+  | 'uploads'
+  | 'tools'
+  | 'projects'
+  | 'apps'
+  | 'position';
+
+export type StudioLayerKind = 'text' | 'rect' | 'circle' | 'element' | 'image' | 'table' | 'line';
+
+export type DynamicTextToken = 'page-number' | 'page-of-total';
+
+export type TableBorderPreset =
+  | 'all'
+  | 'outer'
+  | 'none'
+  | 'top'
+  | 'inner-h'
+  | 'bottom'
+  | 'left'
+  | 'inner-v'
+  | 'right';
+
+export interface TableCellData {
+  text: string;
+  bgColor?: string;
+  textColor?: string;
+  fontFamily?: string;
+  fontSize?: number;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  strikethrough?: boolean;
+  uppercase?: boolean;
+  align?: 'left' | 'center' | 'right';
+  colSpan?: number;
+  rowSpan?: number;
+  mergedInto?: string; // "r:c" anchor cell key
+}
+
+export interface StudioTableData {
+  rows: number;
+  cols: number;
+  colWidths: number[];
+  rowHeights: number[];
+  cells: Record<string, TableCellData>;
+  borderColor: string;
+  borderWidth: number;
+  borderPreset: TableBorderPreset;
+  tableSpacing: number;
+  cellSpacing: number;
+  defaultBgColor: string;
+}
+
+export interface StudioLineSpec {
+  variant: 'straight' | 'curved' | 'elbow';
+  dash?: 'solid' | 'dashed' | 'dotted';
+  startCap?: 'none' | 'dot' | 'arrow';
+  endCap?: 'none' | 'dot' | 'arrow';
+}
+
+export interface ImageFilters {
+  brightness: number; // 100 default
+  contrast: number;   // 100 default
+  saturate: number;   // 100 default
+  blur: number;       // 0 default
+}
+
+export const DEFAULT_IMAGE_FILTERS: ImageFilters = {
+  brightness: 100,
+  contrast: 100,
+  saturate: 100,
+  blur: 0,
+};
+
+export type AnimatedIconSource =
+  | 'kineticons'
+  | 'useanimations'
+  | 'animateicons-lucide'
+  | 'animateicons-huge'
+  | 'kubai'
+  | 'meteocons';
+
+export type AnimatedIconTrigger = 'loop' | 'hover' | 'none';
+export type AnimatedIconVariant = 'outline' | 'duotone' | 'filled';
+
+export interface AnimatedIconSpec {
+  iconId: string;
+  source: AnimatedIconSource;
+  packageKey: string;
+  label: string;
+  variant: AnimatedIconVariant;
+  trigger: AnimatedIconTrigger;
+  strokeWidth: number;
+  speed: number;
+  secondaryColor?: string;
+}
+
+export interface StudioLayer {
+  id: string;
+  kind: StudioLayerKind;
+  name: string;
+  /** Optional group ID so multi-line font combinations or grouped objects move & scale together. */
+  groupId?: string;
+  /** Normalized position 0..1 (top-left of bounding box, or 0..1 for full-canvas stroke). */
+  x: number;
+  y: number;
+  /** Normalized dimensions 0..1 relative to canvas width/height. */
+  w: number;
+  h: number;
+  rotation?: number; // degrees -180..360
+  opacity?: number;  // 0..1
+  flipX?: boolean;
+  flipY?: boolean;
+  locked?: boolean;
+  visible?: boolean;
+  aspectLocked?: boolean;
+  borderRadius?: number; // px in canvas-space
+  strokeColor?: string;
+  strokeWidth?: number;
+  shadow?: boolean;
+  glow?: boolean;
+  animation?: ElementAnimation;
+
+  // Color (shape fill, text color, element color, sticky note bg, line color)
+  color: string;
+  /** CSS gradient fill for editable shape or text layers. */
+  gradientFill?: string;
+  /** Arc amount in degrees for single-line curved text. */
+  textCurve?: number;
+
+  // Text properties
+  text?: string;
+  fontSize?: number; // px in canvas-width space
+  fontFamily?: string;
+  fontWeight?: 'normal' | '500' | '600' | '700' | '800' | 'bold' | '900';
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  strikethrough?: boolean;
+  uppercase?: boolean;
+  letterSpacing?: number; // px
+  lineHeight?: number;    // multiplier
+  align?: 'left' | 'center' | 'right';
+  bgPill?: string;
+  textShadow?: string;
+  depth?: number;
+  depthColor?: string;
+  dynamicToken?: DynamicTextToken;
+  isStickyNote?: boolean;
+
+  // Line properties
+  lineSpec?: StudioLineSpec;
+
+  // Interactive Table properties
+  table?: StudioTableData;
+
+  // Element properties (ported from bgremove)
+  elementType?: 'badge' | 'shape' | 'sticker' | 'signature';
+  elementKey?: string;
+  elementKind?: ElementKind;
+  badgeText?: string;
+  path?: string;
+  signatureViewBox?: string;
+  chart?: ChartSpec;
+  grid?: GridSpec;
+  form?: FormSpec;
+  sheet?: SheetSpec;
+  mockup?: MockupSpec;
+  audio?: AudioSpec;
+  stroke?: StrokeSpec;
+  animatedIcon?: AnimatedIconSpec;
+  studioIcon?: StudioIconSpec;
+  shapeSpec?: StudioShapeSpec;
+  imageDataUrl?: string;
+  imageAspectRatio?: number;
+  imageContributor?: string;
+  imageAttributionRequired?: boolean;
+
+  // Image properties
+  src?: string;
+  originalSrc?: string;
+  eraseMaskSrc?: string;
+  blob?: Blob;
+  uploadId?: string;
+  naturalWidth?: number;
+  naturalHeight?: number;
+  objectFit?: 'contain' | 'cover';
+  imageMask?: 'none' | 'circle' | 'rounded' | 'hexagon';
+  filters?: ImageFilters;
+}
+
+export interface StudioPage {
+  id: string;
+  title?: string;
+  background: string;
+  hidden?: boolean;
+  locked?: boolean;
+  notes?: string;
+  durationSec?: number;
+  layers: StudioLayer[];
+}
+
+export interface StudioCommentReply {
+  id: string;
+  author: string;
+  text: string;
+  createdAt: number;
+}
+
+export interface StudioComment {
+  id: string;
+  pageId: string;
+  layerId?: string;
+  /** Position in 0..100% on the page. */
+  x: number;
+  y: number;
+  author: string;
+  text: string;
+  createdAt: number;
+  resolved: boolean;
+  replies: StudioCommentReply[];
+}
+
+export interface StudioDocContent {
+  headerText: string;
+  footerText: string;
+  showHeader: boolean;
+  showFooter: boolean;
+  pageSize: 'a4' | 'letter';
+  bodyHtml: string;
+  bodyJson?: Record<string, unknown>;
+}
+
+export const DEFAULT_STUDIO_DOC_CONTENT: StudioDocContent = {
+  headerText: '',
+  footerText: 'Page {{page}} of {{total_pages}}',
+  showHeader: true,
+  showFooter: true,
+  pageSize: 'a4',
+  bodyHtml: '',
+};
+
+export interface StudioProjectState {
+  editorType: 'studio';
+  pages: StudioPage[];
+  pageIndex: number;
+  width: number;
+  height: number;
+  docMode?: 'auto' | null;
+  docContent?: StudioDocContent;
+  comments?: StudioComment[];
+}
+
+export interface StudioUploadSummary {
+  id: string;
+  name: string;
+  mimeType: string;
+  width: number;
+  height: number;
+  createdAt: number;
+  blob: Blob;
+  url?: string;
+}
+
+export interface StudioCustomFontRecord {
+  id: string;
+  label: string;
+  format: string;
+  createdAt: number;
+  buffer: ArrayBuffer;
+}
+
+export type CopiedLayerStyle = Partial<
+  Pick<
+    StudioLayer,
+    | 'color'
+    | 'fontFamily'
+    | 'fontSize'
+    | 'fontWeight'
+    | 'bold'
+    | 'italic'
+    | 'underline'
+    | 'strikethrough'
+    | 'uppercase'
+    | 'letterSpacing'
+    | 'lineHeight'
+    | 'align'
+    | 'bgPill'
+    | 'textShadow'
+    | 'depth'
+    | 'depthColor'
+    | 'opacity'
+    | 'borderRadius'
+    | 'strokeColor'
+    | 'strokeWidth'
+    | 'shadow'
+    | 'glow'
+    | 'animation'
+  >
+>;
+
+export function customFontToPreset(record: Pick<StudioCustomFontRecord, 'id' | 'label'>): FontPreset {
+  return {
+    id: record.id,
+    label: record.label,
+    category: 'custom',
+    css: `'${record.id}', sans-serif`,
+    isCustom: true,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Contrast-Aware Ink Resolution (White canvas -> black ink, Dark canvas -> white ink)
+// ---------------------------------------------------------------------------
+function parseHexLuminance(hex: string): number | null {
+  const clean = hex.trim().replace(/^#/, '');
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  if (/^[0-9a-f]{3}$/i.test(clean)) {
+    r = parseInt(clean[0] + clean[0], 16);
+    g = parseInt(clean[1] + clean[1], 16);
+    b = parseInt(clean[2] + clean[2], 16);
+  } else if (/^[0-9a-f]{6}$/i.test(clean)) {
+    r = parseInt(clean.slice(0, 2), 16);
+    g = parseInt(clean.slice(2, 4), 16);
+    b = parseInt(clean.slice(4, 6), 16);
+  } else {
+    return null;
+  }
+  return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+}
+
+export function isLightBackground(bg?: string): boolean {
+  const raw = (bg || '#ffffff').trim().toLowerCase();
+  if (!raw || raw === 'transparent') return false;
+  if (raw === 'white' || raw === '#fff') return true;
+  if (raw === 'black' || raw === '#000') return false;
+  const direct = parseHexLuminance(raw);
+  if (direct !== null) return direct > 0.52;
+  const firstHex = /#([0-9a-f]{3,6})/i.exec(raw);
+  if (firstHex) {
+    const lum = parseHexLuminance(firstHex[0]);
+    if (lum !== null) return lum > 0.52;
+  }
+  const rgbMatch = /rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i.exec(raw);
+  if (rgbMatch) {
+    const lum =
+      (0.2126 * Number(rgbMatch[1]) +
+        0.7152 * Number(rgbMatch[2]) +
+        0.0722 * Number(rgbMatch[3])) /
+      255;
+    return lum > 0.52;
+  }
+  return true;
+}
+
+export function getContrastInk(bg?: string): string {
+  return isLightBackground(bg) ? '#090909' : '#ffffff';
+}
+
+export function getContrastBorder(bg?: string): string {
+  return isLightBackground(bg) ? '#1f2937' : '#e5e7eb';
+}
+
+export function adaptColorForBackground(color: string, bg?: string): string {
+  const lightBg = isLightBackground(bg);
+  const lum = parseHexLuminance(color);
+  if (lum === null) return color;
+  if (lightBg && lum > 0.92) return '#090909';
+  if (!lightBg && lum < 0.08) return '#ffffff';
+  return color;
+}
+
+// ---------------------------------------------------------------------------
+// Dynamic Text, Layer Ordering, Alignment, Dimension & Group Helpers
+// ---------------------------------------------------------------------------
+export function resolveDynamicText(
+  layer: Pick<StudioLayer, 'text' | 'dynamicToken' | 'uppercase'>,
+  pageIndex: number,
+  totalPages: number
+): string {
+  let raw = layer.text || '';
+  if (layer.dynamicToken === 'page-number') {
+    raw = String(pageIndex + 1);
+  } else if (layer.dynamicToken === 'page-of-total') {
+    raw = `Page ${pageIndex + 1} of ${Math.max(1, totalPages)}`;
+  } else {
+    raw = raw
+      .replace(/\{\{page_of_total\}\}/gi, `Page ${pageIndex + 1} of ${Math.max(1, totalPages)}`)
+      .replace(/\{\{page\}\}/gi, String(pageIndex + 1))
+      .replace(/\{\{total_pages\}\}/gi, String(Math.max(1, totalPages)));
+  }
+  return layer.uppercase ? raw.toUpperCase() : raw;
+}
+
+export function reorderLayer(
+  layers: StudioLayer[],
+  layerId: string,
+  direction: 'forward' | 'backward' | 'front' | 'back'
+): StudioLayer[] {
+  const index = layers.findIndex((item) => item.id === layerId);
+  if (index === -1) return layers;
+  const next = [...layers];
+  const [item] = next.splice(index, 1);
+
+  if (direction === 'front') {
+    next.push(item);
+    return next;
+  }
+  if (direction === 'back') {
+    next.unshift(item);
+    return next;
+  }
+  if (direction === 'forward') {
+    const target = Math.min(layers.length - 1, index + 1);
+    next.splice(target, 0, item);
+    return next;
+  }
+  const target = Math.max(0, index - 1);
+  next.splice(target, 0, item);
+  return next;
+}
+
+export function moveLayerToIndex(layers: StudioLayer[], layerId: string, targetIndex: number): StudioLayer[] {
+  const from = layers.findIndex((item) => item.id === layerId);
+  if (from < 0 || targetIndex < 0) return layers;
+  const next = [...layers];
+  const [item] = next.splice(from, 1);
+  next.splice(Math.min(targetIndex, next.length), 0, item);
+  return next;
+}
+
+export function alignLayerToPage(
+  layer: Pick<StudioLayer, 'x' | 'y' | 'w' | 'h'>,
+  edge: 'top' | 'left' | 'middle' | 'center' | 'bottom' | 'right'
+): { x: number; y: number } {
+  switch (edge) {
+    case 'top':
+      return { x: layer.x, y: 0 };
+    case 'middle':
+      return { x: layer.x, y: Math.max(0, (1 - layer.h) / 2) };
+    case 'bottom':
+      return { x: layer.x, y: Math.max(0, 1 - layer.h) };
+    case 'left':
+      return { x: 0, y: layer.y };
+    case 'center':
+      return { x: Math.max(0, (1 - layer.w) / 2), y: layer.y };
+    case 'right':
+      return { x: Math.max(0, 1 - layer.w), y: layer.y };
+  }
+}
+
+export function resizeLayerDimensions(
+  layer: Pick<StudioLayer, 'w' | 'h'>,
+  nextWidthPx: number | null,
+  nextHeightPx: number | null,
+  canvasWidth: number,
+  canvasHeight: number,
+  keepRatio: boolean
+): { w: number; h: number } {
+  const safeCanvasW = Math.max(1, canvasWidth);
+  const safeCanvasH = Math.max(1, canvasHeight);
+  const currentWpx = Math.max(4, layer.w * safeCanvasW);
+  const currentHpx = Math.max(4, layer.h * safeCanvasH);
+  const ratio = currentWpx / Math.max(1, currentHpx);
+
+  let targetWpx = nextWidthPx !== null ? Math.max(4, nextWidthPx) : currentWpx;
+  let targetHpx = nextHeightPx !== null ? Math.max(4, nextHeightPx) : currentHpx;
+
+  if (keepRatio) {
+    if (nextWidthPx !== null && nextHeightPx === null) {
+      targetHpx = Math.max(4, targetWpx / ratio);
+    } else if (nextHeightPx !== null && nextWidthPx === null) {
+      targetWpx = Math.max(4, targetHpx * ratio);
+    }
+  }
+
+  return {
+    w: Math.min(2, targetWpx / safeCanvasW),
+    h: Math.min(2, targetHpx / safeCanvasH),
+  };
+}
+
+export function getGroupBounds(
+  layers: Pick<StudioLayer, 'x' | 'y' | 'w' | 'h'>[]
+): { x: number; y: number; w: number; h: number } | null {
+  if (!layers.length) return null;
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const l of layers) {
+    minX = Math.min(minX, l.x);
+    minY = Math.min(minY, l.y);
+    maxX = Math.max(maxX, l.x + l.w);
+    maxY = Math.max(maxY, l.y + l.h);
+  }
+  return {
+    x: minX,
+    y: minY,
+    w: Math.max(0.02, maxX - minX),
+    h: Math.max(0.02, maxY - minY),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Real Interactive Table Helpers
+// ---------------------------------------------------------------------------
+export function cellKey(row: number, col: number): string {
+  return `${row}:${col}`;
+}
+
+export function createDefaultTable(
+  rows = 5,
+  cols = 4,
+  borderColor = '#1f2937',
+  textColor = '#090909'
+): StudioTableData {
+  const cells: Record<string, TableCellData> = {};
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      cells[cellKey(r, c)] = {
+        text: '',
+        textColor,
+        fontFamily: 'Inter',
+        fontSize: 16,
+        align: 'left',
+      };
+    }
+  }
+  return {
+    rows,
+    cols,
+    colWidths: Array.from({ length: cols }, () => 1 / cols),
+    rowHeights: Array.from({ length: rows }, () => 1 / rows),
+    cells,
+    borderColor,
+    borderWidth: 1.5,
+    borderPreset: 'all',
+    tableSpacing: 0,
+    cellSpacing: 4,
+    defaultBgColor: 'transparent',
+  };
+}
+
+function normalizeFractions(values: number[] | undefined, count: number): number[] {
+  const safeCount = Math.max(1, count);
+  if (!values || values.length !== safeCount) {
+    return Array.from({ length: safeCount }, () => 1 / safeCount);
+  }
+  const positive = values.map((v) => (Number.isFinite(v) && v > 0 ? v : 1 / safeCount));
+  const sum = positive.reduce((a, b) => a + b, 0);
+  if (sum <= 0) return Array.from({ length: safeCount }, () => 1 / safeCount);
+  return positive.map((v) => v / sum);
+}
+
+/**
+ * Scales a table layer's bounding box proportionally when rows or columns are
+ * added/removed so existing cells keep their exact dimensions rather than
+ * compressing inside a fixed box.
+ */
+export function scaleTableLayerGeometry(
+  w: number,
+  h: number,
+  prevRows: number,
+  prevCols: number,
+  nextRows: number,
+  nextCols: number,
+  rowScale?: number,
+  colScale?: number
+): { w: number; h: number } {
+  const sy = rowScale && Number.isFinite(rowScale) && rowScale > 0
+    ? rowScale
+    : Math.max(1, nextRows) / Math.max(1, prevRows);
+  const sx = colScale && Number.isFinite(colScale) && colScale > 0
+    ? colScale
+    : Math.max(1, nextCols) / Math.max(1, prevCols);
+  return {
+    w: Math.max(0.04, Number((w * sx).toFixed(4))),
+    h: Math.max(0.04, Number((h * sy).toFixed(4))),
+  };
+}
+
+export function addTableRow(table: StudioTableData, afterIndex = table.rows - 1): StudioTableData {
+  const insertAt = Math.max(0, Math.min(table.rows, afterIndex + 1));
+  const nextRows = table.rows + 1;
+  const cells: Record<string, TableCellData> = {};
+  for (let r = 0; r < nextRows; r++) {
+    for (let c = 0; c < table.cols; c++) {
+      if (r < insertAt) {
+        cells[cellKey(r, c)] = table.cells[cellKey(r, c)] || { text: '' };
+      } else if (r === insertAt) {
+        const sample = table.cells[cellKey(Math.max(0, insertAt - 1), c)];
+        cells[cellKey(r, c)] = {
+          text: '',
+          textColor: sample?.textColor,
+          fontFamily: sample?.fontFamily,
+          fontSize: sample?.fontSize,
+          align: sample?.align,
+        };
+      } else {
+        cells[cellKey(r, c)] = table.cells[cellKey(r - 1, c)] || { text: '' };
+      }
+    }
+  }
+  const baseHeights = normalizeFractions(table.rowHeights, table.rows);
+  const sampleH = baseHeights[Math.max(0, Math.min(table.rows - 1, insertAt - 1))] ?? 1 / Math.max(1, table.rows);
+  const expanded = [...baseHeights.slice(0, insertAt), sampleH, ...baseHeights.slice(insertAt)];
+  const total = expanded.reduce((a, b) => a + b, 0) || 1;
+  return {
+    ...table,
+    rows: nextRows,
+    rowHeights: expanded.map((v) => v / total),
+    cells,
+  };
+}
+
+export function deleteTableRow(table: StudioTableData, rowIndex: number): StudioTableData {
+  if (table.rows <= 1) return table;
+  const target = Math.max(0, Math.min(table.rows - 1, rowIndex));
+  const nextRows = table.rows - 1;
+  const cells: Record<string, TableCellData> = {};
+  for (let r = 0; r < nextRows; r++) {
+    const srcR = r < target ? r : r + 1;
+    for (let c = 0; c < table.cols; c++) {
+      const cell = { ...(table.cells[cellKey(srcR, c)] || { text: '' }) };
+      delete cell.mergedInto;
+      delete cell.rowSpan;
+      delete cell.colSpan;
+      cells[cellKey(r, c)] = cell;
+    }
+  }
+  const baseHeights = normalizeFractions(table.rowHeights, table.rows);
+  const remaining = baseHeights.filter((_, idx) => idx !== target);
+  const total = remaining.reduce((a, b) => a + b, 0) || 1;
+  return {
+    ...table,
+    rows: nextRows,
+    rowHeights: remaining.map((v) => v / total),
+    cells,
+  };
+}
+
+export function addTableCol(table: StudioTableData, afterIndex = table.cols - 1): StudioTableData {
+  const insertAt = Math.max(0, Math.min(table.cols, afterIndex + 1));
+  const nextCols = table.cols + 1;
+  const cells: Record<string, TableCellData> = {};
+  for (let r = 0; r < table.rows; r++) {
+    for (let c = 0; c < nextCols; c++) {
+      if (c < insertAt) {
+        cells[cellKey(r, c)] = table.cells[cellKey(r, c)] || { text: '' };
+      } else if (c === insertAt) {
+        const sample = table.cells[cellKey(r, Math.max(0, insertAt - 1))];
+        cells[cellKey(r, c)] = {
+          text: '',
+          textColor: sample?.textColor,
+          fontFamily: sample?.fontFamily,
+          fontSize: sample?.fontSize,
+          align: sample?.align,
+        };
+      } else {
+        cells[cellKey(r, c)] = table.cells[cellKey(r, c - 1)] || { text: '' };
+      }
+    }
+  }
+  const baseWidths = normalizeFractions(table.colWidths, table.cols);
+  const sampleW = baseWidths[Math.max(0, Math.min(table.cols - 1, insertAt - 1))] ?? 1 / Math.max(1, table.cols);
+  const expanded = [...baseWidths.slice(0, insertAt), sampleW, ...baseWidths.slice(insertAt)];
+  const total = expanded.reduce((a, b) => a + b, 0) || 1;
+  return {
+    ...table,
+    cols: nextCols,
+    colWidths: expanded.map((v) => v / total),
+    cells,
+  };
+}
+
+export function deleteTableCol(table: StudioTableData, colIndex: number): StudioTableData {
+  if (table.cols <= 1) return table;
+  const target = Math.max(0, Math.min(table.cols - 1, colIndex));
+  const nextCols = table.cols - 1;
+  const cells: Record<string, TableCellData> = {};
+  for (let r = 0; r < table.rows; r++) {
+    for (let c = 0; c < nextCols; c++) {
+      const srcC = c < target ? c : c + 1;
+      const cell = { ...(table.cells[cellKey(r, srcC)] || { text: '' }) };
+      delete cell.mergedInto;
+      delete cell.rowSpan;
+      delete cell.colSpan;
+      cells[cellKey(r, c)] = cell;
+    }
+  }
+  const baseWidths = normalizeFractions(table.colWidths, table.cols);
+  const remaining = baseWidths.filter((_, idx) => idx !== target);
+  const total = remaining.reduce((a, b) => a + b, 0) || 1;
+  return {
+    ...table,
+    cols: nextCols,
+    colWidths: remaining.map((v) => v / total),
+    cells,
+  };
+}
+
+export function moveTableRow(table: StudioTableData, rowIndex: number, dir: -1 | 1): StudioTableData {
+  const target = rowIndex + dir;
+  if (target < 0 || target >= table.rows) return table;
+  const cells = { ...table.cells };
+  for (let c = 0; c < table.cols; c++) {
+    const k1 = cellKey(rowIndex, c);
+    const k2 = cellKey(target, c);
+    const tmp = cells[k1] || { text: '' };
+    cells[k1] = cells[k2] || { text: '' };
+    cells[k2] = tmp;
+  }
+  const rowHeights = [...table.rowHeights];
+  [rowHeights[rowIndex], rowHeights[target]] = [rowHeights[target], rowHeights[rowIndex]];
+  return { ...table, cells, rowHeights };
+}
+
+export function moveTableCol(table: StudioTableData, colIndex: number, dir: -1 | 1): StudioTableData {
+  const target = colIndex + dir;
+  if (target < 0 || target >= table.cols) return table;
+  const cells = { ...table.cells };
+  for (let r = 0; r < table.rows; r++) {
+    const k1 = cellKey(r, colIndex);
+    const k2 = cellKey(r, target);
+    const tmp = cells[k1] || { text: '' };
+    cells[k1] = cells[k2] || { text: '' };
+    cells[k2] = tmp;
+  }
+  const colWidths = [...table.colWidths];
+  [colWidths[colIndex], colWidths[target]] = [colWidths[target], colWidths[colIndex]];
+  return { ...table, cells, colWidths };
+}
+
+export function equalizeTableSizes(table: StudioTableData, axis: 'rows' | 'cols' | 'both' = 'both'): StudioTableData {
+  return {
+    ...table,
+    rowHeights:
+      axis === 'rows' || axis === 'both'
+        ? Array.from({ length: table.rows }, () => 1 / table.rows)
+        : table.rowHeights,
+    colWidths:
+      axis === 'cols' || axis === 'both'
+        ? Array.from({ length: table.cols }, () => 1 / table.cols)
+        : table.colWidths,
+  };
+}
+
+export function mergeTableCells(
+  table: StudioTableData,
+  r1: number,
+  c1: number,
+  r2: number,
+  c2: number
+): StudioTableData {
+  const minR = Math.max(0, Math.min(r1, r2));
+  const maxR = Math.min(table.rows - 1, Math.max(r1, r2));
+  const minC = Math.max(0, Math.min(c1, c2));
+  const maxC = Math.min(table.cols - 1, Math.max(c1, c2));
+  if (minR === maxR && minC === maxC) return table;
+
+  const anchorKey = cellKey(minR, minC);
+  const cells = { ...table.cells };
+  const combinedTexts: string[] = [];
+
+  for (let r = minR; r <= maxR; r++) {
+    for (let c = minC; c <= maxC; c++) {
+      const k = cellKey(r, c);
+      const cell = cells[k];
+      if (cell?.text?.trim()) combinedTexts.push(cell.text.trim());
+      if (r === minR && c === minC) continue;
+      cells[k] = {
+        ...(cell || { text: '' }),
+        text: '',
+        colSpan: 1,
+        rowSpan: 1,
+        mergedInto: anchorKey,
+      };
+    }
+  }
+
+  cells[anchorKey] = {
+    ...(cells[anchorKey] || { text: '' }),
+    text: combinedTexts.join(' '),
+    colSpan: maxC - minC + 1,
+    rowSpan: maxR - minR + 1,
+    mergedInto: undefined,
+  };
+
+  return { ...table, cells };
+}
+
+export function unmergeTableCells(table: StudioTableData, anchorRow: number, anchorCol: number): StudioTableData {
+  const anchorKey = cellKey(anchorRow, anchorCol);
+  const anchor = table.cells[anchorKey];
+  if (!anchor || ((anchor.colSpan || 1) <= 1 && (anchor.rowSpan || 1) <= 1)) return table;
+
+  const cells = { ...table.cells };
+  for (const [k, cell] of Object.entries(cells)) {
+    if (cell.mergedInto === anchorKey) {
+      cells[k] = { ...cell, mergedInto: undefined, colSpan: 1, rowSpan: 1 };
+    }
+  }
+  cells[anchorKey] = { ...anchor, colSpan: 1, rowSpan: 1 };
+  return { ...table, cells };
+}
+
+/**
+ * Produces a deterministic JSON signature of a studio project so identical saves
+ * can be detected and duplicate records prevented. Strips ephemeral `blob:` URLs
+ * and compares blob byte sizes/types instead.
+ */
+export function computeStudioSignature(name: string, state: StudioProjectState): string {
+  const normalizedPages = state.pages.map((page) => ({
+    id: page.id,
+    title: page.title || '',
+    background: page.background,
+    hidden: Boolean(page.hidden),
+    locked: Boolean(page.locked),
+    notes: page.notes || '',
+    durationSec: page.durationSec || 5,
+    layers: page.layers.map((layer) => {
+      const { src, originalSrc, blob, ...rest } = layer;
+      return {
+        ...rest,
+        src: src && !src.startsWith('blob:') ? src : undefined,
+        originalSrc: originalSrc && !originalSrc.startsWith('blob:') ? originalSrc : undefined,
+        blobMeta: blob ? `${blob.size}:${blob.type}` : undefined,
+      };
+    }),
+  }));
+
+  return JSON.stringify({
+    name: name.trim() || 'Untitled design',
+    width: state.width,
+    height: state.height,
+    docMode: state.docMode || null,
+    docContent: state.docContent || null,
+    pageIndex: state.pageIndex,
+    pages: normalizedPages,
+    comments: state.comments || [],
+  });
+}

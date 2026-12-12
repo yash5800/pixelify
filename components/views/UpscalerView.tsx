@@ -12,6 +12,7 @@ import Footer from '../Footer';
 import { useApp } from '../AppProvider';
 import { useTranslation } from '@/locales';
 import { UpscalerSampleGallery } from "../upscaler/UpscalerSampleGallery";
+import { useWorkspaceHandoff } from '@/hooks/useWorkspaceHandoff';
 export default function UpscalerView() {
   const { t } = useTranslation();
   const {
@@ -32,12 +33,14 @@ export default function UpscalerView() {
     onRemoveItem,
     onClearAll,
     onExitWorkspace,
-    onOpenMobileSidebar,
   } = useApp();
 
+  // An image sent from another workspace lands in the upscaler queue.
+  useWorkspaceHandoff((file) => addUpscaleFile(file));
+
   return (
-    <div className="px-design-page flex flex-col gap-8 w-full min-h-screen bg-[#090909] text-white px-2">
-      <DeviceRecommendationNotice tool="upscale" />
+    <div className={`px-design-page flex flex-col w-full min-h-screen bg-[#090909] text-white ${step === 'upload' ? 'gap-8 px-2' : ''}`}>
+      {step === 'upload' && <DeviceRecommendationNotice tool="upscale" />}
 
       {step === 'upload' && (
         <div className="mx-auto w-full max-w-[1280px] px-2 sm:px-4 lg:px-6">
@@ -71,7 +74,7 @@ export default function UpscalerView() {
       )}
 
       {step !== 'upload' && (
-        <div className="mx-auto w-full max-w-[1280px] px-2 sm:px-4 lg:px-6">
+        <div className="w-full min-w-0">
           <UpscaleWorkspace
             items={items}
             selectedId={selectedId || (items[0]?.id ?? '')}
@@ -87,13 +90,12 @@ export default function UpscalerView() {
             onCancel={onCancelUpscale}
             onDownload={onDownloadItem}
             onReset={onClearAll}
-            onOpenMobileSidebar={onOpenMobileSidebar}
             onExitWorkspace={onExitWorkspace}
           />
         </div>
       )}
 
-      <Footer onTabChange={navigateTo} />
+      {step === 'upload' && <Footer onTabChange={navigateTo} />}
     </div>
   );
 }

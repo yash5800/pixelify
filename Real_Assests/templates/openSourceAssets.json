@@ -1,0 +1,105 @@
+{
+  "imageLicenseSummary": "CC0/Public Domain Mark images are listed separately from Pexels-licensed images. All are bundled locally for the templates.",
+  "images": [
+    {
+      "file": "coffee-cafe.jpg",
+      "title": "coffee and tea and film",
+      "creator": "brenkee",
+      "source": "https://www.flickr.com/photos/55128416@N05/30470467801",
+      "license": "CC0 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en"
+    },
+    {
+      "file": "food-lunch.jpg",
+      "title": "food-lunch-mexican-nachos",
+      "creator": "pixellaphoto",
+      "source": "https://www.flickr.com/photos/137643065@N06/23957242549",
+      "license": "CC0 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en"
+    },
+    {
+      "file": "floral-bouquet.jpg",
+      "title": "Bouquets various flowers florist's storefront",
+      "creator": null,
+      "source": "https://www.rawpixel.com/image/3302163/free-photo-image-aster-blossom-cc0",
+      "license": "CC0 1.0 (Openverse catalog record)",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    {
+      "file": "loft-interior.jpg",
+      "title": "Modern Loft with Living Room | Interior Architecture",
+      "creator": "Foto Miki Digital",
+      "source": "https://www.flickr.com/photos/96511847@N04/10560297166",
+      "license": "Public Domain Mark 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/deed.en"
+    },
+    {
+      "file": "produce-market.jpg",
+      "title": "Local produce. Tamu Kianggeh Brunei.",
+      "creator": "Bernard Spragg",
+      "source": "https://www.flickr.com/photos/88123769@N02/11194506414",
+      "license": "CC0 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en"
+    },
+    {
+      "file": "cosmetic-vessel.jpg",
+      "title": "Cosmetic Vessel",
+      "creator": "Cleveland Museum of Art",
+      "source": "https://www.clevelandart.org/art/1914.636",
+      "license": "CC0 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    {
+      "file": "barcelona-building.jpg",
+      "title": "Más edificios chulos en Barcelona",
+      "creator": "cinbravo",
+      "source": "https://www.flickr.com/photos/14076637@N04/23572992772",
+      "license": "CC0 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en"
+    }
+  ],
+  "fontLicenseSummary": "The catalog uses existing Google Fonts loaded by styles/index.css. Selected Google Fonts repository metadata identifies these families as SIL Open Font License 1.1.",
+  "pexelsImageLicense": {
+    "license": "Pexels License",
+    "licenseUrl": "https://www.pexels.com/license/",
+    "notes": "Pexels allows commercial use and modification, including website/app templates. Do not redistribute unaltered images as a standalone stock library, imply endorsement, or use images as trademarks. Attribution is not required but source records are retained here."
+  },
+  "pexelsImages": [
+    { "file": "flower-daisies-pink.jpg", "title": "Close-up of vibrant African daisies", "creator": "Ema Trinh", "source": "https://www.pexels.com/photo/close-up-of-vibrant-african-daisies-in-bloom-40234150/" },
+    { "file": "chrysanthemum-bouquet.jpg", "title": "Colorful chrysanthemum bouquet indoors", "creator": "Heru Dharma", "source": "https://www.pexels.com/photo/vibrant-bouquet-of-chrysanthemums-indoors-36778679/" },
+    { "file": "red-flowers-yellow.jpg", "title": "Red flowers on a yellow surface", "creator": "Mutecevvil", "source": "https://www.pexels.com/photo/red-flowers-on-yellow-surface-11729586/" },
+    { "file": "petunias-pink.jpg", "title": "Bright petunias close-up", "creator": "Karan", "source": "https://www.pexels.com/photo/close-up-of-bright-petunias-17546966/" },
+    { "file": "daisies-spring.jpg", "title": "Daisies in bloom", "creator": "Daka", "source": "https://www.pexels.com/photo/daisies-in-bloom-12028905/" },
+    { "file": "yellow-daisies.jpg", "title": "Yellow daisies outdoors", "creator": "Beratorer", "source": "https://www.pexels.com/photo/vibrant-yellow-daisies-blossoming-outdoors-30650522/" },
+    { "file": "coffee-sunlight.jpg", "title": "Coffee cup on tray in sunlight", "creator": "Misa S.", "source": "https://www.pexels.com/photo/coffee-cup-on-tray-in-sunlight-11325318/" },
+    { "file": "french-press-coffee.jpg", "title": "French press and mug on a table", "creator": "Erica", "source": "https://www.pexels.com/photo/a-french-press-and-a-mug-on-the-table-18090557/" },
+    { "file": "cosmetic-tubes.jpg", "title": "Cosmetic tubes and makeup brush still life", "creator": "Free Stock Pro", "source": "https://www.pexels.com/photo/tubes-of-cosmetics-to-makeup-and-a-makeup-brush-12969358/" },
+    { "file": "nail-polish.jpg", "title": "Nail polish bottles on a wooden tray", "creator": "Laura Chouette", "source": "https://www.pexels.com/photo/two-small-bottle-on-a-wooden-tray-20849460/" },
+    { "file": "architecture-monochrome.jpg", "title": "Modern architectural facade in black and white", "creator": "Sarah Rucker", "source": "https://www.pexels.com/photo/modern-architectural-facade-in-black-and-white-31024672/" },
+    { "file": "architecture-white.jpg", "title": "White geometric modern architecture", "creator": "Masood Aslami", "source": "https://www.pexels.com/photo/modern-architecture-with-white-geometric-facade-29585706/" },
+    { "file": "autumn-still-life.jpg", "title": "Autumn still life with dried apricots and jug", "creator": "Matvei", "source": "https://www.pexels.com/photo/autumn-still-life-with-dried-apricots-and-jug-37589350/" },
+    { "file": "rustic-still-life.jpg", "title": "Rustic still life with bread and onions", "creator": "Matvei", "source": "https://www.pexels.com/photo/rustic-still-life-with-bread-and-onions-37848848/" }
+  ],
+  "fonts": [
+    { "family": "Cinzel", "license": "SIL OFL 1.1", "licenseUrl": "https://raw.githubusercontent.com/google/fonts/main/ofl/cinzel/OFL.txt" },
+    { "family": "Cormorant Garamond", "license": "SIL OFL 1.1", "licenseUrl": "https://raw.githubusercontent.com/google/fonts/main/ofl/cormorantgaramond/OFL.txt" },
+    { "family": "DM Serif Display", "license": "SIL OFL 1.1", "licenseUrl": "https://raw.githubusercontent.com/google/fonts/main/ofl/dmserifdisplay/OFL.txt" },
+    { "family": "Playfair Display", "license": "SIL OFL 1.1", "licenseUrl": "https://raw.githubusercontent.com/google/fonts/main/ofl/playfairdisplay/OFL.txt" },
+    { "family": "Abril Fatface", "license": "SIL OFL 1.1", "licenseUrl": "https://raw.githubusercontent.com/google/fonts/main/ofl/abrilfatface/OFL.txt" },
+    { "family": "Bungee", "license": "SIL OFL 1.1", "licenseUrl": "https://raw.githubusercontent.com/google/fonts/main/ofl/bungee/OFL.txt" },
+    { "family": "Space Grotesk", "license": "SIL OFL 1.1", "licenseUrl": "https://raw.githubusercontent.com/google/fonts/main/ofl/spacegrotesk/OFL.txt" },
+    { "family": "Syne", "license": "SIL OFL 1.1", "licenseUrl": "https://raw.githubusercontent.com/google/fonts/main/ofl/syne/OFL.txt" },
+    { "family": "Anton", "license": "SIL OFL 1.1", "licenseUrl": "https://raw.githubusercontent.com/google/fonts/main/ofl/anton/OFL.txt" },
+    { "family": "Bebas Neue", "license": "SIL OFL 1.1", "licenseUrl": "https://raw.githubusercontent.com/google/fonts/main/ofl/bebasneue/OFL.txt" },
+    { "family": "Dancing Script", "license": "SIL OFL 1.1", "licenseUrl": "https://raw.githubusercontent.com/google/fonts/main/ofl/dancingscript/OFL.txt" },
+    { "family": "Inter", "license": "SIL OFL 1.1", "licenseUrl": "https://raw.githubusercontent.com/google/fonts/main/ofl/inter/OFL.txt" },
+    { "family": "Plus Jakarta Sans", "license": "SIL OFL 1.1", "licenseUrl": "https://raw.githubusercontent.com/google/fonts/main/ofl/plusjakartasans/OFL.txt" },
+    { "family": "Montserrat", "license": "SIL OFL 1.1", "licenseUrl": "https://raw.githubusercontent.com/google/fonts/main/ofl/montserrat/OFL.txt" },
+    { "family": "Space Mono", "license": "SIL OFL 1.1", "licenseUrl": "https://raw.githubusercontent.com/google/fonts/main/ofl/spacemono/OFL.txt" },
+    { "family": "Poppins", "license": "SIL OFL 1.1", "licenseUrl": "https://raw.githubusercontent.com/google/fonts/main/ofl/poppins/OFL.txt" },
+    { "family": "Outfit", "license": "SIL OFL 1.1", "licenseUrl": "https://raw.githubusercontent.com/google/fonts/main/ofl/outfit/OFL.txt" },
+    { "family": "Lexend", "license": "SIL OFL 1.1", "licenseUrl": "https://raw.githubusercontent.com/google/fonts/main/ofl/lexend/OFL.txt" },
+    { "family": "Caveat", "license": "SIL OFL 1.1", "licenseUrl": "https://raw.githubusercontent.com/google/fonts/main/ofl/caveat/OFL.txt" },
+    { "family": "Righteous", "license": "SIL OFL 1.1", "licenseUrl": "https://raw.githubusercontent.com/google/fonts/main/ofl/righteous/OFL.txt" }
+  ]
+}

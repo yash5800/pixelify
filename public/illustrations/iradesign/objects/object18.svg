@@ -1,0 +1,26 @@
+<svg class="gradient-object" id="card" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 323.82 204.36"><style type="text/css">.gradient-hair .stop1,.gradient-trousers .stop1{stop-color:#4b45bd;}
+.gradient-shirt .stop1,.gradient-object .stop1{stop-color:#e5a4ed;}
+.gradient-hair .stop2,.gradient-trousers .stop2{stop-color:#58caea;}
+.gradient-shirt .stop2,.gradient-object .stop2{stop-color:#7a5bf5;}
+[data-color="purple"] [offset="0"]{stop-color:#e5a4ed;}
+[data-color="purple"] [offset="1"]{stop-color:#7a5bf5;}
+[data-color="purple"] .pig-tail,[data-color="purple"] .pig-path{stroke:#e5a4ed;}
+[data-color="purple"] .pig-eye,[data-color="purple"] .coin-text,[data-color="purple"] .cup-inside,[data-color="purple"] .bank,[data-color="purple"] .chair-margins,[data-color="purple"] .chair-supports,[data-color="purple"] .phone-sound,[data-color="purple"] .circle-phone{fill:#e5a4ed;}
+[data-color="purple"] .bag-handle,[data-color="purple"] .lamp-handle,[data-color="purple"] .chair-legs{fill:#7a5bf5;}
+[data-color="blue"] [offset="0"]{stop-color:#4b45bd;}
+[data-color="blue"] [offset="1"]{stop-color:#58caea;}</style>
+    <title>card</title>
+    <linearGradient id="linear-gradient-card" x1="0.57" y1="102.18" x2="323.82" y2="102.18" gradientUnits="userSpaceOnUse">
+      <stop offset="0" class="stop1"/>
+      <stop offset="1" class="stop2"/>
+    </linearGradient>
+    <rect style="fill:url(#linear-gradient-card);" x="0.57" width="323.25" height="204.36" rx="9.21"/>
+    <rect style="fill:#fff;" y="48.51" width="323.82" height="34.5"/>
+    <linearGradient id="linear-gradient-card-gradient" x1="186.72" y1="165.56" x2="285.48" y2="165.56" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <rect style="fill:url(#linear-gradient-card-gradient);" x="186.72" y="157.6" width="98.76" height="15.92"/>
+    <circle style="fill:#fff;" cx="59.16" cy="165.56" r="20.79"/>
+    <circle style="fill:#fff;" cx="89.02" cy="165.57" r="20.79"/>
+  </svg>

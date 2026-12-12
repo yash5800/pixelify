@@ -22,6 +22,7 @@ import { AI_ACCEPTED_TYPES, AI_TOOLS } from '@/lib/aiTools';
 import { useAiTool } from '@/hooks/useAiTool';
 import { useAiJobs } from '@/hooks/useAiJobs';
 import { useApp } from '@/components/AppProvider';
+import { useWorkspaceHandoff } from '@/hooks/useWorkspaceHandoff';
 import UploadArea from '@/components/UploadArea';
 import ImageStage from '@/components/ai/ImageStage';
 import CompareSlider from '@/components/ai/CompareSlider';
@@ -103,7 +104,13 @@ function normalizedRect(a: Point, b: Point): Rect {
  * Every uploaded image keeps its own mode and box selection, and can hold a
  * finished result while another image in the filmstrip is being processed.
  */
-export default function FaceEnhancerWorkspace() {
+interface FaceEnhancerWorkspaceProps {
+  initialFile?: File;
+  onApplyToCanvas?: (result: Blob) => void | Promise<void>;
+  inlineMode?: boolean;
+}
+
+export default function FaceEnhancerWorkspace({ initialFile, onApplyToCanvas, inlineMode }: FaceEnhancerWorkspaceProps = {}) {
   const meta = AI_TOOLS.faceEnhancer;
   const { addToast } = useApp();
   const {
@@ -186,6 +193,13 @@ export default function FaceEnhancerWorkspace() {
     },
     [addFiles, addToast, selectJob]
   );
+
+  // Picks up an image sent from another workspace (URL handoff token).
+  useWorkspaceHandoff((file) => handleAddFiles([file]));
+
+  useEffect(() => {
+    if (initialFile) handleAddFiles([initialFile]);
+  }, [initialFile, handleAddFiles]);
 
   const handleSelectJob = useCallback(
     (id: string | null) => {
@@ -674,6 +688,10 @@ export default function FaceEnhancerWorkspace() {
 
   return (
     <AiWorkspaceFrame
+      workspace="face-enhancer"
+      onApplyToCanvas={onApplyToCanvas}
+      inlineMode={inlineMode}
+      resultCanvas={activeJob.result?.canvas ?? null}
       title={meta.label}
       subtitle="Sharpen faces & natural skin detail"
       icon={<ScanFace className="h-[18px] w-[18px]" />}

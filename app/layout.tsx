@@ -5,6 +5,7 @@ import VisitorTracker from '@/components/VisitorTracker';
 import LeaderboardRewardFeedback from '@/components/LeaderboardRewardFeedback';
 import VisitorNameDialog from '@/components/VisitorNameDialog';
 import TopProgressBar from '@/components/TopProgressBar';
+import { Toaster } from 'sonner';
 import { Analytics } from '@vercel/analytics/next';
 import { SITE_URL } from '@/lib/seo';
 
@@ -194,6 +195,22 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <LeaderboardRewardFeedback />
           <VisitorNameDialog />
         </AppProvider>
+        <Toaster
+          theme="dark"
+          position="bottom-right"
+          richColors
+          closeButton
+          offset={20}
+          style={{ zIndex: 9999 }}
+          toastOptions={{
+            style: {
+              background: 'rgba(20, 20, 20, 0.96)',
+              border: '1px solid #262626',
+              color: '#ffffff',
+              backdropFilter: 'blur(16px)',
+            },
+          }}
+        />
         <Analytics />
 
         {/* Structured data for Google rich results */}

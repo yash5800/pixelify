@@ -545,3 +545,54 @@ The defining decorative surface of Framer's marketing — oversized atmospheric 
 - Form-field validation / error styling is not visible on the inspected pages because no error states render in the static screenshots.
 - Dark mode is the only mode — no light-mode adaptation is documented because the marketing site does not ship one.
 - The marketplace template detail page returned sparser CSS variable data than the other pages; surface tokens for that page were inferred from the matching home / gallery treatment rather than extracted directly.
+
+## Pixelify Workspace Extension
+
+The marketing site stays a dark canvas. The editor extends that system into a
+focused application shell: one shared app bar, one task-specific canvas, and
+controls that appear beside the feature the user selects. The shell is shared
+across tools; each workspace keeps its own editor and controls.
+
+### Workspace surfaces
+
+| Surface | Token | Use |
+|---|---|---|
+| Editor canvas | `{colors.canvas}` | The space around the working image |
+| App bar and shelves | `{colors.surface-1}` | Shared workspace actions, feature rail, and settings panel |
+| Selected and raised controls | `{colors.surface-2}` | Active controls, contextual toolbar, and hovered items |
+| Dividers | `{colors.hairline}` | Panel edges, toolbar boundaries, and control outlines |
+| Selection and keyboard focus | `{colors.accent-blue}` | Active feature marker, focus ring, progress, and related-tool indicator |
+| Primary action | `{colors.primary}` with `{colors.on-primary}` | Download, continue, or run action; one per surface |
+
+### Editor layout
+
+- Keep one shared app bar at the top. It contains workspace identity, the
+  workspace switcher, related-tool handoff, Share, and Present. Do not add a
+  second row of feature navigation.
+- Put a compact vertical feature rail beside the canvas. Selecting a feature
+  opens its contextual shelf next to the rail; selecting it again closes the
+  shelf so the canvas can expand.
+- Keep the selected image visible while shelves change. Prefer a docked panel
+  on desktop and a dismissible bottom sheet on touch screens.
+- Put object-specific actions in a compact context toolbar above the canvas.
+  It is an action surface, not another navigation bar.
+- The mobile adaptation keeps the shared app bar and moves the feature rail to
+  a horizontally scrollable bottom tool strip. Keep the image and primary
+  action reachable without nested scrolling traps.
+- Only expose a shelf when it has working content. The left rail is for
+  features within the current editor; the workspace switcher is for changing
+  to another standalone tool.
+
+### Workspace controls and motion
+
+- Panels use 12–20px radii from `{rounded.lg}` through `{rounded.xl}`; rails
+  use a subtle border and one surface lift, not a heavy shadow plus a border.
+- Feature controls use a 44px touch target where space permits. Icon-only
+  controls need an accessible name and a visible focus ring.
+- Selection uses the single blue accent. Reserve the violet, magenta, and
+  orange palette for image content and spotlight cards.
+- Use 150–180ms ease-out transitions for hover, selection, and pressed states.
+  Pressed controls may scale to 0.97. Honor `prefers-reduced-motion` and avoid
+  animating layout when a shelf opens.
+- The shared app bar must replace the site navigation while a loaded editor is
+  active. Upload and browsing pages keep their existing site navigation.

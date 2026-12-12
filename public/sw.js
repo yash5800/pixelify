@@ -1,5 +1,7 @@
 // public/sw.js - Pixelify Service Worker for offline resilience
-const CACHE_NAME = 'pixelify-cache-v4';
+// Bump this whenever the generated /icon-library/ JSON changes so clients get
+// fresh icon data instead of the cache-first copies below.
+const CACHE_NAME = 'pixelify-cache-v5';
 
 // Static resources to cache on install for core offline availability
 const PRECACHE_ASSETS = [
@@ -89,6 +91,24 @@ self.addEventListener('fetch', (event) => {
   // to store them in the app-shell cache, so the leaderboard rendered the
   // previous visit's ranking until a reload picked up the background refresh.
   if (url.pathname.startsWith('/api/')) {
+    return;
+  }
+
+  // Icon packs are large, immutable JSON files. Serve them cache-first so a
+  // category that has been opened once works offline without re-downloading.
+  if (url.pathname.startsWith('/icon-library/')) {
+    event.respondWith(
+      caches.match(request).then((cached) => {
+        if (cached) return cached;
+        return fetch(request).then((response) => {
+          if (response && response.status === 200) {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+          }
+          return response;
+        });
+      })
+    );
     return;
   }
 

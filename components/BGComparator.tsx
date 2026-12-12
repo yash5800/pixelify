@@ -11,7 +11,19 @@ import FabricImageEditor, {
 } from '../components/bgremove/FabricImageEditor';
 import type { BGJob } from '../types';
 import type { TextLayer, ElementLayer } from '../components/bgremove/DesignAssets';
-import { ELEMENT_PRESETS, resolveTextBgPillColor } from '../components/bgremove/DesignAssets';
+import { ELEMENT_PRESETS, resolveTextBgPillColor, shadeColor } from '../components/bgremove/DesignAssets';
+import { elementArtwork, elementMarkup } from '../components/bgremove/elementArtwork';
+import { ANIMATION_CLASS, BRUSHES, strokePath } from '../components/bgremove/elementSpecs';
+
+/** Layered offsets that fake an extruded side face for depth text. */
+function depthShadows(depth?: number, color = 'rgba(0,0,0,0.55)'): string[] {
+  if (!depth || depth <= 0) return [];
+  const steps = Math.min(24, Math.max(1, Math.round(depth)));
+  return Array.from(
+    { length: steps },
+    (_, index) => `${((index + 1) * 0.9).toFixed(1)}px ${(index + 1).toFixed(1)}px 0 ${color}`
+  );
+}
 
 export interface ImageAdjustments {
   brightness: number;
@@ -35,7 +47,7 @@ export interface ImageEffects {
 
 export interface BGComparatorProps {
   job: BGJob;
-  activeTab?: 'cutout' | 'background' | 'effects' | 'adjust' | 'design';
+  activeTab?: 'cutout' | 'background' | 'effects' | 'adjust' | 'design' | 'draw';
   cutoutTool?: 'erase' | 'restore';
   brushSize?: number;
   backgroundStyle?: string;
@@ -84,6 +96,15 @@ export interface BGComparatorProps {
   onResetSubjectPosition?: () => void;
   onArtboardSizeChange?: (width: number, height: number) => void;
   onRetry?: () => void;
+  /** Freehand design brush; when set the stage captures drawing gestures. */
+  designBrush?: {
+    brush: import('../components/bgremove/elementSpecs').BrushId;
+    color: string;
+    width: number;
+    mode: 'paint' | 'erase';
+  } | null;
+  onDesignStroke?: (points: import('../components/bgremove/elementSpecs').StrokePoint[]) => void;
+  onDesignErase?: (point: import('../components/bgremove/elementSpecs').StrokePoint) => void;
 }
 
 export default function BGComparator({
@@ -135,6 +156,9 @@ export default function BGComparator({
   onResetSubjectPosition,
   onArtboardSizeChange,
   onRetry,
+  designBrush = null,
+  onDesignStroke,
+  onDesignErase,
 }: BGComparatorProps) {
   const { t } = useTranslation();
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -903,6 +927,11 @@ export default function BGComparator({
     y: number;
   } | null>(null);
 
+  // Live freehand stroke while the pointer is down on the design brush.
+  const [liveStroke, setLiveStroke] = useState<
+    import('../components/bgremove/elementSpecs').StrokePoint[] | null
+  >(null);
+
   const dragStartRef = useRef<{
     id: string;
     type: 'text' | 'element';
@@ -1427,6 +1456,41 @@ export default function BGComparator({
                   }
                 }}
               >
+                {/* 0. FREEHAND STROKES (drawn in artboard percentage space) */}
+                {elementLayers.some((el) => el.kind === 'stroke') && (
+                  <svg
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 z-20 h-full w-full"
+                    viewBox="0 0 100 100"
+                    preserveAspectRatio="none"
+                  >
+                    {elementLayers
+                      .filter((el) => el.kind === 'stroke' && el.stroke)
+                      .map((el) => {
+                        const brush =
+                          BRUSHES.find((entry) => entry.id === el.stroke?.brush) || BRUSHES[0];
+                        return (
+                          <path
+                            key={el.id}
+                            d={strokePath(el.stroke?.points || [])}
+                            fill="none"
+                            stroke={el.color}
+                            strokeWidth={Math.max(0.2, el.size * brush.widthScale)}
+                            strokeLinecap={brush.cap}
+                            strokeLinejoin="round"
+                            strokeOpacity={(el.opacity ?? 1) * brush.opacity}
+                            strokeDasharray={brush.dashed ? '0.6 0.4' : undefined}
+                            vectorEffect="non-scaling-stroke"
+                            style={{
+                              mixBlendMode: brush.blend === 'multiply' ? 'multiply' : 'normal',
+                              filter: brush.glow ? `drop-shadow(0 0 6px ${el.color})` : undefined,
+                            }}
+                          />
+                        );
+                      })}
+                  </svg>
+                )}
+
                 {/* 1. RENDER ELEMENT LAYERS */}
                 {elementLayers.map((el) => {
                   const isSelected = selectedLayerId === el.id;
@@ -1434,6 +1498,34 @@ export default function BGComparator({
                   const posX = isBeingDragged ? draggingLayer.x : el.x;
                   const posY = isBeingDragged ? draggingLayer.y : el.y;
                   const preset = ELEMENT_PRESETS.find((p) => p.key === el.key);
+                  const art = elementArtwork(el);
+                  if (el.kind === 'stroke') return null;
+
+                  if (el.kind === 'image' && el.imageDataUrl) {
+                    const aspect = el.imageAspectRatio && el.imageAspectRatio > 0 ? el.imageAspectRatio : 1;
+                    return (
+                      <div
+                        key={el.id}
+                        onPointerDown={(e) => handleLayerPointerDown(e, el.id, 'element', el.x, el.y)}
+                        onPointerMove={handleLayerPointerMove}
+                        onPointerUp={handleLayerPointerUp}
+                        onPointerCancel={handleLayerPointerCancel}
+                        onClick={(e) => e.stopPropagation()}
+                        onDoubleClick={(e) => { e.stopPropagation(); onSelectLayer?.(el.id, true); }}
+                        className={`absolute pointer-events-auto cursor-move select-none rounded-xl p-1 transition-shadow ${isSelected ? 'ring-2 ring-[#0099ff] shadow-2xl z-40' : 'hover:ring-1 hover:ring-white/40 z-30'} ${isBeingDragged ? 'cursor-grabbing opacity-90' : ''}`}
+                        style={{
+                          left: `${posX}%`, top: `${posY}%`,
+                          transform: `translate(-50%, -50%) rotate(${el.rotation || 0}deg)`,
+                          opacity: el.opacity ?? 1, touchAction: 'none',
+                        }}
+                      >
+                        <img src={el.imageDataUrl} alt={el.name} draggable={false} className="pointer-events-none block max-w-none object-contain drop-shadow-[0_6px_16px_rgba(0,0,0,.35)]" style={{ width: `${el.size}px`, height: `${el.size / aspect}px` }} />
+                        {isSelected && (
+                          <button type="button" onClick={(e) => { e.stopPropagation(); onDeleteLayer?.(el.id); }} className="pointer-events-auto absolute -right-3 -top-3 z-50 flex h-5 w-5 cursor-pointer items-center justify-center rounded-full bg-rose-600 text-[10px] font-bold text-white shadow-lg transition-colors hover:bg-rose-700" title="Delete Layer">✕</button>
+                        )}
+                      </div>
+                    );
+                  }
 
                   return (
                     <div
@@ -1451,7 +1543,9 @@ export default function BGComparator({
                       }}
                       className={`absolute pointer-events-auto cursor-move select-none p-1 rounded-xl transition-shadow ${
                         isSelected ? 'ring-2 ring-[#0099ff] shadow-2xl z-40' : 'hover:ring-1 hover:ring-white/40 z-30'
-                      } ${isBeingDragged ? 'cursor-grabbing opacity-90' : ''}`}
+                      } ${isBeingDragged ? 'cursor-grabbing opacity-90' : ''} ${
+                        el.animation ? ANIMATION_CLASS[el.animation] : ''
+                      }`}
                       style={{
                         left: `${posX}%`,
                         top: `${posY}%`,
@@ -1460,7 +1554,17 @@ export default function BGComparator({
                         touchAction: 'none',
                       }}
                     >
-                      {el.type === 'badge' ? (
+                      {art ? (
+                        <div
+                          className="pointer-events-none"
+                          style={{
+                            width: `${el.size}px`,
+                            height: `${(el.size * art.height) / art.width}px`,
+                            filter: 'drop-shadow(0 6px 16px rgba(0,0,0,0.35))',
+                          }}
+                          dangerouslySetInnerHTML={{ __html: elementMarkup(el) }}
+                        />
+                      ) : el.type === 'badge' ? (
                         <div
                           className="px-4 py-2 rounded-full font-black text-sm border-2 shadow-2xl whitespace-nowrap bg-[#09090D] flex items-center justify-center pointer-events-none"
                           style={{
@@ -1503,6 +1607,78 @@ export default function BGComparator({
                     </div>
                   );
                 })}
+
+                {/* FREEHAND DESIGN BRUSH CAPTURE LAYER */}
+                {designBrush && (
+                  <div
+                    className="absolute inset-0 z-[60]"
+                    style={{ touchAction: 'none', cursor: 'crosshair' }}
+                    aria-label="Drawing surface"
+                    onPointerDown={(event) => {
+                      const rect = event.currentTarget.getBoundingClientRect();
+                      const point = {
+                        x: ((event.clientX - rect.left) / rect.width) * 100,
+                        y: ((event.clientY - rect.top) / rect.height) * 100,
+                      };
+                      event.currentTarget.setPointerCapture(event.pointerId);
+                      if (designBrush.mode === 'erase') {
+                        onDesignErase?.(point);
+                        return;
+                      }
+                      event.stopPropagation();
+                      setLiveStroke([point]);
+                    }}
+                    onPointerMove={(event) => {
+                      if (event.buttons !== 1) return;
+                      const rect = event.currentTarget.getBoundingClientRect();
+                      const point = {
+                        x: ((event.clientX - rect.left) / rect.width) * 100,
+                        y: ((event.clientY - rect.top) / rect.height) * 100,
+                      };
+                      if (designBrush.mode === 'erase') {
+                        onDesignErase?.(point);
+                        return;
+                      }
+                      setLiveStroke((previous) => (previous ? [...previous, point] : [point]));
+                    }}
+                    onPointerUp={() => {
+                      if (liveStroke && liveStroke.length > 1) onDesignStroke?.(liveStroke);
+                      setLiveStroke(null);
+                    }}
+                    onPointerCancel={() => setLiveStroke(null)}
+                  >
+                    {liveStroke && (
+                      <svg
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 h-full w-full"
+                        viewBox="0 0 100 100"
+                        preserveAspectRatio="none"
+                      >
+                        <path
+                          d={strokePath(liveStroke)}
+                          fill="none"
+                          stroke={designBrush.color}
+                          strokeWidth={Math.max(
+                            0.2,
+                            designBrush.width *
+                              (BRUSHES.find((entry) => entry.id === designBrush.brush)?.widthScale || 1)
+                          )}
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeOpacity={
+                            BRUSHES.find((entry) => entry.id === designBrush.brush)?.opacity ?? 1
+                          }
+                          vectorEffect="non-scaling-stroke"
+                          style={{
+                            filter: BRUSHES.find((entry) => entry.id === designBrush.brush)?.glow
+                              ? `drop-shadow(0 0 6px ${designBrush.color})`
+                              : undefined,
+                          }}
+                        />
+                      </svg>
+                    )}
+                  </div>
+                )}
 
                 {/* 2. RENDER TEXT LAYERS */}
                 {textLayers.map((tl) => {
@@ -1553,13 +1729,18 @@ export default function BGComparator({
                           textAlign: tl.align,
                           backgroundColor: pillBg,
                           WebkitTextStroke: tl.strokeWidth && tl.strokeColor ? `${tl.strokeWidth}px ${tl.strokeColor}` : undefined,
-                          textShadow: tl.textShadow
-                            ? tl.textShadow
-                            : tl.glow
-                            ? `0 0 20px ${tl.color}`
-                            : tl.shadow
-                            ? '0 4px 14px rgba(0,0,0,0.8)'
-                            : undefined,
+                          textShadow: [
+                            ...depthShadows(tl.depth, tl.depthColor || shadeColor(tl.color, -0.55)),
+                            tl.textShadow
+                              ? tl.textShadow
+                              : tl.glow
+                                ? `0 0 20px ${tl.color}`
+                                : tl.shadow
+                                  ? '0 4px 14px rgba(0,0,0,0.8)'
+                                  : '',
+                          ]
+                            .filter(Boolean)
+                            .join(', ') || undefined,
                         }}
                       >
                         {tl.uppercase ? tl.text.toUpperCase() : tl.text}
