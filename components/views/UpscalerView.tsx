@@ -1,7 +1,7 @@
 'use client';
 
 import DeviceRecommendationNotice from '../DeviceRecommendationNotice';
-import UploadArea from '../UploadArea';
+import AiStudioUpload from '../ai/AiStudioUpload';
 import UpscaleWorkspace from '../UpscaleWorkspace';
 import UpscaleShowcase from '../upscaler/UpscaleShowcase';
 import UpscaleShowreel from '../upscaler/UpscaleShowreel';
@@ -10,11 +10,9 @@ import UpscaleJourney from '../upscaler/UpscaleJourney';
 import UpscaleFaq from '../upscaler/UpscaleFaq';
 import Footer from '../Footer';
 import { useApp } from '../AppProvider';
-import { useTranslation } from '@/locales';
 import { UpscalerSampleGallery } from "../upscaler/UpscalerSampleGallery";
 import { useWorkspaceHandoff } from '@/hooks/useWorkspaceHandoff';
 export default function UpscalerView() {
-  const { t } = useTranslation();
   const {
     navigateTo,
     step,
@@ -44,17 +42,37 @@ export default function UpscalerView() {
 
       {step === 'upload' && (
         <div className="mx-auto w-full max-w-[1280px] px-2 sm:px-4 lg:px-6">
-          <UploadArea
+          <AiStudioUpload
+            title={
+              <>
+                Every detail,
+                <br />
+                back in <span className="pxup-quiet">place.</span>
+              </>
+            }
+            lede="Drop a photo and the neural upscaler rebuilds real detail at up to 8×. Super-resolution that runs in your browser, with nothing uploaded."
+            leftShot={{
+              src: '/upscaler/shoes.webp',
+              alt: 'Product photo of a pink sneaker before upscaling, soft and low resolution',
+              label: 'Original',
+              badge: 'Low res',
+            }}
+            rightShot={{
+              src: '/upscaler/shoes-upscaled.webp',
+              alt: 'The same pink sneaker after upscaling with sharp texture and clean edges',
+              label: 'Upscaled',
+              badge: '8× detail',
+              check: true,
+            }}
+            samples={[
+              { src: '/upscaler/demo/jcc.webp', name: 'portrait' },
+              { src: '/upscaler/demo/nature.webp', name: 'nature' },
+              { src: '/upscaler/demo/nike.webp', name: 'product' },
+            ]}
             onFile={addUpscaleFile}
             isLoading={items.some((i) => i.status === 'processing')}
-            fileName={items[0]?.name}
-            fileSize={items[0]?.size}
-            onClear={onClearAll}
-            title={t.uploadArea?.upscaleTitle || "Upscale"}
-            description={t.uploadArea?.upscaleDesc || "Upload your images to\n enhance their resolution and quality."}
-            beforeImage="/upscaler/shoes.jpeg"
-            afterImage="/upscaler/shoes.png"
             maxSizeMB={15}
+            trust={['Runs locally', 'Up to 8×', 'Free to try']}
           />
         </div>
       )}

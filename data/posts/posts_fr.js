@@ -11,7 +11,7 @@ export const POSTS_FR = [
     tags: ['Agrandisseur', 'Fonctionnalités', 'IA Locale'],
     date: '2026-11-26',
     author: 'L\'équipe Pixelify',
-    cover: '/blog/upscaler-page.jpg',
+    cover: '/blog/upscaler-page.webp',
     coverAlt: 'Écran de téléversement de l\'agrandisseur Pixelify avec une comparaison avant-après d\'une chaussure',
     blocks: [
       {
@@ -34,7 +34,7 @@ export const POSTS_FR = [
       },
       {
         type: 'img',
-        src: '/blog/upscaler-sections.jpg',
+        src: '/blog/upscaler-sections.webp',
         alt: 'Présentation de l\'agrandissement montrant des comparaisons avant et après ainsi que des statistiques',
         caption: 'Gain de résolution 4×, calculé de façon privée sur votre appareil, sans aucun téléversement.',
       },
@@ -94,7 +94,7 @@ export const POSTS_FR = [
     tags: ['Ingénierie', 'IA Locale', 'WebGPU'],
     date: '2026-11-13',
     author: 'L\'équipe Pixelify',
-    cover: '/blog/story-page.jpg',
+    cover: '/blog/story-page.webp',
     coverAlt: 'Typographie de la page d\'histoire Pixelify décrivant l\'IA locale pour vos images',
     blocks: [
       {
@@ -121,7 +121,7 @@ export const POSTS_FR = [
       },
       {
         type: 'img',
-        src: '/blog/settings-engine.jpg',
+        src: '/blog/settings-engine.webp',
         alt: 'Panneau des paramètres Pixelify montrant les badges du moteur en direct pour chaque outil',
         caption: 'Le panneau des paramètres indique quel moteur s\'exécute réellement : l\'accélération GPU ou le recours au CPU.',
       },
@@ -182,7 +182,7 @@ export const POSTS_FR = [
     tags: ['Agrandisseur', 'Cas d\'usage', 'Flux de travail'],
     date: '2026-11-12',
     author: 'L\'équipe Pixelify',
-    cover: '/blog/home-samples.jpg',
+    cover: '/blog/home-samples.webp',
     coverAlt: 'Grille d\'échantillons Pixelify avec démonstrations pour le sport, les mangas, l\'océan et la restauration de visages',
     blocks: [
       {
@@ -211,7 +211,7 @@ export const POSTS_FR = [
       },
       {
         type: 'img',
-        src: '/blog/upscaler-page.jpg',
+        src: '/blog/upscaler-page.webp',
         alt: 'Agrandisseur Pixelify comparant une version floue et une version nette d\'une photo de chaussure',
         caption: 'Comparaison côte à côte lors du téléversement : l\'écart avant/après constitue tout l\'intérêt.',
       },
@@ -276,7 +276,7 @@ export const POSTS_FR = [
     tags: ['Détourage d\'arrière-plan', 'Cas d\'usage', 'Flux de travail'],
     date: '2026-11-11',
     author: 'L\'équipe Pixelify',
-    cover: '/blog/home-samples.jpg',
+    cover: '/blog/home-samples.webp',
     coverAlt: 'Grille de démonstrations instantanées Pixelify avec des exemples d\'images pour le traitement en un clic',
     blocks: [
       {
@@ -299,7 +299,7 @@ export const POSTS_FR = [
       },
       {
         type: 'img',
-        src: '/blog/home-mobile.jpg',
+        src: '/blog/home-mobile.webp',
         alt: 'Page d\'accueil Pixelify sur un écran mobile montrant le message de traitement local',
         caption: 'Tout cela s\'exécute sur le téléphone dans votre main : les détourages n\'ont plus besoin d\'un bureau.',
       },
@@ -357,7 +357,7 @@ export const POSTS_FR = [
     tags: ['Performance', 'WebGPU', 'Guide'],
     date: '2026-11-09',
     author: 'L\'équipe Pixelify',
-    cover: '/blog/home-mobile.jpg',
+    cover: '/blog/home-mobile.webp',
     coverAlt: 'Pixelify s\'exécutant sur un écran de téléphone mobile',
     blocks: [
       {
@@ -380,7 +380,7 @@ export const POSTS_FR = [
       },
       {
         type: 'img',
-        src: '/blog/upscaler-sections.jpg',
+        src: '/blog/upscaler-sections.webp',
         alt: 'Présentation de résultats agrandis avec statistiques de performance sur appareil',
         caption: 'Même réseau, même image : la différence entre les appareils relève de l\'ingénierie, pas de la magie.',
       },
@@ -441,7 +441,7 @@ export const POSTS_FR = [
     tags: ['Confidentialité', 'Sécurité', 'Industrie'],
     date: '2026-11-07',
     author: 'L\'équipe Pixelify',
-    cover: '/blog/home-hero.jpg',
+    cover: '/blog/home-hero.webp',
     coverAlt: 'Page d\'accueil Pixelify mettant l\'accent sur le traitement local et l\'absence d\'envoi vers le cloud',
     blocks: [
       {
@@ -525,7 +525,7 @@ export const POSTS_FR = [
     tags: ['Confidentialité', 'IA Locale', 'Produit'],
     date: '2026-11-06',
     author: 'L\'équipe Pixelify',
-    cover: '/blog/story-page.jpg',
+    cover: '/blog/story-page.webp',
     coverAlt: 'Page d\'histoire Pixelify montrant les mots PIXELIFY LOCAL AI FOR YOUR',
     blocks: [
       {
@@ -561,7 +561,7 @@ export const POSTS_FR = [
       },
       {
         type: 'img',
-        src: '/blog/home-hero.jpg',
+        src: '/blog/home-hero.webp',
         alt: 'Page d\'accueil Pixelify avec le slogan Agrandissez, restaurez et transformez vos images localement',
         caption: 'La promesse affichée : traitement local, pas de téléversements, pas de cloud.',
       },
@@ -624,7 +624,7 @@ export const POSTS_FR = [
     ],
     "date": "2026-11-05",
     "author": "L'équipe Pixelify",
-    "cover": "/blog/settings-engine.jpg",
+    "cover": "/blog/settings-engine.webp",
     "coverAlt": "Menu déroulant des paramètres Pixelify montrant les badges de statut du moteur en direct",
     "blocks": [
       {
@@ -666,7 +666,7 @@ export const POSTS_FR = [
       },
       {
         "type": "img",
-        "src": "/blog/how-to-webgpu-chrome.png",
+        "src": "/blog/how-to-webgpu-chrome.webp",
         "alt": "Activation des drapeaux WebGPU dans Google Chrome et Microsoft Edge",
         "caption": "Recherchez « WebGPU » dans chrome://flags ou edge://flags et activez le paramètre."
       },
@@ -898,7 +898,7 @@ export const POSTS_FR = [
       },
       {
         "type": "img",
-        "src": "/blog/home-mobile.jpg",
+        "src": "/blog/home-mobile.webp",
         "alt": "Pixelify sur un téléphone montrant le traitement local avec accélération matérielle",
         "caption": "Sur les téléphones, la disponibilité de WebGPU est généralement une question de version du système d'exploitation plutôt qu'un réglage."
       },

@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
+  type ReactNode,
 } from 'react';
 import {
   Crop,
@@ -23,7 +24,7 @@ import { useAiTool } from '@/hooks/useAiTool';
 import { useAiJobs } from '@/hooks/useAiJobs';
 import { useApp } from '@/components/AppProvider';
 import { useWorkspaceHandoff } from '@/hooks/useWorkspaceHandoff';
-import UploadArea from '@/components/UploadArea';
+import AiStudioUpload from '@/components/ai/AiStudioUpload';
 import ImageStage from '@/components/ai/ImageStage';
 import CompareSlider from '@/components/ai/CompareSlider';
 import AiGenerationOverlay from '@/components/ai/AiGenerationOverlay';
@@ -108,9 +109,10 @@ interface FaceEnhancerWorkspaceProps {
   initialFile?: File;
   onApplyToCanvas?: (result: Blob) => void | Promise<void>;
   inlineMode?: boolean;
+  landing?: ReactNode;
 }
 
-export default function FaceEnhancerWorkspace({ initialFile, onApplyToCanvas, inlineMode }: FaceEnhancerWorkspaceProps = {}) {
+export default function FaceEnhancerWorkspace({ initialFile, onApplyToCanvas, inlineMode, landing }: FaceEnhancerWorkspaceProps = {}) {
   const meta = AI_TOOLS.faceEnhancer;
   const { addToast } = useApp();
   const {
@@ -620,26 +622,48 @@ export default function FaceEnhancerWorkspace({ initialFile, onApplyToCanvas, in
         : 'The whole frame will be restored in tiles.';
 
   /* ----------------------------------------------------------
-     EMPTY STATE: the shared upload card
+     EMPTY STATE: upload hero + marketing sections
      ---------------------------------------------------------- */
   if (!activeJob) {
     return (
       <div className="w-full">
-        <div>
-          <UploadArea
-            onFile={(file) => handleAddFiles([file])}
-            onFiles={handleAddFiles}
-            multiple
-            accept={AI_ACCEPTED_TYPES}
-            isLoading={loading}
-            onClear={() => undefined}
-            title="Face Enhancer"
-            description={`Drop your images here to restore faces\nSelect PNG, JPG, or WebP files under ${meta.maxFileMB}MB.`}
-            beforeImage="/face-enhancer/face.jpg"
-            afterImage="/face-enhancer/face-restored.jpg"
-            maxSizeMB={meta.maxFileMB}
-          />
-        </div>
+        <AiStudioUpload
+          title={
+            <span className="pxup-face-title-muted">
+              Bring faces
+              <br />
+              back into{' '}
+              <span className="pxup-focus">focus.</span>
+            </span>
+          }
+          lede="The detector finds every face, aligns it, and Visage restores detail, clarity and natural skin texture. All in your browser. Nothing uploaded."
+          leftShot={{
+            src: '/face-enhancer/face.webp',
+            alt: 'Portrait before Visage restoration, softer detail',
+            label: 'Source frame',
+            badge: 'Detected',
+          }}
+          rightShot={{
+            src: '/face-enhancer/face-restored.webp',
+            alt: 'Portrait after Visage restoration with detailed skin and eyes',
+            label: 'Visage pass',
+            badge: 'Restored',
+            check: true,
+          }}
+          samples={[
+            { src: '/face-enhancer/sample1.webp', name: 'portrait' },
+            { src: '/face-enhancer/sample2.webp', name: 'bearded portrait' },
+            { src: '/face-enhancer/sample3.webp', name: 'blond portrait' },
+          ]}
+          onFile={(file) => handleAddFiles([file])}
+          onFiles={handleAddFiles}
+          multiple
+          accept={AI_ACCEPTED_TYPES}
+          isLoading={loading}
+          maxSizeMB={meta.maxFileMB}
+          trust={['Runs locally', 'Natural texture', 'Free to try']}
+        />
+        {landing}
       </div>
     );
   }

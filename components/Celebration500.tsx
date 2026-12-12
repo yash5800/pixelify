@@ -3,7 +3,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { Heart, Sparkles, TrendingUp } from 'lucide-react';
+import { Heart, TrendingUp } from 'lucide-react';
 import Logo from './Logo';
 import './Celebration500.css';
 

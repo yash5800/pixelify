@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
 import PhotoColorizerView from '@/components/views/PhotoColorizerView';
-import { SITE_LANGUAGES } from '@/lib/i18n';
+import { PREFIXED_LANGUAGES } from '@/lib/i18n';
 
 export function generateStaticParams() {
-  return SITE_LANGUAGES.map((lang) => ({ lang: lang.code }));
+  return PREFIXED_LANGUAGES.map((lang) => ({ lang: lang.code }));
 }
 
 export async function generateMetadata({

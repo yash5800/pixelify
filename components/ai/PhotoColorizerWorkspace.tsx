@@ -1,13 +1,21 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 import { Download, Palette, RotateCcw } from 'lucide-react';
 import { AI_ACCEPTED_TYPES, AI_TOOLS } from '@/lib/aiTools';
 import { useAiTool } from '@/hooks/useAiTool';
 import { useAiJobs } from '@/hooks/useAiJobs';
 import { useWorkspaceHandoff } from '@/hooks/useWorkspaceHandoff';
 import { useApp } from '@/components/AppProvider';
-import UploadArea from '@/components/UploadArea';
+import AiStudioUpload from '@/components/ai/AiStudioUpload';
 import ImageStage from '@/components/ai/ImageStage';
 import CompareSlider from '@/components/ai/CompareSlider';
 import AiGenerationOverlay from '@/components/ai/AiGenerationOverlay';
@@ -34,6 +42,66 @@ import { playSuccessChime, primeAudio } from '@/utils/notifications';
 import { awardPoint } from '@/lib/visitor';
 
 type PhotoColorizerJobSettings = PhotoColorizerAdjustments;
+
+const COLORIZER_HEADLINE_WORDS = ['Bring', 'your', 'photos', 'back', 'to', 'life.'];
+const COLORIZER_LETTER_STAGGER_MS = 90;
+const COLORIZER_WORD_GAP_MS = 220;
+const COLORIZER_LETTER_DURATION_MS = 280;
+const COLORIZER_PAUSE_MS = 5000;
+const COLORIZER_LETTER_COUNT = COLORIZER_HEADLINE_WORDS.join('').length;
+const COLORIZER_ANIMATION_MS =
+  (COLORIZER_LETTER_COUNT - 1) * COLORIZER_LETTER_STAGGER_MS +
+  (COLORIZER_HEADLINE_WORDS.length - 1) * COLORIZER_WORD_GAP_MS +
+  COLORIZER_LETTER_DURATION_MS;
+
+/** Colorize each letter in order, then replay after a short pause. */
+function ColorizerHeadline() {
+  const [cycle, setCycle] = useState(0);
+
+  useEffect(() => {
+    const timeout = window.setTimeout(
+      () => setCycle((current) => current + 1),
+      COLORIZER_ANIMATION_MS + COLORIZER_PAUSE_MS
+    );
+    return () => window.clearTimeout(timeout);
+  }, [cycle]);
+
+  let letterIndex = 0;
+  let nextLetterDelayMs = 0;
+
+  return (
+    <span className="pxup-color-title-cycle" key={cycle}>
+      {COLORIZER_HEADLINE_WORDS.map((word, wordIndex) => {
+        const letters = Array.from(word).map((letter) => {
+          const hue = Math.round((letterIndex / Math.max(COLORIZER_LETTER_COUNT - 1, 1)) * 300);
+          const delay = nextLetterDelayMs;
+          nextLetterDelayMs += COLORIZER_LETTER_STAGGER_MS;
+          letterIndex += 1;
+          return (
+            <span
+              className="pxup-color-title-letter"
+              key={`${wordIndex}-${letterIndex}`}
+              style={{
+                '--pxup-letter-color': `hsl(${hue} 88% 66%)`,
+                '--pxup-letter-delay': `${delay}ms`,
+              } as CSSProperties}
+            >
+              {letter}
+            </span>
+          );
+        });
+        nextLetterDelayMs += COLORIZER_WORD_GAP_MS;
+        return (
+          <Fragment key={word}>
+            <span className="pxup-color-title-word">{letters}</span>
+            {wordIndex < COLORIZER_HEADLINE_WORDS.length - 1 ? ' ' : null}
+            {wordIndex === 2 ? <br /> : null}
+          </Fragment>
+        );
+      })}
+    </span>
+  );
+}
 
 interface AdjustmentSliderProps {
   label: string;
@@ -100,9 +168,10 @@ interface PhotoColorizerWorkspaceProps {
   initialFile?: File;
   onApplyToCanvas?: (result: Blob) => void | Promise<void>;
   inlineMode?: boolean;
+  landing?: ReactNode;
 }
 
-export default function PhotoColorizerWorkspace({ initialFile, onApplyToCanvas, inlineMode }: PhotoColorizerWorkspaceProps = {}) {
+export default function PhotoColorizerWorkspace({ initialFile, onApplyToCanvas, inlineMode, landing }: PhotoColorizerWorkspaceProps = {}) {
   const meta = AI_TOOLS.photoColorizer;
   const { addToast } = useApp();
   const {
@@ -434,26 +503,43 @@ export default function PhotoColorizerWorkspace({ initialFile, onApplyToCanvas, 
   );
 
   /* ----------------------------------------------------------
-     EMPTY STATE: the shared upload card
+     EMPTY STATE: upload hero + marketing sections
      ---------------------------------------------------------- */
   if (!activeJob) {
     return (
       <div className="w-full">
-        <div>
-          <UploadArea
-            onFile={(file) => handleAddFiles([file])}
-            onFiles={handleAddFiles}
-            multiple
-            accept={AI_ACCEPTED_TYPES}
-            isLoading={loading}
-            onClear={() => undefined}
-            title="Photo Colorizer"
-            description={`Drop your images here to add color\nSelect PNG, JPG, or WebP files under ${meta.maxFileMB}MB.`}
-            beforeImage="/photo-colorizer/horse.jpg"
-            afterImage="/photo-colorizer/horse-colorized.jpg"
-            maxSizeMB={meta.maxFileMB}
-          />
-        </div>
+        <AiStudioUpload
+          title={
+            <ColorizerHeadline />
+          }
+          lede="Drop a black-and-white photograph. Model Mjolnir rebuilds natural color from light and texture, locally, at full resolution, with nothing uploaded."
+          leftShot={{
+            src: '/photo-colorizer/tree-bw.webp',
+            alt: 'Black-and-white photograph of a lone tree in a field under storm clouds',
+            label: 'Original',
+            badge: 'No color',
+          }}
+          rightShot={{
+            src: '/photo-colorizer/tree.webp',
+            alt: 'Colorized photograph of a lone tree in a field under storm clouds',
+            label: 'Colorized',
+            badge: 'Restored',
+            check: true,
+          }}
+          samples={[
+            { src: '/photo-colorizer/horse.webp', name: 'horse' },
+            { src: '/photo-colorizer/lady.webp', name: 'lady' },
+            { src: '/photo-colorizer/kids.webp', name: 'kids' },
+          ]}
+          onFile={(file) => handleAddFiles([file])}
+          onFiles={handleAddFiles}
+          multiple
+          accept={AI_ACCEPTED_TYPES}
+          isLoading={loading}
+          maxSizeMB={meta.maxFileMB}
+          trust={['On-device', 'Full resolution', 'No account']}
+        />
+        {landing}
       </div>
     );
   }

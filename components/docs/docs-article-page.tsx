@@ -143,7 +143,7 @@ export function DocsArticlePage({ article }: { article: Article }) {
 
           <div className="px-article-feedback">
             <span>Was this documentation guide helpful?</span>
-            <a href="/contact" className="px-contact-btn" aria-label="Send feedback" target="_self" rel="noopener noreferrer">
+            <a href="/contact/" className="px-contact-btn" aria-label="Send feedback" target="_self" rel="noopener noreferrer">
               Send feedback <ExternalLink size={13} />
             </a>
           </div>

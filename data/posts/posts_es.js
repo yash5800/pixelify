@@ -14,7 +14,7 @@ export const POSTS_ES = [
   ],
   "date": "2026-11-26",
   "author": "El equipo de Pixelify",
-  "cover": "/blog/upscaler-page.jpg",
+  "cover": "/blog/upscaler-page.webp",
   "coverAlt": "Pantalla de subida del ampliador de Pixelify con una comparativa antes y después de una zapatilla",
   "blocks": [
     {
@@ -43,7 +43,7 @@ export const POSTS_ES = [
     },
     {
       "type": "img",
-      "src": "/blog/upscaler-sections.jpg",
+      "src": "/blog/upscaler-sections.webp",
       "alt": "Muestra de ampliación con comparativas de antes y después y estadísticas",
       "caption": "Incremento de resolución a 4×, calculado de forma privada en tu dispositivo sin subidas a servidores."
     },
@@ -118,7 +118,7 @@ export const POSTS_ES = [
   ],
   "date": "2026-11-13",
   "author": "El equipo de Pixelify",
-  "cover": "/blog/story-page.jpg",
+  "cover": "/blog/story-page.webp",
   "coverAlt": "Tipografía de la página de historia de Pixelify que describe IA local para tus imágenes",
   "blocks": [
     {
@@ -151,7 +151,7 @@ export const POSTS_ES = [
     },
     {
       "type": "img",
-      "src": "/blog/settings-engine.jpg",
+      "src": "/blog/settings-engine.webp",
       "alt": "Panel de configuración de Pixelify mostrando el estado del motor en tiempo real",
       "caption": "El panel de ajustes indica qué motor está en ejecución: aceleración por GPU o respaldo por CPU."
     },
@@ -230,7 +230,7 @@ export const POSTS_ES = [
   ],
   "date": "2026-11-12",
   "author": "El equipo de Pixelify",
-  "cover": "/blog/home-samples.jpg",
+  "cover": "/blog/home-samples.webp",
   "coverAlt": "Cuadrícula de muestras de Pixelify con demos de restauración de deportes, anime, océano y rostros",
   "blocks": [
     {
@@ -259,7 +259,7 @@ export const POSTS_ES = [
     },
     {
       "type": "img",
-      "src": "/blog/upscaler-page.jpg",
+      "src": "/blog/upscaler-page.webp",
       "alt": "Página del ampliador de Pixelify mostrando controles de procesamiento de imágenes",
       "caption": "El mismo motor que maneja retratos también reconstruye bordes de texto, contornos de logotipos y líneas de arte."
     },
@@ -334,7 +334,7 @@ export const POSTS_ES = [
     ],
     "date": "2026-11-11",
     "author": "El equipo de Pixelify",
-    "cover": "/blog/home-samples.jpg",
+    "cover": "/blog/home-samples.webp",
     "coverAlt": "Cuadrícula de demostraciones instantáneas de Pixelify con imágenes de muestra para procesamiento con un clic",
     "blocks": [
       {
@@ -363,7 +363,7 @@ export const POSTS_ES = [
       },
       {
         "type": "img",
-        "src": "/blog/home-mobile.jpg",
+        "src": "/blog/home-mobile.webp",
         "alt": "Página principal de Pixelify en móvil destacando el procesamiento local",
         "caption": "Todo esto funciona en el teléfono que tienes en la mano: aislar sujetos ya no requiere un ordenador de escritorio."
       },
@@ -442,7 +442,7 @@ export const POSTS_ES = [
     ],
     "date": "2026-11-09",
     "author": "El equipo de Pixelify",
-    "cover": "/blog/home-mobile.jpg",
+    "cover": "/blog/home-mobile.webp",
     "coverAlt": "Pixelify ejecutándose en la pantalla de un teléfono móvil",
     "blocks": [
       {
@@ -471,7 +471,7 @@ export const POSTS_ES = [
       },
       {
         "type": "img",
-        "src": "/blog/upscaler-sections.jpg",
+        "src": "/blog/upscaler-sections.webp",
         "alt": "Muestra de resultados mejorados con estadísticas de rendimiento en el dispositivo",
         "caption": "Misma red neuronal, misma imagen: la diferencia entre dispositivos es pura ingeniería, no magia."
       },
@@ -547,7 +547,7 @@ export const POSTS_ES = [
     ],
     "date": "2026-11-07",
     "author": "El equipo de Pixelify",
-    "cover": "/blog/home-hero.jpg",
+    "cover": "/blog/home-hero.webp",
     "coverAlt": "Página principal de Pixelify destacando el procesamiento local sin subidas a la nube",
     "blocks": [
       {
@@ -655,7 +655,7 @@ export const POSTS_ES = [
     ],
     "date": "2026-11-06",
     "author": "El equipo de Pixelify",
-    "cover": "/blog/story-page.jpg",
+    "cover": "/blog/story-page.webp",
     "coverAlt": "Página de historia de Pixelify mostrando las palabras PIXELIFY IA LOCAL PARA TUS",
     "blocks": [
       {
@@ -697,7 +697,7 @@ export const POSTS_ES = [
       },
       {
         "type": "img",
-        "src": "/blog/home-hero.jpg",
+        "src": "/blog/home-hero.webp",
         "alt": "Portada de Pixelify con el lema Escala, restaura y transforma tus imágenes localmente",
         "caption": "Nuestra promesa fundamental: procesamiento 100% local, sin subidas, sin servidores en la nube."
       },
@@ -772,7 +772,7 @@ export const POSTS_ES = [
     ],
     "date": "2026-11-05",
     "author": "El equipo de Pixelify",
-    "cover": "/blog/settings-engine.jpg",
+    "cover": "/blog/settings-engine.webp",
     "coverAlt": "Panel desplegable de configuración de Pixelify mostrando los indicadores de estado del motor en vivo",
     "blocks": [
       {
@@ -810,7 +810,7 @@ export const POSTS_ES = [
       },
       {
         "type": "img",
-        "src": "/blog/how-to-webgpu-chrome.png",
+        "src": "/blog/how-to-webgpu-chrome.webp",
         "alt": "Página de experimentos de Chrome mostrando la configuración de flags de WebGPU",
         "caption": "Activar la opción 'Unsafe WebGPU' o 'Force enable WebGPU' en chrome://flags"
       },
@@ -1033,7 +1033,7 @@ export const POSTS_ES = [
       },
       {
         "type": "img",
-        "src": "/blog/home-mobile.jpg",
+        "src": "/blog/home-mobile.webp",
         "alt": "Pixelify ejecutándose en un teléfono móvil con IA acelerada en dispositivo",
         "caption": "Los dispositivos móviles modernos procesan recortes y mejoras en segundos sin subir datos a la nube"
       },

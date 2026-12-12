@@ -29,7 +29,7 @@
  *     tags: ['Tag', ...],
  *     date: 'YYYY-MM-DD',         // drives sorting
  *     author: 'Name',
- *     cover: '/blog/image.jpg',  // card + hero image
+ *     cover: '/blog/image.webp',  // card + hero image
  *     coverAlt: 'Alt text',
  *     blocks: [...],
  *   }

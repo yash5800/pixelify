@@ -43,3 +43,5 @@ public/icon-library/
 
 # Generated shape packs from coolshapes-react, blobshape & Real_Assests/Shapes during postinstall/prebuild
 public/shapes/
+
+rust/

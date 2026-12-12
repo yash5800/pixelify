@@ -17,21 +17,21 @@ interface ReelItem {
 }
 
 const ROW_A: ReelItem[] = [
-  { src: '/showcase/preview/dress_upscaled_4x.png', name: 'Fashion Portrait', meta: 'Editorial', ratio: '365 / 547' },
-  { src: '/showcase/preview/pets_upscaled_4x.png', name: 'Pets', meta: 'Fur-level', ratio: '321 / 175' },
+  { src: '/showcase/preview/dress_upscaled_4x.webp', name: 'Fashion Portrait', meta: 'Editorial', ratio: '365 / 547' },
+  { src: '/showcase/preview/pets_upscaled_4x.webp', name: 'Pets', meta: 'Fur-level', ratio: '321 / 175' },
   { dark: true, src: '', name: '8K', meta: 'LIKE MAX OUTPUT RESOLUTION', ratio: 'auto' },
-  { src: '/showcase/preview/animal_upscaled_4x.png', name: 'Avian portrait', meta: 'Feather-grade', ratio: '2 / 3' },
-  { src: '/showcase/preview/handshake_upscaled_4x.png', name: 'Official portrait', meta: 'Photojournalism', ratio: '948 / 533' },
-  { src: '/showcase/preview/watch_upscaled_4x.png', name: 'Product', meta: 'Studio-quality', ratio: '3 / 4' },
+  { src: '/showcase/preview/animal_upscaled_4x.webp', name: 'Avian portrait', meta: 'Feather-grade', ratio: '2 / 3' },
+  { src: '/showcase/preview/handshake_upscaled_4x.webp', name: 'Official portrait', meta: 'Photojournalism', ratio: '948 / 533' },
+  { src: '/showcase/preview/watch_upscaled_4x.webp', name: 'Product', meta: 'Studio-quality', ratio: '3 / 4' },
 ];
 
 const ROW_B: ReelItem[] = [
-  { src: '/showcase/preview/shoes_upscaled_4x.png', name: 'Iconic Poster', meta: 'Print-Ready', ratio: '547 / 365' },
+  { src: '/showcase/preview/shoes_upscaled_4x.webp', name: 'Iconic Poster', meta: 'Print-Ready', ratio: '547 / 365' },
   { dark: true, src: '', name: '4', meta: 'Moves to Finished Cutout', ratio: 'auto' },
-  { src: '/showcase/preview/MyHeroAC_upscaled_4x.png', name: 'Anime Art', meta: 'Faces Restored', ratio: '597 / 335' },
-  { src: '/showcase/preview/bmw_upscaled_4x.png', name: 'Automotive', meta: 'Detail Recovery', ratio: '9 / 16' },
-  { src: '/showcase/preview/pubg_upscaled_4x.png', name: 'Gaming', meta: 'Thumbnail-Ready', ratio: '1000 / 563' },
-  { src: '/showcase/preview/demon-slayer_upscaled_4x.png', name: 'Illustration', meta: 'Color Fidelity', ratio: '16 / 9' },
+  { src: '/showcase/preview/MyHeroAC_upscaled_4x.webp', name: 'Anime Art', meta: 'Faces Restored', ratio: '597 / 335' },
+  { src: '/showcase/preview/bmw_upscaled_4x.webp', name: 'Automotive', meta: 'Detail Recovery', ratio: '9 / 16' },
+  { src: '/showcase/preview/pubg_upscaled_4x.webp', name: 'Gaming', meta: 'Thumbnail-Ready', ratio: '1000 / 563' },
+  { src: '/showcase/preview/demon-slayer_upscaled_4x.webp', name: 'Illustration', meta: 'Color Fidelity', ratio: '16 / 9' },
 ];
 
 /** Duplicate the list so the -50% keyframe loops seamlessly */
@@ -59,21 +59,21 @@ export const UpscaleShowreel: React.FC = () => {
   const { t } = useTranslation();
 
   const rowA: ReelItem[] = useMemo(() => [
-    { src: '/showcase/preview/dress_upscaled_4x.png', name: t.upscaleShowreel?.fashionPortrait || 'Fashion Portrait', meta: t.upscaleShowreel?.editorial || 'Editorial', ratio: '365 / 547' },
-    { src: '/showcase/preview/pets_upscaled_4x.png', name: t.upscaleShowreel?.pets || 'Pets', meta: t.upscaleShowreel?.furLevel || 'Fur-level', ratio: '321 / 175' },
+    { src: '/showcase/preview/dress_upscaled_4x.webp', name: t.upscaleShowreel?.fashionPortrait || 'Fashion Portrait', meta: t.upscaleShowreel?.editorial || 'Editorial', ratio: '365 / 547' },
+    { src: '/showcase/preview/pets_upscaled_4x.webp', name: t.upscaleShowreel?.pets || 'Pets', meta: t.upscaleShowreel?.furLevel || 'Fur-level', ratio: '321 / 175' },
     { dark: true, src: '', name: '8K', meta: t.upscaleShowreel?.maxResolution || 'LIKE MAX OUTPUT RESOLUTION', ratio: 'auto' },
-    { src: '/showcase/preview/animal_upscaled_4x.png', name: t.upscaleShowreel?.avianPortrait || 'Avian portrait', meta: t.upscaleShowreel?.featherGrade || 'Feather-grade', ratio: '2 / 3' },
-    { src: '/showcase/preview/handshake_upscaled_4x.png', name: t.upscaleShowreel?.officialPortrait || 'Official portrait', meta: t.upscaleShowreel?.photojournalism || 'Photojournalism', ratio: '948 / 533' },
-    { src: '/showcase/preview/watch_upscaled_4x.png', name: t.upscaleShowreel?.product || 'Product', meta: t.upscaleShowreel?.studioQuality || 'Studio-quality', ratio: '3 / 4' },
+    { src: '/showcase/preview/animal_upscaled_4x.webp', name: t.upscaleShowreel?.avianPortrait || 'Avian portrait', meta: t.upscaleShowreel?.featherGrade || 'Feather-grade', ratio: '2 / 3' },
+    { src: '/showcase/preview/handshake_upscaled_4x.webp', name: t.upscaleShowreel?.officialPortrait || 'Official portrait', meta: t.upscaleShowreel?.photojournalism || 'Photojournalism', ratio: '948 / 533' },
+    { src: '/showcase/preview/watch_upscaled_4x.webp', name: t.upscaleShowreel?.product || 'Product', meta: t.upscaleShowreel?.studioQuality || 'Studio-quality', ratio: '3 / 4' },
   ], [t.upscaleShowreel]);
 
   const rowB: ReelItem[] = useMemo(() => [
-    { src: '/showcase/preview/shoes_upscaled_4x.png', name: t.upscaleShowreel?.iconicPoster || 'Iconic Poster', meta: t.upscaleShowreel?.printReady || 'Print-Ready', ratio: '547 / 365' },
+    { src: '/showcase/preview/shoes_upscaled_4x.webp', name: t.upscaleShowreel?.iconicPoster || 'Iconic Poster', meta: t.upscaleShowreel?.printReady || 'Print-Ready', ratio: '547 / 365' },
     { dark: true, src: '', name: '4', meta: t.upscaleShowreel?.movesCutout || 'Moves to Finished Cutout', ratio: 'auto' },
-    { src: '/showcase/preview/MyHeroAC_upscaled_4x.png', name: t.upscaleShowreel?.animeArt || 'Anime Art', meta: t.upscaleShowreel?.facesRestored || 'Faces Restored', ratio: '597 / 335' },
-    { src: '/showcase/preview/bmw_upscaled_4x.png', name: t.upscaleShowreel?.automotive || 'Automotive', meta: t.upscaleShowreel?.detailRecovery || 'Detail Recovery', ratio: '9 / 16' },
-    { src: '/showcase/preview/pubg_upscaled_4x.png', name: t.upscaleShowreel?.gaming || 'Gaming', meta: t.upscaleShowreel?.thumbnailReady || 'Thumbnail-Ready', ratio: '1000 / 563' },
-    { src: '/showcase/preview/demon-slayer_upscaled_4x.png', name: t.upscaleShowreel?.illustration || 'Illustration', meta: t.upscaleShowreel?.colorFidelity || 'Color Fidelity', ratio: '16 / 9' },
+    { src: '/showcase/preview/MyHeroAC_upscaled_4x.webp', name: t.upscaleShowreel?.animeArt || 'Anime Art', meta: t.upscaleShowreel?.facesRestored || 'Faces Restored', ratio: '597 / 335' },
+    { src: '/showcase/preview/bmw_upscaled_4x.webp', name: t.upscaleShowreel?.automotive || 'Automotive', meta: t.upscaleShowreel?.detailRecovery || 'Detail Recovery', ratio: '9 / 16' },
+    { src: '/showcase/preview/pubg_upscaled_4x.webp', name: t.upscaleShowreel?.gaming || 'Gaming', meta: t.upscaleShowreel?.thumbnailReady || 'Thumbnail-Ready', ratio: '1000 / 563' },
+    { src: '/showcase/preview/demon-slayer_upscaled_4x.webp', name: t.upscaleShowreel?.illustration || 'Illustration', meta: t.upscaleShowreel?.colorFidelity || 'Color Fidelity', ratio: '16 / 9' },
   ], [t.upscaleShowreel]);
 
   useEffect(() => {

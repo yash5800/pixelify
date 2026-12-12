@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState, useMemo } from 'react';
 import {
-  Sparkles,
+  ScanEye,
   Lock,
   Gauge,
   Layers,
@@ -86,13 +86,13 @@ interface BentoCell {
 const CELLS: BentoCell[] = [
   {
     id: 'detail',
-    icon: <Sparkles size={18} strokeWidth={2} />,
+    icon: <ScanEye size={18} strokeWidth={2} />,
     title: 'Generative Detail Engine',
     desc: 'Edge-aware reconstruction intelligently restores fine textures, skin details, and metallic reflections instead of stretching pixels.',
     span: 'uc-b-cell-a',
     visual: (
       <div className="uc-bento-visual">
-        <img src="/showcase/preview/aniimo_upscaled_4x.png" alt="Porsche upscaled with generative detail" loading="lazy" draggable={false} />
+        <img src="/showcase/preview/aniimo_upscaled_4x.webp" alt="Porsche upscaled with generative detail" loading="lazy" draggable={false} />
       </div>
     ),
   },
@@ -112,7 +112,7 @@ const CELLS: BentoCell[] = [
     span: 'uc-b-cell-c',
     visual: (
       <div className="uc-bento-visual uc-bento-visual-tall">
-        <img src="/showcase/preview/magicEM_upscaled_4x.png" alt="Portrait with restored facial detail" loading="lazy" draggable={false} />
+        <img src="/showcase/preview/magicEM_upscaled_4x.webp" alt="Portrait with restored facial detail" loading="lazy" draggable={false} />
       </div>
     ),
   },
@@ -149,13 +149,13 @@ export const UpscaleCapabilities: React.FC = () => {
   const cells: BentoCell[] = useMemo(() => [
     {
       id: 'detail',
-      icon: <Sparkles size={18} strokeWidth={2} />,
+      icon: <ScanEye size={18} strokeWidth={2} />,
       title: t.upscaleCapabilities.detailTitle,
       desc: t.upscaleCapabilities.detailDesc,
       span: 'uc-b-cell-a',
       visual: (
         <div className="uc-bento-visual">
-          <img src="/showcase/preview/aniimo_upscaled_4x.png" alt="Porsche upscaled with generative detail" loading="lazy" draggable={false} />
+          <img src="/showcase/preview/aniimo_upscaled_4x.webp" alt="Porsche upscaled with generative detail" loading="lazy" draggable={false} />
         </div>
       ),
     },
@@ -175,7 +175,7 @@ export const UpscaleCapabilities: React.FC = () => {
       span: 'uc-b-cell-c',
       visual: (
         <div className="uc-bento-visual uc-bento-visual-tall">
-          <img src="/showcase/preview/magicEM_upscaled_4x.png" alt="Portrait with restored facial detail" loading="lazy" draggable={false} />
+          <img src="/showcase/preview/magicEM_upscaled_4x.webp" alt="Portrait with restored facial detail" loading="lazy" draggable={false} />
         </div>
       ),
     },

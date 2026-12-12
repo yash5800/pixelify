@@ -6,12 +6,12 @@ export const BROWSER_IMAGES: Record<string, string> = {
   edge: '/blog/microsoft-edge.webp',
   msedge: '/blog/microsoft-edge.webp',
   'microsoft-edge': '/blog/microsoft-edge.webp',
-  firefox: '/blog/firefox.png',
-  'mozilla-firefox': '/blog/firefox.png',
+  firefox: '/blog/firefox.webp',
+  'mozilla-firefox': '/blog/firefox.webp',
   brave: '/blog/brave-browser-icon.webp',
   'brave-browser': '/blog/brave-browser-icon.webp',
-  safari: '/blog/safari.png',
-  'apple-safari': '/blog/safari.png',
+  safari: '/blog/safari.webp',
+  'apple-safari': '/blog/safari.webp',
 };
 
 interface BrowserIconProps {

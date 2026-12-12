@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import LangAttribute from '@/components/LangAttribute';
 import { PREFIXED_LANGUAGES } from '@/lib/i18n';
 
 export const dynamicParams = false;
@@ -17,5 +18,10 @@ export default function LangLayout({
   if (!PREFIXED_LANGUAGES.some((l) => l.code === params.lang)) {
     notFound();
   }
-  return <>{children}</>;
+  return (
+    <>
+      <LangAttribute lang={params.lang} />
+      {children}
+    </>
+  );
 }

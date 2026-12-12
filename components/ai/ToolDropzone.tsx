@@ -2,7 +2,7 @@
 
 import { useCallback, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { ImagePlus, ShieldCheck, Sparkles, UploadCloud } from 'lucide-react';
+import { CloudOff, ImagePlus, ShieldCheck, UploadCloud } from 'lucide-react';
 
 interface ToolDropzoneProps {
   onFile: (file: File) => void;
@@ -103,7 +103,7 @@ export default function ToolDropzone({
           On-device
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <Sparkles size={12} className="text-[#00FF85]/80" />
+          <CloudOff size={12} className="text-[#00FF85]/80" />
           No uploads
         </span>
         <span className="inline-flex items-center gap-1.5">

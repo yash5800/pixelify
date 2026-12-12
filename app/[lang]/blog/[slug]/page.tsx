@@ -1,8 +1,12 @@
 import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
 import BlogPostView from '@/components/BlogPostView';
-import NotFound from '@/components/NotFound';
 import { getAllPosts, getPostBySlug, postPath, LANGUAGES } from '@/data/posts';
 import { PREFIXED_LANGUAGES } from '@/lib/i18n';
+
+// This is the legacy /<lang>/blog/<slug>/ alias family. Valid combinations are
+// enumerated below; anything else must 404 instead of soft-rendering a 200.
+export const dynamicParams = false;
 
 export function generateStaticParams() {
   return PREFIXED_LANGUAGES.flatMap((l) =>
@@ -54,7 +58,7 @@ export default function LocalizedBlogPostPage({
   const post = getPostBySlug(slug, lang);
 
   if (!post) {
-    return <NotFound />;
+    notFound();
   }
 
   return <BlogPostView slug={slug} lang={lang} />;

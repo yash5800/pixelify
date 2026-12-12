@@ -11,7 +11,7 @@ export const POSTS_ZH = [
     tags: ['图像放大', '功能', '本地AI'],
     date: '2026-11-26',
     author: 'Pixelify 团队',
-    cover: '/blog/upscaler-page.jpg',
+    cover: '/blog/upscaler-page.webp',
     coverAlt: 'Pixelify 放大器上传屏幕，带有鞋子放大前后的对比',
     blocks: [
       {
@@ -34,7 +34,7 @@ export const POSTS_ZH = [
       },
       {
         type: 'img',
-        src: '/blog/upscaler-sections.jpg',
+        src: '/blog/upscaler-sections.webp',
         alt: '放大展示，显示前后对比和统计数据',
         caption: '4 倍分辨率提升，在你的设备上私密计算，循环中无任何上传。',
       },
@@ -94,7 +94,7 @@ export const POSTS_ZH = [
     tags: ['工程学', '本地AI', 'WebGPU'],
     date: '2026-11-13',
     author: 'Pixelify 团队',
-    cover: '/blog/story-page.jpg',
+    cover: '/blog/story-page.webp',
     coverAlt: 'Pixelify 故事页面排版，描述了针对图像的本地 AI',
     blocks: [
       {
@@ -121,7 +121,7 @@ export const POSTS_ZH = [
       },
       {
         type: 'img',
-        src: '/blog/settings-engine.jpg',
+        src: '/blog/settings-engine.webp',
         alt: 'Pixelify 设置面板，显示每个工具的实时引擎徽章',
         caption: '设置面板报告了实际运行的引擎：GPU 加速或 CPU 回退。',
       },
@@ -182,7 +182,7 @@ export const POSTS_ZH = [
     tags: ['图像放大', '使用场景', '工作流'],
     date: '2026-11-12',
     author: 'Pixelify 团队',
-    cover: '/blog/home-samples.jpg',
+    cover: '/blog/home-samples.webp',
     coverAlt: 'Pixelify 示例网格，包含体育、动漫、海洋和面部恢复演示图像',
     blocks: [
       {
@@ -211,7 +211,7 @@ export const POSTS_ZH = [
       },
       {
         type: 'img',
-        src: '/blog/upscaler-page.jpg',
+        src: '/blog/upscaler-page.webp',
         alt: 'Pixelify 放大器对比鞋子照片的模糊版和清晰版',
         caption: '上传时的并排对比：前后的鸿沟就是整个卖点。',
       },
@@ -275,7 +275,7 @@ export const POSTS_ZH = [
     tags: ['背景去除器', '使用场景', '工作流'],
     date: '2026-11-11',
     author: 'Pixelify 团队',
-    cover: '/blog/home-samples.jpg',
+    cover: '/blog/home-samples.webp',
     coverAlt: 'Pixelify 即时演示网格，带有用于一键处理的示例图像',
     blocks: [
       {
@@ -298,7 +298,7 @@ export const POSTS_ZH = [
       },
       {
         type: 'img',
-        src: '/blog/home-mobile.jpg',
+        src: '/blog/home-mobile.webp',
         alt: '手机视口上的 Pixelify 首页，显示本地处理消息',
         caption: '这一切都在你手里的手机上运行：抠图再也不需要坐在书桌前了。',
       },
@@ -356,7 +356,7 @@ export const POSTS_ZH = [
     tags: ['性能', 'WebGPU', '指南'],
     date: '2026-11-09',
     author: 'Pixelify 团队',
-    cover: '/blog/home-mobile.jpg',
+    cover: '/blog/home-mobile.webp',
     coverAlt: '在手机视口上运行的 Pixelify',
     blocks: [
       {
@@ -379,7 +379,7 @@ export const POSTS_ZH = [
       },
       {
         type: 'img',
-        src: '/blog/upscaler-sections.jpg',
+        src: '/blog/upscaler-sections.webp',
         alt: '带有端侧性能统计数据的放大结果展示',
         caption: '相同的网络，相同的图像：设备之间的差异源于工程学，而非魔法。',
       },
@@ -440,7 +440,7 @@ export const POSTS_ZH = [
     tags: ['隐私', '安全', '行业'],
     date: '2026-11-07',
     author: 'Pixelify 团队',
-    cover: '/blog/home-hero.jpg',
+    cover: '/blog/home-hero.webp',
     coverAlt: 'Pixelify 首页大图，强调本地处理且无需云端上传',
     blocks: [
       {
@@ -526,7 +526,7 @@ export const POSTS_ZH = [
     tags: ['隐私', '本地AI', '产品'],
     date: '2026-11-06',
     author: 'Pixelify 团队',
-    cover: '/blog/story-page.jpg',
+    cover: '/blog/story-page.webp',
     coverAlt: 'Pixelify 故事页面，显示文字 PIXELIFY LOCAL AI FOR YOUR',
     blocks: [
       {
@@ -562,7 +562,7 @@ export const POSTS_ZH = [
       },
       {
         type: 'img',
-        src: '/blog/home-hero.jpg',
+        src: '/blog/home-hero.webp',
         alt: 'Pixelify 首页大图，标语为：在本地放大、恢复和转换您的图像',
         caption: '明面上的承诺：本地处理，拒绝上传，告别云端。',
       },
@@ -625,7 +625,7 @@ export const POSTS_ZH = [
     ],
     "date": "2026-11-05",
     "author": "Pixelify 团队",
-    "cover": "/blog/settings-engine.jpg",
+    "cover": "/blog/settings-engine.webp",
     "coverAlt": "Pixelify 设置下拉菜单，显示实时的引擎状态徽章",
     "blocks": [
       {
@@ -667,7 +667,7 @@ export const POSTS_ZH = [
       },
       {
         "type": "img",
-        "src": "/blog/how-to-webgpu-chrome.png",
+        "src": "/blog/how-to-webgpu-chrome.webp",
         "alt": "在 Google Chrome 和 Microsoft Edge 中启用 WebGPU 实验性标志",
         "caption": "在 chrome://flags 或 edge://flags 中搜索 \"WebGPU\" 并启用该标志。"
       },
@@ -899,7 +899,7 @@ export const POSTS_ZH = [
       },
       {
         "type": "img",
-        "src": "/blog/home-mobile.jpg",
+        "src": "/blog/home-mobile.webp",
         "alt": "手机上的 Pixelify，展示了带有硬件加速的本地处理",
         "caption": "在手机上，WebGPU 的可用性通常是一个操作系统版本的问题，而不是设置问题。"
       },

@@ -215,10 +215,10 @@ export default function TermsPage({ onTabChange }: Props) {
         </P>
         <Callout title="Contact">
           <p>
-            <a href="/contact">Contact support</a>
+            <a href="/contact/">Contact support</a>
             {'. '}Send us a message anytime and we will respond. See also the
-            <a href="/privacy"> Privacy Policy</a> and the
-            <a href="/products"> products overview</a>.
+            <a href="/privacy/"> Privacy Policy</a> and the
+            <a href="/products/"> products overview</a>.
           </p>
         </Callout>
       </Section>

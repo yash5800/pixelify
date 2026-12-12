@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Sparkles, Trophy, Wifi } from 'lucide-react';
+import { Coins, Trophy, Wifi } from 'lucide-react';
 import { addRewardUpdateListener, getPendingRewardCount, syncPendingRewards, type RewardUpdate } from '@/lib/visitor';
 import { useTranslation } from '@/locales';
 
@@ -88,7 +88,7 @@ export default function LeaderboardRewardFeedback() {
         <div className="pointer-events-none fixed bottom-5 right-4 z-[120] sm:right-5" aria-live="polite">
           <div key={popup.id} role="status" className="reward-point-popup flex max-w-[min(18rem,calc(100vw-2rem))] items-center gap-2.5 rounded-xl border border-[#6c5ce7]/35 bg-[#12121e]/95 px-3 py-2.5 text-white shadow-[0_8px_28px_rgba(0,0,0,0.4)] backdrop-blur-xl">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#fdcb6e]/12 text-[#fdcb6e]">
-              {popup.status === 'saved' ? <Trophy size={16} aria-hidden="true" /> : <Sparkles size={16} aria-hidden="true" />}
+              {popup.status === 'saved' ? <Trophy size={16} aria-hidden="true" /> : <Coins size={16} aria-hidden="true" />}
             </span>
             <div className="min-w-0">
               <p className="flex items-baseline gap-2 leading-none">

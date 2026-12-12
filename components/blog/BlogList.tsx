@@ -45,17 +45,21 @@ export default function BlogList({ onTabChange, initialLang }: BlogListProps) {
   const { t } = useTranslation();
   const page = Number(searchParams.get('page')) || 1;
   const query = searchParams.get('q') || '';
-  // Scoped strictly to the selected language: top nav selection (currentLang), initialLang, or default 'en'
-  const effectiveLang = currentLang && isSupportedLang(currentLang) ? currentLang : (initialLang && isSupportedLang(initialLang) ? initialLang : 'en');
+  // The URL owns the language on blog pages: /blog/ is English and
+  // /blog/<lang>/ is a translation. A persisted UI language must not render
+  // translated content on the canonical English URL.
+  const routeLang = initialLang && isSupportedLang(initialLang) ? initialLang : 'en';
+  const effectiveLang = routeLang;
   const langFilter = effectiveLang;
+  const blogIndexHref = routeLang === 'en' ? '/blog/' : `/blog/${routeLang}/`;
   const isMixed = false;
   const [input, setInput] = useState(query);
 
   useEffect(() => {
-    if (initialLang && isSupportedLang(initialLang) && initialLang !== currentLang) {
-      setCurrentLang(initialLang);
+    if (routeLang !== currentLang) {
+      setCurrentLang(routeLang);
     }
-  }, [initialLang, currentLang, setCurrentLang]);
+  }, [routeLang, currentLang, setCurrentLang]);
 
   useEffect(() => setInput(query), [query]);
 
@@ -98,7 +102,7 @@ export default function BlogList({ onTabChange, initialLang }: BlogListProps) {
     else next.set(key, value);
     if (key !== 'page') next.delete('page'); // new scope → back to page 1
     const qs = next.toString();
-    router.replace(qs ? `/blog?${qs}` : '/blog', { scroll: false });
+    router.replace(qs ? `${blogIndexHref}?${qs}` : blogIndexHref, { scroll: false });
   };
 
   const goTo = (n: number) => {

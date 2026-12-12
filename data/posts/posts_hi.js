@@ -11,7 +11,7 @@ export const POSTS_HI = [
     tags: ['अपस्केलर', 'विशेषताएं', 'लोकल एआई'],
     date: '2026-11-26',
     author: 'पिक्सेलिफ़ाई टीम',
-    cover: '/blog/upscaler-page.jpg',
+    cover: '/blog/upscaler-page.webp',
     coverAlt: 'जूते की तुलना से पहले और बाद में पिक्सेलिफ़ाई अपस्केलर अपलोड स्क्रीन',
     blocks: [
       {
@@ -34,7 +34,7 @@ export const POSTS_HI = [
       },
       {
         type: 'img',
-        src: '/blog/upscaler-sections.jpg',
+        src: '/blog/upscaler-sections.webp',
         alt: 'पहले और बाद की तुलना और आंकड़े दिखाने वाला अपस्केल शोकेस',
         caption: '4× रेज़्यूमे लाभ, आपके डिवाइस पर निजी तौर पर गणना की गई, लूप में कोई अपलोड नहीं।',
       },
@@ -94,7 +94,7 @@ export const POSTS_HI = [
     tags: ['इंजीनियरिंग', 'लोकल एआई', 'WebGPU'],
     date: '2026-11-13',
     author: 'पिक्सेलिफ़ाई टीम',
-    cover: '/blog/story-page.jpg',
+    cover: '/blog/story-page.webp',
     coverAlt: 'आपकी छवियों के लिए स्थानीय एआई का वर्णन करने वाली पिक्सेलिफ़ाई कहानी पृष्ठ टाइपोग्राफी',
     blocks: [
       {
@@ -121,7 +121,7 @@ export const POSTS_HI = [
       },
       {
         type: 'img',
-        src: '/blog/settings-engine.jpg',
+        src: '/blog/settings-engine.webp',
         alt: 'प्रत्येक टूल के लिए लाइव इंजन बैज दिखाने वाला पिक्सेलिफ़ाई सेटिंग्स पैनल',
         caption: 'सेटिंग्स पैनल रिपोर्ट करता है कि कौन सा इंजन वास्तव में चल रहा है: जीपीयू एक्सेलेरेशन या सीपीयू फॉलबैक।',
       },
@@ -182,7 +182,7 @@ export const POSTS_HI = [
     tags: ['अपस्केलर', 'उपयोग के मामले', 'वर्कफ़्लो'],
     date: '2026-11-12',
     author: 'पिक्सेलिफ़ाई टीम',
-    cover: '/blog/home-samples.jpg',
+    cover: '/blog/home-samples.webp',
     coverAlt: 'खेल, एनीमी, महासागर और चेहरे की बहाली डेमो छवियों के साथ पिक्सेलिफ़ाई नमूना ग्रिड',
     blocks: [
       {
@@ -212,7 +212,7 @@ export const POSTS_HI = [
       },
       {
         type: 'img',
-        src: '/blog/upscaler-page.jpg',
+        src: '/blog/upscaler-page.webp',
         alt: 'जूते की फोटो के धुंधले और तेज संस्करण की तुलना करने वाला पिक्सेलिफ़ाई अपस्केलर',
         caption: 'अपलोड पर पक्ष-दर-पक्ष तुलना: पहले/बाद का अंतर पूरा पिच है।',
       },
@@ -277,7 +277,7 @@ export const POSTS_HI = [
     tags: ['बैकग्राउंड रीमूवर', 'उपयोग के मामले', 'वर्कफ़्लो'],
     date: '2026-11-11',
     author: 'पिक्सेलिफ़ाई टीम',
-    cover: '/blog/home-samples.jpg',
+    cover: '/blog/home-samples.webp',
     coverAlt: 'वन-क्लिक प्रोसेसिंग के लिए नमूना छवियों के साथ पिक्सेलिफ़ाई इंस्टेंट डेमो ग्रिड',
     blocks: [
       {
@@ -300,7 +300,7 @@ export const POSTS_HI = [
       },
       {
         type: 'img',
-        src: '/blog/home-mobile.jpg',
+        src: '/blog/home-mobile.webp',
         alt: 'लोकल प्रोसेसिंग मैसेजिंग दिखाने वाले मोबाइल व्यूपोर्ट पर पिक्सेलिफ़ाई होम पेज',
         caption: 'यह सब आपके हाथ में फोन पर चलता है: कटआउट को अब डेस्क की आवश्यकता नहीं है।',
       },
@@ -358,7 +358,7 @@ export const POSTS_HI = [
     tags: ['प्रदर्शन', 'WebGPU', 'गा이드'],
     date: '2026-11-09',
     author: 'पिक्सेलिफ़ाई टीम',
-    cover: '/blog/home-mobile.jpg',
+    cover: '/blog/home-mobile.webp',
     coverAlt: 'मोबाइल फोन व्यूपोर्ट पर चलने वाला पिक्सेलिफ़ाई',
     blocks: [
       {
@@ -381,7 +381,7 @@ export const POSTS_HI = [
       },
       {
         type: 'img',
-        src: '/blog/upscaler-sections.jpg',
+        src: '/blog/upscaler-sections.webp',
         alt: 'ऑन-डिवाइस प्रदर्शन आँकड़ों के साथ अपस्केल परिणामों का प्रदर्शन',
         caption: 'एक ही नेटवर्क, एक ही इमेज: उपकरणों के बीच का अंतर इंजीनियरिंग है, जादू नहीं।',
       },
@@ -442,7 +442,7 @@ export const POSTS_HI = [
     tags: ['प्राइवेसी', 'सुरक्षा', 'उद्योग'],
     date: '2026-11-07',
     author: 'पिक्सेलिफ़ाई टीम',
-    cover: '/blog/home-hero.jpg',
+    cover: '/blog/home-hero.webp',
     coverAlt: 'लोकल प्रोसेसिंग और कोई क्लाउड अपलोड नहीं पर जोर देने वाला पिक्सेलिफ़ाई हीरो पेज',
     blocks: [
       {
@@ -526,7 +526,7 @@ export const POSTS_HI = [
     tags: ['प्राइवेसी', 'लोकल एआई', 'उत्पाद'],
     date: '2026-11-06',
     author: 'पिक्सेलिफ़ाई टीम',
-    cover: '/blog/story-page.jpg',
+    cover: '/blog/story-page.webp',
     coverAlt: 'पिक्सेलिफ़ाई कहानी पृष्ठ जिसमें लिखा है PIXELIFY LOCAL AI FOR YOUR',
     blocks: [
       {
@@ -562,7 +562,7 @@ export const POSTS_HI = [
       },
       {
         type: 'img',
-        src: '/blog/home-hero.jpg',
+        src: '/blog/home-hero.webp',
         alt: 'टैगलाइन के साथ पिक्सेलिफ़ाई होम पेज हीरो: Upscale, restore, and transform your images locally',
         caption: 'टिन पर लिखा वादा: स्थानीय प्रोसेसिंग, कोई अपलोड नहीं, कोई क्लाउड नहीं।',
       },
@@ -625,7 +625,7 @@ export const POSTS_HI = [
     ],
     "date": "2026-11-05",
     "author": "पिक्सेलिफ़ाई टीम",
-    "cover": "/blog/settings-engine.jpg",
+    "cover": "/blog/settings-engine.webp",
     "coverAlt": "पिक्सेलिफ़ाई सेटिंग्स ड्रॉपडाउन जिसमें लाइव इंजन स्टेटस बैज दिखाई दे रहे हैं",
     "blocks": [
       {
@@ -667,7 +667,7 @@ export const POSTS_HI = [
       },
       {
         "type": "img",
-        "src": "/blog/how-to-webgpu-chrome.png",
+        "src": "/blog/how-to-webgpu-chrome.webp",
         "alt": "Google Chrome और Microsoft Edge में WebGPU फ़्लैग सक्षम करना",
         "caption": "chrome://flags या edge://flags में \"WebGPU\" खोजें और फ़्लैग सक्षम करें।"
       },
@@ -899,7 +899,7 @@ export const POSTS_HI = [
       },
       {
         "type": "img",
-        "src": "/blog/home-mobile.jpg",
+        "src": "/blog/home-mobile.webp",
         "alt": "हार्डवेयर एक्सेलेरेशन के साथ लोकल प्रोसेसिंग दिखाने वाला फोन पर पिक्सेलिफ़ाई",
         "caption": "फ़ोन पर, WebGPU की उपलब्धता आमतौर पर किसी सेटिंग के बजाय ओएस-संस्करण का प्रश्न होती है।"
       },

@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
+  type ReactNode,
 } from 'react';
 import {
   Download,
@@ -23,7 +24,7 @@ import { useAiJobs } from '@/hooks/useAiJobs';
 import { useWorkspaceHandoff } from '@/hooks/useWorkspaceHandoff';
 import { useApp } from '@/components/AppProvider';
 import { RailSection } from '@/components/ai/RailSection';
-import UploadArea from '@/components/UploadArea';
+import AiStudioUpload from '@/components/ai/AiStudioUpload';
 import ImageStage from '@/components/ai/ImageStage';
 import CompareSlider from '@/components/ai/CompareSlider';
 import AiGenerationOverlay from '@/components/ai/AiGenerationOverlay';
@@ -167,9 +168,10 @@ interface ObjectRemoverWorkspaceProps {
   initialFile?: File;
   onApplyToCanvas?: (result: Blob) => void | Promise<void>;
   inlineMode?: boolean;
+  landing?: ReactNode;
 }
 
-export default function ObjectRemoverWorkspace({ initialFile, onApplyToCanvas, inlineMode }: ObjectRemoverWorkspaceProps = {}) {
+export default function ObjectRemoverWorkspace({ initialFile, onApplyToCanvas, inlineMode, landing }: ObjectRemoverWorkspaceProps = {}) {
   const meta = AI_TOOLS.objectRemover;
   const { addToast } = useApp();
   const {
@@ -725,26 +727,47 @@ export default function ObjectRemoverWorkspace({ initialFile, onApplyToCanvas, i
   }, [activeJob, updateJob]);
 
   /* ----------------------------------------------------------
-     EMPTY STATE: the shared upload card
+     EMPTY STATE: upload hero + marketing sections
      ---------------------------------------------------------- */
   if (!activeJob) {
     return (
       <div className="w-full">
-        <div>
-          <UploadArea
-            onFile={(file) => handleAddFiles([file])}
-            onFiles={handleAddFiles}
-            multiple
-            accept={AI_ACCEPTED_TYPES}
-            isLoading={loading}
-            onClear={() => undefined}
-            title="Object Remover"
-            description={`Drop your images here to remove objects\nSelect PNG, JPG, or WebP files under ${meta.maxFileMB}MB.`}
-            beforeImage="/object-remover/photo.jpg"
-            afterImage="/object-remover/photo-removed.jpg"
-            maxSizeMB={meta.maxFileMB}
-          />
-        </div>
+        <AiStudioUpload
+          title={
+            <>
+              Object gone.
+              <br />
+              Photo intact.
+            </>
+          }
+          lede="Brush over anything you want gone. Pixelify rebuilds the surface underneath, locally, in full resolution."
+          leftShot={{
+            src: '/object-remover/landing/chair_before.webp',
+            alt: 'A yellow armchair in a sunlit living room ready for removal',
+            label: 'Yellow armchair',
+            badge: 'Marked',
+          }}
+          rightShot={{
+            src: '/object-remover/landing/chair_after.webp',
+            alt: 'The same sunlit living room with the yellow armchair removed',
+            label: 'Yellow armchair',
+            badge: 'Removed',
+            check: true,
+          }}
+          samples={[
+            { src: '/object-remover/landing/cone_before.webp', name: 'street cone' },
+            { src: '/object-remover/landing/scooter_before.webp', name: 'tokyo scooter' },
+            { src: '/object-remover/landing/flatlay_before.webp', name: 'watch flatlay' },
+          ]}
+          onFile={(file) => handleAddFiles([file])}
+          onFiles={handleAddFiles}
+          multiple
+          accept={AI_ACCEPTED_TYPES}
+          isLoading={loading}
+          maxSizeMB={meta.maxFileMB}
+          trust={['Runs locally', 'Full resolution', 'Free to try']}
+        />
+        {landing}
       </div>
     );
   }

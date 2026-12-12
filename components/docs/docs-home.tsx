@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { motion } from "framer-motion";
 import {
-  ArrowRight, ArrowUpRight, BookOpen, Cpu, Image, Scan, ShieldCheck, Zap, Sparkles
+  ArrowRight, ArrowUpRight, BookOpen, Cpu, Image, Scan, ShieldCheck, Zap
 } from "lucide-react";
 import { DocsShell } from "@/components/docs/docs-shell";
 

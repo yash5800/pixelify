@@ -1,0 +1,681 @@
+/* ============================================================
+   AI STUDIO UPLOAD — scoped (.pxup)
+   Ported from public/object-remover-concept and shared by the
+   Object Remover, Face Enhancer and Photo Colorizer pages.
+   ============================================================ */
+
+@font-face {
+  font-family: 'Pixelify Geist';
+  src: url('/fonts/geist.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+.pxup {
+  --pxup-canvas: #090909;
+  --pxup-surface-1: #141414;
+  --pxup-surface-2: #1c1c1c;
+  --pxup-hairline: #262626;
+  --pxup-hairline-soft: #1a1a1a;
+  --pxup-ink: #ffffff;
+  --pxup-muted: #999999;
+  --pxup-success: #22c55e;
+  --pxup-r-sm: 6px;
+  --pxup-r-md: 10px;
+  --pxup-r-lg: 15px;
+  --pxup-r-xl: 20px;
+  --pxup-r-xxl: 30px;
+  --pxup-r-pill: 100px;
+  --pxup-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --pxup-font-display: 'Pixelify Geist', 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --pxup-font-body: 'Inter', ui-sans-serif, system-ui, sans-serif;
+
+  position: relative;
+  width: 100%;
+  color: var(--pxup-ink);
+  font-family: var(--pxup-font-body);
+}
+
+.pxup *,
+.pxup *::before,
+.pxup *::after {
+  box-sizing: border-box;
+}
+
+.pxup img {
+  display: block;
+  max-width: 100%;
+}
+
+.pxup-frame {
+  width: 100%;
+}
+
+.pxup-intro {
+  padding: clamp(12px, 1.6vw, 20px) 24px 0;
+  text-align: center;
+}
+
+/* When a dedicated hero carries the headline, the upload panel tucks in. */
+.pxup--no-intro {
+  padding-top: clamp(28px, 3.4vw, 44px);
+}
+
+.pxup--no-intro .pxup-stage {
+  margin-top: 0;
+}
+
+.pxup-title {
+  margin: 0;
+  font-family: var(--pxup-font-display);
+  font-size: clamp(56px, 6.8vw, 96px);
+  font-weight: 500;
+  line-height: 0.88;
+  letter-spacing: -0.055em;
+  text-wrap: balance;
+}
+
+.pxup-title .pxup-focus {
+  color: #ffffff;
+  font-weight: 600;
+  text-shadow: 0 0 28px rgb(111 153 255 / 24%);
+}
+
+.pxup-title .pxup-face-title-muted {
+  color: #a3a3a3;
+}
+
+.pxup-color-title-word {
+  white-space: nowrap;
+}
+
+.pxup-color-title-letter {
+  display: inline-block;
+  color: #999999;
+  animation: pxup-color-title-letter-reveal 280ms ease-out both;
+  animation-delay: var(--pxup-letter-delay);
+}
+
+@keyframes pxup-color-title-letter-reveal {
+  to { color: var(--pxup-letter-color); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pxup-color-title-letter {
+    animation: none;
+    color: var(--pxup-letter-color);
+  }
+}
+
+.pxup-cursor {
+  display: inline-block;
+  width: 6px;
+  height: 0.8em;
+  margin-left: 10px;
+  border-radius: 2px;
+  background: var(--pxup-success);
+  vertical-align: -0.04em;
+  animation: pxup-caret 1.2s step-end infinite;
+}
+
+@keyframes pxup-caret {
+  0%,
+  50% {
+    opacity: 1;
+  }
+  50.01%,
+  100% {
+    opacity: 0;
+  }
+}
+
+.pxup-sub {
+  max-width: 640px;
+  margin: 24px auto 0;
+  color: var(--pxup-muted);
+  font-size: 18px;
+  line-height: 1.45;
+  letter-spacing: -0.18px;
+}
+
+.pxup-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 0.74fr) minmax(0, 2.2fr) minmax(0, 0.74fr);
+  align-items: center;
+  gap: clamp(16px, 2vw, 28px);
+  margin-top: clamp(32px, 4vw, 52px);
+  padding: 0 30px;
+}
+
+/* ---------- tilted proof cards ---------- */
+
+.pxup-shot {
+  margin: 0;
+  padding: 8px;
+  border: 1px solid var(--pxup-hairline-soft);
+  border-radius: var(--pxup-r-lg);
+  background: var(--pxup-surface-1);
+  box-shadow:
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.08),
+    0 24px 60px rgba(0, 0, 0, 0.38);
+  transition:
+    transform 0.5s var(--pxup-ease),
+    border-color 0.4s var(--pxup-ease);
+}
+
+.pxup-shot--left {
+  transform: rotate(-1.6deg) translateY(12px);
+}
+
+.pxup-shot--right {
+  transform: rotate(1.6deg) translateY(4px);
+}
+
+.pxup-shot:hover {
+  border-color: var(--pxup-hairline);
+}
+
+.pxup-shot--left:hover {
+  transform: rotate(-0.4deg) translateY(8px);
+}
+
+.pxup-shot--right:hover {
+  transform: rotate(0.4deg) translateY(0);
+}
+
+.pxup-shot-media {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 0.7;
+  border-radius: var(--pxup-r-md);
+  background: #0c0c0c;
+}
+
+.pxup-shot-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.pxup-ring {
+  position: absolute;
+  left: 11%;
+  top: 27%;
+  width: 78%;
+  height: 36%;
+  border: 1.5px dashed rgba(34, 197, 94, 0.92);
+  border-radius: 50%;
+  transform: rotate(-7deg);
+  box-shadow: 0 0 0 5px rgba(34, 197, 94, 0.05);
+}
+
+.pxup-check {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: var(--pxup-success);
+  color: #052e16;
+}
+
+.pxup-check svg {
+  width: 12px;
+  height: 12px;
+  fill: currentColor;
+}
+
+.pxup-shot figcaption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 11px 5px 3px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: -0.12px;
+  white-space: nowrap;
+}
+
+.pxup-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 9px;
+  border: 1px solid rgba(34, 197, 94, 0.3);
+  border-radius: var(--pxup-r-pill);
+  background: rgba(34, 197, 94, 0.09);
+  color: #86e3a6;
+  font-size: 8.5px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pxup-badge svg {
+  width: 10px;
+  height: 10px;
+  fill: currentColor;
+}
+
+.pxup-badge--dot::before {
+  content: '';
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--pxup-success);
+}
+
+/* ---------- drop panel ---------- */
+
+.pxup-panel {
+  position: relative;
+  width: 100%;
+  max-width: 760px;
+  margin-inline: auto;
+  padding: 12px;
+  border: 1px solid var(--pxup-hairline-soft);
+  border-radius: var(--pxup-r-xxl);
+  background: var(--pxup-surface-1);
+  box-shadow:
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.1),
+    0 30px 70px rgba(0, 0, 0, 0.5);
+  scroll-margin-top: 96px;
+}
+
+.pxup-drop {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 386px;
+  padding: 44px 26px;
+  overflow: hidden;
+  border: 1px dashed #343434;
+  border-radius: var(--pxup-r-lg);
+  background: #0c0c0c;
+  text-align: center;
+  cursor: pointer;
+  transition:
+    border-color 0.3s var(--pxup-ease),
+    background 0.3s var(--pxup-ease);
+}
+
+.pxup-drop:hover {
+  border-color: #454545;
+}
+
+.pxup-drop.is-over {
+  border-color: var(--pxup-ink);
+  background: #111;
+}
+
+.pxup-drop:focus-visible {
+  outline: 2px solid rgba(0, 153, 255, 0.8);
+  outline-offset: 3px;
+}
+
+.pxup-drop.is-loading {
+  cursor: wait;
+}
+
+.pxup-file {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.pxup-drop-content {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.pxup-drop-icon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  margin-bottom: 18px;
+  border: 1px solid var(--pxup-hairline);
+  border-radius: var(--pxup-r-md);
+  background: var(--pxup-surface-2);
+  color: var(--pxup-ink);
+}
+
+.pxup-drop-icon svg {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+}
+
+.pxup-spinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  border-top-color: var(--pxup-ink);
+  border-radius: 999px;
+  animation: pxup-spin 0.8s linear infinite;
+}
+
+@keyframes pxup-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.pxup-drop-title {
+  margin: 0 0 8px;
+  font-family: var(--pxup-font-display);
+  font-size: 26px;
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+}
+
+.pxup-drop-sub {
+  margin: 0;
+  color: var(--pxup-muted);
+  font-size: 13.5px;
+  letter-spacing: -0.13px;
+}
+
+.pxup .pxup-btn,
+.pxup-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 12px 18px;
+  border: 0;
+  border-radius: var(--pxup-r-pill, 100px);
+  font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pxup-btn svg {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+  flex: none;
+}
+
+.pxup-btn--primary {
+  background: #ffffff;
+  color: #000000;
+}
+
+.pxup-btn--primary:hover {
+  background: #e4e4e4;
+}
+
+.pxup-btn--primary:active {
+  transform: scale(0.97);
+}
+
+.pxup-btn:disabled {
+  cursor: default;
+  opacity: 0.72;
+}
+
+.pxup-drop .pxup-btn {
+  margin-top: 22px;
+}
+
+.pxup-paste-link {
+  margin-top: 14px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #6f6f6f;
+  font-size: 11px;
+  letter-spacing: 0.01em;
+  cursor: default;
+}
+
+.pxup-paste-link kbd {
+  display: inline-block;
+  padding: 2px 5px;
+  border: 1px solid #2c2c2c;
+  border-radius: 4px;
+  background: #141414;
+  color: #9a9a9a;
+  font-family: inherit;
+  font-size: 10px;
+}
+
+/* ---------- samples ---------- */
+
+.pxup-sample-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 10px;
+  padding: 14px 4px 3px;
+  border-top: 1px solid var(--pxup-hairline-soft);
+}
+
+.pxup-sample-label {
+  color: #c9c9c9;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.pxup-thumbs {
+  display: flex;
+  gap: 6px;
+}
+
+.pxup-thumb {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--pxup-hairline);
+  border-radius: var(--pxup-r-sm);
+  background: var(--pxup-surface-2);
+  opacity: 0.72;
+  cursor: pointer;
+  transition:
+    opacity 0.25s var(--pxup-ease),
+    border-color 0.25s var(--pxup-ease);
+}
+
+.pxup-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.pxup-thumb:hover,
+.pxup-thumb:focus-visible {
+  opacity: 1;
+  border-color: #777;
+}
+
+.pxup-thumb.is-busy {
+  opacity: 0.45;
+  cursor: wait;
+}
+
+.pxup-sample-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  color: #777;
+  font-size: 8.5px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.pxup-sample-note svg {
+  width: 11px;
+  height: 11px;
+  fill: currentColor;
+}
+
+.pxup-error {
+  margin: 10px 4px 2px;
+  color: #ff9c9c;
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+/* ---------- trust ---------- */
+
+.pxup-trust {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px 30px;
+  margin: clamp(26px, 3vw, 36px) 0 0;
+  padding: 0 20px clamp(34px, 4vw, 52px);
+  list-style: none;
+  color: var(--pxup-muted);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.pxup-trust li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.pxup-trust svg {
+  width: 12px;
+  height: 12px;
+  fill: currentColor;
+  color: var(--pxup-success);
+}
+
+/* ---------- responsive ---------- */
+
+@media (max-width: 1100px) {
+  .pxup-stage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pxup-shot {
+    display: none;
+  }
+
+  .pxup-panel {
+    max-width: 720px;
+  }
+}
+
+@media (max-width: 720px) {
+  .pxup-intro {
+    padding: 12px 4px 0;
+  }
+
+  .pxup-title {
+    font-size: clamp(44px, 12.5vw, 60px);
+  }
+
+  .pxup-sub {
+    max-width: 42ch;
+    margin-top: 18px;
+    font-size: 15.5px;
+    line-height: 1.45;
+  }
+
+  .pxup-stage {
+    margin-top: 28px;
+    padding: 0;
+  }
+
+  .pxup-panel {
+    padding: 8px;
+    border-radius: var(--pxup-r-xl);
+  }
+
+  .pxup-drop {
+    min-height: 290px;
+    padding: 34px 16px;
+  }
+
+  .pxup-drop-title {
+    font-size: 22px;
+  }
+
+  .pxup-sample-row {
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 12px 6px 6px;
+  }
+
+  .pxup-sample-label {
+    width: 100%;
+  }
+
+  .pxup-sample-note {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .pxup-trust {
+    gap: 9px 18px;
+    margin-top: 24px;
+    padding: 0 12px 36px;
+    font-size: 9px;
+    letter-spacing: 0.06em;
+  }
+}
+
+@media (max-width: 460px) {
+  .pxup-title {
+    font-size: 42px;
+  }
+
+  .pxup-drop {
+    min-height: 280px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pxup-cursor {
+    animation: none;
+    opacity: 1;
+  }
+
+  .pxup-spinner {
+    animation-duration: 1.6s;
+  }
+
+  .pxup-shot,
+  .pxup-shot:hover {
+    transition: none;
+  }
+}

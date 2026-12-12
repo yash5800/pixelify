@@ -10,7 +10,7 @@ import {
   Check,
   Upload,
   Search,
-  Sparkles,
+  SunMedium,
   Trash2,
   Copy,
   Plus,
@@ -648,7 +648,7 @@ export function ModernTextInspector({
           }`}
           title="Toggle Neon Glow"
         >
-          <Sparkles className="h-3.5 w-3.5" />
+          <SunMedium className="h-3.5 w-3.5" />
           <span>Glow</span>
         </button>
       </div>

@@ -120,7 +120,7 @@ export default function ProductsPage({ onTabChange }: Props) {
         />
         <Callout title="Try it">
           <p>
-            Open the <a href="/upscaler">AI Image Upscaler</a>. No sign-up; the engine badge shows
+            Open the <a href="/upscaler/">AI Image Upscaler</a>. No sign-up; the engine badge shows
             whether you are on WebGPU or WASM in real time.
           </p>
         </Callout>
@@ -144,7 +144,7 @@ export default function ProductsPage({ onTabChange }: Props) {
         />
         <Callout title="Try it">
           <p>
-            Open the <a href="/bg_remove">Background Remover</a>. The first image downloads the
+            Open the <a href="/bg_remove/">Background Remover</a>. The first image downloads the
             model (~40 MB) once; every image after that is fast.
           </p>
         </Callout>
@@ -152,7 +152,7 @@ export default function ProductsPage({ onTabChange }: Props) {
 
       <Section id="blog" num={4} title="Blog & Guides">
         <P>
-          The <a href="/blog">blog</a> is where we write at length: how the models work, what
+          The <a href="/blog/">blog</a> is where we write at length: how the models work, what
           super-resolution actually reconstructs versus invents, how WebGPU differs from WASM on
           this hardware, and how a site that processes images locally handles privacy. Articles are published in
           English, French, Chinese, Japanese, Hindi and Russian, with read-time estimates and
@@ -180,7 +180,7 @@ export default function ProductsPage({ onTabChange }: Props) {
           </p>
         </Callout>
         <P>
-          If the site ever changes that model, the <a href="/terms">Terms of Service</a> will be
+          If the site ever changes that model, the <a href="/terms/">Terms of Service</a> will be
           updated before any paid feature takes effect, and this page will say so plainly.
         </P>
       </Section>

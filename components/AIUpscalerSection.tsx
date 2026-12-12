@@ -259,7 +259,7 @@ export default function AIUpscalerSection({ onLaunchUpscaler }: AIUpscalerSectio
                                     }`}
                             >
                                 <img
-                                    src="/home/upscaler/spiderman_real_model.png"
+                                    src="/home/upscaler/spiderman_real_model.webp"
                                     alt="8K Ultra Super-Resolution Spiderman"
                                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 select-none"
                                 />
@@ -292,7 +292,7 @@ export default function AIUpscalerSection({ onLaunchUpscaler }: AIUpscalerSectio
                                 >
                                     <div className="relative w-full h-[260px] sm:h-[295px] lg:h-[300px] bg-black overflow-hidden flex items-center justify-center group">
                                         <img
-                                            src="/home/upscaler/spiderman_upscaled_8x_ultrasharp_reduced.jpg"
+                                            src="/home/upscaler/spiderman_upscaled_8x_ultrasharp_reduced.webp"
                                             alt="Pixel-Dance Upscaled Spiderman"
                                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 select-none"
                                         />
@@ -319,10 +319,10 @@ export default function AIUpscalerSection({ onLaunchUpscaler }: AIUpscalerSectio
                                             : 'border-white/30 hover:border-white/80 shadow-[0_15px_40px_rgba(0,0,0,0.9),0_0_20px_rgba(255,255,255,0.1),inset_0_1px_2px_rgba(255,255,255,0.35)] hover:shadow-[0_20px_50px_rgba(0,0,0,0.95),0_0_28px_rgba(255,255,255,0.25),inset_0_1px_3px_rgba(255,255,255,0.6)]'
                                             }`}
                                     >
-                                        {/* Image Preview Window (spiderman_og.jpeg) */}
+                                        {/* Image Preview Window (spiderman_og.webp) */}
                                         <div className="relative w-full h-[150px] sm:h-[160px] lg:h-[170px] bg-black overflow-hidden flex items-center justify-center group">
                                             <img
-                                                src="/home/upscaler/spiderman_og.jpeg"
+                                                src="/home/upscaler/spiderman_og.webp"
                                                 alt="1x Low-res Original Spiderman"
                                                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 select-none"
                                                 style={{ imageRendering: 'pixelated' }}
@@ -353,7 +353,7 @@ export default function AIUpscalerSection({ onLaunchUpscaler }: AIUpscalerSectio
                                         {/* Image Preview Window (Vitality) */}
                                         <div className="relative w-full h-[200px] sm:h-[210px] lg:h-[220px] bg-black overflow-hidden flex items-center justify-center group">
                                             <img
-                                                src="/home/upscaler/spiderman_upscaled_8x_creality_reduced.jpg"
+                                                src="/home/upscaler/spiderman_upscaled_8x_creality_reduced.webp"
                                                 alt="Vitality Upscaled Spiderman"
                                                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 select-none"
                                             />

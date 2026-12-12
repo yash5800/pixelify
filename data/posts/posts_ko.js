@@ -14,7 +14,7 @@ export const POSTS_KO = [
   ],
   "date": "2026-11-26",
   "author": "Pixelify 팀",
-  "cover": "/blog/upscaler-page.jpg",
+  "cover": "/blog/upscaler-page.webp",
   "coverAlt": "신발 전후 비교가 표시된 Pixelify 업스케일러 업로드 화면",
   "blocks": [
     {
@@ -43,7 +43,7 @@ export const POSTS_KO = [
     },
     {
       "type": "img",
-      "src": "/blog/upscaler-sections.jpg",
+      "src": "/blog/upscaler-sections.webp",
       "alt": "전후 비교 및 통계를 보여주는 업스케일 쇼케이스",
       "caption": "클라우드 업로드 없이 기기 내부에서 비공개로 연산되는 4배 해상도 향상."
     },
@@ -118,7 +118,7 @@ export const POSTS_KO = [
   ],
   "date": "2026-11-13",
   "author": "Pixelify 팀",
-  "cover": "/blog/story-page.jpg",
+  "cover": "/blog/story-page.webp",
   "coverAlt": "로컬 이미지 AI를 설명하는 Pixelify 스토리 페이지 타이포그래피",
   "blocks": [
     {
@@ -151,7 +151,7 @@ export const POSTS_KO = [
     },
     {
       "type": "img",
-      "src": "/blog/settings-engine.jpg",
+      "src": "/blog/settings-engine.webp",
       "alt": "각 도구의 실시간 구동 엔진 배지를 보여주는 Pixelify 설정 창",
       "caption": "설정 창에서 현재 실행 중인 엔진을 실시간으로 확인할 수 있습니다: GPU 가속 또는 CPU 폴백."
     },
@@ -230,7 +230,7 @@ export const POSTS_KO = [
   ],
   "date": "2026-11-12",
   "author": "Pixelify 팀",
-  "cover": "/blog/home-samples.jpg",
+  "cover": "/blog/home-samples.webp",
   "coverAlt": "스포츠, 애니메이션, 풍경, 인물 복원 데모 이미지를 담은 Pixelify 샘플 그리드",
   "blocks": [
     {
@@ -259,7 +259,7 @@ export const POSTS_KO = [
     },
     {
       "type": "img",
-      "src": "/blog/upscaler-page.jpg",
+      "src": "/blog/upscaler-page.webp",
       "alt": "이미지 처리 컨트롤이 표시된 Pixelify 업스케일러 페이지",
       "caption": "인물 사진을 처리하는 같은 엔진이 텍스트 가장자리, 로고 윤곽선, 라인 아트도 재구성합니다."
     },
@@ -334,7 +334,7 @@ export const POSTS_KO = [
     ],
     "date": "2026-11-11",
     "author": "Pixelify 팀",
-    "cover": "/blog/home-samples.jpg",
+    "cover": "/blog/home-samples.webp",
     "coverAlt": "원클릭 처리를 위한 샘플 이미지가 포함된 Pixelify 인스턴트 데모 그리드",
     "blocks": [
       {
@@ -363,7 +363,7 @@ export const POSTS_KO = [
       },
       {
         "type": "img",
-        "src": "/blog/home-mobile.jpg",
+        "src": "/blog/home-mobile.webp",
         "alt": "로컬 처리 안내가 표시된 모바일 화면의 Pixelify 홈 페이지",
         "caption": "이 모든 작업이 손안의 스마트폰에서 구동됩니다. 이제 배경 분리에 PC와 책상이 필요하지 않습니다."
       },
@@ -442,7 +442,7 @@ export const POSTS_KO = [
     ],
     "date": "2026-11-09",
     "author": "Pixelify 팀",
-    "cover": "/blog/home-mobile.jpg",
+    "cover": "/blog/home-mobile.webp",
     "coverAlt": "스마트폰 모바일 화면에서 실행 중인 Pixelify",
     "blocks": [
       {
@@ -471,7 +471,7 @@ export const POSTS_KO = [
       },
       {
         "type": "img",
-        "src": "/blog/upscaler-sections.jpg",
+        "src": "/blog/upscaler-sections.webp",
         "alt": "온디바이스 성능 통계와 함께 표시된 업스케일링 결과 쇼케이스",
         "caption": "동일한 신경망 모델, 동일한 이미지: 기기 간의 속도 차이는 마법이 아닌 엔지니어링의 결과입니다."
       },
@@ -547,7 +547,7 @@ export const POSTS_KO = [
     ],
     "date": "2026-11-07",
     "author": "Pixelify 팀",
-    "cover": "/blog/home-hero.jpg",
+    "cover": "/blog/home-hero.webp",
     "coverAlt": "클라우드 업로드 없는 로컬 처리를 강조하는 Pixelify 홈 페이지",
     "blocks": [
       {
@@ -655,7 +655,7 @@ export const POSTS_KO = [
     ],
     "date": "2026-11-06",
     "author": "Pixelify 팀",
-    "cover": "/blog/story-page.jpg",
+    "cover": "/blog/story-page.webp",
     "coverAlt": "PIXELIFY LOCAL AI FOR YOUR 문구가 표시된 Pixelify 스토리 페이지",
     "blocks": [
       {
@@ -697,7 +697,7 @@ export const POSTS_KO = [
       },
       {
         "type": "img",
-        "src": "/blog/home-hero.jpg",
+        "src": "/blog/home-hero.webp",
         "alt": "로컬에서 이미지를 업스케일, 복원, 변환하세요 슬로건이 적힌 Pixelify 홈 화면",
         "caption": "Pixelify의 확고한 원칙: 100% 로컬 처리, 제로 업로드, 제로 클라우드."
       },
@@ -772,7 +772,7 @@ export const POSTS_KO = [
     ],
     "date": "2026-11-05",
     "author": "Pixelify 팀",
-    "cover": "/blog/settings-engine.jpg",
+    "cover": "/blog/settings-engine.webp",
     "coverAlt": "실시간 엔진 상태 배지를 보여주는 Pixelify 설정 드롭다운 메뉴",
     "blocks": [
       {
@@ -810,7 +810,7 @@ export const POSTS_KO = [
       },
       {
         "type": "img",
-        "src": "/blog/how-to-webgpu-chrome.png",
+        "src": "/blog/how-to-webgpu-chrome.webp",
         "alt": "Chrome 실험실 페이지에서 WebGPU 플래그 설정 화면",
         "caption": "chrome://flags에서 'Unsafe WebGPU' 또는 'Force enable WebGPU' 활성화"
       },
@@ -1033,7 +1033,7 @@ export const POSTS_KO = [
       },
       {
         "type": "img",
-        "src": "/blog/home-mobile.jpg",
+        "src": "/blog/home-mobile.webp",
         "alt": "스마트폰에서 로컬 AI로 구동되는 Pixelify 화면",
         "caption": "최신 스마트폰에서도 외부 서버 전송 없이 로컬 기기 GPU로 고화질 업스케일 및 배경 제거를 수행합니다"
       },

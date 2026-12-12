@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
 import FaceEnhancerView from '@/components/views/FaceEnhancerView';
-import { SITE_LANGUAGES } from '@/lib/i18n';
+import { PREFIXED_LANGUAGES } from '@/lib/i18n';
 
 export function generateStaticParams() {
-  return SITE_LANGUAGES.map((lang) => ({ lang: lang.code }));
+  return PREFIXED_LANGUAGES.map((lang) => ({ lang: lang.code }));
 }
 
 export async function generateMetadata({
@@ -14,7 +14,7 @@ export async function generateMetadata({
   return {
     title: 'Face Enhancer: AI Face Restoration, On-Device | Pixelify',
     description:
-      'The face detector finds and aligns every face, then Visage Model restores detail, sharpness and natural skin texture — entirely on your device with WebGPU or WASM.',
+      'The face detector finds and aligns every face, then Visage Model restores detail, sharpness and natural skin texture. Everything runs on your device with WebGPU or WASM.',
     alternates: { canonical: `/${params.lang}/face-enhancer/` },
   };
 }

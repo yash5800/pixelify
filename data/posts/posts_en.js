@@ -11,7 +11,7 @@ export const POSTS_EN = [
     tags: ['Upscaler', 'Features', 'Local AI'],
     date: '2026-11-26',
     author: 'The Pixelify Team',
-    cover: '/blog/upscaler-page.jpg',
+    cover: '/blog/upscaler-page.webp',
     coverAlt: 'Pixelify upscaler upload screen with a before-and-after shoe comparison',
     blocks: [
       {
@@ -34,7 +34,7 @@ export const POSTS_EN = [
       },
       {
         type: 'img',
-        src: '/blog/upscaler-sections.jpg',
+        src: '/blog/upscaler-sections.webp',
         alt: 'Upscale showcase showing before and after comparisons and statistics',
         caption: '4× resolution gain, computed privately on your device, with no upload in the loop.',
       },
@@ -94,7 +94,7 @@ export const POSTS_EN = [
     tags: ['Engineering', 'Local AI', 'WebGPU'],
     date: '2026-11-13',
     author: 'The Pixelify Team',
-    cover: '/blog/story-page.jpg',
+    cover: '/blog/story-page.webp',
     coverAlt: 'Pixelify story page typography describing local AI for your images',
     blocks: [
       {
@@ -121,7 +121,7 @@ export const POSTS_EN = [
       },
       {
         type: 'img',
-        src: '/blog/settings-engine.jpg',
+        src: '/blog/settings-engine.webp',
         alt: 'Pixelify settings panel showing live engine badges for each tool',
         caption: 'The settings panel reports which engine is actually running: GPU acceleration or the CPU fallback.',
       },
@@ -182,7 +182,7 @@ export const POSTS_EN = [
     tags: ['Upscaler', 'Use Cases', 'Workflow'],
     date: '2026-11-12',
     author: 'The Pixelify Team',
-    cover: '/blog/home-samples.jpg',
+    cover: '/blog/home-samples.webp',
     coverAlt: 'Pixelify sample grid with sports, anime, ocean and face restoration demo images',
     blocks: [
       {
@@ -211,7 +211,7 @@ export const POSTS_EN = [
       },
       {
         type: 'img',
-        src: '/blog/upscaler-page.jpg',
+        src: '/blog/upscaler-page.webp',
         alt: 'Pixelify upscaler comparing a blurry and sharp version of a shoe photo',
         caption: 'Side-by-side comparison at upload: the before/after gap is the entire pitch.',
       },
@@ -276,7 +276,7 @@ export const POSTS_EN = [
     tags: ['Background Remover', 'Use Cases', 'Workflow'],
     date: '2026-11-11',
     author: 'The Pixelify Team',
-    cover: '/blog/home-samples.jpg',
+    cover: '/blog/home-samples.webp',
     coverAlt: 'Pixelify instant demos grid with sample images for one-click processing',
     blocks: [
       {
@@ -299,7 +299,7 @@ export const POSTS_EN = [
       },
       {
         type: 'img',
-        src: '/blog/home-mobile.jpg',
+        src: '/blog/home-mobile.webp',
         alt: 'Pixelify home page on a mobile viewport showing local processing messaging',
         caption: 'All of this runs on the phone in your hand: cutouts no longer need a desk.',
       },
@@ -357,7 +357,7 @@ export const POSTS_EN = [
     tags: ['Performance', 'WebGPU', 'Guide'],
     date: '2026-11-09',
     author: 'The Pixelify Team',
-    cover: '/blog/home-mobile.jpg',
+    cover: '/blog/home-mobile.webp',
     coverAlt: 'Pixelify running on a mobile phone viewport',
     blocks: [
       {
@@ -380,7 +380,7 @@ export const POSTS_EN = [
       },
       {
         type: 'img',
-        src: '/blog/upscaler-sections.jpg',
+        src: '/blog/upscaler-sections.webp',
         alt: 'Showcase of upscaled results with on-device performance statistics',
         caption: 'Same network, same image: the difference between devices is engineering, not magic.',
       },
@@ -441,7 +441,7 @@ export const POSTS_EN = [
     tags: ['Privacy', 'Security', 'Industry'],
     date: '2026-11-07',
     author: 'The Pixelify Team',
-    cover: '/blog/home-hero.jpg',
+    cover: '/blog/home-hero.webp',
     coverAlt: 'Pixelify hero page emphasizing local processing and no cloud uploads',
     blocks: [
       {
@@ -525,7 +525,7 @@ export const POSTS_EN = [
     tags: ['Privacy', 'Local AI', 'Product'],
     date: '2026-11-06',
     author: 'The Pixelify Team',
-    cover: '/blog/story-page.jpg',
+    cover: '/blog/story-page.webp',
     coverAlt: 'Pixelify story page showing the words PIXELIFY LOCAL AI FOR YOUR',
     blocks: [
       {
@@ -561,7 +561,7 @@ export const POSTS_EN = [
       },
       {
         type: 'img',
-        src: '/blog/home-hero.jpg',
+        src: '/blog/home-hero.webp',
         alt: 'Pixelify home page hero with the tagline Upscale, restore, and transform your images locally',
         caption: 'The promise on the tin: local processing, no uploads, no cloud.',
       },
@@ -624,7 +624,7 @@ export const POSTS_EN = [
   ],
   "date": "2026-11-05",
   "author": "The Pixelify Team",
-  "cover": "/blog/settings-engine.jpg",
+  "cover": "/blog/settings-engine.webp",
   "coverAlt": "Pixelify settings dropdown showing live engine status badges",
   "blocks": [
     {
@@ -666,7 +666,7 @@ export const POSTS_EN = [
     },
     {
       "type": "img",
-      "src": "/blog/how-to-webgpu-chrome.png",
+      "src": "/blog/how-to-webgpu-chrome.webp",
       "alt": "Enabling WebGPU flags in Google Chrome and Microsoft Edge",
       "caption": "Search for \"WebGPU\" in chrome://flags or edge://flags and enable the flag."
     },
@@ -898,7 +898,7 @@ export const POSTS_EN = [
     },
     {
       "type": "img",
-      "src": "/blog/home-mobile.jpg",
+      "src": "/blog/home-mobile.webp",
       "alt": "Pixelify on a phone showing local processing with hardware acceleration",
       "caption": "On phones, WebGPU availability is usually an OS-version question rather than a setting."
     },

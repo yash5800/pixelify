@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Scissors, Image as ImageIcon, Sparkles, SlidersHorizontal, PanelsTopLeft, Columns2, Undo2, Redo2, Download as DownloadIcon, ChevronDown, ChevronLeft, ChevronRight, RotateCcw, RotateCw, Crop as CropIcon, Plus, FlipHorizontal, FlipVertical, Check, X, Upload, Copy, Trash2, Layers, Focus, Zap, Type, Brush, Shapes, MousePointer2, Eraser, FolderOpen, Save, ScanFace, Palette, WandSparkles } from 'lucide-react';
-import UploadArea from './UploadArea';
+import AiStudioUpload from './ai/AiStudioUpload';
 import BGComparator, { ImageAdjustments, ImageEffects } from './BGComparator';
 import StageZoomControls from './StageZoomControls';
 import type { FabricEditMode, FabricCropRatio, FabricImageEditorHandle, SubjectTransform } from './bgremove/FabricImageEditor';
@@ -349,26 +349,26 @@ interface EditorSnapshot {
 type SavedEditorState = Omit<EditorSnapshot, 'selectedJobId' | 'resultBlob'> & { editorType?: 'cutout' };
 
 const PHOTO_PRESETS = [
-  { id: 'stock-1', label: 'Stock 1', url: '/bgremove/stock/1.jpg' },
-  { id: 'stock-2', label: 'Stock 2', url: '/bgremove/stock/2.jpg' },
-  { id: 'stock-3', label: 'Stock 3', url: '/bgremove/stock/3.jpg' },
-  { id: 'stock-4', label: 'Stock 4', url: '/bgremove/stock/4.jpg' },
-  { id: 'stock-5', label: 'Stock 5', url: '/bgremove/stock/5.jpg' },
-  { id: 'stock-6', label: 'Stock 6', url: '/bgremove/stock/6.jpg' },
-  { id: 'stock-7', label: 'Stock 7', url: '/bgremove/stock/7.jpg' },
-  { id: 'stock-8', label: 'Stock 8', url: '/bgremove/stock/8.jpg' },
-  { id: 'stock-9', label: 'Stock 9', url: '/bgremove/stock/9.jpg' },
-  { id: 'stock-10', label: 'Stock 10', url: '/bgremove/stock/10.jpg' },
-  { id: 'stock-11', label: 'Stock 11', url: '/bgremove/stock/11.jpg' },
-  { id: 'stock-12', label: 'Stock 12', url: '/bgremove/stock/12.jpg' },
-  { id: 'stock-13', label: 'Stock 13', url: '/bgremove/stock/13.jpg' },
-  { id: 'stock-14', label: 'Stock 14', url: '/bgremove/stock/14.jpg' },
-  { id: 'stock-15', label: 'Stock 15', url: '/bgremove/stock/15.jpg' },
-  { id: 'stock-16', label: 'Stock 16', url: '/bgremove/stock/16.jpg' },
-  { id: 'stock-17', label: 'Stock 17', url: '/bgremove/stock/17.jpg' },
-  { id: 'stock-18', label: 'Stock 18', url: '/bgremove/stock/18.jpg' },
-  { id: 'stock-19', label: 'Stock 19', url: '/bgremove/stock/19.jpg' },
-  { id: 'stock-20', label: 'Stock 20', url: '/bgremove/stock/20.jpg' },
+  { id: 'stock-1', label: 'Stock 1', url: '/bgremove/stock/1.webp' },
+  { id: 'stock-2', label: 'Stock 2', url: '/bgremove/stock/2.webp' },
+  { id: 'stock-3', label: 'Stock 3', url: '/bgremove/stock/3.webp' },
+  { id: 'stock-4', label: 'Stock 4', url: '/bgremove/stock/4.webp' },
+  { id: 'stock-5', label: 'Stock 5', url: '/bgremove/stock/5.webp' },
+  { id: 'stock-6', label: 'Stock 6', url: '/bgremove/stock/6.webp' },
+  { id: 'stock-7', label: 'Stock 7', url: '/bgremove/stock/7.webp' },
+  { id: 'stock-8', label: 'Stock 8', url: '/bgremove/stock/8.webp' },
+  { id: 'stock-9', label: 'Stock 9', url: '/bgremove/stock/9.webp' },
+  { id: 'stock-10', label: 'Stock 10', url: '/bgremove/stock/10.webp' },
+  { id: 'stock-11', label: 'Stock 11', url: '/bgremove/stock/11.webp' },
+  { id: 'stock-12', label: 'Stock 12', url: '/bgremove/stock/12.webp' },
+  { id: 'stock-13', label: 'Stock 13', url: '/bgremove/stock/13.webp' },
+  { id: 'stock-14', label: 'Stock 14', url: '/bgremove/stock/14.webp' },
+  { id: 'stock-15', label: 'Stock 15', url: '/bgremove/stock/15.webp' },
+  { id: 'stock-16', label: 'Stock 16', url: '/bgremove/stock/16.webp' },
+  { id: 'stock-17', label: 'Stock 17', url: '/bgremove/stock/17.webp' },
+  { id: 'stock-18', label: 'Stock 18', url: '/bgremove/stock/18.webp' },
+  { id: 'stock-19', label: 'Stock 19', url: '/bgremove/stock/19.webp' },
+  { id: 'stock-20', label: 'Stock 20', url: '/bgremove/stock/20.webp' },
 ];
 
 export default function BGRemoveWorkspace({
@@ -1089,17 +1089,6 @@ export default function BGRemoveWorkspace({
     });
     if (selectedId === id) setSelectedId(null);
     addToast('info', 'Removed image from workspace.');
-  }
-
-  /** Clear the whole workspace and release every object URL it owns. */
-  function clearAllJobs() {
-    for (const job of jobs) {
-      autoProcessingIdsRef.current.delete(job.id);
-      URL.revokeObjectURL(job.sourceUrl);
-      if (job.resultUrl && job.resultUrl !== job.sourceUrl) URL.revokeObjectURL(job.resultUrl);
-    }
-    setSelectedId(null);
-    setJobs([]);
   }
 
   // Save manual brush modifications
@@ -2112,15 +2101,37 @@ export default function BGRemoveWorkspace({
   ) : null;
   if (jobs.length === 0) {
     return (
-      <UploadArea
+      <AiStudioUpload
+        title={
+          <>
+            Keep the subject.
+            <br />
+            Lose the <span className="pxup-quiet">background.</span>
+          </>
+        }
+        lede="Drop a photo and Chopper cuts out the subject in one pass. Hair-level edges, a transparent PNG, and nothing leaves your device."
+        leftShot={{
+          src: '/bgremove/baby-4.webp',
+          alt: 'Stylized portrait of a man in a suit holding a sword before background removal',
+          label: 'Source frame',
+          badge: 'Detected',
+        }}
+        rightShot={{
+          src: '/bgremove/baby-4-cutout.webp',
+          alt: 'The same portrait cut out with a transparent background',
+          label: 'Cutout',
+          badge: 'Transparent',
+          check: true,
+        }}
+        samples={[
+          { src: '/bgremove/samples/s1.webp', name: 'street portrait' },
+          { src: '/bgremove/samples/s2.webp', name: 'studio subject' },
+          { src: '/bgremove/samples/s3.webp', name: 'wildlife shot' },
+        ]}
         onFile={handleUpload}
         isLoading={false}
-        onClear={clearAllJobs}
-        title={t.uploadArea?.cutoutTitle || "Cutout"}
         maxSizeMB={20}
-        description={t.uploadArea?.cutoutDesc || "Drop your images here to start cutout\nSelect PNG, JPG, or WebP files under 20MB."}
-        beforeImage="/bgremove/baby-4.jpg"
-        afterImage="/bgremove/baby-4-cutout.png"
+        trust={['Runs locally', 'Transparent PNG', 'Free to try']}
       />
     );
   }

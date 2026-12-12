@@ -11,7 +11,7 @@ export const POSTS_JA = [
     tags: ['アップスケーラー', '機能', 'ローカルAI'],
     date: '2026-11-26',
     author: 'Pixelifyチーム',
-    cover: '/blog/upscaler-page.jpg',
+    cover: '/blog/upscaler-page.webp',
     coverAlt: '靴のビフォア・アフター比較を表示するPixelifyアップスケーラーのアップロード画面',
     blocks: [
       {
@@ -34,7 +34,7 @@ export const POSTS_JA = [
       },
       {
         type: 'img',
-        src: '/blog/upscaler-sections.jpg',
+        src: '/blog/upscaler-sections.webp',
         alt: 'ビフォア・アフターの比較と統計を表示するアップスケール・ショーケース',
         caption: '4倍の解像度向上。デバイス上でプライベートに計算され、ループ内にアップロードはありません。',
       },
@@ -94,7 +94,7 @@ export const POSTS_JA = [
     tags: ['エンジニアリング', 'ローカルAI', 'WebGPU'],
     date: '2026-11-13',
     author: 'Pixelifyチーム',
-    cover: '/blog/story-page.jpg',
+    cover: '/blog/story-page.webp',
     coverAlt: '画像用ローカルAIについて説明するPixelifyストーリーページのタイポグラフィ',
     blocks: [
       {
@@ -121,7 +121,7 @@ export const POSTS_JA = [
       },
       {
         type: 'img',
-        src: '/blog/settings-engine.jpg',
+        src: '/blog/settings-engine.webp',
         alt: '各ツールのライブエンジンバッジを表示するPixelifyの設定パネル',
         caption: '設定パネルには、実際に実行されているエンジン（GPUアクセラレーションまたはCPUフォールバック）が報告されます。',
       },
@@ -182,7 +182,7 @@ export const POSTS_JA = [
     tags: ['アップスケーラー', 'ユースケース', 'ワークフロー'],
     date: '2026-11-12',
     author: 'Pixelifyチーム',
-    cover: '/blog/home-samples.jpg',
+    cover: '/blog/home-samples.webp',
     coverAlt: 'スポーツ、アニメ、海、顔の復元デモ画像を表示するPixelifyのサンプルグリッド',
     blocks: [
       {
@@ -211,7 +211,7 @@ export const POSTS_JA = [
       },
       {
         type: 'img',
-        src: '/blog/upscaler-page.jpg',
+        src: '/blog/upscaler-page.webp',
         alt: '靴の写真のぼやけたバージョンとシャープなバージョンを比較するPixelifyアップスケーラー',
         caption: 'アップロード時のサイドバイサイド（並べての）比較：ビフォア／アフターのギャップこそが最大のセールスポイントです。',
       },
@@ -275,7 +275,7 @@ export const POSTS_JA = [
     tags: ['背景リムーバー', 'ユースケース', 'ワークフロー'],
     date: '2026-11-11',
     author: 'Pixelifyチーム',
-    cover: '/blog/home-samples.jpg',
+    cover: '/blog/home-samples.webp',
     coverAlt: 'ワンクリック処理用のサンプル画像を表示するPixelifyのインスタントデモグリッド',
     blocks: [
       {
@@ -298,7 +298,7 @@ export const POSTS_JA = [
       },
       {
         type: 'img',
-        src: '/blog/home-mobile.jpg',
+        src: '/blog/home-mobile.webp',
         alt: 'ローカル処理のメッセージを表示するモバイルビューポート上のPixelifyホームページ',
         caption: 'これらすべてが手元のスマートフォンで実行されます。切り抜きにもはやデスクは必要ありません。',
       },
@@ -356,7 +356,7 @@ export const POSTS_JA = [
     tags: ['パフォーマンス', 'WebGPU', 'ガイド'],
     date: '2026-11-09',
     author: 'Pixelifyチーム',
-    cover: '/blog/home-mobile.jpg',
+    cover: '/blog/home-mobile.webp',
     coverAlt: 'モバイルスマートフォンのビューポートで実行されるPixelify',
     blocks: [
       {
@@ -379,7 +379,7 @@ export const POSTS_JA = [
       },
       {
         type: 'img',
-        src: '/blog/upscaler-sections.jpg',
+        src: '/blog/upscaler-sections.webp',
         alt: 'オンデバイスのパフォーマンス統計を表示するアップスケール結果のショーケース',
         caption: '同じネットワーク、同じ画像：デバイス間の違いは魔法ではなくエンジニアリングです。',
       },
@@ -443,7 +443,7 @@ export const POSTS_JA = [
     tags: ['プライバシー', 'セキュリティ', '業界'],
     date: '2026-11-07',
     author: 'Pixelifyチーム',
-    cover: '/blog/home-hero.jpg',
+    cover: '/blog/home-hero.webp',
     coverAlt: 'ローカル処理とクラウドアップロードなしを強調するPixelifyのヒーローページ',
     blocks: [
       {
@@ -530,7 +530,7 @@ export const POSTS_JA = [
     tags: ['プライバシー', 'ローカルAI', 'プロダクト'],
     date: '2026-11-06',
     author: 'Pixelifyチーム',
-    cover: '/blog/story-page.jpg',
+    cover: '/blog/story-page.webp',
     coverAlt: '「PIXELIFY LOCAL AI FOR YOUR」という言葉を表示するPixelifyのストーリーページ',
     blocks: [
       {
@@ -565,7 +565,7 @@ export const POSTS_JA = [
       },
       {
         type: 'img',
-        src: '/blog/home-hero.jpg',
+        src: '/blog/home-hero.webp',
         alt: '「画像のアップスケール、復元、変換をローカルで」というキャッチコピーが表示されたPixelifyのホームヒーロー',
         caption: '謳い文句の通り：ローカル処理、アップロードなし、クラウドなし。',
       },
@@ -628,7 +628,7 @@ export const POSTS_JA = [
     ],
     "date": "2026-11-05",
     "author": "Pixelifyチーム",
-    "cover": "/blog/settings-engine.jpg",
+    "cover": "/blog/settings-engine.webp",
     "coverAlt": "ライブエンジンのステータスバッジを表示するPixelifyの設定ドロップダウン",
     "blocks": [
       {
@@ -670,7 +670,7 @@ export const POSTS_JA = [
       },
       {
         "type": "img",
-        "src": "/blog/how-to-webgpu-chrome.png",
+        "src": "/blog/how-to-webgpu-chrome.webp",
         "alt": "Google ChromeおよびMicrosoft EdgeでWebGPUフラグを有効化",
         "caption": "chrome://flags または edge://flags で「WebGPU」を検索し、フラグを有効にします。"
       },
@@ -902,7 +902,7 @@ export const POSTS_JA = [
       },
       {
         "type": "img",
-        "src": "/blog/home-mobile.jpg",
+        "src": "/blog/home-mobile.webp",
         "alt": "ハードウェアアクセラレーションによるローカル処理を表示するスマートフォンのPixelify",
         "caption": "スマートフォンでは、WebGPUの利用可能性は設定というよりもOSのバージョンに関する問題です。"
       },

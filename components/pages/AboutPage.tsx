@@ -69,7 +69,7 @@ export default function AboutPage({ onTabChange }: Props) {
         />
         <P>
           Both tools are free to use, with no credits, no daily caps and no watermark on the output.
-          See the <a href="/products">products page</a> for full specifications.
+          See the <a href="/products/">products page</a> for full specifications.
         </P>
       </Section>
 
@@ -118,7 +118,7 @@ export default function AboutPage({ onTabChange }: Props) {
           For completeness: your browser does make a few ordinary requests to load the site: the
           application itself, model files, fonts, open-source libraries, and anonymous page-view
           and leaderboard requests. None of those requests contain your images. The full breakdown is in our
-          <a href="/privacy"> Privacy Policy</a>, written to be checkable against the code rather
+          <a href="/privacy/"> Privacy Policy</a>, written to be checkable against the code rather
           than taken on faith.
         </P>
       </Section>
@@ -156,16 +156,16 @@ export default function AboutPage({ onTabChange }: Props) {
         </P>
         <Callout title="Get in touch">
           <p>
-            <a href="/contact">Contact the Pixelify team</a>
+            <a href="/contact/">Contact the Pixelify team</a>
             {'. '}
             Send us a note for bug reports, feature requests, or anything privacy-related. We read
             every message.
           </p>
         </Callout>
         <P>
-          You can also start with the <a href="/products">products overview</a>, read the
-          <a href="/privacy"> Privacy Policy</a> and <a href="/terms"> Terms of Service</a>, or jump
-          straight into the <a href="/blog">blog</a>.
+          You can also start with the <a href="/products/">products overview</a>, read the
+          <a href="/privacy/"> Privacy Policy</a> and <a href="/terms/"> Terms of Service</a>, or jump
+          straight into the <a href="/blog/">blog</a>.
         </P>
       </Section>
     </PageShell>

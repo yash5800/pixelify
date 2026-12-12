@@ -11,14 +11,14 @@ import { useTranslation } from '@/locales';
    Sample images are placeholders - swap at the top.
    ============================================================ */
 
-const IMG_S1 = '/bgremove/samples/s1.png';
-const IMG_S2 = '/bgremove/samples/s2.png';
-const IMG_S3 = '/bgremove/samples/s3.png';
-const IMG_PAIR_BEFORE = '/gta6.jpg';   // real before shot
-const IMG_PAIR_AFTER = '/gta6-cutout.png';    // real transparent cutout
-const IMG_CUTOUT_STANDALONE = '/bgremove/watch.png';
-const IMG_CUTOUT_STANDALONE2 = '/bgremove/black-widow.png';
-const IMG_CUTOUT_STANDALONE3 = '/bgremove/roronova.png';
+const IMG_S1 = '/bgremove/samples/s1.webp';
+const IMG_S2 = '/bgremove/samples/s2.webp';
+const IMG_S3 = '/bgremove/samples/s3.webp';
+const IMG_PAIR_BEFORE = '/gta6.webp';   // real before shot
+const IMG_PAIR_AFTER = '/gta6-cutout.webp';    // real transparent cutout
+const IMG_CUTOUT_STANDALONE = '/bgremove/watch.webp';
+const IMG_CUTOUT_STANDALONE2 = '/bgremove/black-widow.webp';
+const IMG_CUTOUT_STANDALONE3 = '/bgremove/roronova.webp';
 
 /* reveal-on-scroll (adds .pb-in once) */
 function useReveal<T extends HTMLElement>() {

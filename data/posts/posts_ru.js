@@ -11,7 +11,7 @@ export const POSTS_RU = [
     tags: ['Апскейлер', 'Функции', 'Локальный ИИ'],
     date: '2026-11-26',
     author: 'Команда Pixelify',
-    cover: '/blog/upscaler-page.jpg',
+    cover: '/blog/upscaler-page.webp',
     coverAlt: 'Экран загрузки апскейлера Pixelify со сравнением обуви до и после',
     blocks: [
       {
@@ -34,7 +34,7 @@ export const POSTS_RU = [
       },
       {
         type: 'img',
-        src: '/blog/upscaler-sections.jpg',
+        src: '/blog/upscaler-sections.webp',
         alt: 'Демонстрация апскейла со сравнением «до/после» и статистикой',
         caption: 'Четырехкратный прирост разрешения, вычисленный конфиденциально на вашем устройстве, без каких-либо загрузок на сервер.',
       },
@@ -94,7 +94,7 @@ export const POSTS_RU = [
     tags: ['Инженерия', 'Локальный ИИ', 'WebGPU'],
     date: '2026-11-13',
     author: 'Команда Pixelify',
-    cover: '/blog/story-page.jpg',
+    cover: '/blog/story-page.webp',
     coverAlt: 'Типографика страницы истории Pixelify, описывающая локальный ИИ для ваших фото',
     blocks: [
       {
@@ -123,7 +123,7 @@ export const POSTS_RU = [
       },
       {
         type: 'img',
-        src: '/blog/settings-engine.jpg',
+        src: '/blog/settings-engine.webp',
         alt: 'Панель настроек Pixelify с отображением живых индикаторов движка для каждого инструмента',
         caption: 'Панель настроек сообщает, какой именно движок задействован в текущий момент: аппаратное ускорение GPU или процессорный фоллбэк.',
       },
@@ -184,7 +184,7 @@ export const POSTS_RU = [
     tags: ['Апскейлер', 'Сценарии использования', 'Рабочий процесс'],
     date: '2026-11-12',
     author: 'Команда Pixelify',
-    cover: '/blog/home-samples.jpg',
+    cover: '/blog/home-samples.webp',
     coverAlt: 'Сетка примеров Pixelify с демонстрацией спорта, аниме, океана и восстановления лиц',
     blocks: [
       {
@@ -213,7 +213,7 @@ export const POSTS_RU = [
       },
       {
         type: 'img',
-        src: '/blog/upscaler-page.jpg',
+        src: '/blog/upscaler-page.webp',
         alt: 'Апскейлер Pixelify сравнивает размытую и четкую версии фотографии обуви',
         caption: 'Сравнение прямо при загрузке: разница между до и после — главный аргумент.',
       },
@@ -276,7 +276,7 @@ export const POSTS_RU = [
     tags: ['Удаление фона', 'Сценарии использования', 'Рабочий процесс'],
     date: '2026-11-11',
     author: 'Команда Pixelify',
-    cover: '/blog/home-samples.jpg',
+    cover: '/blog/home-samples.webp',
     coverAlt: 'Сетка мгновенных демо-примеров Pixelify с образцами для обработки в один клик',
     blocks: [
       {
@@ -299,7 +299,7 @@ export const POSTS_RU = [
       },
       {
         type: 'img',
-        src: '/blog/home-mobile.jpg',
+        src: '/blog/home-mobile.webp',
         alt: 'Главная страница Pixelify на мобильном экране с текстом о локальной обработке',
         caption: 'Все это работает прямо в вашем телефоне: для вырезания больше не нужен ПК.',
       },
@@ -357,7 +357,7 @@ export const POSTS_RU = [
     tags: ['Производительность', 'WebGPU', 'Руководство'],
     date: '2026-11-09',
     author: 'Команда Pixelify',
-    cover: '/blog/home-mobile.jpg',
+    cover: '/blog/home-mobile.webp',
     coverAlt: 'Pixelify в мобильном интерфейсе смартфона',
     blocks: [
       {
@@ -380,7 +380,7 @@ export const POSTS_RU = [
       },
       {
         type: 'img',
-        src: '/blog/upscaler-sections.jpg',
+        src: '/blog/upscaler-sections.webp',
         alt: 'Демонстрация апскейла со статистикой производительности на устройстве',
         caption: 'Одна нейросеть, та же картинка: разница между устройствами обусловлена инженерией, а не магиею.',
       },
@@ -441,7 +441,7 @@ export const POSTS_RU = [
     tags: ['Конфиденциальность', 'Безопасность', 'Индустрия'],
     date: '2026-11-07',
     author: 'Команда Pixelify',
-    cover: '/blog/home-hero.jpg',
+    cover: '/blog/home-hero.webp',
     coverAlt: 'Главная страница Pixelify с акцентом на локальную обработку без облачных загрузок',
     blocks: [
       {
@@ -528,7 +528,7 @@ export const POSTS_RU = [
     tags: ['Конфиденциальность', 'Локальный ИИ', 'Продукт'],
     date: '2026-11-06',
     author: 'Команда Pixelify',
-    cover: '/blog/story-page.jpg',
+    cover: '/blog/story-page.webp',
     coverAlt: 'Страница истории Pixelify с текстом PIXELIFY LOCAL AI FOR YOUR',
     blocks: [
       {
@@ -564,7 +564,7 @@ export const POSTS_RU = [
       },
       {
         type: 'img',
-        src: '/blog/home-hero.jpg',
+        src: '/blog/home-hero.webp',
         alt: 'Главный экран Pixelify со слоганом «Улучшайте, восстанавливайте и преображайте изображения локально»',
         caption: 'Главное обещание: локальная обработка, никаких загрузок, никакого облака.',
       },
@@ -627,7 +627,7 @@ export const POSTS_RU = [
     ],
     "date": "2026-11-05",
     "author": "Команда Pixelify",
-    "cover": "/blog/settings-engine.jpg",
+    "cover": "/blog/settings-engine.webp",
     "coverAlt": "Выпадающее меню настроек Pixelify с индикаторами статуса движка",
     "blocks": [
       {
@@ -669,7 +669,7 @@ export const POSTS_RU = [
       },
       {
         "type": "img",
-        "src": "/blog/how-to-webgpu-chrome.png",
+        "src": "/blog/how-to-webgpu-chrome.webp",
         "alt": "Включение флагов WebGPU в Google Chrome и Microsoft Edge",
         "caption": "Найдите «WebGPU» в chrome://flags или edge://flags и включите параметр."
       },
@@ -901,7 +901,7 @@ export const POSTS_RU = [
       },
       {
         "type": "img",
-        "src": "/blog/home-mobile.jpg",
+        "src": "/blog/home-mobile.webp",
         "alt": "Pixelify на экране смартфона демонстрирует локальную обработку с аппаратным ускорением",
         "caption": "На смартфонах доступность WebGPU чаще зависит от версии ОС, чем от настроек."
       },

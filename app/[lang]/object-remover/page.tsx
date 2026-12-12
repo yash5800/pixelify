@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
 import ObjectRemoverView from '@/components/views/ObjectRemoverView';
-import { SITE_LANGUAGES } from '@/lib/i18n';
+import { PREFIXED_LANGUAGES } from '@/lib/i18n';
 
 export function generateStaticParams() {
-  return SITE_LANGUAGES.map((lang) => ({ lang: lang.code }));
+  return PREFIXED_LANGUAGES.map((lang) => ({ lang: lang.code }));
 }
 
 export async function generateMetadata({
@@ -14,7 +14,7 @@ export async function generateMetadata({
   return {
     title: 'Object Remover: AI Object Removal, On-Device | Pixelify',
     description:
-      'Paint over an object and Eren Model rebuilds the background with coherent texture. Remove people, logos and clutter in your browser — no uploads, no cloud.',
+      'Paint over an object and Eren Model rebuilds the background with coherent texture. Remove people, logos and clutter in your browser. No uploads, no cloud.',
     alternates: { canonical: `/${params.lang}/object-remover/` },
   };
 }

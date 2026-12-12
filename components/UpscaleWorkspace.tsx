@@ -15,7 +15,6 @@ import GenerationOverlay, {
   useMediaQuery,
 } from "./GenerationOverlay";
 import {
-  Sparkles,
   RotateCcw,
   ChevronDown,
   Check,

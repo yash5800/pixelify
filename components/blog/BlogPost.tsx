@@ -106,7 +106,7 @@ export default function BlogPost({ slug, lang, onTabChange }: BlogPostProps) {
           <h1 className="mt-4 text-3xl font-bold text-white sm:text-4xl">{t.blog.notFound}</h1>
           <p className="mt-3 text-[15px] text-[#999999]">{t.blog.notFoundDesc}</p>
           <Link
-            href="/blog"
+            href="/blog/"
             className="mt-8 inline-flex min-h-[44px] items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-semibold text-black transition-[background-color,transform] duration-150 hover:bg-[#ededed] active:scale-[0.97]"
           >
             ← {t.blog.backToBlogs}
@@ -230,7 +230,7 @@ export default function BlogPost({ slug, lang, onTabChange }: BlogPostProps) {
           <div className="mt-5 border-t border-white/10 pt-4 text-[13px] text-white/55">
             {t.blog.moreFrom}{' '}
             <Link
-              href={post.lang === 'en' ? '/blog' : `/blog?lang=${post.lang}`}
+              href={post.lang === 'en' ? '/blog/' : `/blog/${post.lang}/`}
               className="font-medium text-white underline underline-offset-2 hover:text-white/80"
             >
               Pixelify Journal {post.lang !== 'en' && `(${langLabel(post.lang)})`}

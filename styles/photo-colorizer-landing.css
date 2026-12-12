@@ -1,0 +1,875 @@
+/* ============================================================
+   PHOTO COLORIZER LANDING (.pxcolor / .pxc-*)
+   A scoped port of the Chroma concept (public/photo-colorizer-
+   concept), rebuilt for Pixelify's real on-device colorizer.
+   Scoping keeps the concept's generic typography and buttons
+   away from the shared Pixelify UI.
+   ============================================================ */
+
+@font-face {
+  font-family: 'Pxc Geist';
+  src: url('/fonts/geist.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Pxc Inter';
+  src: url('/fonts/inter.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Pxc Mono';
+  src: url('/fonts/geist-mono.woff2') format('woff2');
+  font-weight: 300 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+.pxcolor {
+  --pc-canvas: #090909;
+  --pc-surface-1: #141414;
+  --pc-surface-2: #1c1c1c;
+  --pc-hairline: #262626;
+  --pc-hairline-soft: #1a1a1a;
+  --pc-ink: #ffffff;
+  --pc-muted: #999999;
+  --pc-faint: #5f5f5f;
+  --pc-ghost: #303030;
+  --pc-blue: #0099ff;
+  --pc-magenta: #d44df0;
+  --pc-violet: #6a4cf5;
+  --pc-font-display: 'Pxc Geist', 'Pxc Inter', ui-sans-serif, system-ui, sans-serif;
+  --pc-font-body: 'Pxc Inter', ui-sans-serif, system-ui, sans-serif;
+  --pc-font-mono: 'Pxc Mono', ui-monospace, 'SFMono-Regular', monospace;
+  --pc-radius-sm: 6px;
+  --pc-radius-md: 10px;
+  --pc-radius-lg: 15px;
+  --pc-radius-xl: 20px;
+  --pc-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+
+  position: relative;
+  width: 100%;
+  background: var(--pc-canvas);
+  color: var(--pc-ink);
+  font-family: var(--pc-font-body);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  font-feature-settings: 'cv11' 1, 'cv05' 1;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.pxcolor *,
+.pxcolor *::before,
+.pxcolor *::after {
+  box-sizing: border-box;
+}
+
+.pxcolor img {
+  display: block;
+  max-width: 100%;
+}
+
+.pxcolor figure,
+.pxcolor blockquote,
+.pxcolor p,
+.pxcolor h2,
+.pxcolor h3,
+.pxcolor ul {
+  margin: 0;
+  padding: 0;
+}
+
+.pxcolor ul {
+  list-style: none;
+}
+
+.pxcolor button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.pxcolor ::selection {
+  background: var(--pc-blue);
+  color: #fff;
+}
+
+.pxcolor :focus-visible {
+  outline: 1px solid var(--pc-blue);
+  outline-offset: 4px;
+  border-radius: 2px;
+}
+
+.pxc-mono {
+  font-family: var(--pc-font-mono);
+  font-size: 10.5px;
+  font-weight: 400;
+  line-height: 1.3;
+  letter-spacing: 0.085em;
+  text-transform: uppercase;
+  color: var(--pc-muted);
+}
+
+.pxc-period {
+  color: var(--pc-faint);
+}
+
+.pxc-display {
+  margin-top: 22px;
+  font-family: var(--pc-font-display);
+  font-size: clamp(54px, 5.2vw, 76px);
+  font-weight: 500;
+  line-height: 0.94;
+  letter-spacing: -0.065em;
+  color: var(--pc-ink);
+}
+
+/* Buttons. Scoped with .pxcolor so the element reset above
+   (.pxcolor button { padding: 0; background: none }) does not
+   strip the pill's padding and fill. */
+.pxcolor .pxc-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  height: 48px;
+  /* The fully-rounded ends eat visual padding, so the label needs a
+     roomier inset than the trailing circle. */
+  padding: 8px 10px 8px 30px;
+  border-radius: 100px;
+  background: var(--pc-ink);
+  color: #000;
+  font-family: var(--pc-font-body);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  transition:
+    background-color 0.25s var(--pc-ease-out),
+    border-color 0.25s var(--pc-ease-out),
+    color 0.25s var(--pc-ease-out),
+    transform 0.25s var(--pc-ease-out);
+}
+
+.pxcolor .pxc-btn-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.09);
+  font-size: 17px;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.pxcolor .pxc-btn-outline {
+  border: 1px solid var(--pc-hairline, #232323);
+  background: var(--pc-surface-1);
+  color: var(--pc-ink);
+}
+
+.pxcolor .pxc-btn-outline .pxc-btn-icon {
+  background: var(--pc-surface-2);
+  color: var(--pc-ink);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pxcolor .pxc-btn-primary:hover {
+    background: #ededed;
+    transform: translateY(-1px);
+  }
+  .pxcolor .pxc-btn-outline:hover {
+    background: #202020;
+    border-color: #303030;
+  }
+  /* Keep the trailing circle readable against the hover fill. */
+  .pxcolor .pxc-btn-outline:hover .pxc-btn-icon {
+    background: #343434;
+  }
+}
+
+/* Reveals */
+.pxcolor [data-reveal] {
+  opacity: 0;
+  transform: translateY(26px);
+  transition:
+    opacity 0.9s var(--pc-ease-out),
+    transform 0.9s var(--pc-ease-out);
+}
+
+.pxcolor [data-reveal].is-in {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* ============================================================
+   The sphere
+   ============================================================ */
+.pxc-sphere {
+  position: relative;
+  border-top: 1px solid var(--pc-hairline-soft);
+  padding-top: clamp(88px, 9vw, 132px);
+  padding-bottom: clamp(88px, 10vw, 140px);
+}
+
+.pxc-sphere-head,
+.pxc-folder-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(280px, 0.65fr);
+  align-items: end;
+  gap: clamp(32px, 6vw, 100px);
+}
+
+.pxc-sphere-copy,
+.pxc-folder-copy {
+  max-width: 420px;
+  padding-bottom: 6px;
+}
+
+.pxc-sphere-copy p,
+.pxc-folder-copy p {
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--pc-muted);
+}
+
+.pxc-folder-copy p {
+  color: #c4c4c4;
+}
+
+.pxc-sphere-stage {
+  position: relative;
+  height: clamp(560px, 62vw, 760px);
+  margin-top: clamp(42px, 5vw, 64px);
+  overflow: hidden;
+  border: 1px solid var(--pc-hairline-soft);
+  border-radius: var(--pc-radius-xl);
+  background: #0b0b0b;
+  isolation: isolate;
+}
+
+/* The ReactBits component fills its parent, so the stage gives
+   the sphere an explicit box to measure. */
+.pxc-menu-box {
+  position: absolute;
+  inset: 0;
+}
+
+.pxc-sphere-stage-top,
+.pxc-sphere-hint,
+.pxc-folder-stage-top,
+.pxc-folder-hint {
+  position: absolute;
+  z-index: 3;
+  right: clamp(16px, 2.2vw, 26px);
+  left: clamp(16px, 2.2vw, 26px);
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  pointer-events: none;
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  color: #6b6b6b;
+}
+
+.pxc-folder-stage-top,
+.pxc-folder-hint {
+  color: rgb(255 255 255 / 76%);
+}
+
+.pxc-sphere-stage-top,
+.pxc-folder-stage-top {
+  top: clamp(16px, 2.2vw, 24px);
+}
+
+.pxc-sphere-hint,
+.pxc-folder-hint {
+  bottom: clamp(14px, 2vw, 20px);
+}
+
+/* ReactBits InfiniteMenu, scoped to the Pixelify stage. */
+.pxc-sphere-stage .infinite-menu {
+  color: var(--pc-ink);
+}
+
+.pxc-sphere-stage .infinite-menu:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--pc-blue);
+}
+
+.pxc-sphere-stage .infinite-menu__canvas {
+  cursor: grab;
+}
+
+.pxc-sphere-stage .infinite-menu__canvas:active {
+  cursor: grabbing;
+}
+
+.pxc-sphere-stage .infinite-menu__title {
+  font-family: var(--pc-font-display);
+  font-weight: 500;
+  letter-spacing: -0.055em;
+}
+
+.pxc-sphere-stage .infinite-menu__description {
+  font-family: var(--pc-font-body);
+  font-size: clamp(12px, 1.15vw, 14px);
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+  color: var(--pc-muted);
+  opacity: 1;
+}
+
+.pxc-sphere-stage .infinite-menu__action:focus-visible {
+  outline: 2px solid var(--pc-blue);
+  outline-offset: 3px;
+}
+
+.pxc-folder-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 28px;
+  margin-top: 22px;
+}
+
+/* ============================================================
+   The archive: ReactBits Folder holding the use-case cards
+   ============================================================ */
+.pxc-folder {
+  position: relative;
+  border-top: 1px solid var(--pc-hairline-soft);
+  padding-top: clamp(88px, 9vw, 132px);
+  padding-bottom: clamp(88px, 10vw, 140px);
+}
+
+.pxc-folder-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: clamp(560px, 50vw, 660px);
+  margin-top: clamp(42px, 5vw, 64px);
+  overflow: hidden;
+  border: 1px solid var(--pc-hairline-soft);
+  border-radius: var(--pc-radius-xl);
+  background: radial-gradient(120% 95% at 50% 44%, #141414, #0a0a0a 72%);
+  isolation: isolate;
+}
+
+.pxc-folder-book {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 0 16px;
+}
+
+/* The registry component inherits its type from the host; match
+   the landing's mono tab and keep the paper cards neutral. */
+.pxc-folder-stage .folder-tab-text {
+  font-family: var(--pc-font-mono);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+/* The guide cards are the section's colour moment: a blue gradient
+   face instead of the folder's paper, so they read against the
+   near-black page. The gradient stays light enough for the dark ink
+   below to clear 4.5:1 at its deepest stop. */
+.pxc-folder-stage .folder-item {
+  background:
+    radial-gradient(130% 85% at 14% 0%, rgba(255, 255, 255, 0.26), transparent 62%),
+    linear-gradient(158deg, #7ec2fe 0%, #4a9df6 58%, #3a92f1 100%);
+}
+
+/* Cards carry real instructions, so they get their own type scale
+   in rem of the folder scale; the component's skeleton document
+   is not used. */
+.pxc-card {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  gap: calc(6px * var(--folder-scale));
+  padding: calc(13px * var(--folder-scale));
+  padding-bottom: calc(11px * var(--folder-scale));
+  text-align: left;
+}
+
+.pxc-card-step {
+  font-family: var(--pc-font-mono);
+  font-size: calc(7.5px * var(--folder-scale));
+  line-height: 1;
+  letter-spacing: 0.12em;
+  color: #0a2540;
+}
+
+.pxc-card-title {
+  font-family: var(--pc-font-body);
+  font-size: calc(12px * var(--folder-scale));
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: #02101f;
+}
+
+.pxc-card-body {
+  font-size: calc(9px * var(--folder-scale));
+  line-height: 1.38;
+  letter-spacing: -0.005em;
+  color: #0a2540;
+}
+
+.pxc-card-tag {
+  margin-top: auto;
+  padding-top: calc(6px * var(--folder-scale));
+  border-top: 1px solid rgba(2, 16, 31, 0.18);
+  font-family: var(--pc-font-mono);
+  font-size: calc(7px * var(--folder-scale));
+  line-height: 1;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #0a2540;
+}
+
+/* The phone cards are narrow; give the copy every pixel it needs. */
+@media (max-width: 640px) {
+  .pxc-card {
+    gap: calc(4px * var(--folder-scale));
+    padding: calc(11px * var(--folder-scale));
+  }
+
+  .pxc-card-body {
+    font-size: calc(8.5px * var(--folder-scale));
+  }
+}
+
+.pxc-folder-stage .folder-stage:focus-visible .folder-focus {
+  stroke: var(--pc-blue);
+  stroke-width: 1.5;
+}
+
+/* ============================================================
+   Compare dialog
+   ============================================================ */
+.pxc-dialog {
+  width: min(1000px, calc(100vw - 32px));
+  max-height: min(880px, calc(100vh - 32px));
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--pc-hairline);
+  border-radius: var(--pc-radius-xl);
+  background: var(--pc-surface-1);
+  color: var(--pc-ink);
+  box-shadow: 0 30px 100px rgba(0, 0, 0, 0.55);
+}
+
+.pxc-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.pxc-dialog:not([open]) {
+  display: none;
+}
+
+.pxc-dialog::backdrop {
+  background: rgba(4, 4, 4, 0.8);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.pxc-dialog-panel {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 20px;
+  min-height: 0;
+  padding: clamp(16px, 2.4vw, 28px);
+}
+
+.pxc-dialog-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.pxc-dialog-title {
+  margin-top: 10px;
+  font-family: var(--pc-font-display);
+  font-size: clamp(30px, 4vw, 48px);
+  font-weight: 500;
+  line-height: 0.98;
+  letter-spacing: -0.055em;
+}
+
+.pxcolor .pxc-dialog-close {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--pc-hairline);
+  border-radius: 50%;
+  background: var(--pc-surface-2);
+  color: var(--pc-ink);
+  font-size: 20px;
+  line-height: 1;
+  transition:
+    background-color 0.25s var(--pc-ease-out),
+    border-color 0.25s var(--pc-ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pxcolor .pxc-dialog-close:hover {
+    background: #2a2a2a;
+    border-color: #3a3a3a;
+  }
+}
+
+.pxc-dialog-compare {
+  flex: 1 1 auto;
+  aspect-ratio: 16 / 10;
+  min-height: 0;
+}
+
+.pxc-dialog-foot {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  padding-top: 14px;
+  border-top: 1px solid var(--pc-hairline);
+}
+
+.pxc-dialog-foot p {
+  max-width: 56ch;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--pc-muted);
+}
+
+.pxc-dialog-foot > .pxc-mono {
+  flex: 0 0 auto;
+  padding-top: 2px;
+  font-size: 8.5px;
+}
+
+/* ============================================================
+   Compare viewer
+   ============================================================ */
+.pxc-compare {
+  --split: 50%;
+  position: relative;
+  overflow: hidden;
+  background: var(--pc-surface-2);
+  border-radius: var(--pc-radius-lg);
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: pan-y;
+}
+
+.pxc-compare-base,
+.pxc-compare-before {
+  position: absolute;
+  inset: 0;
+}
+
+.pxc-compare img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.pxc-compare.is-contain {
+  background: #050505;
+}
+
+.pxc-compare.is-contain img {
+  object-fit: contain;
+}
+
+.pxc-compare-base img {
+  filter: saturate(0.94) contrast(1.03);
+}
+
+.pxc-compare-before {
+  clip-path: inset(0 calc(100% - var(--split)) 0 0);
+  filter: grayscale(1) sepia(0.16) brightness(0.74) contrast(0.94);
+}
+
+.pxc-compare-before::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(34, 24, 18, 0.16);
+  mix-blend-mode: multiply;
+}
+
+.pxc-compare::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.22),
+    transparent 18%,
+    transparent 76%,
+    rgba(0, 0, 0, 0.52)
+  );
+}
+
+.pxc-compare-chrome {
+  position: absolute;
+  z-index: 3;
+  top: 16px;
+  right: 16px;
+  left: 16px;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.pxc-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 25px;
+  padding: 0 9px;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 100px;
+  background: rgba(5, 5, 5, 0.55);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  font-size: 8.5px;
+  letter-spacing: 0.09em;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.pxc-compare-handle {
+  position: absolute;
+  z-index: 4;
+  top: 0;
+  bottom: 0;
+  left: var(--split);
+  width: 48px;
+  transform: translateX(-50%);
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.pxc-handle-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  background: rgba(255, 255, 255, 0.82);
+  box-shadow: 0 0 14px rgba(0, 0, 0, 0.35);
+}
+
+.pxc-handle-knob {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 42px;
+  height: 42px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.94);
+  color: #080808;
+  box-shadow: 0 5px 24px rgba(0, 0, 0, 0.24);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  transition:
+    transform 0.25s var(--pc-ease-out),
+    background-color 0.25s ease;
+}
+
+.pxc-handle-knob i {
+  font-style: normal;
+  font-size: 10px;
+  line-height: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pxc-compare-handle:hover .pxc-handle-knob {
+    transform: translate(-50%, -50%) scale(1.06);
+  }
+}
+
+.pxc-compare.is-dragging .pxc-handle-knob {
+  transform: translate(-50%, -50%) scale(0.96);
+  background: #fff;
+}
+
+.pxc-compare-foot {
+  position: absolute;
+  z-index: 3;
+  right: 16px;
+  bottom: 13px;
+  left: 16px;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+  font-size: 8px;
+  letter-spacing: 0.1em;
+  color: rgba(255, 255, 255, 0.62);
+}
+
+/* ============================================================
+   Responsive
+   ============================================================ */
+@media (max-width: 1024px) {
+  .pxc-sphere-head,
+  .pxc-folder-head {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 26px;
+  }
+
+  .pxc-sphere-copy,
+  .pxc-folder-copy {
+    max-width: 520px;
+  }
+
+  .pxc-folder-stage {
+    height: clamp(500px, 58vw, 560px);
+  }
+
+  .pxc-sphere-stage {
+    height: clamp(520px, 72vw, 680px);
+  }
+}
+
+@media (max-width: 810px) {
+  .pxc-sphere-stage {
+    height: clamp(500px, 78vw, 600px);
+  }
+
+  .pxc-folder-stage {
+    height: 520px;
+  }
+
+  .pxc-dialog-foot {
+    flex-direction: column;
+    gap: 10px;
+  }
+}
+
+@media (max-width: 640px) {
+  .pxc-sphere-stage {
+    height: 500px;
+    margin-top: 32px;
+  }
+
+  .pxc-folder-stage {
+    height: 500px;
+    margin-top: 32px;
+  }
+
+  .pxc-folder-stage-top span:last-child {
+    display: none;
+  }
+
+  .pxc-folder-hint {
+    display: none;
+  }
+
+  .pxc-sphere-stage-top span:last-child {
+    display: none;
+  }
+
+  .pxc-sphere-hint {
+    display: none;
+  }
+
+  .pxc-folder-foot {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .pxc-dialog {
+    width: calc(100vw - 20px);
+    max-height: calc(100vh - 20px);
+  }
+
+  .pxc-dialog-compare {
+    aspect-ratio: 1 / 1;
+  }
+}
+
+@media (max-width: 520px) {
+  .pxc-display {
+    font-size: clamp(34px, 10.5vw, 46px);
+  }
+
+  .pxc-sphere,
+  .pxc-folder {
+    padding-top: 72px;
+    padding-bottom: 80px;
+  }
+
+  .pxc-sphere-stage {
+    height: 460px;
+  }
+
+  .pxc-dialog-panel {
+    gap: 16px;
+    padding: 14px;
+  }
+
+  .pxc-dialog-title {
+    font-size: 30px;
+  }
+
+  .pxc-dialog-foot p {
+    font-size: 12px;
+  }
+
+  .pxc-chip {
+    height: 22px;
+    padding: 0 7px;
+    font-size: 7px;
+  }
+
+  .pxc-compare-foot {
+    font-size: 7px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pxcolor [data-reveal] {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  .pxcolor *,
+  .pxcolor *::before,
+  .pxcolor *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

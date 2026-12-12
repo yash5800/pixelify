@@ -274,9 +274,9 @@ export default function PrivacyPage({ onTabChange }: Props) {
         </P>
         <Callout title="Privacy contact">
           <p>
-            <a href="/contact">pixelify.app/contact</a>
+            <a href="/contact/">pixelify.app/contact</a>
             {'. '}Send us a message through the{' '}
-            <a href="/contact">Contact page</a> and our team will respond. If your question is
+            <a href="/contact/">Contact page</a> and our team will respond. If your question is
             sensitive, mention that in your message and we will follow up privately.
           </p>
         </Callout>

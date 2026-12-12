@@ -27,7 +27,7 @@ const STEPS: JourneyStep[] = [
     icon: <Upload size={16} strokeWidth={2.2} />,
     title: 'Drop anything',
     desc: 'Drag a PNG, JPG or WebP into the studio or paste straight from the clipboard with Ctrl+V. Up to 15 MB, zero setup.',
-    img: '/showcase/upscaleorg/gtaonline.png',
+    img: '/showcase/upscaleorg/gtaonline.webp',
     imgAlt: 'Original porsche photo being dropped in',
     readout: 'READY',
     meter: [
@@ -41,7 +41,7 @@ const STEPS: JourneyStep[] = [
     icon: <MousePointer2 size={16} strokeWidth={2.2} />,
     title: 'Pick your model',
     desc: 'Vitality for instant passes, or Pixel-Dance & Alpha-Satoru for maximum fidelity, then dial in denoise, sharpen and HDR per image.',
-    img: '/showcase/preview/gtaonline_upscaled_4x.png',
+    img: '/showcase/preview/gtaonline_upscaled_4x.webp',
     imgAlt: 'Porsche mid-enhancement',
     readout: 'TUNING',
     meter: [
@@ -56,7 +56,7 @@ const STEPS: JourneyStep[] = [
     icon: <Cpu size={16} strokeWidth={2.2} />,
     title: 'Watch it work',
     desc: 'Tiles stream through the GPU with live progress. Your photo never touches a server, the network runs in this tab.',
-    img: '/showcase/preview/gtaonline_upscaled_4x.png',
+    img: '/showcase/preview/gtaonline_upscaled_4x.webp',
     imgAlt: 'Porsche processing on device',
     readout: 'INFERENCE',
     meter: [
@@ -72,7 +72,7 @@ const STEPS: JourneyStep[] = [
     icon: <Download size={16} strokeWidth={2.2} />,
     title: 'Export clean',
     desc: 'Lossless PNG or WebP at full 4× resolution, no watermark, no sign-up, straight to your drive.',
-    img: '/showcase/preview/gtaonline_upscaled_4x.png',
+    img: '/showcase/preview/gtaonline_upscaled_4x.webp',
     imgAlt: 'Porsche fully upscaled 4x',
     readout: 'DONE ✓',
     meter: [
@@ -104,7 +104,7 @@ export const UpscaleJourney: React.FC = () => {
       icon: <Upload size={16} strokeWidth={2.2} />,
       title: t.upscaleJourney.step1Title,
       desc: t.upscaleJourney.step1Desc,
-      img: '/showcase/upscaleorg/gtaonline.png',
+      img: '/showcase/upscaleorg/gtaonline.webp',
       imgAlt: 'Original porsche photo being dropped in',
       readout: t.upscaleJourney.step1Status || 'READY',
       meter: [
@@ -118,7 +118,7 @@ export const UpscaleJourney: React.FC = () => {
       icon: <MousePointer2 size={16} strokeWidth={2.2} />,
       title: t.upscaleJourney.step2Title,
       desc: t.upscaleJourney.step2Desc,
-      img: '/showcase/preview/gtaonline_upscaled_4x.png',
+      img: '/showcase/preview/gtaonline_upscaled_4x.webp',
       imgAlt: 'Porsche mid-enhancement',
       readout: t.upscaleJourney.step2Status || 'TUNING',
       meter: [
@@ -133,7 +133,7 @@ export const UpscaleJourney: React.FC = () => {
       icon: <Cpu size={16} strokeWidth={2.2} />,
       title: t.upscaleJourney.step3Title,
       desc: t.upscaleJourney.step3Desc,
-      img: '/showcase/preview/gtaonline_upscaled_4x.png',
+      img: '/showcase/preview/gtaonline_upscaled_4x.webp',
       imgAlt: 'Porsche processing on device',
       readout: t.upscaleJourney.step3Status || 'INFERENCE',
       meter: [
@@ -149,7 +149,7 @@ export const UpscaleJourney: React.FC = () => {
       icon: <Download size={16} strokeWidth={2.2} />,
       title: t.upscaleJourney.step4Title,
       desc: t.upscaleJourney.step4Desc,
-      img: '/showcase/preview/gtaonline_upscaled_4x.png',
+      img: '/showcase/preview/gtaonline_upscaled_4x.webp',
       imgAlt: 'Porsche fully upscaled 4x',
       readout: t.upscaleJourney.step4Status || 'SAVED',
       meter: [

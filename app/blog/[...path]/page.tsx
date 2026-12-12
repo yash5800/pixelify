@@ -64,7 +64,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
         description: `On-device AI articles in ${langLabel(lang)}: no cloud, no uploads, no tracking.`,
         url: `${SITE_URL}${blogIndexHref(lang)}`,
         locale: lang,
-        images: [{ url: '/blog/settings-engine.jpg', alt: 'Pixelify blog cover' }],
+        images: [{ url: '/blog/settings-engine.webp', alt: 'Pixelify blog cover' }],
       },
     };
   }
