@@ -1,3 +1,4 @@
+import { validatePageSize } from './studioPageSize';
 import type { StudioProjectState } from './studioTypes';
 
 export interface PortableStudioProjectFile {
@@ -86,8 +87,20 @@ export async function parseStudioProjectJson(file: File): Promise<PortableStudio
   }
 
   const restoredPages = await Promise.all(
-    parsed.state.pages.map(async (page) => ({
+    parsed.state.pages.map(async (rawPage) => {
+      // Additive per-page size fields (Task 10): keep them only when the
+      // pair is a valid studio size, so old files parse unchanged and a
+      // corrupt/hand-edited size falls back to the project size instead
+      // of breaking every render of that page.
+      const { width: pageWidth, height: pageHeight, unit: pageUnit, ...page } = rawPage;
+      const keepPageSize =
+        validatePageSize({ width: pageWidth, height: pageHeight }) &&
+        (pageUnit === undefined || pageUnit === 'px');
+      return {
       ...page,
+      ...(keepPageSize
+        ? { width: pageWidth, height: pageHeight, ...(pageUnit === 'px' ? { unit: 'px' as const } : {}) }
+        : {}),
       layers: await Promise.all(
         (page.layers || []).map(async (layer) => {
           if (layer.kind === 'image' && layer.src?.startsWith('data:')) {
@@ -103,7 +116,8 @@ export async function parseStudioProjectJson(file: File): Promise<PortableStudio
           return layer;
         })
       ),
-    }))
+      };
+    })
   );
 
   return {

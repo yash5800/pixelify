@@ -256,6 +256,10 @@ export interface StudioPage {
   id: string;
   title?: string;
   background: string;
+  /** Per-page size override in px (Task 10). Absent = project width/height. */
+  width?: number;
+  height?: number;
+  unit?: 'px';
   hidden?: boolean;
   locked?: boolean;
   notes?: string;
@@ -880,6 +884,11 @@ export function computeStudioSignature(name: string, state: StudioProjectState):
     id: page.id,
     title: page.title || '',
     background: page.background,
+    // Per-page size override (Task 10). Undefined drops out of the JSON
+    // signature, so projects without overrides sign exactly as before.
+    width: page.width,
+    height: page.height,
+    unit: page.unit,
     hidden: Boolean(page.hidden),
     locked: Boolean(page.locked),
     notes: page.notes || '',

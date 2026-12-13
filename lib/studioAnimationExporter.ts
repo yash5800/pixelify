@@ -1,6 +1,7 @@
 import { ArrayBufferTarget, Muxer } from 'mp4-muxer';
 import type { StudioLayer, StudioPage } from './studioTypes';
 import { encodeFramesToGifBlob } from './studioAnimationMath';
+import { resolvePageSize } from './studioPageSize';
 import {
   preloadStudioPageAssets,
   renderStudioPageFrameToCanvas,
@@ -175,6 +176,16 @@ function buildAnimationTimeline(
     throw new Error('No visible pages available to export.');
   }
 
+  // GIF/video frames share one canvas, so a mixed-size deck cannot vary
+  // dims per page (Task 10): the frame size follows the first visible
+  // page's resolved size, and each segment renders with its own page
+  // width as the font-scale base in runFrameCaptureLoop. With no
+  // per-page overrides the basis is the passed project size, identical
+  // to the pre-Task-10 behavior.
+  const basis = resolvePageSize(visible[0].page, { width, height });
+  width = basis.width;
+  height = basis.height;
+
   const ratio = Math.min(1, maxSide / Math.max(width, height));
   let exportW = Math.max(16, Math.round(width * ratio));
   let exportH = Math.max(16, Math.round(height * ratio));
@@ -217,7 +228,7 @@ function waitAnimationStep(ms: number): Promise<void> {
 async function runFrameCaptureLoop(
   timeline: AnimationExportTimeline,
   totalPages: number,
-  canvasWidthBase: number,
+  projectSize: { width: number; height: number },
   fps: number,
   forceOpaqueBg: boolean,
   onProgress: ((p: AnimatedExportProgress) => void) | undefined,
@@ -292,12 +303,15 @@ async function runFrameCaptureLoop(
           ? { ...activeSeg.page, background: '#ffffff' }
           : activeSeg.page;
 
+      // Per-segment font-scale base = the page's own resolved width
+      // (Task 10); equals the project width for pages without overrides.
+      const segmentBase = resolvePageSize(activeSeg.page, projectSize).width;
       await renderStudioPageFrameToCanvas(
         canvas,
         pageForFrame,
         activeSeg.pageIndex,
         totalPages,
-        canvasWidthBase,
+        segmentBase,
         baseMap,
         { elapsedMs: localMs, overrideImages: overrides }
       );
@@ -333,7 +347,7 @@ export async function exportStudioPagesToGifBlob(
   await runFrameCaptureLoop(
     timeline,
     pages.length,
-    width,
+    { width, height },
     fps,
     false,
     onProgress,
@@ -415,7 +429,7 @@ export async function exportStudioPagesToVideoBlob(
     await runFrameCaptureLoop(
       timeline,
       pages.length,
-      width,
+      { width, height },
       fps,
       true,
       onProgress,
@@ -475,7 +489,7 @@ export async function exportStudioPagesToVideoBlob(
   await runFrameCaptureLoop(
     timeline,
     pages.length,
-    width,
+    { width, height },
     fps,
     true,
     onProgress,

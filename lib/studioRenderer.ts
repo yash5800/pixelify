@@ -11,6 +11,7 @@ import { buildStudioIconDataUri, buildStudioIconMarkup, placeStudioIconMarkup } 
 import { buildStudioShapeDataUri, buildStudioShapeMarkup, placeStudioShapeMarkup } from './studioShapes';
 import { BRUSHES, strokePath } from '@/components/bgremove/elementSpecs';
 import { computeLayerMotionTransform } from './studioAnimationMath';
+import { resolvePageSize } from './studioPageSize';
 import {
   cellKey,
   resolveDynamicText,
@@ -1033,10 +1034,16 @@ export async function renderStudioPageToSvgBlob(page: StudioPage, pageIndex: num
 /** Creates a compact multi-page PDF with a high-quality JPEG render for each visible page. */
 export async function renderStudioPagesToPdfBlob(pages: StudioPage[], width: number, height: number, onProgress?: (complete: number, total: number) => void): Promise<Blob> {
   const visible = pages.map((page, index) => ({ page, index })).filter(({ page }) => !page.hidden);
+  // Per-page sizes (Task 10): each page renders at its own resolved size
+  // and gets its own MediaBox/image dims below. Pages without an override
+  // resolve to the passed project size, keeping legacy PDFs identical.
+  const pageSizes = visible.map(({ page }) => resolvePageSize(page, { width, height }));
   const images: string[] = [];
   let complete = 0;
-  for (const { page, index } of visible) {
-    const canvas = await renderStudioPageToCanvas(page, index, pages.length, width, height, width);
+  for (let visibleIndex = 0; visibleIndex < visible.length; visibleIndex++) {
+    const { page, index } = visible[visibleIndex];
+    const size = pageSizes[visibleIndex];
+    const canvas = await renderStudioPageToCanvas(page, index, pages.length, size.width, size.height, size.width);
     let exportCanvas = canvas;
     if (page.background === 'transparent') {
       exportCanvas = document.createElement('canvas'); exportCanvas.width = canvas.width; exportCanvas.height = canvas.height;
@@ -1061,10 +1068,11 @@ export async function renderStudioPagesToPdfBlob(pages: StudioPage[], width: num
   visible.forEach((_, i) => {
     const pageId = 3 + i * 3; const imageId = pageId + 1; const contentId = pageId + 2;
     const image = images[i];
-    const pageWidth = width * 0.75; const pageHeight = height * 0.75;
+    const size = pageSizes[i];
+    const pageWidth = size.width * 0.75; const pageHeight = size.height * 0.75;
     const content = `q\n${pageWidth} 0 0 ${pageHeight} 0 0 cm\n/Im0 Do\nQ`;
     objects[pageId] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageWidth} ${pageHeight}] /Resources << /XObject << /Im0 ${imageId} 0 R >> >> /Contents ${contentId} 0 R >>`;
-    objects[imageId] = `<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${image.length} >>\nstream\n${image}\nendstream`;
+    objects[imageId] = `<< /Type /XObject /Subtype /Image /Width ${size.width} /Height ${size.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${image.length} >>\nstream\n${image}\nendstream`;
     objects[contentId] = `<< /Length ${content.length} >>\nstream\n${content}\nendstream`;
   });
   let documentText = '%PDF-1.4\n%âãÏÓ\n';
@@ -1088,9 +1096,12 @@ export async function renderStudioPageThumbnail(
   height: number,
   maxSide = 320
 ): Promise<string> {
-  const ratio = width / Math.max(1, height);
+  // Per-page size (Task 10): thumbnail aspect/base come from the page's
+  // resolved size; the passed width/height are the project defaults.
+  const size = resolvePageSize(page, { width, height });
+  const ratio = size.width / Math.max(1, size.height);
   const thumbW = ratio >= 1 ? maxSide : Math.max(48, Math.round(maxSide * ratio));
   const thumbH = ratio >= 1 ? Math.max(48, Math.round(maxSide / ratio)) : maxSide;
-  const canvas = await renderStudioPageToCanvas(page, pageIndex, totalPages, thumbW, thumbH, width);
+  const canvas = await renderStudioPageToCanvas(page, pageIndex, totalPages, thumbW, thumbH, size.width);
   return canvas.toDataURL('image/png');
 }

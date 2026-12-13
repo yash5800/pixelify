@@ -18,6 +18,8 @@ import {
   X,
 } from 'lucide-react';
 import type { EditorMode, PageFlowMode, StudioPage } from '@/lib/studioTypes';
+import { resolvePageSize, validatePageSize } from '@/lib/studioPageSize';
+import { STUDIO_FORMAT_PRESETS } from '@/lib/studioFormats';
 import { FONT_FAMILIES } from '@/components/bgremove/DesignAssets';
 
 interface CanvasFooterProps {
@@ -40,6 +42,8 @@ interface CanvasFooterProps {
   onZoomChange: (zoom: number) => void;
   onUpdatePageNotes: (pageId: string, notes: string) => void;
   onToggleSafeZones?: () => void;
+  /** Apply a per-page size (null = clear override) to the current page, or every page when applyToAll. Returns false when rejected. */
+  onApplyPageSize?: (size: { width: number; height: number } | null, applyToAll: boolean) => boolean;
   onToggleOutline?: () => void;
   onOpenPresent: () => void;
   onOpenGrid: () => void;
@@ -56,7 +60,10 @@ export function PageMiniPreview({
   height: number;
   className?: string;
 }) {
-  const aspect = Math.max(0.35, Math.min(2.6, width / Math.max(1, height)));
+  // Per-page aspect (Task 10): pages with their own size preview at their
+  // own ratio; pages without one use the project aspect as before.
+  const previewSize = resolvePageSize(page, { width, height });
+  const aspect = Math.max(0.35, Math.min(2.6, previewSize.width / Math.max(1, previewSize.height)));
   return (
     <span
       className={`relative block overflow-hidden rounded-[4px] border border-white/10 ${className}`}
@@ -171,6 +178,7 @@ export default function CanvasFooter({
   onUpdatePageNotes,
   onToggleSafeZones,
   onToggleOutline,
+  onApplyPageSize,
   onOpenPresent,
   onOpenGrid,
 }: CanvasFooterProps) {
@@ -180,8 +188,20 @@ export default function CanvasFooter({
   const [timerSeconds, setTimerSeconds] = useState(300);
   const [timerRunning, setTimerRunning] = useState(false);
   const zoomMenuRef = useRef<HTMLDivElement>(null);
+  const pageSizeMenuRef = useRef<HTMLDivElement>(null);
+  const [pageSizeMenuOpen, setPageSizeMenuOpen] = useState(false);
+  const [pageSizeWidth, setPageSizeWidth] = useState('');
+  const [pageSizeHeight, setPageSizeHeight] = useState('');
 
   const activePage = pages[pageIndex] || pages[0];
+  const activePageSize = activePage
+    ? resolvePageSize(activePage, { width, height })
+    : { width, height };
+  const activePageHasOverride = Boolean(
+    activePage && typeof activePage.width === 'number' && typeof activePage.height === 'number'
+  );
+  const pageSizeDraft = { width: Number(pageSizeWidth), height: Number(pageSizeHeight) };
+  const pageSizeDraftValid = validatePageSize(pageSizeDraft);
 
   useEffect(() => {
     if (!zoomMenuOpen) return;
@@ -191,6 +211,15 @@ export default function CanvasFooter({
     document.addEventListener('pointerdown', onPointerDown);
     return () => document.removeEventListener('pointerdown', onPointerDown);
   }, [zoomMenuOpen]);
+
+  useEffect(() => {
+    if (!pageSizeMenuOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (!pageSizeMenuRef.current?.contains(e.target as Node)) setPageSizeMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, [pageSizeMenuOpen]);
 
   useEffect(() => {
     if (!timerRunning) return;
@@ -378,9 +407,124 @@ export default function CanvasFooter({
               <span className="hidden lg:inline">Safe guide</span>
             </button>
           )}
-          <span className="hidden text-[10.5px] text-[#666666] md:inline">
-            {docMode === 'auto' ? 'Auto-size Document' : `${width} × ${height} px`}
-          </span>
+          {onApplyPageSize ? (
+            <div ref={pageSizeMenuRef} className="relative hidden md:inline-flex">
+              <button
+                type="button"
+                onClick={() => {
+                  if (!pageSizeMenuOpen) {
+                    setPageSizeWidth(String(activePageSize.width));
+                    setPageSizeHeight(String(activePageSize.height));
+                  }
+                  setPageSizeMenuOpen((v) => !v);
+                }}
+                title="Page size (this page only unless you apply to all pages)"
+                aria-label={`Page ${pageIndex + 1} size ${activePageSize.width} by ${activePageSize.height}. Change page size`}
+                aria-expanded={pageSizeMenuOpen}
+                className={`cursor-pointer rounded-md px-2 py-1 text-[10.5px] font-medium transition-colors duration-150 active:scale-[0.97] ${
+                  pageSizeMenuOpen || activePageHasOverride
+                    ? 'bg-[#0099ff]/15 text-[#0099ff]'
+                    : 'text-[#666666] hover:bg-[#1c1c1c] hover:text-white'
+                }`}
+              >
+                {docMode === 'auto'
+                  ? `Auto-size · ${activePageSize.width} × ${activePageSize.height}`
+                  : `${activePageSize.width} × ${activePageSize.height} px`}
+                {activePageHasOverride ? ' · custom' : ''}
+              </button>
+              {pageSizeMenuOpen && (
+                <div className="studio-popover origin-bottom-left absolute bottom-[calc(100%+8px)] left-0 z-50 w-64 rounded-[13px] border border-[#262626] bg-[#141414] p-3 text-white shadow-[0_18px_45px_rgba(0,0,0,0.8)]">
+                  <div className="mb-2.5">
+                    <div className="text-[12px] font-semibold">Page size</div>
+                    <div className="text-[10.5px] text-[#999999]">
+                      Page {pageIndex + 1} of {pages.length} · project {width} × {height}
+                    </div>
+                  </div>
+                  <div className="mb-2 grid grid-cols-2 gap-2">
+                    {([
+                      { label: 'Width', value: pageSizeWidth, set: setPageSizeWidth },
+                      { label: 'Height', value: pageSizeHeight, set: setPageSizeHeight },
+                    ]).map((field) => (
+                      <label key={field.label} className="block">
+                        <span className="mb-1 block text-[10.5px] font-medium text-[#999999]">{field.label} (px)</span>
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          min={64}
+                          max={8192}
+                          value={field.value}
+                          disabled={mode !== 'editing'}
+                          onChange={(e) => field.set(e.target.value)}
+                          aria-label={`Page ${field.label.toLowerCase()}`}
+                          className="h-11 w-full rounded-[8px] border border-[#262626] bg-[#090909] px-2.5 text-[13px] text-white outline-none transition-colors duration-150 focus:border-[#0099ff] disabled:opacity-50"
+                        />
+                      </label>
+                    ))}
+                  </div>
+                  <div className="mb-2 grid grid-cols-2 gap-1.5">
+                    {STUDIO_FORMAT_PRESETS.filter((preset) =>
+                      ['instagram-story', 'instagram-post', 'presentation-16-9', 'resume-a4'].includes(preset.id),
+                    ).map((preset) => (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        disabled={mode !== 'editing'}
+                        onClick={() => {
+                          setPageSizeWidth(String(preset.width));
+                          setPageSizeHeight(String(preset.height));
+                        }}
+                        className="h-11 cursor-pointer rounded-[8px] border border-[#262626] bg-[#1c1c1c] px-2 text-[11px] font-medium text-[#cccccc] transition-colors duration-150 hover:border-[#0099ff] hover:text-white disabled:opacity-50"
+                      >
+                        {preset.shortTitle || preset.title}
+                      </button>
+                    ))}
+                  </div>
+                  <div className={`mb-2.5 text-[10.5px] ${pageSizeDraftValid ? 'text-[#666666]' : 'text-[#ff5577]'}`}>
+                    {pageSizeDraftValid
+                      ? '64–8,192 px per side · max 24 megapixels'
+                      : 'Enter 64–8,192 px per side, max 24 megapixels'}
+                  </div>
+                  <button
+                    type="button"
+                    disabled={mode !== 'editing' || !pageSizeDraftValid}
+                    onClick={() => {
+                      if (onApplyPageSize(pageSizeDraft, false)) setPageSizeMenuOpen(false);
+                    }}
+                    className="mb-1.5 h-11 w-full cursor-pointer rounded-full bg-white text-[12px] font-semibold text-black transition-transform duration-150 hover:opacity-90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    Apply to this page
+                  </button>
+                  <button
+                    type="button"
+                    disabled={mode !== 'editing' || !pageSizeDraftValid || pages.length < 2}
+                    onClick={() => {
+                      if (onApplyPageSize(pageSizeDraft, true)) setPageSizeMenuOpen(false);
+                    }}
+                    title={pages.length < 2 ? 'Only one page in this project' : 'Set every page to this size'}
+                    className="h-11 w-full cursor-pointer rounded-full border border-[#262626] bg-[#1c1c1c] text-[12px] font-medium text-[#cccccc] transition-colors duration-150 hover:border-[#0099ff] hover:text-white active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    Apply to all pages
+                  </button>
+                  {activePageHasOverride && (
+                    <button
+                      type="button"
+                      disabled={mode !== 'editing'}
+                      onClick={() => {
+                        if (onApplyPageSize(null, false)) setPageSizeMenuOpen(false);
+                      }}
+                      className="mt-1.5 h-11 w-full cursor-pointer rounded-full text-[12px] font-medium text-[#999999] transition-colors duration-150 hover:bg-[#1c1c1c] hover:text-white active:scale-[0.98] disabled:opacity-40"
+                    >
+                      Reset to project size ({width} × {height})
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          ) : (
+            <span className="hidden text-[10.5px] text-[#666666] md:inline">
+              {docMode === 'auto' ? 'Auto-size Document' : `${width} × ${height} px`}
+            </span>
+          )}
           {notice && (
             <span role="status" className="hidden truncate text-[11px] font-medium text-[#0099ff] lg:inline">
               · {notice}

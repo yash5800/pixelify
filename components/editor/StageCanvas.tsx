@@ -43,6 +43,7 @@ import {
   type BoxRect,
 } from '@/lib/studioGeometry';
 import type { StudioSafeZoneKind } from '@/lib/studioFormats';
+import { resolvePageSize } from '@/lib/studioPageSize';
 import {
   getContrastInk,
   getGroupBounds,
@@ -903,6 +904,15 @@ export default function StageCanvas({
           const isCurrentPage = idx === pageIndex;
           const pageComments = comments.filter((c) => c.pageId === page.id);
           const renderedLayers = page.layers.map(applyTransientLayer);
+          // Per-page display size (Task 10): the stage fit stays based on
+          // the project size, and each page's artboard scales by its own
+          // resolved size relative to the project. Pages without an
+          // override multiply by exactly 1, so sizing is unchanged.
+          // visualScale (display px per page px) is intentionally shared:
+          // pageRenderWidth / pageSize.width equals it for every page.
+          const pageSize = resolvePageSize(page, { width, height });
+          const pageRenderWidth = Math.round(renderWidth * (pageSize.width / Math.max(1, width)));
+          const pageRenderHeight = Math.round(renderHeight * (pageSize.height / Math.max(1, height)));
           const activePageLayers = isCurrentPage
             ? renderedLayers.filter((l) => selectedIds.includes(l.id))
             : [];
@@ -918,9 +928,9 @@ export default function StageCanvas({
           const allLocked = activePageLayers.every((l) => l.locked);
 
           // Smart placement for selection quick-action pill & bottom rotate/move handles
-          const topSpacePx = selectionBounds ? selectionBounds.y * renderHeight : 0;
+          const topSpacePx = selectionBounds ? selectionBounds.y * pageRenderHeight : 0;
           const bottomSpacePx = selectionBounds
-            ? (1 - (selectionBounds.y + selectionBounds.h)) * renderHeight
+            ? (1 - (selectionBounds.y + selectionBounds.h)) * pageRenderHeight
             : 0;
           const pillFlippedToBottom = selectionBounds ? topSpacePx < 48 && bottomSpacePx >= 42 : false;
           const rotateFlippedToTop = selectionBounds ? bottomSpacePx < 44 && topSpacePx >= 44 : false;
@@ -944,7 +954,7 @@ export default function StageCanvas({
               {pageFlow === 'vertical' && (
                 <div
                   className="mb-2 flex items-center justify-between gap-3 px-1 text-[12px]"
-                  style={{ width: `${renderWidth}px`, minWidth: '220px' }}
+                  style={{ width: `${pageRenderWidth}px`, minWidth: '220px' }}
                 >
                   <div className="flex min-w-0 items-center gap-1.5">
                     <span className="shrink-0 font-semibold text-white">Page {idx + 1}</span>
@@ -1077,8 +1087,8 @@ export default function StageCanvas({
                   setContextMenu({ x: e.clientX, y: e.clientY });
                 }}
                 style={{
-                  width: `${renderWidth}px`,
-                  height: `${renderHeight}px`,
+                  width: `${pageRenderWidth}px`,
+                  height: `${pageRenderHeight}px`,
                   background: page.background || '#ffffff',
                   touchAction: 'none',
                   cursor: spacePressed
@@ -1512,7 +1522,7 @@ export default function StageCanvas({
                                     __html: buildStudioIconMarkup(
                                       layer.studioIcon,
                                       layer.color,
-                                      Math.round(Math.max(layer.w * renderWidth, layer.h * renderHeight) * 2),
+                                      Math.round(Math.max(layer.w * pageRenderWidth, layer.h * pageRenderHeight) * 2),
                                       `pf-stage-${layer.id}`
                                     ),
                                   }}
@@ -1535,7 +1545,7 @@ export default function StageCanvas({
                                         gradientFill: layer.gradientFill,
                                         strokeColor: layer.strokeColor,
                                         strokeWidth: layer.strokeWidth,
-                                        widthPx: layer.w * renderWidth,
+                                        widthPx: layer.w * pageRenderWidth,
                                       },
                                       `pf-stage-shape-${layer.id}`
                                     ),
@@ -1545,7 +1555,7 @@ export default function StageCanvas({
                                 <AnimatedIconRenderer
                                   spec={layer.animatedIcon}
                                   color={layer.color || '#0099ff'}
-                                  sizePx={Math.round(Math.max(layer.w * renderWidth, layer.h * renderHeight))}
+                                  sizePx={Math.round(Math.max(layer.w * pageRenderWidth, layer.h * pageRenderHeight))}
                                   layerId={layer.id}
                                   overrideTrigger={mode === 'viewing' ? 'loop' : undefined}
                                 />
@@ -1565,7 +1575,7 @@ export default function StageCanvas({
                                     backgroundImage: layer.gradientFill,
                                     backgroundClip: layer.gradientFill ? 'text' : undefined,
                                     WebkitBackgroundClip: layer.gradientFill ? 'text' : undefined,
-                                    fontSize: `${Math.max(9, layer.h * renderHeight * 0.42)}px`,
+                                    fontSize: `${Math.max(9, layer.h * pageRenderHeight * 0.42)}px`,
                                     boxShadow: `0 0 18px ${layer.color}40`,
                                   }}
                                 >
@@ -1630,7 +1640,7 @@ export default function StageCanvas({
                                     stroke={layer.strokeWidth ? layer.strokeColor || '#ffffff' : undefined}
                                     strokeWidth={
                                       layer.strokeWidth
-                                        ? (layer.strokeWidth * 24) / Math.max(40, layer.w * width)
+                                        ? (layer.strokeWidth * 24) / Math.max(40, layer.w * pageSize.width)
                                         : undefined
                                     }
                                   />
@@ -1673,9 +1683,9 @@ export default function StageCanvas({
                                   onChange={(e) => {
                                     onUpdateLayer(layer.id, { text: e.target.value });
                                     const neededPx = e.currentTarget.scrollHeight;
-                                    const currentBoxPx = layer.h * renderHeight;
+                                    const currentBoxPx = layer.h * pageRenderHeight;
                                     if (neededPx > currentBoxPx + 4) {
-                                      const neededNorm = Math.max(layer.h, (neededPx + 8) / Math.max(1, renderHeight));
+                                      const neededNorm = Math.max(layer.h, (neededPx + 8) / Math.max(1, pageRenderHeight));
                                       if (docMode === 'auto' && onTextAutoGrow) {
                                         onTextAutoGrow(layer.id, neededNorm);
                                       } else {
@@ -1771,7 +1781,7 @@ export default function StageCanvas({
                                               : -amount / 2 + (amount * glyphIndex) / (all.length - 1);
                                           const radius = Math.max(
                                             18,
-                                            (layer.w * width * visualScale * zoom) /
+                                            (layer.w * pageSize.width * visualScale * zoom) /
                                               ((amount * Math.PI) / 180 || 1)
                                           );
                                           return (

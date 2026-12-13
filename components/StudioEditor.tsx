@@ -92,6 +92,7 @@ import {
   renderStudioPageToBlob,
   renderStudioPagesToPdfBlob,
 } from '@/lib/studioRenderer';
+import { resolvePageSize, validatePageSize } from '@/lib/studioPageSize';
 import {
   FONT_FAMILIES,
   type ElementPreset,
@@ -483,6 +484,13 @@ export default function StudioEditor() {
   const copiedLayersRef = useRef<StudioLayer[]>([]);
 
   const activePage = pages[pageIndex] || pages[0];
+  // Effective size of the current page (Task 10): its own override when
+  // set, otherwise the project size. Layer creation, nudging, previews
+  // and single-page exports resolve against this; multi-page PDF/GIF/
+  // video exports resolve per page inside their exporters.
+  const activePageSize = activePage
+    ? resolvePageSize(activePage, { width, height })
+    : { width, height };
   const primarySelectedId = selectedIds[0] || null;
   const selectedLayer =
     activePage?.layers.find((layer) => layer.id === primarySelectedId) || null;
@@ -925,7 +933,7 @@ export default function StudioEditor() {
           pushToast('success', 'Image replaced', file.name);
         } else {
           const aspect = probe.naturalWidth / Math.max(1, probe.naturalHeight);
-          const canvasAspect = width / Math.max(1, height);
+          const canvasAspect = activePageSize.width / Math.max(1, activePageSize.height);
           let w = 0.62;
           let h = (w * canvasAspect) / aspect;
           if (h > 0.72) {
@@ -956,7 +964,7 @@ export default function StudioEditor() {
       };
       probe.src = src;
     },
-    [addLayer, docMode, height, pushToast, saveHistory, updateLayer, width]
+    [addLayer, docMode, height, pushToast, saveHistory, updateLayer, width, activePageSize.width, activePageSize.height]
   );
 
   useEffect(() => {
@@ -1028,8 +1036,8 @@ export default function StudioEditor() {
           activePage,
           pageIndex,
           pages.length,
-          width,
-          height,
+          activePageSize.width,
+          activePageSize.height,
           'png'
         );
 
@@ -1087,6 +1095,8 @@ export default function StudioEditor() {
       pushToast,
       totalLayers,
       width,
+      activePageSize.width,
+      activePageSize.height,
     ]
   );
 
@@ -1215,8 +1225,8 @@ export default function StudioEditor() {
       ) {
         event.preventDefault();
         const step = event.shiftKey ? 10 : 1;
-        const dx = event.key === 'ArrowRight' ? step / width : event.key === 'ArrowLeft' ? -step / width : 0;
-        const dy = event.key === 'ArrowDown' ? step / height : event.key === 'ArrowUp' ? -step / height : 0;
+        const dx = event.key === 'ArrowRight' ? step / activePageSize.width : event.key === 'ArrowLeft' ? -step / activePageSize.width : 0;
+        const dy = event.key === 'ArrowDown' ? step / activePageSize.height : event.key === 'ArrowUp' ? -step / activePageSize.height : 0;
         const movable = selectedLayers.filter((l) => !l.locked);
         if (movable.length) {
           if (!nudgeHistoryActiveRef.current) {
@@ -1243,6 +1253,7 @@ export default function StudioEditor() {
     duplicateSelectedLayers,
     handleSaveProject,
     height,
+    activePageSize.height,
     inlineEditId,
     mode,
     pasteLayers,
@@ -1254,6 +1265,7 @@ export default function StudioEditor() {
     shortcutsOpen,
     undo,
     width,
+    activePageSize.width,
   ]);
 
   // OS Clipboard paste (images & plain text)
@@ -1299,7 +1311,7 @@ export default function StudioEditor() {
       docWorkspaceRef.current.insertTextBlock(text, level);
       return '';
     }
-    const fontSize = Math.max(14, Math.round(width * fontSizeRatio));
+    const fontSize = Math.max(14, Math.round(activePageSize.width * fontSizeRatio));
     const hasBg = Boolean(options?.bgPill && options.bgPill !== 'none');
     return addLayer({
       kind: 'text',
@@ -1335,7 +1347,7 @@ export default function StudioEditor() {
       dynamicToken: token,
       color: contrastInk,
       opacity: 0.75,
-      fontSize: Math.max(16, Math.round(width * 0.022)),
+      fontSize: Math.max(16, Math.round(activePageSize.width * 0.022)),
       fontFamily: 'Inter',
       fontWeight: '600',
       bold: true,
@@ -1374,7 +1386,7 @@ export default function StudioEditor() {
         h: 0.13,
         text: line.text,
         fontFamily: line.fontFamily,
-        fontSize: Math.max(20, Math.round((line.fontSize / 480) * width)),
+        fontSize: Math.max(20, Math.round((line.fontSize / 480) * activePageSize.width)),
         fontWeight: line.fontWeight,
         bold: line.fontWeight === 'bold' || line.fontWeight === '900' || line.fontWeight === '800',
         italic: line.italic,
@@ -1413,7 +1425,7 @@ export default function StudioEditor() {
       h: 0.18,
       text: preset.text,
       fontFamily: preset.fontFamily,
-      fontSize: Math.max(28, Math.round((preset.fontSize / 480) * width)),
+      fontSize: Math.max(28, Math.round((preset.fontSize / 480) * activePageSize.width)),
       fontWeight: preset.fontWeight,
       bold: true,
       letterSpacing: preset.letterSpacing,
@@ -1469,7 +1481,7 @@ export default function StudioEditor() {
       return;
     }
     const wNorm = 0.2;
-    const hNorm = (wNorm * width) / Math.max(1, height);
+    const hNorm = (wNorm * activePageSize.width) / Math.max(1, activePageSize.height);
     addLayer({
       kind: 'element',
       name: spec.label,
@@ -1497,7 +1509,7 @@ export default function StudioEditor() {
     }
     const aspect = icon.width / Math.max(1, icon.height);
     const wNorm = Math.max(0.06, Math.min(0.6, scale));
-    const hNorm = (wNorm * (width / Math.max(1, height))) / aspect;
+    const hNorm = (wNorm * (activePageSize.width / Math.max(1, activePageSize.height))) / aspect;
     addLayer({
       kind: 'element',
       name: icon.label,
@@ -1538,7 +1550,7 @@ export default function StudioEditor() {
     const vbH = vbParts.length === 4 && vbParts[3] > 0 ? vbParts[3] : 200;
     const aspect = vbW / Math.max(1, vbH);
     const wNorm = 0.28;
-    const hNorm = Math.min(0.85, (wNorm * (width / Math.max(1, height))) / aspect);
+    const hNorm = Math.min(0.85, (wNorm * (activePageSize.width / Math.max(1, activePageSize.height))) / aspect);
     addLayer({
       kind: 'element',
       name: spec.label,
@@ -1567,7 +1579,7 @@ export default function StudioEditor() {
       return;
     }
     const wNorm = 0.28;
-    const hNorm = (wNorm * width) / Math.max(1, height);
+    const hNorm = (wNorm * activePageSize.width) / Math.max(1, activePageSize.height);
     addLayer({
       kind: 'image',
       name: asset.label,
@@ -1600,7 +1612,7 @@ export default function StudioEditor() {
     }
     const aspect = payload.item.width / Math.max(1, payload.item.height);
     const wNorm = 0.3;
-    const hNorm = Math.min(0.85, (wNorm * (width / Math.max(1, height))) / aspect);
+    const hNorm = Math.min(0.85, (wNorm * (activePageSize.width / Math.max(1, activePageSize.height))) / aspect);
     addLayer({
       kind: 'image',
       name: payload.item.label,
@@ -1663,7 +1675,7 @@ export default function StudioEditor() {
     }
 
     const wNorm = Math.min(0.55, Math.max(0.18, preset.defaultSize / 680));
-    const canvasAspect = width / Math.max(1, height);
+    const canvasAspect = activePageSize.width / Math.max(1, activePageSize.height);
     const hNorm = preset.type === 'badge' ? wNorm * 0.42 : wNorm * canvasAspect;
     addLayer({
       kind: 'element',
@@ -1747,7 +1759,7 @@ export default function StudioEditor() {
       text: 'Sticky note…',
       color: textHex,
       bgPill: bgHex,
-      fontSize: Math.max(18, Math.round(width * 0.028)),
+      fontSize: Math.max(18, Math.round(activePageSize.width * 0.028)),
       fontFamily: 'Caveat',
       fontWeight: 'bold',
       bold: true,
@@ -1810,7 +1822,7 @@ export default function StudioEditor() {
       const wNorm = 0.36;
       const hNorm = Math.max(
         0.06,
-        Math.min(0.45, (wNorm * (width / Math.max(1, height))) / (vbW / Math.max(1, vbH)))
+        Math.min(0.45, (wNorm * (activePageSize.width / Math.max(1, activePageSize.height))) / (vbW / Math.max(1, vbH)))
       );
       addLayer({
         kind: 'element',
@@ -1837,7 +1849,7 @@ export default function StudioEditor() {
       h: 0.12,
       text: result.text || 'Signature',
       fontFamily: result.fontFamily || 'Caveat',
-      fontSize: Math.max(28, Math.round(width * 0.05)),
+      fontSize: Math.max(28, Math.round(activePageSize.width * 0.05)),
       color: safeColor,
       align: 'center',
     });
@@ -1852,7 +1864,7 @@ export default function StudioEditor() {
     const ih = Number(asset.dimensions?.height) || 512;
     const aspect = iw / Math.max(1, ih);
     const wNorm = asset.asset === 'icon' ? 0.22 : 0.36;
-    const hNorm = (wNorm * (width / Math.max(1, height))) / aspect;
+    const hNorm = (wNorm * (activePageSize.width / Math.max(1, activePageSize.height))) / aspect;
     addLayer({
       kind: 'element',
       name: asset.name,
@@ -2281,7 +2293,7 @@ export default function StudioEditor() {
     const py = Math.max(0, Math.min(1, v)) * maskCanvas.height;
     const brushRadiusPx = Math.max(
       4,
-      (eraserSize * maskCanvas.width) / Math.max(120, target.w * width)
+      (eraserSize * maskCanvas.width) / Math.max(120, target.w * activePageSize.width)
     );
 
     if (phase === 'down') {
@@ -2424,9 +2436,11 @@ export default function StudioEditor() {
         );
         detail = `${pages.filter((page) => !page.hidden).length} pages`;
       } else if (format === 'svg') {
-        blob = await renderStudioPageToSvgBlob(activePage, pageIndex, pages.length, width, height);
+        blob = await renderStudioPageToSvgBlob(activePage, pageIndex, pages.length, activePageSize.width, activePageSize.height);
+        detail = `${activePageSize.width}×${activePageSize.height} px`;
       } else {
-        blob = await renderStudioPageToBlob(activePage, pageIndex, pages.length, width, height, format);
+        blob = await renderStudioPageToBlob(activePage, pageIndex, pages.length, activePageSize.width, activePageSize.height, format);
+        detail = `${activePageSize.width}×${activePageSize.height} px`;
       }
 
       const url = URL.createObjectURL(blob);
@@ -2560,15 +2574,23 @@ export default function StudioEditor() {
     (layerId: string, neededHeightNorm: number) => {
       const target = activePage?.layers.find((l) => l.id === layerId);
       if (!target) return;
-      const bottomPx = (target.y + neededHeightNorm) * height;
-      if (docMode === 'auto' && bottomPx > height - 96 && height < MAX_SIDE) {
-        const nextH = Math.min(MAX_SIDE, Math.max(height + 240, Math.round(bottomPx + 160)));
-        const yScale = height / Math.max(1, nextH);
+      // Task 10 doc-mode interaction: auto-grow grows the active page's
+      // resolved height. A page with a valid size override grows its own
+      // override height (project height and other pages untouched); a
+      // page without one keeps the legacy behavior of growing the shared
+      // project height, layers rescaled the same way in both cases.
+      const effectiveHeight = resolvePageSize(activePage, { width, height }).height;
+      const hasSizeOverride = validatePageSize(activePage);
+      const bottomPx = (target.y + neededHeightNorm) * effectiveHeight;
+      if (docMode === 'auto' && bottomPx > effectiveHeight - 96 && effectiveHeight < MAX_SIDE) {
+        const nextH = Math.min(MAX_SIDE, Math.max(effectiveHeight + 240, Math.round(bottomPx + 160)));
+        const yScale = effectiveHeight / Math.max(1, nextH);
         setPages((cur) =>
           cur.map((page, pIdx) =>
             pIdx === pageIndex
               ? {
                   ...page,
+                  ...(hasSizeOverride ? { height: nextH } : {}),
                   layers: page.layers.map((l) => ({
                     ...l,
                     y: l.y * yScale,
@@ -2578,14 +2600,50 @@ export default function StudioEditor() {
               : page
           )
         );
-        setHeight(nextH);
-        syncUrlDimensions(width, nextH, formatId, docMode);
+        if (!hasSizeOverride) {
+          setHeight(nextH);
+          syncUrlDimensions(width, nextH, formatId, docMode);
+        }
         return;
       }
       updateLayer(layerId, { h: neededHeightNorm });
     },
     [activePage, docMode, formatId, height, pageIndex, syncUrlDimensions, updateLayer, width]
   );
+
+  // Per-page size apply/reset from the footer popover (Task 10). Null
+  // clears the override so the page follows the project size again.
+  const handleApplyPageSize = (
+    size: { width: number; height: number } | null,
+    applyToAll: boolean
+  ): boolean => {
+    if (mode !== 'editing') return false;
+    if (size && !validatePageSize(size)) {
+      pushToast('warning', 'Invalid page size', 'Use 64–8,192 px per side and under 24 MP.');
+      return false;
+    }
+    saveHistory();
+    setPages((cur) =>
+      cur.map((page, idx) =>
+        applyToAll || idx === pageIndex
+          ? {
+              ...page,
+              width: size ? size.width : undefined,
+              height: size ? size.height : undefined,
+              unit: size ? ('px' as const) : undefined,
+            }
+          : page
+      )
+    );
+    pushToast(
+      'success',
+      size ? 'Page size updated' : 'Page size reset',
+      size
+        ? `${size.width} × ${size.height} px${applyToAll ? ' · all pages' : ` · page ${pageIndex + 1}`}`
+        : `Page ${pageIndex + 1} now follows the project size (${width} × ${height})`
+    );
+    return true;
+  };
 
   const applyResize = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -2597,16 +2655,25 @@ export default function StudioEditor() {
     }
     saveHistory();
     if (scaleLayersOnResize && (nextW !== width || nextH !== height)) {
-      const fontScale = nextW / Math.max(1, width);
       setPages((cur) =>
-        cur.map((page) => ({
-          ...page,
-          layers: page.layers.map((l) =>
-            l.kind === 'text' && l.fontSize
-              ? { ...l, fontSize: Math.max(8, Math.round(l.fontSize * fontScale)) }
-              : l
-          ),
-        }))
+        cur.map((page) => {
+          // Per-page (Task 10): typography scales with each page's own
+          // resolved width change. Pages with an override keep their
+          // size across a project resize, so their fonts stay put;
+          // uniform projects get fontScale = nextW / width on every
+          // page, exactly as before.
+          const beforeW = resolvePageSize(page, { width, height }).width;
+          const afterW = resolvePageSize(page, { width: nextW, height: nextH }).width;
+          const fontScale = afterW / Math.max(1, beforeW);
+          return {
+            ...page,
+            layers: page.layers.map((l) =>
+              l.kind === 'text' && l.fontSize
+                ? { ...l, fontSize: Math.max(8, Math.round(l.fontSize * fontScale)) }
+                : l
+            ),
+          };
+        })
       );
     }
     const matched = findMatchingStudioFormat(nextW, nextH, resizeFormatId);
@@ -2969,8 +3036,8 @@ export default function StudioEditor() {
         currentProjectId={currentProjectId}
         pageCount={pages.length}
         layerCount={totalLayers}
-        width={width}
-        height={height}
+        width={activePageSize.width}
+        height={activePageSize.height}
         onSave={(asCopy) => void handleSaveProject(Boolean(asCopy))}
         docMode={docMode}
         onExport={(fmt) => void handleExport(fmt)}
@@ -3244,7 +3311,7 @@ export default function StudioEditor() {
                   }
                   const aspect = upload.width / Math.max(1, upload.height);
                   const wNorm = 0.55;
-                  const hNorm = (wNorm * (width / Math.max(1, height))) / aspect;
+                  const hNorm = (wNorm * (activePageSize.width / Math.max(1, activePageSize.height))) / aspect;
                   addLayer({
                     kind: 'image',
                     name: upload.name,
@@ -3296,8 +3363,8 @@ export default function StudioEditor() {
               <PositionDrawer
                 layers={activePage?.layers || []}
                 selectedLayer={selectedLayer}
-                canvasWidth={width}
-                canvasHeight={height}
+                canvasWidth={activePageSize.width}
+                canvasHeight={activePageSize.height}
                 onSelectLayer={(id) => setSelectedIds([id])}
                 onReorderLayer={handleReorderLayer}
                 onMoveLayer={handleMoveLayer}
@@ -3530,6 +3597,7 @@ export default function StudioEditor() {
             onUpdatePageNotes={(pageId, notes) =>
               setPages((cur) => cur.map((p) => (p.id === pageId ? { ...p, notes } : p)))
             }
+            onApplyPageSize={handleApplyPageSize}
             onToggleSafeZones={() => setShowSafeZones((v) => !v)}
             outlineOpen={outlineOpen}
             onToggleOutline={() => setOutlineOpen((v) => !v)}
@@ -4160,7 +4228,7 @@ export default function StudioEditor() {
         fileName={`${fileName || 'pixelify-design'}.png`}
         getBlob={() =>
           activePage
-            ? renderStudioPageToBlob(activePage, pageIndex, pages.length, width, height, 'png')
+            ? renderStudioPageToBlob(activePage, pageIndex, pages.length, activePageSize.width, activePageSize.height, 'png')
             : Promise.resolve(null)
         }
       />
