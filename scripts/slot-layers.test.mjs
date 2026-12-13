@@ -43,13 +43,23 @@ test('isSlotLayer: only image layers with a slot flag qualify', () => {
 });
 
 test('resetSlotLayer: copy with src cleared, frame/fit kept, input unmutated', () => {
-  const original = slotLayer();
+  const original = slotLayer({
+    originalSrc: 'data:image/png;base64,original',
+    eraseMaskSrc: 'data:image/png;base64,keep-mask',
+    uploadId: 'upload-1',
+    naturalWidth: 800,
+    naturalHeight: 600,
+  });
   const reset = resetSlotLayer(original);
 
   assert.notEqual(reset, original);
   assert.equal(reset.src, undefined);
+  assert.equal(reset.originalSrc, undefined, 'stale originalSrc must not resurrect');
+  assert.equal(reset.eraseMaskSrc, undefined, 'stale keep-mask must not feed the next occupant');
   assert.equal(reset.blob, undefined);
   assert.equal(reset.uploadId, undefined);
+  assert.equal(reset.naturalWidth, undefined, 'stale natural size must not resurrect');
+  assert.equal(reset.naturalHeight, undefined, 'stale natural size must not resurrect');
   // Frame + fit survive the reset.
   assert.deepEqual(
     { x: reset.x, y: reset.y, w: reset.w, h: reset.h },

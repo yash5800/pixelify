@@ -735,8 +735,11 @@ export function getSlotImageSrc(layer: StudioLayer): string | undefined {
 
 /**
  * Pure reset-to-placeholder: returns a copy of a slot layer with the occupant
- * photo cleared (`src`/`blob`/`uploadId`) while the frame (geometry, mask,
- * radius, stroke) and slot fit/placeholder are kept. The input is never
+ * photo cleared (`src`/`originalSrc`/`eraseMaskSrc`/`blob`/`uploadId`/
+ * `naturalWidth`/`naturalHeight`) while the frame (geometry, mask, radius,
+ * stroke) and slot fit/placeholder are kept. Clearing the keep-mask and
+ * natural size matters: a stale `eraseMaskSrc` would otherwise resurrect on
+ * the next occupant and invert the brush-eraser ROI. The input is never
  * mutated and nested slot/filter objects are copied, not shared. Non-slot
  * layers return as an unchanged copy.
  */
@@ -749,8 +752,11 @@ export function resetSlotLayer(layer: StudioLayer): StudioLayer {
   if (!isSlotLayer(layer)) return copy;
   copy.src = undefined;
   copy.originalSrc = undefined;
+  copy.eraseMaskSrc = undefined;
   copy.blob = undefined;
   copy.uploadId = undefined;
+  copy.naturalWidth = undefined;
+  copy.naturalHeight = undefined;
   return copy;
 }
 
