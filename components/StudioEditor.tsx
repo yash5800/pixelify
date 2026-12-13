@@ -95,6 +95,7 @@ import {
   renderStudioPagesToPdfBlob,
 } from '@/lib/studioRenderer';
 import { clampPageHeight, resolvePageSize, validatePageSize } from '@/lib/studioPageSize';
+import { PRINT_DPI, printBleedPx } from '@/lib/printMarks';
 import { formatBytes } from '@/lib/bgUtils';
 import { exportExtensionForBlobType } from '@/lib/studioSvgExport';
 import {
@@ -2502,6 +2503,40 @@ export default function StudioEditor() {
     }
   };
 
+  // Print PDF (Task 14): the same multi-page render as the screen PDF, but
+  // with 3mm bleed at 300dpi, per-page TrimBox/BleedBox, and crop marks in
+  // the slug. RGB only — copy must not imply CMYK. The -print filename
+  // suffix keeps it distinct from the screen PDF download.
+  const handleExportPrintPdf = async () => {
+    if (!activePage) return;
+    setNotice('Preparing print PDF pages…');
+    try {
+      const blob = await renderStudioPagesToPdfBlob(
+        pages,
+        width,
+        height,
+        (complete, total) => setNotice(`Rendering print PDF page ${complete} of ${total}…`),
+        { bleedPx: printBleedPx(PRINT_DPI), cropMarks: true },
+      );
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${fileName || 'pixelify-design'}-print.pdf`;
+      a.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      const visibleCount = pages.filter((page) => !page.hidden).length;
+      pushToast(
+        'success',
+        'Exported Print PDF',
+        `${visibleCount} ${visibleCount === 1 ? 'page' : 'pages'} · 3 mm bleed · TrimBox · RGB`,
+      );
+    } catch (err) {
+      pushToast('error', 'Print PDF export failed', err instanceof Error ? err.message : undefined);
+    } finally {
+      setNotice('');
+    }
+  };
+
   // Multi-page ZIP (Task 13): renders every visible page at its RESOLVED
   // per-page size (Task 10) and packs the blobs with structured names
   // (`<title>_<platform>_<preset>_<W>x<H>_pNN.ext`), so mixed-size decks
@@ -3167,6 +3202,7 @@ export default function StudioEditor() {
         docMode={docMode}
         onExport={(fmt, quality) => void handleExport(fmt, quality)}
         onExportAllPagesZip={(fmt, quality) => void handleExportAllPagesZip(fmt, quality)}
+        onExportPrintPdf={() => void handleExportPrintPdf()}
         onExportDoc={(fmt) => void handleExportDoc(fmt)}
         onExportProjectJson={() => void handleExportProjectJson()}
         onImportProjectJson={() => projectImportRef.current?.click()}

@@ -12,6 +12,7 @@ import { buildStudioShapeDataUri, buildStudioShapeMarkup, placeStudioShapeMarkup
 import { BRUSHES, strokePath } from '@/components/bgremove/elementSpecs';
 import { computeLayerMotionTransform } from './studioAnimationMath';
 import { resolvePageSize } from './studioPageSize';
+import { PRINT_DPI, printBleedPx, printLayoutInPoints } from './printMarks';
 import { buildSvgLinearGradient, getSvgImageClipShape } from './studioSvgExport';
 import {
   cellKey,
@@ -1103,8 +1104,18 @@ export async function renderStudioPageToSvgBlob(page: StudioPage, pageIndex: num
   return new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
 }
 
-/** Creates a compact multi-page PDF with a high-quality JPEG render for each visible page. */
-export async function renderStudioPagesToPdfBlob(pages: StudioPage[], width: number, height: number, onProgress?: (complete: number, total: number) => void): Promise<Blob> {
+/**
+ * Creates a compact multi-page PDF with a high-quality JPEG render for each
+ * visible page. Screen PDF (no options): MediaBox at 96dpi sizing, exactly
+ * as before. Print PDF (Task 14, `options` supplied): per page at the
+ * 300dpi working DPI — background extended by `bleedPx` (default 3mm),
+ * /TrimBox + /BleedBox set, MediaBox covering bleed + slug, and crop marks
+ * stroked (DeviceRGB black) when `cropMarks` is true. RGB only, no CMYK.
+ */
+export async function renderStudioPagesToPdfBlob(pages: StudioPage[], width: number, height: number, onProgress?: (complete: number, total: number) => void, options?: { bleedPx?: number; cropMarks?: boolean }): Promise<Blob> {
+  const printMode = options !== undefined;
+  const bleedPx = printMode ? Math.max(0, Math.round(options?.bleedPx ?? printBleedPx(PRINT_DPI))) : 0;
+  const cropMarks = options?.cropMarks ?? false;
   const visible = pages.map((page, index) => ({ page, index })).filter(({ page }) => !page.hidden);
   // Per-page sizes (Task 10): each page renders at its own resolved size
   // and gets its own MediaBox/image dims below. Pages without an override
@@ -1117,7 +1128,22 @@ export async function renderStudioPagesToPdfBlob(pages: StudioPage[], width: num
     const size = pageSizes[visibleIndex];
     const canvas = await renderStudioPageToCanvas(page, index, pages.length, size.width, size.height, size.width);
     let exportCanvas = canvas;
-    if (page.background === 'transparent') {
+    if (printMode && bleedPx > 0) {
+      // Extend the background by the bleed on every side and centre the
+      // trim render on it. Only the background bleeds (the Task 14 browser
+      // print profile): layers remain positioned within the trim rect.
+      exportCanvas = document.createElement('canvas');
+      exportCanvas.width = canvas.width + bleedPx * 2;
+      exportCanvas.height = canvas.height + bleedPx * 2;
+      const context = exportCanvas.getContext('2d');
+      if (!context) throw new Error('Could not prepare the PDF page.');
+      if (page.background === 'transparent') {
+        context.fillStyle = '#ffffff'; context.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
+      } else {
+        paintPageBackground(context, page.background, exportCanvas.width, exportCanvas.height);
+      }
+      context.drawImage(canvas, bleedPx, bleedPx);
+    } else if (page.background === 'transparent') {
       exportCanvas = document.createElement('canvas'); exportCanvas.width = canvas.width; exportCanvas.height = canvas.height;
       const context = exportCanvas.getContext('2d');
       if (!context) throw new Error('Could not prepare the PDF page.');
@@ -1137,14 +1163,37 @@ export async function renderStudioPagesToPdfBlob(pages: StudioPage[], width: num
   const pageIds = visible.map((_, i) => 3 + i * 3);
   objects[1] = '<< /Type /Catalog /Pages 2 0 R >>';
   objects[2] = `<< /Type /Pages /Count ${pageIds.length} /Kids [${pageIds.map((id) => `${id} 0 R`).join(' ')}] >>`;
+  const fmtPt = (n: number) => n.toFixed(2);
+  const fmtBox = (box: [number, number, number, number]) => `[${box.map(fmtPt).join(' ')}]`;
   visible.forEach((_, i) => {
     const pageId = 3 + i * 3; const imageId = pageId + 1; const contentId = pageId + 2;
     const image = images[i];
     const size = pageSizes[i];
     const pageWidth = size.width * 0.75; const pageHeight = size.height * 0.75;
-    const content = `q\n${pageWidth} 0 0 ${pageHeight} 0 0 cm\n/Im0 Do\nQ`;
-    objects[pageId] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageWidth} ${pageHeight}] /Resources << /XObject << /Im0 ${imageId} 0 R >> >> /Contents ${contentId} 0 R >>`;
-    objects[imageId] = `<< /Type /XObject /Subtype /Image /Width ${size.width} /Height ${size.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${image.length} >>\nstream\n${image}\nendstream`;
+    let content = `q\n${pageWidth} 0 0 ${pageHeight} 0 0 cm\n/Im0 Do\nQ`;
+    let boxes = `/MediaBox [0 0 ${pageWidth} ${pageHeight}]`;
+    let imageWidth = size.width;
+    let imageHeight = size.height;
+    if (printMode) {
+      // Per-page print boxes (Task 10 sizes + Task 14 print): MediaBox
+      // covers bleed + slug, TrimBox/BleedBox inset within it, the page
+      // image placed at the bleed box, marks stroked on top (RGB black).
+      const layout = printLayoutInPoints(size.width, size.height, { bleedPx, cropMarks, dpi: PRINT_DPI });
+      const bleedW = layout.bleedBox[2] - layout.bleedBox[0];
+      const bleedH = layout.bleedBox[3] - layout.bleedBox[1];
+      boxes = `/MediaBox ${fmtBox(layout.mediaBox)} /TrimBox ${fmtBox(layout.trimBox)} /BleedBox ${fmtBox(layout.bleedBox)}`;
+      content = `q\n${fmtPt(bleedW)} 0 0 ${fmtPt(bleedH)} ${fmtPt(layout.bleedBox[0])} ${fmtPt(layout.bleedBox[1])} cm\n/Im0 Do\nQ`;
+      if (layout.segments.length > 0) {
+        const strokes = layout.segments
+          .map((s) => `${fmtPt(s.x1)} ${fmtPt(s.y1)} m ${fmtPt(s.x2)} ${fmtPt(s.y2)} l`)
+          .join('\n');
+        content += `\nq\n0 0 0 RG\n0.5 w\n${strokes}\nS\nQ`;
+      }
+      imageWidth = size.width + bleedPx * 2;
+      imageHeight = size.height + bleedPx * 2;
+    }
+    objects[pageId] = `<< /Type /Page /Parent 2 0 R ${boxes} /Resources << /XObject << /Im0 ${imageId} 0 R >> >> /Contents ${contentId} 0 R >>`;
+    objects[imageId] = `<< /Type /XObject /Subtype /Image /Width ${imageWidth} /Height ${imageHeight} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${image.length} >>\nstream\n${image}\nendstream`;
     objects[contentId] = `<< /Length ${content.length} >>\nstream\n${content}\nendstream`;
   });
   let documentText = '%PDF-1.4\n%âãÏÓ\n';

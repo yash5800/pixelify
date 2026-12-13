@@ -19,6 +19,7 @@ import {
   MessageSquare,
   Pencil,
   Play,
+  Printer,
   Redo2,
   Save,
   Share2,
@@ -54,6 +55,9 @@ interface EditorTopBarProps {
   onExport: (format: 'png' | 'jpeg' | 'webp' | 'svg' | 'pdf' | 'gif' | 'mp4', quality: number) => void;
   /** Multi-page ZIP export (Task 13); omitted hides the ZIP section. */
   onExportAllPagesZip?: (format: 'png' | 'svg' | 'pdf', quality: number) => void;
+  /** Print PDF with bleed + crop marks + TrimBox (Task 14, RGB);
+   *  omitted hides the menu item. Distinct from the screen PDF above. */
+  onExportPrintPdf?: () => void;
   onExportDoc?: (format: 'docx' | 'pdf' | 'md' | 'html') => void;
   onExportProjectJson: () => void;
   onImportProjectJson: () => void;
@@ -128,6 +132,7 @@ export default function EditorTopBar({
   onSave,
   onExport,
   onExportAllPagesZip,
+  onExportPrintPdf,
   onExportDoc,
   onExportProjectJson,
   onImportProjectJson,
@@ -635,6 +640,25 @@ export default function EditorTopBar({
                       <Download size={12} className="text-[#0099ff]" />
                     </button>
                     ))}
+                  {onExportPrintPdf && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setExportMenuOpen(false);
+                        onExportPrintPdf();
+                      }}
+                      aria-label="Print PDF with bleed, crop marks, and TrimBox (RGB)"
+                      className="mt-1.5 flex min-h-[44px] w-full items-start justify-between gap-2 rounded-[10px] border border-[#262626] bg-[#090909] px-3 py-2 text-left text-[12px] text-white transition-colors duration-150 ease-out hover:bg-[#1c1c1c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0099ff]"
+                    >
+                      <span>
+                        <span className="block font-medium">Print PDF (bleed + crop marks)</span>
+                        <span className="mt-0.5 block text-[10.5px] leading-snug text-[#999999]">
+                          3 mm bleed · TrimBox · RGB — for print shops
+                        </span>
+                      </span>
+                      <Printer size={13} className="mt-0.5 shrink-0 text-[#0099ff]" aria-hidden="true" />
+                    </button>
+                  )}
                   {onExportAllPagesZip && (
                     <div className="mt-1.5 border-t border-[#262626] px-1 pb-1 pt-2">
                       <div className="px-2 pb-1 text-[10px] font-medium uppercase tracking-wider text-[#999999]">
