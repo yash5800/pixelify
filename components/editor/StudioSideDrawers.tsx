@@ -45,13 +45,38 @@ function TemplateArtwork({
   template,
   className = '',
   style,
+  lazy = false,
 }: {
   template: (typeof STUDIO_TEMPLATES)[number];
   className?: string;
   style?: CSSProperties;
+  /** Grid cards only: defer layer painting until the card nears the viewport,
+   *  so a 551-template library never mounts every preview eagerly. */
+  lazy?: boolean;
 }) {
-  return <span className={`relative isolate block overflow-hidden ${className}`} style={{ background: template.bg, color: template.ink, ...style }}>
-    {template.layers.filter((layer) => layer.visible !== false).map((layer, index) => {
+  const hostRef = useRef<HTMLSpanElement>(null);
+  const [mounted, setMounted] = useState(!lazy);
+  useEffect(() => {
+    if (!lazy) return;
+    const el = hostRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setMounted(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setMounted(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: '320px' }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [lazy]);
+  return <span ref={hostRef} className={`relative isolate block overflow-hidden ${className}`} style={{ background: template.bg, color: template.ink, ...style }}>
+    {mounted && template.layers.filter((layer) => layer.visible !== false).map((layer, index) => {
       const scale = (layer as typeof layer & { fontSizeScale?: number }).fontSizeScale;
       const shared: CSSProperties = { position: 'absolute', left: `${layer.x * 100}%`, top: `${layer.y * 100}%`, width: `${layer.w * 100}%`, height: `${layer.h * 100}%`, opacity: layer.opacity ?? 1, transform: layer.rotation ? `rotate(${layer.rotation}deg)` : undefined };
       if (layer.kind === 'text') return <span key={`${layer.name}-${index}`} style={{ ...shared, display: 'flex', alignItems: 'center', justifyContent: layer.align === 'center' ? 'center' : layer.align === 'right' ? 'flex-end' : 'flex-start', overflow: 'hidden', whiteSpace: 'pre-wrap', fontFamily: layer.fontFamily || template.headlineFont, fontSize: `${Math.max(4, (scale || (layer.fontSize || 18) / 1080) * 240)}px`, fontWeight: layer.fontWeight || '700', lineHeight: layer.lineHeight || 1, color: layer.gradientFill ? 'transparent' : layer.color, backgroundImage: layer.gradientFill, backgroundClip: layer.gradientFill ? 'text' : undefined, WebkitBackgroundClip: layer.gradientFill ? 'text' : undefined, textAlign: layer.align || 'left', letterSpacing: layer.letterSpacing ? `${layer.letterSpacing * 0.22}px` : undefined }}>{layer.text}</span>;
@@ -114,6 +139,12 @@ const TEMPLATE_FILTER_PILLS: { id: string; label: string; platform?: StudioForma
   { id: 'linkedin', label: 'LinkedIn', platform: 'linkedin' },
   { id: 'presentation', label: 'Slides', platform: 'presentation' },
   { id: 'resume', label: 'Resume', platform: 'resume' },
+  // Converted Canvix categories (matched against `category` below).
+  { id: 'social', label: 'Social' },
+  { id: 'print', label: 'Print' },
+  { id: 'document', label: 'Document' },
+  { id: 'thumbnail', label: 'Thumbnail' },
+  { id: 'logo', label: 'Logo' },
   { id: 'Favorites', label: 'Favorites' },
   { id: 'Recent', label: 'Recent' },
 ];
@@ -408,7 +439,7 @@ export function TemplatesDrawer({
                     aria-label={`Apply ${tpl.title}`}
                     className="block w-full cursor-pointer overflow-hidden rounded-[8px] text-left focus-visible:outline-none"
                   >
-                    <TemplateArtwork template={tpl} className="aspect-[4/3] rounded-[8px]" />
+                    <TemplateArtwork template={tpl} lazy className="aspect-[4/3] rounded-[8px]" />
                   </button>
                   <div ref={isInfoOpen ? infoPopoverRef : undefined}>
                     <button
@@ -447,6 +478,11 @@ export function TemplatesDrawer({
                             Formats: {tpl.platforms.join(', ')}
                           </p>
                         )}
+                        {tpl.degraded?.length ? (
+                          <p className="mt-1 text-[10.5px] leading-relaxed text-[#999999]">
+                            Some elements were simplified: {tpl.degraded.join(', ')} arrive as editable placeholders.
+                          </p>
+                        ) : null}
                         {tpl.tags && tpl.tags.length > 0 && (
                           <div className="mt-2 flex flex-wrap gap-1">
                             {tpl.tags.slice(0, 6).map((tag) => (
@@ -512,14 +548,22 @@ export function TemplatesDrawer({
             role="dialog"
             aria-modal="true"
             aria-label={`${preview.title} preview`}
-            className="studio-modal w-full max-w-[680px] rounded-2xl border border-[#33333d] bg-[#141418] p-4 shadow-2xl"
+            className="studio-modal w-full max-w-[680px] rounded-[20px] border border-[#262626] bg-[#141414] p-4 shadow-2xl"
           >
             <div className="mb-3 flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <h3 className="truncate text-[14px] font-semibold text-white">{preview.title}</h3>
-                <p className="text-[11.5px] text-[#9c9ca8]">
+                <p className="text-[11.5px] text-[#999999]">
                   {preview.category || 'Studio template'} · {preview.ratio || '1:1'}
+                  {preview.additionalPages?.length
+                    ? ` · ${1 + preview.additionalPages.length} pages`
+                    : ''}
                 </p>
+                {preview.degraded?.length ? (
+                  <p className="mt-0.5 text-[11px] leading-relaxed text-[#999999]">
+                    Simplified elements: {preview.degraded.join(', ')} arrive as editable placeholders.
+                  </p>
+                ) : null}
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 <button
@@ -528,20 +572,20 @@ export function TemplatesDrawer({
                     setPreviewId(null);
                     applyTemplate(preview.id);
                   }}
-                  className="cursor-pointer rounded-lg bg-[#0099ff] px-3.5 py-1.5 text-[12px] font-semibold text-white transition-colors hover:bg-[#1aa3ff] active:scale-[0.98]"
+                  className="inline-flex min-h-[44px] cursor-pointer items-center rounded-full bg-white px-5 text-[12px] font-semibold text-black transition hover:bg-white/90 active:scale-[0.98]"
                 >
                   Use template
                 </button>
                 <button
                   type="button"
                   onClick={() => setPreviewId(null)}
-                  className="cursor-pointer rounded-lg px-3 py-1.5 text-[12px] font-medium text-[#d4d4dc] transition-colors hover:bg-[#26262e] hover:text-white"
+                  className="inline-flex min-h-[44px] cursor-pointer items-center rounded-full border border-[#262626] bg-[#1c1c1c] px-4 text-[12px] font-medium text-white transition-colors hover:border-white/40"
                 >
                   Close
                 </button>
               </div>
             </div>
-            <div className="flex max-h-[70vh] w-full items-center justify-center overflow-hidden rounded-xl bg-[#0c0c10] p-2">
+            <div className="flex max-h-[70vh] w-full items-center justify-center overflow-hidden rounded-[15px] bg-[#090909] p-2">
               <TemplateArtwork
                 template={preview}
                 className="rounded-lg shadow-lg"

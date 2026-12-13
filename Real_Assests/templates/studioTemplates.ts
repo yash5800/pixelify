@@ -5,6 +5,8 @@ import { MOTION_TEMPLATES } from './motionTemplates';
 import { OPEN_SOURCE_STUDIO_TEMPLATES } from './openSourceTemplateSet';
 import { PLATFORM_TEMPLATES } from './platformTemplates';
 import { PREMIUM_PILOT_TEMPLATES } from './premiumPilot';
+import { CONVERTED_CANVIX_TEMPLATES } from './convertedCanvixTemplates';
+import { withTemplateVariants } from '../../lib/templateVariants';
 
 type TemplateLayer = Omit<StudioLayer, 'id'> & { fontSizeScale?: number };
 
@@ -107,6 +109,14 @@ export interface StudioTemplateDefinition {
   layers: TemplateLayer[];
   /** Pages beyond page 1 (multi-page templates, e.g. converted Canvix decks). Absent for single-page templates. */
   additionalPages?: StudioTemplateAdditionalPage[];
+  /**
+   * Element kinds that were degraded to simplified placeholders during
+   * conversion (e.g. 'table'). Absent/empty = nothing degraded. The UI
+   * surfaces a non-blocking "simplified elements" notice when present.
+   * The converted corpus currently carries none (converter manifest),
+   * so this is generic support for future/regenerated entries.
+   */
+  degraded?: string[];
 }
 
 const text = (
@@ -762,6 +772,10 @@ function inferPlatforms(template: StudioTemplateDefinition, ratio: StudioTemplat
   if (cat.includes('presentation')) return ['presentation'];
   if (cat.includes('resume') || ratio === 'A4') return ['resume'];
   if (cat.includes('doc') || ratio === 'doc') return ['docs'];
+  // Converted Canvix categories (lowercase): document/thumbnail map to the
+  // closest native platforms; social/print/logo fall through below.
+  if (cat === 'document') return ['docs', 'resume'];
+  if (cat === 'thumbnail') return ['youtube'];
   if (ratio === '9:16') return ['instagram', 'youtube', 'whatsapp', 'facebook'];
   if (ratio === '4:5') return ['instagram', 'linkedin'];
   if (ratio === '3:1') return ['x'];
@@ -787,7 +801,7 @@ const starterCategories: Record<string, string> = {
   'creative-agency': 'Business promotion',
 };
 
-export const STUDIO_TEMPLATES: StudioTemplateDefinition[] = BASE_STUDIO_TEMPLATES.map((template) => {
+function normalizeTemplate(template: StudioTemplateDefinition): StudioTemplateDefinition {
   const generatedLayout = template.title.split('/')[1]?.trim() || 'Editorial';
   const category = template.category || starterCategories[template.id] || (template.id.startsWith('opensource-') ? generatedLayout : 'Social media');
   const ratio = template.ratio || (template.id === 'event-flyer' || template.id === 'gallery-opening' ? '4:5' : template.id === 'presentation-cover' ? '16:9' : '1:1');
@@ -800,10 +814,55 @@ export const STUDIO_TEMPLATES: StudioTemplateDefinition[] = BASE_STUDIO_TEMPLATE
     palette: template.palette || [template.bg, template.ink, template.accent],
     fontDependencies: template.fontDependencies || [template.headlineFont],
   };
-});
+}
 
-if (PREMIUM_PILOT_TEMPLATES.length !== 20 || new Set(STUDIO_TEMPLATES.map((template) => template.id)).size !== STUDIO_TEMPLATES.length) {
-  throw new Error('The premium pilot must add 20 templates with unique IDs.');
+// Assembly (Task 5, rulings R11/R12): the native library stays first and
+// untouched; converted Canvix bases follow, then their computed Aurora/Ink
+// variants (generated at module load, never stored). Dedupe is by exact id
+// (first wins) — the Wave-0 audit found 0 exact slug|title|size collisions
+// between the native 185 and the converted 122, so this is a guard, not a
+// merge. Semantic near-duplicates (same intent, different layout) are kept.
+const CANVIX_VARIANT_TEMPLATES = withTemplateVariants(CONVERTED_CANVIX_TEMPLATES);
+
+function dedupeTemplatesById(templates: StudioTemplateDefinition[]): StudioTemplateDefinition[] {
+  const seen = new Set<string>();
+  return templates.filter((template) => {
+    if (seen.has(template.id)) return false;
+    seen.add(template.id);
+    return true;
+  });
+}
+
+export const STUDIO_TEMPLATES: StudioTemplateDefinition[] = dedupeTemplatesById([
+  ...BASE_STUDIO_TEMPLATES.map(normalizeTemplate),
+  ...CONVERTED_CANVIX_TEMPLATES.map(normalizeTemplate),
+  ...CANVIX_VARIANT_TEMPLATES.map(normalizeTemplate),
+]);
+
+if (PREMIUM_PILOT_TEMPLATES.length !== 20) {
+  throw new Error('The premium pilot must add 20 templates.');
+}
+if (new Set(STUDIO_TEMPLATES.map((template) => template.id)).size !== STUDIO_TEMPLATES.length) {
+  throw new Error('Studio templates must have unique IDs.');
+}
+
+/**
+ * Resolves a template to its pages for application: page 1 uses the
+ * template `bg`; each additional page uses its own `background` when
+ * present (falling back to the template bg). Single-page templates
+ * (all native ones) resolve to exactly one page — byte-compatible with
+ * the previous single-page apply behaviour.
+ */
+export function getTemplatePages(
+  template: StudioTemplateDefinition
+): { background: string; layers: TemplateLayer[] }[] {
+  return [
+    { background: template.bg, layers: template.layers },
+    ...(template.additionalPages || []).map((page) => ({
+      background: page.background ?? template.bg,
+      layers: page.layers,
+    })),
+  ];
 }
 
 export const TEMPLATE_SEARCH_FILTER_OPTIONS = [

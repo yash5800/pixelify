@@ -122,6 +122,7 @@ import {
   UploadsDrawer,
   type StarterTemplateId,
 } from './editor/StudioSideDrawers';
+import { getTemplatePages } from '@/Real_Assests/templates/studioTemplates';
 import ContextualToolbar from './editor/ContextualToolbar';
 import DrawToolsToolbar, {
   type ActiveDrawTool,
@@ -181,6 +182,30 @@ function buildStarterPage(template: string | null, width: number): StudioPage {
   return page;
 }
 
+/**
+ * Builds one StudioPage per template page (R10): page 1 uses the template
+ * bg, converted multi-page templates contribute one page per additional
+ * page with its own background. Single-page templates resolve to the
+ * exact same page `buildStarterPage` produces.
+ */
+function buildStarterPages(template: string | null, width: number): StudioPage[] {
+  const match = STUDIO_TEMPLATES.find((t) => t.id === template);
+  if (!match) return [buildStarterPage(template, width)];
+  return getTemplatePages(match).map((tplPage) => ({
+    id: uid(),
+    title: match.title,
+    background: tplPage.background,
+    layers: tplPage.layers.map((templateLayer) => {
+      const { fontSizeScale, ...layer } = templateLayer;
+      return {
+        ...layer,
+        id: uid(),
+        ...(fontSizeScale ? { fontSize: Math.max(14, Math.round(width * fontSizeScale)) } : {}),
+      };
+    }),
+  }));
+}
+
 const RESIZE_PLATFORM_FILTERS: { id: 'featured' | StudioFormatPlatform; label: string }[] = [
   { id: 'featured', label: 'Popular' },
   { id: 'instagram', label: 'Instagram' },
@@ -205,8 +230,8 @@ export default function StudioEditor() {
     () => STUDIO_TEMPLATES.find((t) => t.id === search.get('template')) ?? null,
     [search]
   );
-  const initialPage = useMemo(
-    () => buildStarterPage(search.get('template'), initialSize.width),
+  const initialPages = useMemo(
+    () => buildStarterPages(search.get('template'), initialSize.width),
     [initialSize.width, search]
   );
   const initialElementCategory = useMemo<ElementCategoryId | null>(() => {
@@ -227,7 +252,7 @@ export default function StudioEditor() {
   }, [search]);
 
   // Core document state
-  const [pages, setPages] = useState<StudioPage[]>([initialPage]);
+  const [pages, setPages] = useState<StudioPage[]>(initialPages);
   const [pageIndex, setPageIndex] = useState(0);
   const [width, setWidth] = useState(initialSize.width);
   const [height, setHeight] = useState(initialSize.height);
@@ -2539,6 +2564,15 @@ export default function StudioEditor() {
     strategy: 'replace' | 'new-page'
   ) => {
     const tpl = STUDIO_TEMPLATES.find((t) => t.id === tplId);
+    // Non-blocking degraded notice: any elements the converter could not
+    // map 1:1 arrive as editable "(simplified placeholder)" layers.
+    if (tpl?.degraded?.length) {
+      pushToast(
+        'info',
+        'Template applied with simplified elements',
+        `${tpl.degraded.join(', ')} simplified to editable placeholders`
+      );
+    }
     if (tpl?.docContent) {
       saveHistory();
       if (strategy === 'new-page' && docMode === 'auto') {
@@ -2581,18 +2615,33 @@ export default function StudioEditor() {
       setFormatId(targetPreset?.id ?? null);
       setShowSafeZones(Boolean(targetPreset?.safeZone));
       syncUrlDimensions(nextW, nextH, targetPreset?.id ?? null, null);
-      updateCurrentPage(() => buildStarterPage(tplId, nextW));
+      if (tpl?.additionalPages?.length) {
+        setPages(buildStarterPages(tplId, nextW));
+        setPageIndex(0);
+      } else {
+        updateCurrentPage(() => buildStarterPage(tplId, nextW));
+      }
       setSelectedIds([]);
       pushToast('success', 'Template applied', tpl?.title);
       return;
     }
 
-    const starter = buildStarterPage(tplId, width);
+    const starterPages = buildStarterPages(tplId, width);
+    const starter = starterPages[0];
     if (strategy === 'new-page') {
-      setPages((cur) => [...cur, starter]);
+      setPages((cur) => [...cur, ...starterPages]);
       setPageIndex(pages.length);
       setSelectedIds([]);
       pushToast('success', 'Template added as new page', tpl?.title);
+      return;
+    }
+    if (tpl?.additionalPages?.length) {
+      // Multi-page (converted) templates replace the whole document —
+      // one page per template page, each with its own background (R10).
+      setPages(starterPages);
+      setPageIndex(0);
+      setSelectedIds([]);
+      pushToast('success', 'Template applied', tpl?.title);
       return;
     }
     updateCurrentPage(() => starter);
