@@ -87,6 +87,10 @@ export interface FramePreset {
   name: string;
   kind: 'rect' | 'circle' | 'arch' | 'hexagon' | 'grid-2' | 'grid-3' | 'grid-4';
   borderRadius?: number;
+  /** Placeholder photo slot: inserts an image layer with the slot flag
+   *  (frame stays, occupant photo swaps via Replace/Reset) instead of a
+   *  plain rect/circle frame. */
+  slot?: boolean;
 }
 
 const FRAME_AND_GRID_PRESETS: FramePreset[] = [
@@ -94,6 +98,10 @@ const FRAME_AND_GRID_PRESETS: FramePreset[] = [
   { key: 'frame-rounded', name: 'Rounded card', kind: 'rect', borderRadius: 28 },
   { key: 'frame-square', name: 'Square frame', kind: 'rect', borderRadius: 0 },
   { key: 'frame-pill', name: 'Pill frame', kind: 'rect', borderRadius: 999 },
+  { key: 'slot-circle', name: 'Photo slot · Circle', kind: 'circle', slot: true },
+  { key: 'slot-rounded', name: 'Photo slot · Rounded', kind: 'rect', borderRadius: 28, slot: true },
+  { key: 'slot-square', name: 'Photo slot · Square', kind: 'rect', borderRadius: 0, slot: true },
+  { key: 'slot-pill', name: 'Photo slot · Pill', kind: 'rect', borderRadius: 999, slot: true },
   { key: 'grid-2col', name: '2-Column split', kind: 'grid-2' },
   { key: 'grid-3col', name: '3-Column grid', kind: 'grid-3' },
   { key: 'grid-4up', name: '2×2 Collage grid', kind: 'grid-4' },

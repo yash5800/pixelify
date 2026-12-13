@@ -57,8 +57,10 @@ import {
   customFontToPreset,
   getContrastBorder,
   getContrastInk,
+  isSlotLayer,
   moveLayerToIndex,
   reorderLayer,
+  resetSlotLayer,
   type AnimatedIconSpec,
   type CopiedLayerStyle,
   DEFAULT_STUDIO_DOC_CONTENT,
@@ -1770,6 +1772,31 @@ export default function StudioEditor() {
   };
 
   const addFrameOrGrid = (preset: FramePreset) => {
+    if (preset.slot) {
+      // Placeholder photo slot (Task 11): an image layer whose frame stays
+      // fixed while the occupant photo swaps via Replace / Reset.
+      addLayer({
+        kind: 'image',
+        name: 'Photo slot',
+        x: 0.3,
+        y: 0.3,
+        w: 0.4,
+        h: 0.4,
+        color: '#1c1c1c',
+        strokeColor: '#262626',
+        strokeWidth: 2,
+        borderRadius: preset.borderRadius || 0,
+        imageMask:
+          preset.kind === 'circle'
+            ? 'circle'
+            : preset.borderRadius && preset.borderRadius < 999
+              ? 'rounded'
+              : undefined,
+        objectFit: 'cover',
+        slot: { fit: 'cover' },
+      });
+      return;
+    }
     if (preset.kind === 'circle' || preset.kind === 'rect') {
       addLayer({
         kind: preset.kind,
@@ -1812,6 +1839,16 @@ export default function StudioEditor() {
     }
     updateCurrentPage((page) => ({ ...page, layers: [...page.layers, ...cells] }));
     if (cells[0]) setSelectedIds([cells[0].id]);
+  };
+
+  // Reset a photo slot to its placeholder frame (occupant photo cleared,
+  // frame/fit kept). Pure copy via resetSlotLayer — the stored layer is
+  // never mutated in place.
+  const resetSelectedSlot = () => {
+    if (!selectedLayer || !isSlotLayer(selectedLayer)) return;
+    saveHistory();
+    updateLayer(selectedLayer.id, resetSlotLayer(selectedLayer));
+    pushToast('success', 'Photo slot reset to placeholder');
   };
 
   const addSignature = (result: SignatureResult) => {
@@ -3462,6 +3499,7 @@ export default function StudioEditor() {
                     onGroupSelected={handleGroupSelected}
                     onUngroupSelected={handleUngroupSelected}
                     onReplaceImage={() => replaceInputRef.current?.click()}
+                    onResetSlot={resetSelectedSlot}
                     onRemoveBg={() => void removeBgFromSelected()}
                     onOpenAiTool={(tool) => void openAiTool(tool)}
                     onOpenPixelEraser={() => void openPixelEraserForLayer(selectedLayer.id)}

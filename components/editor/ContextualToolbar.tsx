@@ -19,6 +19,7 @@ import {
   MoreHorizontal,
   PaintRoller,
   Plus,
+  RotateCcw,
   Scissors,
   SlidersHorizontal,
   Sparkles,
@@ -44,6 +45,7 @@ import {
   deleteTableCol,
   deleteTableRow,
   equalizeTableSizes,
+  isSlotLayer,
   mergeTableCells,
   moveTableCol,
   moveTableRow,
@@ -83,6 +85,7 @@ interface ContextualToolbarProps {
   onGroupSelected: () => void;
   onUngroupSelected: () => void;
   onReplaceImage: () => void;
+  onResetSlot: () => void;
   onRemoveBg: () => void;
   onOpenAiTool: (tool: 'upscaler' | 'face-enhancer' | 'object-remover' | 'photo-colorizer') => void;
   onOpenPixelEraser: () => void;
@@ -155,6 +158,7 @@ export default function ContextualToolbar({
   onGroupSelected,
   onUngroupSelected,
   onReplaceImage,
+  onResetSlot,
   onRemoveBg,
   onOpenAiTool,
   onOpenPixelEraser,
@@ -539,7 +543,18 @@ export default function ContextualToolbar({
               className={`${btnBase} px-1.5 font-medium hover:bg-[#1c1c1c]`}
             >
               <ImagePlus size={12} />
-              <span>Replace</span>
+              <span>{isSlotLayer(layer) ? 'Replace photo' : 'Replace'}</span>
+            </button>
+          )}
+          {showMediumShared && isSlotLayer(layer) && layer.src && (
+            <button
+              type="button"
+              onClick={onResetSlot}
+              title="Reset slot to its placeholder frame"
+              className={`${btnBase} px-1.5 font-medium hover:bg-[#1c1c1c]`}
+            >
+              <RotateCcw size={12} />
+              <span>Reset photo</span>
             </button>
           )}
           <button
@@ -986,8 +1001,20 @@ export default function ContextualToolbar({
                 }}
                 className="flex w-full cursor-pointer items-center gap-2 rounded-[9px] px-2.5 py-1.5 text-left hover:bg-[#1c1c1c]"
               >
-                <ImagePlus size={13} /> Replace image
+                <ImagePlus size={13} /> {isSlotLayer(layer) ? 'Replace photo' : 'Replace image'}
               </button>
+              {isSlotLayer(layer) && layer.src && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPopover(null);
+                    onResetSlot();
+                  }}
+                  className="flex w-full cursor-pointer items-center gap-2 rounded-[9px] px-2.5 py-1.5 text-left hover:bg-[#1c1c1c]"
+                >
+                  <RotateCcw size={13} /> Reset to placeholder
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => {

@@ -135,6 +135,17 @@ export const DEFAULT_IMAGE_FILTERS: ImageFilters = {
   blur: 0,
 };
 
+/**
+ * Placeholder photo slot (Task 11): an `image` layer whose frame (position,
+ * size, mask, radius, stroke) stays fixed while the occupant photo swaps.
+ * `fit` drives the occupant inside the frame; when no occupant `src` is set,
+ * `placeholderSrc` (if any) renders instead, else the bare frame.
+ */
+export interface StudioSlotSpec {
+  fit: 'cover' | 'contain';
+  placeholderSrc?: string;
+}
+
 export type AnimatedIconSource =
   | 'kineticons'
   | 'useanimations'
@@ -250,6 +261,8 @@ export interface StudioLayer {
   objectFit?: 'contain' | 'cover';
   imageMask?: 'none' | 'circle' | 'rounded' | 'hexagon';
   filters?: ImageFilters;
+  /** Placeholder photo slot flag (image layers only); see StudioSlotSpec. */
+  slot?: StudioSlotSpec;
 }
 
 export interface StudioPage {
@@ -569,6 +582,44 @@ export function getGroupBounds(
     w: Math.max(0.02, maxX - minX),
     h: Math.max(0.02, maxY - minY),
   };
+}
+
+// ---------------------------------------------------------------------------
+// Placeholder Photo Slot Helpers (Task 11)
+// ---------------------------------------------------------------------------
+/** True for image layers carrying the placeholder-slot flag. */
+export function isSlotLayer(layer: Pick<StudioLayer, 'kind' | 'slot'>): boolean {
+  return layer.kind === 'image' && Boolean(layer.slot);
+}
+
+/**
+ * Image source a layer should render: the occupant `src` when present,
+ * otherwise the slot placeholder (slots only), otherwise undefined.
+ */
+export function getSlotImageSrc(layer: StudioLayer): string | undefined {
+  if (layer.src) return layer.src;
+  return isSlotLayer(layer) ? layer.slot?.placeholderSrc : undefined;
+}
+
+/**
+ * Pure reset-to-placeholder: returns a copy of a slot layer with the occupant
+ * photo cleared (`src`/`blob`/`uploadId`) while the frame (geometry, mask,
+ * radius, stroke) and slot fit/placeholder are kept. The input is never
+ * mutated and nested slot/filter objects are copied, not shared. Non-slot
+ * layers return as an unchanged copy.
+ */
+export function resetSlotLayer(layer: StudioLayer): StudioLayer {
+  const copy: StudioLayer = {
+    ...layer,
+    filters: layer.filters ? { ...layer.filters } : layer.filters,
+    slot: layer.slot ? { ...layer.slot } : layer.slot,
+  };
+  if (!isSlotLayer(layer)) return copy;
+  copy.src = undefined;
+  copy.originalSrc = undefined;
+  copy.blob = undefined;
+  copy.uploadId = undefined;
+  return copy;
 }
 
 // ---------------------------------------------------------------------------

@@ -47,6 +47,8 @@ import { resolvePageSize } from '@/lib/studioPageSize';
 import {
   getContrastInk,
   getGroupBounds,
+  getSlotImageSrc,
+  isSlotLayer,
   resolveDynamicText,
   scaleTableLayerGeometry,
   type EditorMode,
@@ -1342,6 +1344,43 @@ export default function StageCanvas({
                             />
                           )}
 
+                          {layer.kind === 'image' && isSlotLayer(layer) && !layer.src && (
+                            getSlotImageSrc(layer) ? (
+                              <img
+                                src={getSlotImageSrc(layer)}
+                                alt={layer.name}
+                                draggable={false}
+                                className="pointer-events-none h-full w-full"
+                                style={{
+                                  objectFit: layer.slot?.fit || 'cover',
+                                  borderRadius:
+                                    layer.imageMask === 'rounded'
+                                      ? '16%'
+                                      : `${(layer.borderRadius || 0) * visualScale * zoom}px`,
+                                  clipPath:
+                                    layer.imageMask === 'circle'
+                                      ? 'circle(50% at 50% 50%)'
+                                      : layer.imageMask === 'hexagon'
+                                        ? 'polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%)'
+                                        : undefined,
+                                }}
+                              />
+                            ) : (
+                              <div
+                                className="grid h-full w-full place-items-center"
+                                style={{
+                                  background: layer.color || '#1c1c1c',
+                                  borderRadius: `${(layer.borderRadius || 0) * visualScale * zoom}px`,
+                                  border: `1.5px dashed ${layer.strokeColor || '#262626'}`,
+                                }}
+                              >
+                                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#999999]">
+                                  <ImageIcon size={13} /> Photo slot
+                                </span>
+                              </div>
+                            )
+                          )}
+
                           {layer.kind === 'image' && layer.src && (
                             <div
                               className={`relative h-full w-full ${
@@ -1363,7 +1402,7 @@ export default function StageCanvas({
                                 draggable={false}
                                 className="pointer-events-none h-full w-full"
                                 style={{
-                                  objectFit: layer.objectFit || 'contain',
+                                  objectFit: layer.slot?.fit || layer.objectFit || 'contain',
                                   borderRadius:
                                     layer.imageMask === 'rounded'
                                       ? '16%'

@@ -14,6 +14,8 @@ import { computeLayerMotionTransform } from './studioAnimationMath';
 import { resolvePageSize } from './studioPageSize';
 import {
   cellKey,
+  getSlotImageSrc,
+  isSlotLayer,
   resolveDynamicText,
   type StudioLayer,
   type StudioPage,
@@ -136,9 +138,15 @@ export async function preloadStudioPageAssets(
 
   await Promise.all(
     visibleLayers.map(async (layer) => {
-      if (layer.kind === 'image' && layer.src) {
-        const img = await loadImage(layer.src);
-        if (img) preloadedImages.set(layer.id, img);
+      if (layer.kind === 'image') {
+        // Slot layers render their occupant src, else the placeholder (if
+        // any); a slot with neither falls back to the drawn frame below —
+        // never a missing-image failure.
+        const effectiveSrc = getSlotImageSrc(layer);
+        if (effectiveSrc) {
+          const img = await loadImage(effectiveSrc);
+          if (img) preloadedImages.set(layer.id, img);
+        }
         return;
       }
       if (layer.kind === 'element') {
@@ -576,7 +584,10 @@ async function drawStudioLayer(
       const boxAspect = w / h;
       let dw = w;
       let dh = h;
-      if (layer.objectFit === 'cover') {
+      // Slot layers fit the occupant by the slot's fit; plain images keep
+      // their own objectFit.
+      const fit = isSlotLayer(layer) ? layer.slot?.fit : layer.objectFit;
+      if (fit === 'cover') {
         if (imgAspect > boxAspect) dw = h * imgAspect;
         else dh = w / imgAspect;
       } else {
@@ -592,6 +603,19 @@ async function drawStudioLayer(
         drawRoundRect(ctx, -w / 2, -h / 2, w, h, radius);
         ctx.stroke();
       }
+    } else if (isSlotLayer(layer)) {
+      // Empty slot (no occupant, no loadable placeholder): export the bare
+      // frame instead of nothing — exports must never crash on a slot.
+      const radius = Math.min(w / 2, h / 2, (layer.borderRadius || 0) * scale);
+      ctx.fillStyle = layer.color || '#1c1c1c';
+      drawRoundRect(ctx, -w / 2, -h / 2, w, h, radius);
+      ctx.fill();
+      ctx.setLineDash([7 * scale, 5 * scale]);
+      ctx.lineWidth = Math.max(1, (layer.strokeWidth || 2) * scale);
+      ctx.strokeStyle = layer.strokeColor || '#262626';
+      drawRoundRect(ctx, -w / 2, -h / 2, w, h, radius);
+      ctx.stroke();
+      ctx.setLineDash([]);
     }
     ctx.restore();
     return;
@@ -925,26 +949,38 @@ export async function renderStudioPageToSvgBlob(page: StudioPage, pageIndex: num
         }
       }
       nodes.push(`<g opacity="${opacity}"${transform}>${tableNodes.join('')}</g>`);
-    } else if (layer.kind === 'image' && layer.src) {
-      try {
-        const image = await loadImage(layer.src);
-        if (!image) throw new Error(`Could not load image layer “${layer.name}”.`);
-        const canvas = document.createElement('canvas'); canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
-        canvas.getContext('2d')?.drawImage(image, 0, 0);
-        const data = canvas.toDataURL('image/png');
-        let clip = '';
-        if (layer.imageMask && layer.imageMask !== 'none') {
-          const clipId = `clip-${xml(layer.id)}`;
-          const shape = layer.imageMask === 'circle'
-            ? `<ellipse cx="${x + w / 2}" cy="${y + h / 2}" rx="${w / 2}" ry="${h / 2}"/>`
-            : layer.imageMask === 'hexagon'
-              ? `<polygon points="${x + w * .25},${y} ${x + w * .75},${y} ${x + w},${y + h / 2} ${x + w * .75},${y + h} ${x + w * .25},${y + h} ${x},${y + h / 2}"/>`
-              : `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${Math.min(w, h) * .12}"/>`;
-          defs.push(`<clipPath id="${clipId}">${shape}</clipPath>`);
-          clip = ` clip-path="url(#${clipId})"`;
+    } else if (layer.kind === 'image' && (layer.src || layer.slot?.placeholderSrc || isSlotLayer(layer))) {
+      // Slot layers embed the occupant src, else the placeholder; an empty
+      // slot (or unloadable placeholder) exports the bare dashed frame.
+      const effectiveSrc = getSlotImageSrc(layer);
+      const slotFrameNode = `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${layer.borderRadius || 0}" fill="${xml(layer.color || '#1c1c1c')}" stroke="${xml(layer.strokeColor || '#262626')}" stroke-width="${layer.strokeWidth || 2}" stroke-dasharray="7 5" opacity="${opacity}"${transform}/>`;
+      if (!effectiveSrc) {
+        nodes.push(slotFrameNode);
+      } else {
+        try {
+          const image = await loadImage(effectiveSrc);
+          if (!image) throw new Error(`Could not load image layer “${layer.name}”.`);
+          const canvas = document.createElement('canvas'); canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
+          canvas.getContext('2d')?.drawImage(image, 0, 0);
+          const data = canvas.toDataURL('image/png');
+          let clip = '';
+          if (layer.imageMask && layer.imageMask !== 'none') {
+            const clipId = `clip-${xml(layer.id)}`;
+            const shape = layer.imageMask === 'circle'
+              ? `<ellipse cx="${x + w / 2}" cy="${y + h / 2}" rx="${w / 2}" ry="${h / 2}"/>`
+              : layer.imageMask === 'hexagon'
+                ? `<polygon points="${x + w * .25},${y} ${x + w * .75},${y} ${x + w},${y + h / 2} ${x + w * .75},${y + h} ${x + w * .25},${y + h} ${x},${y + h / 2}"/>`
+                : `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${Math.min(w, h) * .12}"/>`;
+            defs.push(`<clipPath id="${clipId}">${shape}</clipPath>`);
+            clip = ` clip-path="url(#${clipId})"`;
+          }
+          const fit = isSlotLayer(layer) ? layer.slot?.fit : layer.objectFit;
+          nodes.push(`<image x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="${fit === 'cover' ? 'xMidYMid slice' : 'xMidYMid meet'}" href="${data}" opacity="${opacity}"${transform}${clip}/>`);
+        } catch {
+          if (isSlotLayer(layer) && !layer.src) nodes.push(slotFrameNode);
+          else throw new Error(`Could not embed image layer “${layer.name}” in the SVG export.`);
         }
-        nodes.push(`<image x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="${layer.objectFit === 'cover' ? 'xMidYMid slice' : 'xMidYMid meet'}" href="${data}" opacity="${opacity}"${transform}${clip}/>`);
-      } catch { throw new Error(`Could not embed image layer “${layer.name}” in the SVG export.`); }
+      }
     } else if (layer.kind === 'text') {
       const text = resolveDynamicText(layer, pageIndex, totalPages);
       const fontSize = layer.fontSize || 48;
