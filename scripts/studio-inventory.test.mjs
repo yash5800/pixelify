@@ -43,6 +43,27 @@ test('assembly = 185 native + 122 converted + 244 variants, all ids unique', () 
   for (const t of STUDIO_TEMPLATES) assert.ok(t.layers.length > 0, t.id);
 });
 
+test('document-category templates (incl. variants) infer docs + resume platforms', () => {
+  // Regression pin: `cat.includes('doc')` used to swallow the exact
+  // 'document' branch below it, so converted document templates landed
+  // as docs-only and missed the Resume platform pill.
+  const minimalResume = STUDIO_TEMPLATES.find((t) => t.id === 'canvix-minimal-resume');
+  assert.ok(minimalResume, 'canvix-minimal-resume fixture present');
+  assert.deepEqual(minimalResume.platforms, ['docs', 'resume']);
+  for (const id of ['canvix-minimal-resume-aurora', 'canvix-minimal-resume-ink']) {
+    const variant = STUDIO_TEMPLATES.find((t) => t.id === id);
+    assert.ok(variant, `${id} variant present`);
+    assert.ok(variant.platforms?.includes('resume'), `${id} variant carries resume platform`);
+    assert.ok(variant.platforms?.includes('docs'), `${id} variant carries docs platform`);
+  }
+  const documentTemplates = STUDIO_TEMPLATES.filter((t) => t.category === 'document');
+  assert.ok(documentTemplates.length >= 60, `document corpus present (${documentTemplates.length})`);
+  for (const t of documentTemplates) {
+    assert.ok(t.platforms?.includes('resume'), `${t.id} includes resume`);
+    assert.ok(t.platforms?.includes('docs'), `${t.id} includes docs`);
+  }
+});
+
 test('multi-page converted template resolves one page per additional page', () => {
   const deck = STUDIO_TEMPLATES.find((t) => t.id === 'canvix-startup-pitch');
   assert.ok(deck?.additionalPages?.length >= 1, 'startup-pitch fixture');

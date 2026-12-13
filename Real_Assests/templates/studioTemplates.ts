@@ -779,10 +779,11 @@ function inferPlatforms(template: StudioTemplateDefinition, ratio: StudioTemplat
   if (cat.includes('linkedin') || ratio === '4:1') return ['linkedin'];
   if (cat.includes('presentation')) return ['presentation'];
   if (cat.includes('resume') || ratio === 'A4') return ['resume'];
-  if (cat.includes('doc') || ratio === 'doc') return ['docs'];
-  // Converted Canvix categories (lowercase): document/thumbnail map to the
-  // closest native platforms; social/print/logo fall through below.
+  // Converted Canvix category (lowercase): exact check must precede the
+  // `includes('doc')` catch-all below, which would otherwise swallow it
+  // ('document' contains 'doc') and drop the resume platform.
   if (cat === 'document') return ['docs', 'resume'];
+  if (cat.includes('doc') || ratio === 'doc') return ['docs'];
   if (cat === 'thumbnail') return ['youtube'];
   if (ratio === '9:16') return ['instagram', 'youtube', 'whatsapp', 'facebook'];
   if (ratio === '4:5') return ['instagram', 'linkedin'];
