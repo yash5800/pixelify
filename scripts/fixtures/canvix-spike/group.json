@@ -1,0 +1,148 @@
+{
+  "slug": "spike-group",
+  "name": "Group Spike",
+  "category": "social",
+  "width": 1080,
+  "height": 1080,
+  "accent": "#1D4ED8",
+  "pages": [
+    {
+      "id": "p1",
+      "background": {
+        "type": "solid",
+        "color": "#F8FAFC"
+      },
+      "elements": [
+        {
+          "id": "text-001",
+          "type": "text",
+          "x": 120,
+          "y": 80,
+          "width": 840,
+          "height": 60,
+          "rotation": 0,
+          "opacity": 1,
+          "locked": false,
+          "visible": true,
+          "shadow": {
+            "enabled": false,
+            "color": "#000000",
+            "blur": 12,
+            "offsetX": 0,
+            "offsetY": 6
+          },
+          "text": "GROUP SPIKE",
+          "fontSize": 32,
+          "fontFamily": "Inter",
+          "bold": true,
+          "italic": false,
+          "underline": false,
+          "strike": false,
+          "uppercase": false,
+          "fill": "#111827",
+          "align": "left",
+          "lineHeight": 1.25,
+          "letterSpacing": 2
+        },
+        {
+          "id": "group-001",
+          "type": "group",
+          "x": 120,
+          "y": 180,
+          "width": 840,
+          "height": 380,
+          "rotation": 0,
+          "opacity": 1,
+          "locked": false,
+          "visible": true,
+          "shadow": {
+            "enabled": false,
+            "color": "#000000",
+            "blur": 12,
+            "offsetX": 0,
+            "offsetY": 6
+          },
+          "children": [
+            {
+              "id": "rect-001",
+              "type": "rect",
+              "x": 120,
+              "y": 180,
+              "width": 840,
+              "height": 380,
+              "rotation": 0,
+              "opacity": 1,
+              "locked": false,
+              "visible": true,
+              "shadow": {
+                "enabled": false,
+                "color": "#000000",
+                "blur": 12,
+                "offsetX": 0,
+                "offsetY": 6
+              },
+              "fill": "#1D4ED8",
+              "stroke": "transparent",
+              "strokeWidth": 0,
+              "cornerRadius": 32
+            },
+            {
+              "id": "text-002",
+              "type": "text",
+              "x": 180,
+              "y": 250,
+              "width": 720,
+              "height": 130,
+              "rotation": 0,
+              "opacity": 1,
+              "locked": false,
+              "visible": true,
+              "shadow": {
+                "enabled": false,
+                "color": "#000000",
+                "blur": 12,
+                "offsetX": 0,
+                "offsetY": 6
+              },
+              "text": "Grouped headline",
+              "fontSize": 64,
+              "fontFamily": "Archivo Black",
+              "bold": true,
+              "italic": false,
+              "underline": false,
+              "strike": false,
+              "uppercase": false,
+              "fill": "#FFFFFF",
+              "align": "left",
+              "lineHeight": 1.15,
+              "letterSpacing": 0
+            },
+            {
+              "id": "ellipse-001",
+              "type": "ellipse",
+              "x": 760,
+              "y": 400,
+              "width": 160,
+              "height": 160,
+              "rotation": 0,
+              "opacity": 1,
+              "locked": false,
+              "visible": true,
+              "shadow": {
+                "enabled": false,
+                "color": "#000000",
+                "blur": 12,
+                "offsetX": 0,
+                "offsetY": 6
+              },
+              "fill": "#F59E0B",
+              "stroke": "transparent",
+              "strokeWidth": 0,
+              "cornerRadius": 0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

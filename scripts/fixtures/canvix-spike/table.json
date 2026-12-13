@@ -1,0 +1,112 @@
+{
+  "slug": "spike-table",
+  "name": "Table Spike",
+  "category": "document",
+  "width": 1080,
+  "height": 1080,
+  "accent": "#9A3412",
+  "pages": [
+    {
+      "id": "p1",
+      "background": {
+        "type": "solid",
+        "color": "#FFF7ED"
+      },
+      "elements": [
+        {
+          "id": "text-001",
+          "type": "text",
+          "x": 140,
+          "y": 120,
+          "width": 800,
+          "height": 80,
+          "rotation": 0,
+          "opacity": 1,
+          "locked": false,
+          "visible": true,
+          "shadow": {
+            "enabled": false,
+            "color": "#000000",
+            "blur": 12,
+            "offsetX": 0,
+            "offsetY": 6
+          },
+          "text": "Price list",
+          "fontSize": 56,
+          "fontFamily": "Playfair Display",
+          "bold": true,
+          "italic": false,
+          "underline": false,
+          "strike": false,
+          "uppercase": false,
+          "fill": "#431407",
+          "align": "center",
+          "lineHeight": 1.2,
+          "letterSpacing": 0
+        },
+        {
+          "id": "table-001",
+          "type": "table",
+          "x": 140,
+          "y": 240,
+          "width": 800,
+          "height": 330,
+          "rotation": 0,
+          "opacity": 1,
+          "locked": false,
+          "visible": true,
+          "shadow": {
+            "enabled": false,
+            "color": "#000000",
+            "blur": 12,
+            "offsetX": 0,
+            "offsetY": 6
+          },
+          "rows": 3,
+          "cols": 2,
+          "cells": [
+            {
+              "text": "Item",
+              "bold": true,
+              "fill": "#1F142E"
+            },
+            {
+              "text": "Price",
+              "bold": true,
+              "fill": "#1F142E"
+            },
+            {
+              "text": "Coffee",
+              "fill": "#FFFFFF"
+            },
+            {
+              "text": "$4",
+              "fill": "#FFFFFF"
+            },
+            {
+              "text": "Croissant",
+              "fill": "#FFF7ED"
+            },
+            {
+              "text": "$3",
+              "fill": "#FFF7ED"
+            }
+          ],
+          "colWidths": [
+            480,
+            320
+          ],
+          "rowHeight": 110,
+          "borderColor": "#E0E1E6",
+          "borderWidth": 1.5,
+          "headerFill": "#1F142E",
+          "headerTextColor": "#FFFFFF",
+          "fill": "transparent",
+          "textColor": "#1F2226",
+          "fontSize": 28,
+          "fontFamily": "Inter"
+        }
+      ]
+    }
+  ]
+}

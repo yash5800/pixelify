@@ -1,0 +1,246 @@
+// Wave 0 converter spike tests: Canvix TemplateDef/PageData -> Pixelify
+// StudioLayer / StudioTemplateDefinition.
+// Fixtures in scripts/fixtures/canvix-spike/ are data copies of real Canvix
+// templates (mega-sale text subset, prompt-playground, podcast-quote-card +
+// one injected image) plus synthetic group/table pages (no shipped Canvix
+// template uses group/table elements — see docs/audits/canvix-doory-port-wave0.md §7).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  convertCanvixPage,
+  convertCanvixTemplate,
+  resolveFontFamily,
+} from './convert-canvix-templates.mjs';
+
+const FIXTURES = resolve(dirname(fileURLToPath(import.meta.url)), 'fixtures/canvix-spike');
+const load = (name) => JSON.parse(readFileSync(resolve(FIXTURES, `${name}.json`), 'utf8'));
+
+const textOnly = load('text-only'); // mega-sale, text elements only
+const shapesGradient = load('shapes-gradient'); // prompt-playground
+const imageEmoji = load('image-emoji'); // podcast-quote-card + injected image
+const groupFixture = load('group'); // synthetic
+const tableFixture = load('table'); // synthetic
+
+const fixtureTextPage = textOnly.pages[0];
+const fixtureTablePage = tableFixture.pages[0];
+
+const BASE = {
+  rotation: 0, opacity: 1, locked: false, visible: true,
+  shadow: { enabled: false, color: '#000000', blur: 12, offsetX: 0, offsetY: 6 },
+};
+const textEl = (extra) => ({
+  ...BASE, id: extra.id || 't1', type: 'text', x: 100, y: 100, width: 400, height: 80,
+  text: 'SALE', fontSize: 64, fontFamily: 'Inter', bold: false, italic: false,
+  underline: false, strike: false, uppercase: false, fill: '#111111',
+  align: 'left', lineHeight: 1.25, letterSpacing: 0, ...extra,
+});
+const pageOf = (elements, extraPage = {}) => ({
+  id: 'p1', width: 1080, height: 1080,
+  background: { type: 'solid', color: '#FFFFFF' }, elements, ...extraPage,
+});
+
+test('text element maps to normalized text layer', () => {
+  const { layers } = convertCanvixPage(fixtureTextPage, { width: 1080, height: 1080 });
+  const t = layers.find((l) => l.kind === 'text');
+  assert.equal(t.text, 'MEGA');
+  assert.ok(Math.abs(t.x - 90 / 1080) < 1e-6);
+  assert.ok(Math.abs(t.w - 900 / 1080) < 1e-6);
+  assert.equal(t.fontSize, 200);
+  assert.equal(t.fontFamily, 'Anton'); // in Pixelify catalog: kept verbatim
+  assert.equal(t.color, '#FFFFFF');
+  assert.equal(t.align, 'center');
+});
+
+test('brief example: SALE at x=100 on a 1080 canvas', () => {
+  const { layers } = convertCanvixPage(pageOf([textEl({})]), { width: 1080, height: 1080 });
+  const t = layers.find((l) => l.kind === 'text');
+  assert.equal(t.text, 'SALE');
+  assert.ok(Math.abs(t.x - 100 / 1080) < 1e-6);
+});
+
+test('font sizes scale by outputWidth/sourceWidth, coords stay source-normalized', () => {
+  const page = { ...fixtureTextPage, width: 1080, height: 1080 };
+  const { layers } = convertCanvixPage(page, { width: 540, height: 540 });
+  const t = layers.find((l) => l.text === 'SALE');
+  assert.equal(t.fontSize, 100); // 200 * 540/1080
+  assert.ok(Math.abs(t.x - 90 / 1080) < 1e-6);
+});
+
+test('shapes: linear gradient passes through, radial falls back to solid from-color', () => {
+  const { layers, degraded } = convertCanvixPage(shapesGradient.pages[0], { width: 1080, height: 1080 });
+  assert.deepEqual(degraded, []);
+  const gradRect = layers.find((l) => l.gradientFill);
+  assert.equal(gradRect.kind, 'rect');
+  // Canvix angle 90 (down) -> CSS 180 (to bottom)
+  assert.equal(gradRect.gradientFill, 'linear-gradient(180deg, #8B3DFF, #C3A6FF)');
+  const ellipse = layers.find((l) => l.name === 'Ellipse');
+  assert.equal(ellipse.kind, 'circle');
+  assert.equal(ellipse.gradientFill, undefined);
+  assert.equal(ellipse.color, '#9E9EFF'); // radial.from — Pixelify gradients are linear-only
+  assert.ok(Math.abs(ellipse.y - -140 / 1080) < 1e-6); // off-canvas bleed preserved
+});
+
+test('image + emoji sticker: image layer and emoji text layer', () => {
+  const { layers, degraded } = convertCanvixPage(imageEmoji.pages[0], { width: 1080, height: 1080 });
+  assert.deepEqual(degraded, []);
+  const img = layers.find((l) => l.kind === 'image');
+  assert.ok(img.src.startsWith('data:image/svg+xml'));
+  assert.equal(img.naturalWidth, 400);
+  assert.equal(img.objectFit, 'cover');
+  assert.ok(Math.abs(img.x - 700 / 1080) < 1e-6);
+  const emoji = layers.find((l) => l.kind === 'text' && l.text === '🎙️');
+  assert.ok(emoji, 'emoji sticker becomes a text layer');
+  assert.equal(emoji.fontSize, 130);
+  const byline = layers.find((l) => l.kind === 'text' && l.text.startsWith('MARA CHEN'));
+  assert.equal(byline.fontFamily, 'JetBrains Mono'); // DM Mono substitution
+  const line = layers.find((l) => l.kind === 'line');
+  assert.equal(line.color, '#334155');
+  assert.ok(Math.abs(line.w - 90 / 1080) < 1e-6);
+  assert.ok(line.h > 0);
+});
+
+test('group: children keep page coords and share groupId; ungrouped layers do not', () => {
+  const { layers, degraded } = convertCanvixPage(groupFixture.pages[0], { width: 1080, height: 1080 });
+  assert.deepEqual(degraded, []);
+  assert.equal(layers.length, 4); // heading + 3 children; the group itself emits no layer
+  const grouped = layers.filter((l) => l.groupId);
+  assert.equal(grouped.length, 3);
+  assert.ok(grouped.every((l) => l.groupId === 'group-001'));
+  const rect = grouped.find((l) => l.kind === 'rect');
+  assert.ok(Math.abs(rect.x - 120 / 1080) < 1e-6);
+  assert.ok(Math.abs(rect.y - 180 / 1080) < 1e-6);
+  const headline = grouped.find((l) => l.text === 'Grouped headline');
+  assert.equal(headline.fontFamily, 'Anton'); // Archivo Black substitution
+  const heading = layers.find((l) => l.text === 'GROUP SPIKE');
+  assert.equal(heading.groupId, undefined);
+});
+
+test('table degrades to flagged placeholder, never throws', () => {
+  const { layers, degraded } = convertCanvixPage(fixtureTablePage, { width: 1080, height: 1080 });
+  assert.ok(layers.length >= 1);
+  assert.deepEqual(degraded, ['table']);
+  const placeholder = layers.find((l) => l.name.includes('Table'));
+  assert.ok(placeholder, 'placeholder rect is present');
+  assert.ok(placeholder.name.includes('placeholder'));
+  const label = layers.find((l) => l.kind === 'text' && l.text === 'Table');
+  assert.ok(label, 'placeholder carries a visible text label');
+});
+
+test('degraded elements inside a group keep the groupId', () => {
+  const page = pageOf([{
+    ...BASE, id: 'group-9', type: 'group', x: 0, y: 0, width: 400, height: 300,
+    children: [{
+      ...BASE, id: 'table-9', type: 'table', x: 10, y: 10, width: 300, height: 200,
+      rows: 1, cols: 1, cells: [{ text: 'X' }], colWidths: [300], rowHeight: 200,
+      borderColor: '#000000', borderWidth: 1, headerFill: '#000000', fill: 'transparent',
+      textColor: '#000000', fontSize: 16, fontFamily: 'Inter',
+    }],
+  }]);
+  const { layers, degraded } = convertCanvixPage(page, { width: 1080, height: 1080 });
+  assert.deepEqual(degraded, ['table']);
+  assert.ok(layers.length >= 1);
+  assert.ok(layers.every((l) => l.groupId === 'group-9'));
+});
+
+test('frame/chart/embed/audio/video/plugin degrade by type, never throw', () => {
+  const mk = (id, type, extra) => ({ ...BASE, id, type, x: 10, y: 10, width: 200, height: 120, ...extra });
+  const page = pageOf([
+    mk('f1', 'frame', { frameShape: 'ellipse', src: '', naturalWidth: 0, naturalHeight: 0, fill: '#8B5CF6', radius: 0 }),
+    mk('c1', 'chart', { kind: 'bar', labels: ['Q1'], series: [{ name: 'R', color: '#000000', values: [1] }], barMode: 'group', hole: 0.6, smooth: true, showGrid: true, showValues: false, showLegend: true, fill: '#FFFFFF', textColor: '#111111', fontFamily: 'Inter', fontSize: 13 }),
+    mk('e1', 'embed', { url: 'https://example.com', kind: 'link', title: 'Example', tint: '#7630D7' }),
+    mk('a1', 'audio', { src: '/api/media/x', name: 'Track', duration: 30, volume: 0.8, loop: false, autoplay: false }),
+    mk('v1', 'video', { src: '/api/media/y', poster: '', duration: 5, volume: 0.8, muted: false, loop: false, autoplay: false, trimStart: 0, trimEnd: 5 }),
+    mk('p1x', 'plugin', { pluginId: 'com.example.x', kind: 'wordcloud', pluginVersion: '1.0.0', data: {} }),
+    mk('u1', 'sparkles', {}),
+  ]);
+  const { layers, degraded } = convertCanvixPage(page, { width: 1080, height: 1080 });
+  assert.deepEqual(degraded, ['frame', 'chart', 'embed', 'audio', 'video', 'plugin', 'sparkles']);
+  assert.equal(layers.length, 14); // rect + label per degraded element
+});
+
+test('triangle/star/polygon/path map to 24x24 path elements', () => {
+  const shape = (id, type, extra) => ({
+    ...BASE, id, type, x: 0, y: 0, width: 240, height: 240,
+    fill: '#FF0000', stroke: 'transparent', strokeWidth: 0, cornerRadius: 0, ...extra,
+  });
+  const page = pageOf([
+    shape('s1', 'triangle', {}),
+    shape('s2', 'star', { numPoints: 5, innerRatio: 0.55 }),
+    shape('s3', 'polygon', { sides: 6 }),
+    shape('s4', 'path', { pathData: 'M50 88 C22 66 4 48 4 28 C4 12 17 2 31 2 Z' }),
+  ]);
+  const { layers, degraded } = convertCanvixPage(page, { width: 1080, height: 1080 });
+  assert.deepEqual(degraded, []);
+  const paths = layers.filter((l) => l.kind === 'element' && l.elementKind === 'path');
+  assert.equal(paths.length, 4);
+  assert.equal(paths[0].path, 'M0 24L12 0L24 24Z'); // triangle fills the box like Canvix
+  assert.ok(paths[1].path.startsWith('M12 0.48'), `star first vertex at top, got ${paths[1].path}`);
+  assert.ok(paths[2].path.startsWith('M12 0.48'), `polygon first vertex at top, got ${paths[2].path}`);
+  // 100-box path scaled x0.24 into the 24-box: 50->12, 88->21.12
+  assert.ok(paths[3].path.startsWith('M12 21.12'), `path scaled, got ${paths[3].path}`);
+});
+
+test('rotation pivots: top-left-pivot types compensate, center-pivot types do not', () => {
+  const rect = {
+    ...BASE, id: 'r1', type: 'rect', x: 100, y: 100, width: 200, height: 100,
+    fill: '#000000', stroke: 'transparent', strokeWidth: 0, cornerRadius: 0, rotation: 90,
+  };
+  const ellipse = { ...rect, id: 'e1', type: 'ellipse', rotation: 90 };
+  const { layers } = convertCanvixPage(pageOf([rect, ellipse]), { width: 1080, height: 1080 });
+  const r = layers.find((l) => l.name === 'Rectangle');
+  // Canvix rotates rects around (x,y); Pixelify around the box center.
+  // Center must land at (100,100) + R90(100,50) = (50,200) -> x=-50, y=150 (source px).
+  assert.ok(Math.abs(r.x - -50 / 1080) < 1e-6, `rect x ${r.x}`);
+  assert.ok(Math.abs(r.y - 150 / 1080) < 1e-6, `rect y ${r.y}`);
+  assert.equal(r.rotation, 90);
+  const e = layers.find((l) => l.name === 'Ellipse');
+  assert.ok(Math.abs(e.x - 100 / 1080) < 1e-6); // ellipse pivots at center in both renderers
+  assert.ok(Math.abs(e.y - 100 / 1080) < 1e-6);
+});
+
+test('font substitution: catalog kept, known families mapped, unknown falls back by class', () => {
+  assert.equal(resolveFontFamily('Inter'), 'Inter');
+  assert.equal(resolveFontFamily('DM Mono'), 'JetBrains Mono');
+  assert.equal(resolveFontFamily('Archivo Black'), 'Anton');
+  assert.equal(resolveFontFamily('EB Garamond'), 'Cormorant Garamond');
+  assert.equal(resolveFontFamily('Figtree'), 'Inter');
+  assert.equal(resolveFontFamily('Some Unknown Mono'), 'JetBrains Mono');
+  assert.equal(resolveFontFamily('Unknown Script Font'), 'Caveat');
+  assert.equal(resolveFontFamily(undefined), 'Inter');
+});
+
+test('convertCanvixTemplate: metadata, gradient bg, template layers without ids', () => {
+  const tpl = convertCanvixTemplate(textOnly);
+  assert.equal(tpl.id, 'mega-sale');
+  assert.equal(tpl.title, 'Mega Sale Post');
+  // Canvix bg angle 135 (down-left) -> CSS 225deg
+  assert.equal(tpl.bg, 'linear-gradient(225deg, #FF5C8A, #FFB84C)');
+  assert.equal(tpl.accent, '#FF5C8A');
+  assert.equal(tpl.headline, 'MEGA');
+  assert.equal(tpl.headlineFont, 'Anton');
+  assert.equal(tpl.ratio, '1:1');
+  assert.ok(tpl.fontDependencies.includes('Anton'));
+  assert.ok(tpl.fontDependencies.includes('Poppins'));
+  for (const layer of tpl.layers) {
+    assert.equal(layer.id, undefined);
+    if (layer.kind === 'text') {
+      assert.ok(Math.abs(layer.fontSizeScale - layer.fontSize / 1080) < 1e-9, 'fontSizeScale = fontSize/def.width');
+    }
+  }
+  const shapes = convertCanvixTemplate(shapesGradient);
+  assert.equal(shapes.bg, '#0F1015');
+  assert.ok(shapes.fontDependencies.includes('Inter')); // Figtree substituted
+  assert.ok(!shapes.fontDependencies.includes('Figtree'));
+  assert.equal(shapes.ratio, '1:1');
+});
+
+test('converter never throws on empty/minimal pages', () => {
+  assert.deepEqual(convertCanvixPage({ elements: [] }, { width: 100, height: 100 }), { layers: [], degraded: [] });
+  assert.deepEqual(convertCanvixPage({}, { width: 100, height: 100 }), { layers: [], degraded: [] });
+  const { layers } = convertCanvixPage(pageOf([{ type: 'text', text: 'Ki', x: 10, y: 20, width: 50, height: 30 }]), { width: 1080, height: 1080 });
+  assert.equal(layers[0].kind, 'text');
+  assert.equal(layers[0].fontSize, 32); // Canvix factory default when fontSize is absent
+});

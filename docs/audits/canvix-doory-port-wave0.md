@@ -535,3 +535,166 @@ Findings (exact-key comparison over all 185 × 122 pairs):
 - **Wave 1 dedupe:** import all 122 Canvix base templates key-wise;
   human-review the near-duplicate clusters in §5 (resumes, invoices,
   proposals, decks, quotes) for layout distinctness.
+
+## 7. Task 2 — Converter spike report (5 fixtures, go/no-go)
+
+Date: 2026-12-13 · Converter: `scripts/convert-canvix-templates.mjs` ·
+Tests: `scripts/convert-canvix-templates.test.mjs` (14 passing) ·
+Fixtures: `scripts/fixtures/canvix-spike/*.json` (controller ruling R3).
+
+### 7.1 Fixtures (provenance)
+
+Element-type tally over all 122 shipped templates (all pages, 1,699
+elements, verified by importing Canvix `BASE_TEMPLATES` in Node):
+text 1069, rect 239, line 151, ellipse 108, sticker 68, path 53,
+triangle 8, star 3 — **no** polygon, image, group, table, frame, chart,
+embed, audio, video, plugin, or stroke elements in any shipped template.
+The converter surface for the real corpus is therefore much narrower
+than Canvix's 19-kind union (§3 row 1).
+
+| Fixture | Source |
+|---|---|
+| `text-only.json` | `mega-sale` page, text elements only (subset isolates the text class; no shipped template is text-only) |
+| `shapes-gradient.json` | `prompt-playground` full page (linear-gradient rect, radial-gradient ellipse, sticker, 5 fonts) |
+| `image-emoji.json` | `podcast-quote-card` full page (real 🎙️ emoji sticker) + one injected `image` element (280×210, inline SVG data URI) to exercise the image class, which no shipped template uses |
+| `group.json` | Synthetic (rect+text+ellipse children + ungrouped heading) — no shipped template uses groups |
+| `table.json` | Synthetic (2×3 table + heading) — no shipped template uses tables |
+
+Element ids in copied fixtures were rewritten deterministically
+(`text-001`, …); all other fields are the factory-produced values from
+the Canvix collection modules.
+
+### 7.2 Converter rules (as implemented + tested)
+
+- **Coordinates:** source px → normalized `x/sourceWidth` etc. (source =
+  `page.width/height`, else the canvas argument). Font sizes and
+  px-denominated fields scale by `fontScale = outputWidth/sourceWidth`;
+  at native size they pass through unchanged. `convertCanvixTemplate`
+  additionally emits `fontSizeScale = fontSize/def.width` per text layer
+  (Pixelify's existing template convention, `components/StudioEditor.tsx:178`).
+- **Mapping:** text→`text`; rect→`rect`; ellipse→`circle`;
+  triangle/star/polygon/path→`element`+`path` (24×24 box; Canvix 100-box
+  path data scaled ×0.24, parametric star/polygon generated with
+  Canvix's own r=48-inset geometry); line→`line` (dash/caps from
+  dashed/arrow flags); stroke→`element`+`stroke` (points → artboard %);
+  image→`image` (`objectFit:'cover'`, filters re-based −100..100 → 100±,
+  masks circle/hexagon/rounded only); sticker emoji→`text`
+  (`Noto Color Emoji`), sticker SVG→`element`+`imageDataUrl` data URI.
+- **Gradient angles (spike-caught bug, fixed):** Canvix angles are
+  0°=right, 90°=down (`svg-export.ts` gradientDef, `editor-utils.ts`
+  elementGradientProps); CSS is 0°=up. Converter maps
+  `cssDeg = (canvixDeg + 90) % 360` for both element gradients and page
+  backgrounds. Radial gradients → solid `from` color (Pixelify
+  `gradientFill` is linear-only; 3 radial elements corpus-wide).
+- **Rotation pivots:** Canvix rotates most elements around top-left
+  (Konva default; ellipse/star/polygon around center — see
+  `element-node.tsx`), Pixelify always around box center. Converter
+  compensates x/y for top-left-pivot types so rendered geometry matches
+  (unit-tested at 90°). 17 rotated elements exist corpus-wide.
+- **Groups — decision: preserve `groupId`** (Pixelify renderer/editor
+  support shared-id grouping; §3 row 15), children keep page coords and
+  stay individually addressable. Nested groups flatten to the outermost
+  id (Pixelify has no nesting). Group rotation is not compensated at
+  spike scope (no shipped template uses groups).
+- **Degrade rules (per brief/spec):** table, frame, chart, embed, audio,
+  video, plugin, and unknown types → placeholder rect + centered text
+  label, layer name `"<Label> (simplified placeholder)"`, type reported
+  once in `degraded[]`. Never throws (unit-tested with all six types +
+  an unknown type + minimal/empty pages). Note: Pixelify *does* have a
+  native table kind and static chart/audio artwork (§3 rows 11/13/14),
+  so Wave 1 may revisit table/chart/audio as native mappings — spike
+  scope degrades them per brief.
+- **Fonts — decision: explicit substitution map + class heuristic.**
+  Catalog families (18 of Canvix's 36) pass through verbatim. The other
+  18 are mapped deterministically (exported as `FONT_SUBSTITUTIONS`):
+  DM Mono→JetBrains Mono (111 elements), Archivo→Inter (38),
+  Fraunces→Playfair Display (13), Archivo Black→Anton (10),
+  Quicksand→Outfit (10), Bodoni Moda→Playfair Display (6),
+  Prata→Playfair Display (6), Great Vibes→Dancing Script (5),
+  Kalam→Caveat (4), EB Garamond→Cormorant Garamond (3),
+  Luckiest Guy→Bungee (3), Amatic SC→Caveat (2), Monoton→Cinzel (2),
+  Sacramento→Dancing Script (2), Figtree→Inter (1), Indie Flower→Caveat
+  (1), Abril Fatface→DM Serif Display (1), Titan One→Bungee (1).
+  Corpus-wide 219/1069 text elements (20.5%) need substitution; unknown
+  families fall back by keyword class (mono/script/serif/black→Inter).
+  `fontDependencies` on converted templates lists the substituted
+  families actually used.
+- **Known flattenings (0 occurrences in shipped templates, verified):**
+  rich-text spans, curved text, text effects beyond shadow/glow/bg,
+  list styles, `justify` align (→left), negative curve (→straight).
+
+### 7.3 Full-corpus evidence (all 122, not committed as a test)
+
+Running the converter over all 122 `BASE_TEMPLATES`: page-1 conversion
+of every template succeeds with **0 errors and 0 degraded elements**
+(1,449 layers: text 962, rect 188, circle 104, line 140, element:path
+55 — emoji stickers land in text); converting every page of every
+template also yields 0 degraded. 10 templates are multi-page (2–4
+pages) — `convertCanvixTemplate` converts page 1 only at spike scope
+(see conditions below).
+
+### 7.4 Visual diff method and results
+
+Method: converted fixtures rendered through Pixelify's **canvas
+thumbnail path** (`renderStudioPageThumbnail`, `lib/studioRenderer.ts:1083`)
+in a temporary dev harness page (created for the spike, deleted before
+commit — no app UI shipped), with catalog fonts explicitly loaded.
+Reference renders: Canvix's own SVG exporter (`exportPageToSVG`) with
+the original Google families loaded, both rasterized at 1080×1080 in
+headless Chromium and compared per-pixel (PIL; meanAbs = mean absolute
+channel difference; pct>16/>64 = share of pixels whose max channel
+diff exceeds the threshold). Limits: the oracle is Canvix's vector
+exporter, not Konva editor screenshots; font substitution cost is
+therefore included where families differ.
+
+| Fixture | meanAbs | pct>16 | pct>64 | Attribution (visual inspection) |
+|---|---|---|---|---|
+| text-only | 4.08 | 1.34% | 1.02% | Gradient direction correct (validates §7.2 angle fix); residual = minor text-anchoring shift |
+| shapes-gradient | 9.26 | 20.22% | 3.63% | Radial ellipse → flat `from` color (large area, moderate diff); linear gradient + pill render correctly; Figtree→Inter close |
+| image-emoji | 11.60 | 6.82% | 6.29% | Image/emoji/line/byline land correctly (DM Mono→JetBrains Mono near-identical); diff dominated by text vertical anchoring (below) |
+| group | 3.65 | 2.59% | 2.44% | Geometry identical; diff = Archivo Black→Anton substitution (visibly narrower) |
+| table | 18.39 | 22.89% | 8.08% | Placeholder by design (real cells vs flagged rect+"Table" label) |
+
+**Text vertical anchoring (main fidelity finding):** Pixelify centers
+the text block vertically inside its box (`lib/studioRenderer.ts`
+`startY = max(-h/2+padY, -totalTextH/2)`); Canvix/Konva top-anchors.
+On loose boxes (e.g. podcast-quote lines: h=200, text ≈98px) converted
+text sits ~50px lower. Content, sizes, alignment, and editability are
+unaffected; positions shift. This is a renderer-model difference, not
+a converter geometry error.
+
+**Pre-existing renderer bug found (not converter-caused):** Pixelify's
+SVG exporter gradient branch (`gradientDefs`, `rotate(90-deg)`)
+vertically mirrors linear gradients vs its canvas path — e.g. a
+135° CSS-canvix bg renders with corners swapped in SVG only
+(text-only SVG diff: 73.9% of pixels >16 despite correct conversion;
+canvas diff for the same fixture: 1.34%). Affects native templates'
+SVG exports equally; recommend a Wave 3 export-audit fix, independent
+of this converter.
+
+### 7.5 Verdict: GO (conditional)
+
+**GO for Wave 1.** The converter covers 100% of the element types the
+shipped corpus actually uses, with zero errors/degradations over all
+122 templates, and visual diffs on non-degraded fixtures are small and
+attributable to known renderer-model differences (anchoring, radial
+fallback, font substitution), not to converter defects. The one real
+converter bug found by the spike (gradient angle convention) is fixed
+and test-pinned.
+
+Conditions for Wave 1 (recorded decisions needed, none blocking):
+1. **Multi-page templates (10/122):** decide the pages representation
+   (`StudioTemplateDefinition` is single-page today); converter is
+   page-1-only until then.
+2. **Text anchoring:** accept centered-text shifts on loose boxes, or
+   spec a conservative box-tightening pass (needs wrap estimation —
+   do not guess without metrics).
+3. **Radial gradients** (3 elements corpus-wide): flat `from` fallback
+   stands unless Wave 5 adds radial `gradientFill` parsing.
+4. **Fonts:** substitution map stands; Wave 5 catalog expansion can
+   retire entries data-only. DM Mono (111) is the only high-count case
+   and its substitute is glyph-close.
+5. **SVG gradient mirroring** (pre-existing): fix in Wave 3 export
+   audit; converter output is CSS-correct for the canvas path.
+6. **Table/chart/audio native mappings** remain available as Wave 1+
+   follow-ups (Pixelify support exists); spike degrades per brief.
