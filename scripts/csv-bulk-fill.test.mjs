@@ -277,6 +277,69 @@ test('bulkFill: onProgress may request cancel by returning false (documented con
   assert.equal(result.cancelled, true);
 });
 
+test('parse: rowNumbers carry original CSV data-row numbers for kept rows', () => {
+  const lines = [
+    HEADER,
+    'Ada Lovelace,Course A,1 March 2026,Dr. Hopper', // data row 1: valid
+    '', // data row 2: blank (skipped)
+    'Grace Hopper,Course B,2 March 2026,Dr. Lovelace', // data row 3: valid
+    ',Course C,3 March 2026,Dr. X', // data row 4: missing value (skipped)
+    'Alan Kay,Course D,4 March 2026,Dr. Y', // data row 5: valid
+  ];
+  const { rows, errors, rowNumbers } = parseBulkCsv(lines.join('\n'), FIELDS);
+  assert.deepEqual(rows.map((r) => r.recipient_name), ['Ada Lovelace', 'Grace Hopper', 'Alan Kay']);
+  assert.deepEqual(rowNumbers, [1, 3, 5]);
+  assert.deepEqual(errors.map((e) => e.row), [2, 4]);
+});
+
+test('bulkFill: a row whose fill throws is isolated — other rows succeed, run continues', async () => {
+  const template = makeTemplate();
+  const malformed = {};
+  Object.defineProperty(malformed, 'recipient_name', {
+    enumerable: true,
+    get() { throw new Error('malformed row value'); },
+  });
+  Object.assign(malformed, { course_name: 'B', date: '2', presenter_name: 'P' });
+  const rows = [
+    { recipient_name: 'Ada Lovelace', course_name: 'A', date: '1', presenter_name: 'P' },
+    malformed,
+    { recipient_name: 'Grace Hopper', course_name: 'C', date: '3', presenter_name: 'P' },
+  ];
+  const saved = [];
+  const result = await bulkFillProjects(template, rows, async (project) => { saved.push(project); });
+  assert.equal(result.created, 2, 'rows around the malformed row still create projects');
+  assert.deepEqual(result.failed, [{ row: 2, message: 'malformed row value' }]);
+  assert.deepEqual(saved.map((p) => p.row), [1, 3]);
+});
+
+test('bulkFill: after a skipped parse row, failures report the original CSV row number', async () => {
+  const template = makeTemplate();
+  const text = [
+    HEADER,
+    'Ada Lovelace,Course A,1 March 2026,Dr. Hopper', // CSV data row 1
+    '', // CSV data row 2: blank, skipped at parse
+    'Bad Row,Course B,2 March 2026,P', // CSV data row 3: save fails
+    'Grace Hopper,Course C,3 March 2026,P', // CSV data row 4
+  ].join('\n');
+  const { rows, rowNumbers } = parseBulkCsv(text, FIELDS);
+  assert.deepEqual(rowNumbers, [1, 3, 4]);
+  const saved = [];
+  const result = await bulkFillProjects(
+    template,
+    rows,
+    async (project) => {
+      if (project.values.recipient_name === 'Bad Row') throw new Error('disk full');
+      saved.push(project);
+    },
+    undefined,
+    undefined,
+    rowNumbers
+  );
+  assert.equal(result.created, 2);
+  assert.deepEqual(result.failed, [{ row: 3, message: 'disk full' }], 'failure names CSV row 3, not compacted index 2');
+  assert.deepEqual(saved.map((p) => p.row), [1, 4], 'saved projects carry their original CSV row numbers');
+});
+
 // ── corpus integration: 3-row certificate CSV → 3 projects ────
 
 test('corpus: 3-row certificate CSV bulk-fills the real converted certificate template into 3 projects', async () => {

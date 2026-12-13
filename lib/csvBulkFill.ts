@@ -18,7 +18,10 @@
 //    fillTemplateFields (Task 6), which deep-clones layers.
 // Row numbers in errors/results are 1-based DATA row numbers
 // (first row under the header = row 1), so parse errors and
-// bulk-fill failures use the same numbering.
+// bulk-fill failures use the same numbering. Kept rows carry their
+// original CSV row number (ParseBulkCsvResult.rowNumbers, parallel
+// to `rows`) through bulkFillProjects so failures after skipped
+// parse-error rows still name the CSV row the user must fix.
 // ─────────────────────────────────────────────────────────────
 
 import { fillTemplateFields, type TemplateField } from './templateFields';
@@ -34,6 +37,8 @@ export interface BulkCsvRowError {
 
 export interface ParseBulkCsvResult {
   rows: Record<string, string>[];
+  /** Original 1-based CSV data-row number per kept row, parallel to `rows`. */
+  rowNumbers: number[];
   errors: BulkCsvRowError[];
   /** True when more valid rows existed than the cap kept. */
   truncated: boolean;
@@ -201,6 +206,7 @@ export function parseBulkCsv(
 
   const effectiveCap = Number.isFinite(cap) && cap > 0 ? Math.floor(cap) : BULK_CSV_ROW_CAP;
   const rows: Record<string, string>[] = [];
+  const rowNumbers: number[] = [];
   const errors: BulkCsvRowError[] = [];
   const firstRowBySignature = new Map<string, number>();
   let validCount = 0;
@@ -251,10 +257,13 @@ export function parseBulkCsv(
     }
     firstRowBySignature.set(signature, rowNumber);
     validCount += 1;
-    if (rows.length < effectiveCap) rows.push(values);
+    if (rows.length < effectiveCap) {
+      rows.push(values);
+      rowNumbers.push(rowNumber);
+    }
   }
 
-  return { rows, errors, truncated: validCount > effectiveCap };
+  return { rows, rowNumbers, errors, truncated: validCount > effectiveCap };
 }
 
 // ── bulk fill ─────────────────────────────────────────────────
@@ -295,15 +304,19 @@ function bulkProjectName<L extends FillableLayer>(
  *
  * Cancel control: pass `shouldCancel` (consulted before each row)
  * and/or return `false` from `onProgress`. `onProgress` fires after
- * every attempted row. A throwing `save` marks only that row failed;
- * later rows still run.
+ * every attempted row. A throwing fill or `save` marks only that row
+ * failed; later rows still run (one malformed row never aborts the
+ * run). `rowNumbers`, when supplied (from parseBulkCsv), names each
+ * row by its original CSV data-row number in results/progress/project
+ * names; without it rows are numbered 1..n in array order.
  */
 export async function bulkFillProjects<L extends FillableLayer>(
   template: BulkFillTemplate<L>,
   rows: readonly Record<string, string>[],
   save: (project: BulkFilledProject<L>) => Promise<unknown>,
   onProgress?: (progress: BulkFillProgress) => boolean | void,
-  shouldCancel?: () => boolean
+  shouldCancel?: () => boolean,
+  rowNumbers?: readonly number[]
 ): Promise<BulkFillResult> {
   const fields = template.fields || [];
   const pagesTemplate = templatePages(template);
@@ -316,19 +329,21 @@ export async function bulkFillProjects<L extends FillableLayer>(
       cancelled = true;
       break;
     }
-    const rowNumber = i + 1;
-    const values = { ...rows[i] };
-    const project: BulkFilledProject<L> = {
-      name: bulkProjectName(template, values, rowNumber, fields),
-      row: rowNumber,
-      values,
-      // fillTemplateFields deep-clones — the template is never mutated.
-      pages: pagesTemplate.map((page) => ({
-        background: page.background,
-        layers: fillTemplateFields(page.layers, values),
-      })),
-    };
+    const mappedRow = rowNumbers?.[i];
+    const rowNumber = mappedRow !== undefined && Number.isInteger(mappedRow) && mappedRow > 0 ? mappedRow : i + 1;
     try {
+      const values = { ...rows[i] };
+      const project: BulkFilledProject<L> = {
+        name: bulkProjectName(template, values, rowNumber, fields),
+        row: rowNumber,
+        values,
+        // fillTemplateFields deep-clones — the template is never mutated.
+        // Inside the try: a fill throw fails only this row.
+        pages: pagesTemplate.map((page) => ({
+          background: page.background,
+          layers: fillTemplateFields(page.layers, values),
+        })),
+      };
       await save(project);
       created += 1;
     } catch (error) {

@@ -786,6 +786,8 @@ export function TemplateFillDialog({
 export interface BulkFillRunControls {
   onProgress: (progress: BulkFillProgress) => void;
   shouldCancel: () => boolean;
+  /** Original CSV data-row number per parsed row (parallel to rows). */
+  rowNumbers?: readonly number[];
 }
 
 /**
@@ -857,6 +859,7 @@ export function BulkFillDialog({
       const outcome = await onRunBulkFill(parsed.rows, {
         onProgress: (next) => setProgress(next),
         shouldCancel: () => cancelRef.current,
+        rowNumbers: parsed.rowNumbers,
       });
       setResult(outcome);
     } catch (error) {

@@ -3263,7 +3263,11 @@ export default function StudioEditor() {
   const runCsvBulkFill = async (
     tpl: StudioTemplateDefinition,
     rows: Record<string, string>[],
-    controls: { onProgress: (progress: BulkFillProgress) => void; shouldCancel: () => boolean }
+    controls: {
+      onProgress: (progress: BulkFillProgress) => void;
+      shouldCancel: () => boolean;
+      rowNumbers?: readonly number[];
+    }
   ): Promise<BulkFillResult> => {
     const { width: targetWidth, height: targetHeight } = resolveBulkFillTemplateSize(tpl);
     const result = await bulkFillProjects(
@@ -3308,7 +3312,8 @@ export default function StudioEditor() {
         });
       },
       controls.onProgress,
-      controls.shouldCancel
+      controls.shouldCancel,
+      controls.rowNumbers
     );
     setLocalProjects(await listLocalProjects('studio'));
     if (result.cancelled) {
