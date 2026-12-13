@@ -150,7 +150,7 @@ test('bleedExtensionBands: edge strips + corners tile the bleed ring exactly', (
     { sx: 999, sy: 0, sw: 1, sh: 1, dx: 1030, dy: 0, dw: 30, dh: 30 }, // TR corner px
     { sx: 0, sy: 0, sw: 1, sh: 500, dx: 0, dy: 30, dw: 30, dh: 500 }, // left edge col
     { sx: 999, sy: 0, sw: 1, sh: 500, dx: 1030, dy: 30, dw: 30, dh: 500 }, // right edge col
-    { sx: 0, sy: 0, sw: 1, sh: 1, dx: 0, dy: 530, dw: 30, dh: 30 }, // BL corner px
+    { sx: 0, sy: 499, sw: 1, sh: 1, dx: 0, dy: 530, dw: 30, dh: 30 }, // BL corner px (bottom row)
     { sx: 0, sy: 499, sw: 1000, sh: 1, dx: 30, dy: 530, dw: 1000, dh: 30 }, // bottom edge row
     { sx: 999, sy: 499, sw: 1, sh: 1, dx: 1030, dy: 530, dw: 30, dh: 30 }, // BR corner px
   ]);
@@ -164,6 +164,14 @@ test('bleedExtensionBands: edge strips + corners tile the bleed ring exactly', (
   // Dest areas exactly cover the bleed ring: (W+2b)(H+2b) − WH.
   const area = bands.reduce((a, b) => a + b.dw * b.dh, 0);
   assert.equal(area, 1060 * 560 - 1000 * 500);
+  // Corner sources must match their dest corners (Task 14 re-review: a
+  // wrong-row BL source passed the generic invariants above). Fixture
+  // dims: w=1000, h=500. TL (0,0), TR (w-1,0), BL (0,h-1), BR (w-1,h-1).
+  const corner = (dx, dy) => bands.find((b) => b.dx === dx && b.dy === dy && b.sw === 1 && b.sh === 1);
+  assert.deepEqual([corner(0, 0).sx, corner(0, 0).sy], [0, 0], 'TL corner sources top-left px');
+  assert.deepEqual([corner(1030, 0).sx, corner(1030, 0).sy], [999, 0], 'TR corner sources top-right px');
+  assert.deepEqual([corner(0, 530).sx, corner(0, 530).sy], [0, 499], 'BL corner sources bottom-left px');
+  assert.deepEqual([corner(1030, 530).sx, corner(1030, 530).sy], [999, 499], 'BR corner sources bottom-right px');
 });
 
 test('bleedExtensionBands: zero bleed yields no bands', () => {

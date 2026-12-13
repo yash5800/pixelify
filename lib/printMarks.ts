@@ -171,7 +171,7 @@ export function bleedExtensionBands(
     { sx: w - 1, sy: 0, sw: 1, sh: 1, dx: b + w, dy: 0, dw: b, dh: b },
     { sx: 0, sy: 0, sw: 1, sh: h, dx: 0, dy: b, dw: b, dh: h },
     { sx: w - 1, sy: 0, sw: 1, sh: h, dx: b + w, dy: b, dw: b, dh: h },
-    { sx: 0, sy: 0, sw: 1, sh: 1, dx: 0, dy: b + h, dw: b, dh: b },
+    { sx: 0, sy: h - 1, sw: 1, sh: 1, dx: 0, dy: b + h, dw: b, dh: b },
     { sx: 0, sy: h - 1, sw: w, sh: 1, dx: b, dy: b + h, dw: w, dh: b },
     { sx: w - 1, sy: h - 1, sw: 1, sh: 1, dx: b + w, dy: b + h, dw: b, dh: b },
   ];

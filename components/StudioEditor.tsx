@@ -2504,8 +2504,9 @@ export default function StudioEditor() {
   };
 
   // Print PDF (Task 14): the same multi-page render as the screen PDF, but
-  // with 3mm bleed at 300dpi, per-page TrimBox/BleedBox, and crop marks in
-  // the slug. RGB only — copy must not imply CMYK. The -print filename
+  // with edge-extended bleed (≈3mm nominal at 300dpi; 35px ≈ 2.96mm
+  // encoded), per-page TrimBox/BleedBox, and crop marks in the slug. RGB
+  // only — copy must not imply CMYK. The -print filename
   // suffix keeps it distinct from the screen PDF download.
   const handleExportPrintPdf = async () => {
     if (!activePage) return;
