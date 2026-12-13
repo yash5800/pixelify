@@ -99,6 +99,19 @@ test('taxonomy: safeZone values limited to existing StudioSafeZoneKind set', () 
   assert.equal(byId('bluesky-profile-1000')?.safeZone, 'circle-avatar');
 });
 
+test('instax mini preset is portrait 46×62mm (543×732px), not transposed', () => {
+  // Regression pin: Instax Mini image area is portrait 46×62 mm; the preset
+  // previously shipped landscape 732×543 with a (62×46 mm) title.
+  const instax = byId('instant-instax-mini');
+  assert.ok(instax, 'instant-instax-mini preset present (id carries no orientation, kept)');
+  assert.equal(instax.width, 543);
+  assert.equal(instax.height, 732);
+  assert.match(instax.title, /\(46×62 mm\)/, `title "${instax.title}" names portrait dims`);
+  assert.match(instax.description, /543 × 732 px/, 'factory description reflects transposed dims');
+  assert.equal(instax.ratio, '0.74:1', 'factory ratio regenerates from portrait dims (reduced 181:244 exceeds the a/b<=100 fraction cap)');
+  assert.ok(instax.height > instax.width, 'portrait orientation');
+});
+
 test('taxonomy: at most 10 featured across the taxonomy', () => {
   const featured = allPresets.filter((p) => p.featured);
   assert.ok(featured.length <= 10, `featured count ${featured.length} > 10`);

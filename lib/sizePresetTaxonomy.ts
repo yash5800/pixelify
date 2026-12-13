@@ -240,7 +240,7 @@ export const SIZE_PRESET_GROUPS: SizePresetGroup[] = [
     ['photo-print-square-5', 'Square Print (5×5 in)', 1500, 1500, { badge: '5×5', note: '300 DPI (5 × 5 in)' }],
     ['photo-print-square-8', 'Square Print (8×8 in)', 2400, 2400, { badge: '8×8', note: '300 DPI (8 × 8 in)' }],
     ['instant-polaroid-classic', 'Instant Photo — Classic (3.5×4.2 in)', 1050, 1260, { badge: 'INSTANT', note: '300 DPI classic instant print, portrait (3.5 × 4.2 in)' }],
-    ['instant-instax-mini', 'Instant Photo — Instax Mini Image (62×46 mm)', 732, 543, { badge: 'INSTAX', note: '300 DPI instax mini image area' }],
+    ['instant-instax-mini', 'Instant Photo — Instax Mini Image (46×62 mm)', 543, 732, { badge: 'INSTAX', note: '300 DPI instax mini image area, portrait (46 × 62 mm)' }],
     ['passport-35x45mm', 'Passport Photo (35×45 mm)', 413, 531, { badge: '35×45', featured: true, note: '300 DPI passport photo (35 × 45 mm)' }],
     ['passport-2x2in', 'Passport / Visa Photo (2×2 in)', 600, 600, { badge: '2×2 IN', note: '300 DPI (2 × 2 in)' }],
     ['passport-33x48mm', 'Passport Photo (33×48 mm)', 390, 567, { badge: '33×48', note: '300 DPI passport photo (33 × 48 mm)' }],
