@@ -14,9 +14,13 @@ import { computeLayerMotionTransform } from './studioAnimationMath';
 import { resolvePageSize } from './studioPageSize';
 import { PRINT_DPI, bleedExtensionBands, printBleedPx, printLayoutInPoints } from './printMarks';
 import { buildSvgLinearGradient, getSvgImageClipShape } from './studioSvgExport';
+import { getImageMaskPolygonPoints } from './studioMasks';
 import {
+  buildImageFilterCss,
   cellKey,
   getSlotFrameShape,
+  getTextCurveRadius,
+  getVignetteIntensity,
   getSlotImageSrc,
   isSlotLayer,
   resolveDynamicText,
@@ -560,22 +564,18 @@ async function drawStudioLayer(
   if (layer.kind === 'image') {
     const img = preloadedImages.get(layer.id);
     if (img) {
-      const filters = layer.filters;
-      if (filters) {
-        const parts: string[] = [];
-        if (filters.brightness !== 100) parts.push(`brightness(${filters.brightness}%)`);
-        if (filters.contrast !== 100) parts.push(`contrast(${filters.contrast}%)`);
-        if (filters.saturate !== 100) parts.push(`saturate(${filters.saturate}%)`);
-        if (filters.blur > 0) parts.push(`blur(${filters.blur * scale}px)`);
-        if (parts.length) ctx.filter = parts.join(' ');
-      }
+      const filterCss = buildImageFilterCss(layer.filters, scale);
+      if (filterCss) ctx.filter = filterCss;
       const radius = Math.min(w / 2, h / 2, (layer.borderRadius || 0) * scale);
       ctx.save();
+      const maskPoints = getImageMaskPolygonPoints(layer.imageMask);
       if (layer.imageMask === 'circle') {
         ctx.beginPath(); ctx.ellipse(0, 0, w / 2, h / 2, 0, 0, Math.PI * 2); ctx.clip();
-      } else if (layer.imageMask === 'hexagon') {
+      } else if (maskPoints) {
+        // Shared normalized polygons incl. hexagon (identical coords to
+        // the previous hardcoded hexagon path).
         ctx.beginPath();
-        [[-w * .25, -h / 2], [w * .25, -h / 2], [w / 2, 0], [w * .25, h / 2], [-w * .25, h / 2], [-w / 2, 0]].forEach(([px, py], index) => index ? ctx.lineTo(px, py) : ctx.moveTo(px, py));
+        maskPoints.forEach(([px, py], index) => index ? ctx.lineTo((px - .5) * w, (py - .5) * h) : ctx.moveTo((px - .5) * w, (py - .5) * h));
         ctx.closePath(); ctx.clip();
       } else if (radius > 0 || layer.imageMask === 'rounded') {
         drawRoundRect(ctx, -w / 2, -h / 2, w, h, layer.imageMask === 'rounded' ? Math.min(w, h) * 0.12 : radius);
@@ -598,6 +598,20 @@ async function drawStudioLayer(
         else dw = h * imgAspect;
       }
       ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
+      // Task 21b vignette: radial darkening overlay inside the same clip;
+      // filter is cleared first so blur does not soften the gradient.
+      const vignette = getVignetteIntensity(layer.filters);
+      if (vignette > 0) {
+        ctx.filter = 'none';
+        const gradient = ctx.createRadialGradient(
+          0, 0, Math.min(w, h) * 0.42,
+          0, 0, Math.max(w, h) * 0.72
+        );
+        gradient.addColorStop(0, 'rgba(0,0,0,0)');
+        gradient.addColorStop(1, `rgba(0,0,0,${(0.55 * vignette) / 100})`);
+        ctx.fillStyle = gradient;
+        ctx.fillRect(-w / 2, -h / 2, w, h);
+      }
       ctx.restore();
 
       if (layer.strokeWidth && layer.strokeColor) {
@@ -621,6 +635,10 @@ async function drawStudioLayer(
         } else if (shape.kind === 'hexagon') {
           ctx.beginPath();
           [[-w * .25, -h / 2], [w * .25, -h / 2], [w / 2, 0], [w * .25, h / 2], [-w * .25, h / 2], [-w / 2, 0]].forEach(([px, py], index) => index ? ctx.lineTo(px, py) : ctx.moveTo(px, py));
+          ctx.closePath();
+        } else if (shape.kind === 'polygon') {
+          ctx.beginPath();
+          shape.points.forEach(([px, py], index) => index ? ctx.lineTo((px - .5) * w, (py - .5) * h) : ctx.moveTo((px - .5) * w, (py - .5) * h));
           ctx.closePath();
         } else {
           drawRoundRect(ctx, -w / 2, -h / 2, w, h, shape.radiusPx);
@@ -803,9 +821,11 @@ async function drawStudioLayer(
     }
 
     ctx.fillStyle = gradientForRect(ctx, layer.gradientFill || layer.color, -w / 2, startY, w, Math.max(lineH, totalTextH)) || layer.color || '#090909';
-    if (layer.textCurve && layer.textCurve > 0 && lines.length === 1) {
+    if (layer.textCurve && lines.length === 1) {
       const value = lines[0];
-      const radius = Math.max(scaledFontSize, w / (layer.textCurve * Math.PI / 180));
+      // Signed radius (Task 21c): negative curves mirror the arc below
+      // the baseline through the same sin/cos placement formulas.
+      const radius = getTextCurveRadius(layer.textCurve, w, scaledFontSize) ?? scaledFontSize;
       const total = ctx.measureText(value).width;
       let cursor = -total / 2;
       for (const glyph of value) {
@@ -978,7 +998,9 @@ export async function renderStudioPageToSvgBlob(page: StudioPage, pageIndex: num
           ? `<ellipse cx="${x + w / 2}" cy="${y + h / 2}" rx="${w / 2}" ry="${h / 2}" ${frameAttrs}/>`
           : frameShape.kind === 'hexagon'
             ? `<polygon points="${x + w * .25},${y} ${x + w * .75},${y} ${x + w},${y + h / 2} ${x + w * .75},${y + h} ${x + w * .25},${y + h} ${x},${y + h / 2}" ${frameAttrs}/>`
-            : `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${frameShape.radiusPx}" ${frameAttrs}/>`;
+            : frameShape.kind === 'polygon'
+              ? `<polygon points="${frameShape.points.map(([px, py]) => `${x + px * w},${y + py * h}`).join(' ')}" ${frameAttrs}/>`
+              : `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${frameShape.radiusPx}" ${frameAttrs}/>`;
       if (!effectiveSrc) {
         nodes.push(slotFrameNode);
       } else {
@@ -1032,10 +1054,17 @@ export async function renderStudioPageToSvgBlob(page: StudioPage, pageIndex: num
       const textGradient = layer.gradientFill ? buildSvgLinearGradient(layer.gradientFill, `gradient-text-${layer.id}`, textGradientBbox) : null;
       if (textGradient) defs.push(textGradient.def);
       const color = textGradient?.href || xml(layer.color);
-      if (layer.textCurve && layer.textCurve > 0 && rows.length === 1) {
+      if (layer.textCurve && rows.length === 1) {
         const curveId = `curve-${xml(layer.id)}`;
-        const radius = Math.max(fontSize, w / (layer.textCurve * Math.PI / 180));
-        defs.push(`<path id="${curveId}" d="M ${x} ${y + radius} A ${radius} ${radius} 0 0 1 ${x + w} ${y + radius}" fill="none"/>`);
+        const signedRadius = getTextCurveRadius(layer.textCurve, w, fontSize) ?? fontSize;
+        const radius = Math.abs(signedRadius);
+        // Positive: arc over the top (sweep 1, chord at y+radius — unchanged).
+        // Negative (Task 21c): mirrored ∪ arc below the chord (sweep 0);
+        // textPath on the left-to-right bottom arc keeps glyph tops
+        // toward the circle center, matching the canvas signed formulas.
+        const chordY = signedRadius < 0 ? y : y + radius;
+        const sweep = signedRadius < 0 ? 0 : 1;
+        defs.push(`<path id="${curveId}" d="M ${x} ${chordY} A ${radius} ${radius} 0 0 ${sweep} ${x + w} ${chordY}" fill="none"/>`);
         nodes.push(`<text font-family="${xml(layer.fontFamily || 'sans-serif')}" font-size="${fontSize}" font-weight="${layer.fontWeight || '400'}" font-style="${layer.italic ? 'italic' : 'normal'}" letter-spacing="${layer.letterSpacing || 0}" fill="${color}" opacity="${opacity}"${transform}><textPath href="#${curveId}" startOffset="50%" text-anchor="middle">${xml(rows[0])}</textPath></text>`);
       } else {
         nodes.push(`<text x="${tx}" y="${startY}" text-anchor="${anchor}" dominant-baseline="middle" font-family="${xml(layer.fontFamily || 'sans-serif')}" font-size="${fontSize}" font-weight="${layer.fontWeight || '400'}" font-style="${layer.italic ? 'italic' : 'normal'}" letter-spacing="${layer.letterSpacing || 0}" fill="${color}" opacity="${opacity}"${transform}>${body}</text>`);

@@ -14,6 +14,7 @@ import type {
 } from '@/components/bgremove/elementSpecs';
 import type { IconRecord } from '@/data/icons';
 import type { IconStyleOptions } from '@/components/icons/icon-utils';
+import { getImageMaskPolygonPoints, type NormalizedPoint } from './studioMasks';
 
 /** A static, recolourable SVG icon placed on the studio canvas. */
 export interface StudioIconSpec {
@@ -126,6 +127,18 @@ export interface ImageFilters {
   contrast: number;   // 100 default
   saturate: number;   // 100 default
   blur: number;       // 0 default
+  /** 0..100, CSS grayscale() amount (Task 21b). Absent = 0 (legacy projects). */
+  grayscale?: number;
+  /** 0..100, CSS sepia() amount (Task 21b). Absent = 0. */
+  sepia?: number;
+  /** Degrees, CSS hue-rotate() amount (Task 21b). Absent = 0. */
+  hueRotate?: number;
+  /** 0..100 vignette darkening rendered as a radial overlay (Task 21b). Absent = 0. */
+  vignette?: number;
+  /** Active gallery preset id when filters came from a preset (Task 21b). */
+  preset?: string;
+  /** Intensity 0..100 the preset was applied at (Task 21b). */
+  intensity?: number;
 }
 
 export const DEFAULT_IMAGE_FILTERS: ImageFilters = {
@@ -134,6 +147,98 @@ export const DEFAULT_IMAGE_FILTERS: ImageFilters = {
   saturate: 100,
   blur: 0,
 };
+
+/** Neutral (no-op) value per numeric filter field, for preset intensity blends. */
+const IMAGE_FILTER_NEUTRALS = {
+  brightness: 100,
+  contrast: 100,
+  saturate: 100,
+  blur: 0,
+  grayscale: 0,
+  sepia: 0,
+  hueRotate: 0,
+  vignette: 0,
+} as const;
+
+type ImageFilterField = keyof typeof IMAGE_FILTER_NEUTRALS;
+
+export interface ImageFilterPreset {
+  id: string;
+  label: string;
+  values: Partial<Record<ImageFilterField, number>>;
+}
+
+/**
+ * Filter gallery presets (Task 21b). CSS `filter` has no sharpen kernel,
+ * so `sharpen` is the standard contrast/saturation edge-emphasis
+ * approximation. Vignette is not a filter function — renderers draw it
+ * as a radial-gradient overlay (see getVignetteIntensity).
+ */
+export const IMAGE_FILTER_PRESETS: ImageFilterPreset[] = [
+  { id: 'original', label: 'Original', values: {} },
+  { id: 'grayscale', label: 'Grayscale', values: { grayscale: 100 } },
+  { id: 'warm', label: 'Warm', values: { sepia: 45, hueRotate: -12, saturate: 125, brightness: 103 } },
+  { id: 'cool', label: 'Cool', values: { hueRotate: 18, saturate: 110, brightness: 102, contrast: 103 } },
+  { id: 'vintage', label: 'Vintage', values: { sepia: 60, grayscale: 12, contrast: 92, brightness: 96, saturate: 78, vignette: 45 } },
+  { id: 'blur', label: 'Blur', values: { blur: 6 } },
+  { id: 'sharpen', label: 'Sharpen', values: { contrast: 138, saturate: 122 } },
+  { id: 'vignette', label: 'Vignette', values: { vignette: 65, contrast: 104 } },
+];
+
+/**
+ * Applies a gallery preset at an intensity (0..100): each preset field
+ * blends from its neutral value toward the preset value. Unknown ids
+ * fall back to the neutral defaults. Pure — inputs are never mutated.
+ */
+export function applyImageFilterPreset(presetId: string, intensity = 100): ImageFilters {
+  const preset = IMAGE_FILTER_PRESETS.find((entry) => entry.id === presetId);
+  const result: ImageFilters = { ...DEFAULT_IMAGE_FILTERS };
+  if (!preset) return result;
+  const clamped = Math.min(100, Math.max(0, intensity));
+  const t = clamped / 100;
+  (Object.keys(IMAGE_FILTER_NEUTRALS) as ImageFilterField[]).forEach((field) => {
+    const neutral = IMAGE_FILTER_NEUTRALS[field];
+    const target = preset.values[field] ?? neutral;
+    result[field] = Math.round(neutral + (target - neutral) * t);
+  });
+  if (preset.id !== 'original') {
+    result.preset = preset.id;
+    result.intensity = Math.round(clamped);
+  }
+  return result;
+}
+
+/**
+ * CSS filter string for canvas `ctx.filter` and DOM previews. Only
+ * non-neutral fields are emitted (legacy filters without the Task 21b
+ * fields read as neutral). `blurPxPerUnit` scales blur to the caller's
+ * pixel space (export scale, or visualScale*zoom in the editor).
+ * Vignette is intentionally excluded — it is an overlay, not a filter.
+ */
+export function buildImageFilterCss(
+  filters: Pick<ImageFilters, ImageFilterField> | undefined,
+  blurPxPerUnit = 1
+): string {
+  if (!filters) return '';
+  const parts: string[] = [];
+  if (filters.brightness !== 100) parts.push(`brightness(${filters.brightness}%)`);
+  if (filters.contrast !== 100) parts.push(`contrast(${filters.contrast}%)`);
+  if (filters.saturate !== 100) parts.push(`saturate(${filters.saturate}%)`);
+  if ((filters.grayscale ?? 0) > 0) parts.push(`grayscale(${filters.grayscale}%)`);
+  if ((filters.sepia ?? 0) > 0) parts.push(`sepia(${filters.sepia}%)`);
+  if ((filters.hueRotate ?? 0) !== 0) parts.push(`hue-rotate(${filters.hueRotate}deg)`);
+  if (filters.blur > 0) parts.push(`blur(${filters.blur * blurPxPerUnit}px)`);
+  return parts.join(' ');
+}
+
+/** Clamped 0..100 vignette strength for overlay rendering. */
+export function getVignetteIntensity(
+  filters: Pick<ImageFilters, 'vignette'> | undefined
+): number {
+  const value = filters?.vignette ?? 0;
+  if (!Number.isFinite(value)) return 0;
+  return Math.min(100, Math.max(0, value));
+}
 
 /**
  * Placeholder photo slot (Task 11): an `image` layer whose frame (position,
@@ -259,7 +364,17 @@ export interface StudioLayer {
   naturalWidth?: number;
   naturalHeight?: number;
   objectFit?: 'contain' | 'cover';
-  imageMask?: 'none' | 'circle' | 'rounded' | 'hexagon';
+  imageMask?:
+    | 'none'
+    | 'circle'
+    | 'rounded'
+    | 'hexagon'
+    | 'triangle'
+    | 'diamond'
+    | 'star'
+    | 'heart'
+    | 'blob'
+    | 'arch';
   filters?: ImageFilters;
   /** Placeholder photo slot flag (image layers only); see StudioSlotSpec. */
   slot?: StudioSlotSpec;
@@ -455,6 +570,23 @@ export function adaptColorForBackground(color: string, bg?: string): string {
 // ---------------------------------------------------------------------------
 // Dynamic Text, Layer Ordering, Alignment, Dimension & Group Helpers
 // ---------------------------------------------------------------------------
+/**
+ * Signed arc radius for curved text (Task 21c): positive curve arches up,
+ * negative mirrors below the baseline. Magnitude is width/arc-angle
+ * clamped below by `minRadiusPx`; the sign survives the clamp so the
+ * canvas formulas (sin/cos around the radius) mirror exactly. Returns
+ * null for a zero/undefined curve (straight text).
+ */
+export function getTextCurveRadius(
+  curveDeg: number | undefined,
+  widthPx: number,
+  minRadiusPx: number
+): number | null {
+  if (!curveDeg || !Number.isFinite(curveDeg)) return null;
+  const magnitude = Math.max(minRadiusPx, widthPx / (Math.abs(curveDeg) * (Math.PI / 180)));
+  return curveDeg < 0 ? -magnitude : magnitude;
+}
+
 export function resolveDynamicText(
   layer: Pick<StudioLayer, 'text' | 'dynamicToken' | 'uppercase'>,
   pageIndex: number,
@@ -633,6 +765,7 @@ export function resetSlotLayer(layer: StudioLayer): StudioLayer {
 export type SlotFrameShape =
   | { kind: 'ellipse' }
   | { kind: 'hexagon' }
+  | { kind: 'polygon'; points: readonly NormalizedPoint[] }
   | { kind: 'rect'; radiusPx: number };
 
 export function getSlotFrameShape(
@@ -642,6 +775,10 @@ export function getSlotFrameShape(
 ): SlotFrameShape {
   if (layer.imageMask === 'circle') return { kind: 'ellipse' };
   if (layer.imageMask === 'hexagon') return { kind: 'hexagon' };
+  // Task 21a polygon masks (triangle/diamond/star/heart/blob/arch) share
+  // the same normalized points as the occupied clip.
+  const maskPoints = getImageMaskPolygonPoints(layer.imageMask);
+  if (maskPoints) return { kind: 'polygon', points: maskPoints };
   if (layer.imageMask === 'rounded') return { kind: 'rect', radiusPx: minSidePx * 0.12 };
   return { kind: 'rect', radiusPx: borderRadiusPx };
 }

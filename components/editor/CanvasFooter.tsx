@@ -21,6 +21,7 @@ import type { EditorMode, PageFlowMode, StudioPage } from '@/lib/studioTypes';
 import { resolvePageSize, validatePageSize } from '@/lib/studioPageSize';
 import { STUDIO_FORMAT_PRESETS } from '@/lib/studioFormats';
 import { FONT_FAMILIES } from '@/components/bgremove/DesignAssets';
+import { getImageMaskCssClipPath } from '@/lib/studioMasks';
 
 interface CanvasFooterProps {
   pages: StudioPage[];
@@ -95,12 +96,7 @@ export function PageMiniPreview({
                 style={{
                   ...style,
                   objectFit: layer.objectFit || 'contain',
-                  clipPath:
-                    layer.imageMask === 'circle'
-                      ? 'circle(50%)'
-                      : layer.imageMask === 'hexagon'
-                        ? 'polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)'
-                        : undefined,
+                  clipPath: getImageMaskCssClipPath(layer.imageMask),
                 }}
               />
             );

@@ -80,12 +80,18 @@ repository that carry the material.
 ## Google Fonts — OFL / Apache-2.0 (per family)
 
 Font families referenced by Pixelify's template catalog
-(`FONT_FAMILIES` in `components/bgremove/DesignAssets.ts`, 33 families) and
+(`FONT_FAMILIES` in `components/bgremove/DesignAssets.ts`, 51 families
+after the Task 21 Wave-5 OFL expansion) and
 by converted Canvix templates are loaded at runtime from Google Fonts
 (`fonts.googleapis.com`): the bulk load is the `@import` in
-`styles/index.css`, and `app/layout.tsx` adds preconnect hints plus an
+`styles/index.css` (original catalog plus a separate Task 21e expansion
+`@import` line), and `app/layout.tsx` adds preconnect hints plus an
 Abril Fatface stylesheet link. The font files themselves are not
-vendored in this repository.
+vendored in this repository. The 18 expansion families (Archivo,
+Archivo Black, Figtree, Quicksand, Fraunces, Bodoni Moda, Prata,
+EB Garamond, Abril Fatface, Luckiest Guy, Monoton, Titan One,
+Great Vibes, Kalam, Amatic SC, Sacramento, Indie Flower, DM Mono)
+record `license: 'SIL OFL 1.1'` per family in `FONT_FAMILIES`.
 
 Each family keeps its own license from Google Fonts: most are under the
 SIL Open Font License 1.1 (OFL), some under the Apache License 2.0. Font

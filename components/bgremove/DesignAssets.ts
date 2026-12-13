@@ -128,6 +128,8 @@ export interface FontPreset {
   category: 'sans' | 'serif' | 'display' | 'script' | 'mono' | 'custom';
   css: string;
   isCustom?: boolean;
+  /** License of the family when known (Task 21e expansion); see THIRD_PARTY.md. */
+  license?: string;
 }
 
 export interface ElementLayer {
@@ -230,6 +232,30 @@ export const FONT_FAMILIES: FontPreset[] = [
   { id: 'Space Mono', label: 'Space Mono', category: 'mono', css: "'Space Mono', monospace" },
   { id: 'Fira Code', label: 'Fira Code', category: 'mono', css: "'Fira Code', monospace" },
   { id: 'Courier New', label: 'Courier New', category: 'mono', css: "'Courier New', monospace" },
+
+  // --- WAVE 5 OFL EXPANSION (Task 21e) ---
+  // Data-only additions: the exact families Canvix templates use that the
+  // converter previously substituted (retires FONT_SUBSTITUTIONS). All are
+  // SIL Open Font License 1.1 via Google Fonts; files load through the
+  // same stylesheet mechanism as the originals (styles/index.css).
+  { id: 'Archivo', label: 'Archivo', category: 'sans', css: "'Archivo', sans-serif", license: 'SIL OFL 1.1' },
+  { id: 'Figtree', label: 'Figtree', category: 'sans', css: "'Figtree', sans-serif", license: 'SIL OFL 1.1' },
+  { id: 'Quicksand', label: 'Quicksand', category: 'sans', css: "'Quicksand', sans-serif", license: 'SIL OFL 1.1' },
+  { id: 'Fraunces', label: 'Fraunces', category: 'serif', css: "'Fraunces', serif", license: 'SIL OFL 1.1' },
+  { id: 'Bodoni Moda', label: 'Bodoni Moda', category: 'serif', css: "'Bodoni Moda', serif", license: 'SIL OFL 1.1' },
+  { id: 'Prata', label: 'Prata', category: 'serif', css: "'Prata', serif", license: 'SIL OFL 1.1' },
+  { id: 'EB Garamond', label: 'EB Garamond', category: 'serif', css: "'EB Garamond', serif", license: 'SIL OFL 1.1' },
+  { id: 'Abril Fatface', label: 'Abril Fatface', category: 'serif', css: "'Abril Fatface', serif", license: 'SIL OFL 1.1' },
+  { id: 'Archivo Black', label: 'Archivo Black', category: 'display', css: "'Archivo Black', sans-serif", license: 'SIL OFL 1.1' },
+  { id: 'Luckiest Guy', label: 'Luckiest Guy', category: 'display', css: "'Luckiest Guy', cursive", license: 'SIL OFL 1.1' },
+  { id: 'Monoton', label: 'Monoton', category: 'display', css: "'Monoton', cursive", license: 'SIL OFL 1.1' },
+  { id: 'Titan One', label: 'Titan One', category: 'display', css: "'Titan One', cursive", license: 'SIL OFL 1.1' },
+  { id: 'Great Vibes', label: 'Great Vibes', category: 'script', css: "'Great Vibes', cursive", license: 'SIL OFL 1.1' },
+  { id: 'Kalam', label: 'Kalam', category: 'script', css: "'Kalam', cursive", license: 'SIL OFL 1.1' },
+  { id: 'Amatic SC', label: 'Amatic SC', category: 'script', css: "'Amatic SC', cursive", license: 'SIL OFL 1.1' },
+  { id: 'Sacramento', label: 'Sacramento', category: 'script', css: "'Sacramento', cursive", license: 'SIL OFL 1.1' },
+  { id: 'Indie Flower', label: 'Indie Flower', category: 'script', css: "'Indie Flower', cursive", license: 'SIL OFL 1.1' },
+  { id: 'DM Mono', label: 'DM Mono', category: 'mono', css: "'DM Mono', monospace", license: 'SIL OFL 1.1' },
 ];
 
 export const COLOR_PALETTE = [

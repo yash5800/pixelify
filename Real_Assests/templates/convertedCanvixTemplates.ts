@@ -1491,7 +1491,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     "accent": "#1F2226",
     "eyebrow": "LOGO",
     "headline": "NOVA",
-    "headlineFont": "Anton",
+    "headlineFont": "Archivo Black",
     "ink": "#1F2226",
     "category": "logo",
     "tags": [
@@ -1506,7 +1506,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "#00C4CC"
     ],
     "fontDependencies": [
-      "Anton",
+      "Archivo Black",
       "Inter"
     ],
     "layers": [
@@ -1538,7 +1538,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#1F2226",
         "text": "NOVA",
         "fontSize": 72,
-        "fontFamily": "Anton",
+        "fontFamily": "Archivo Black",
         "letterSpacing": 6,
         "lineHeight": 1.25,
         "align": "center",
@@ -1715,7 +1715,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     "fontDependencies": [
       "Manrope",
       "Outfit",
-      "Inter"
+      "Figtree"
     ],
     "layers": [
       {
@@ -1809,7 +1809,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#9E9EFF",
         "text": "the prompt playground trend — canva design trends 2026",
         "fontSize": 26,
-        "fontFamily": "Inter",
+        "fontFamily": "Figtree",
         "lineHeight": 1.25,
         "align": "left",
         "fontSizeScale": 0.024074
@@ -1858,7 +1858,9 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "#FFE8A3"
     ],
     "fontDependencies": [
-      "Caveat"
+      "Caveat",
+      "Kalam",
+      "Indie Flower"
     ],
     "layers": [
       {
@@ -1914,7 +1916,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#4A4A40",
         "text": "◦ slow mornings, good coffee",
         "fontSize": 42,
-        "fontFamily": "Caveat",
+        "fontFamily": "Kalam",
         "lineHeight": 1.25,
         "align": "left",
         "fontSizeScale": 0.038889
@@ -1929,7 +1931,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#4A4A40",
         "text": "◦ calling people back",
         "fontSize": 42,
-        "fontFamily": "Caveat",
+        "fontFamily": "Kalam",
         "lineHeight": 1.25,
         "align": "left",
         "fontSizeScale": 0.038889
@@ -1944,7 +1946,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#4A4A40",
         "text": "◦ less scrolling, more making",
         "fontSize": 42,
-        "fontFamily": "Caveat",
+        "fontFamily": "Kalam",
         "lineHeight": 1.25,
         "align": "left",
         "fontSizeScale": 0.038889
@@ -1959,7 +1961,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#4A4A40",
         "text": "◦ being honest about the mess",
         "fontSize": 42,
-        "fontFamily": "Caveat",
+        "fontFamily": "Kalam",
         "lineHeight": 1.25,
         "align": "left",
         "fontSizeScale": 0.038889
@@ -1974,7 +1976,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#8A8672",
         "text": "— notes app, 6:41 am",
         "fontSize": 34,
-        "fontFamily": "Caveat",
+        "fontFamily": "Indie Flower",
         "lineHeight": 1.25,
         "align": "left",
         "fontSizeScale": 0.031481
@@ -2014,7 +2016,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     "accent": "#B86B4F",
     "eyebrow": "PRESENTATION",
     "headline": "Design you can",
-    "headlineFont": "Playfair Display",
+    "headlineFont": "Fraunces",
     "ink": "#3E2A1C",
     "category": "presentation",
     "tags": [
@@ -2034,7 +2036,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "#000000"
     ],
     "fontDependencies": [
-      "Playfair Display",
+      "Fraunces",
       "Lora"
     ],
     "layers": [
@@ -2070,7 +2072,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#3E2A1C",
         "text": "Design you can\nalmost feel",
         "fontSize": 110,
-        "fontFamily": "Playfair Display",
+        "fontFamily": "Fraunces",
         "bold": true,
         "fontWeight": "700",
         "lineHeight": 1.05,
@@ -2166,8 +2168,8 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     ],
     "fontDependencies": [
       "Manrope",
-      "JetBrains Mono",
-      "Playfair Display"
+      "DM Mono",
+      "Bodoni Moda"
     ],
     "layers": [
       {
@@ -2271,7 +2273,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#F4F3EF",
         "text": "01 — declutter",
         "fontSize": 30,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "bold": true,
         "fontWeight": "700",
         "lineHeight": 1.25,
@@ -2288,7 +2290,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#F4F3EF",
         "text": "02 — slow down",
         "fontSize": 30,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "bold": true,
         "fontWeight": "700",
         "lineHeight": 1.25,
@@ -2305,7 +2307,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#F4F3EF",
         "text": "03 — keep what matters",
         "fontSize": 30,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "bold": true,
         "fontWeight": "700",
         "lineHeight": 1.25,
@@ -2322,7 +2324,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#0F1015",
         "text": "“Simplicity is the\nultimate sophistication.”",
         "fontSize": 52,
-        "fontFamily": "Playfair Display",
+        "fontFamily": "Bodoni Moda",
         "italic": true,
         "lineHeight": 1.25,
         "align": "left",
@@ -2492,7 +2494,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     "accent": "#1F2937",
     "eyebrow": "DOCUMENT",
     "headline": "ALEX MORGAN",
-    "headlineFont": "Inter",
+    "headlineFont": "Archivo",
     "ink": "#FFFFFF",
     "category": "document",
     "tags": [
@@ -2511,6 +2513,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "#374151"
     ],
     "fontDependencies": [
+      "Archivo",
       "Inter"
     ],
     "layers": [
@@ -2534,7 +2537,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#FFFFFF",
         "text": "ALEX MORGAN",
         "fontSize": 40,
-        "fontFamily": "Inter",
+        "fontFamily": "Archivo",
         "bold": true,
         "fontWeight": "700",
         "letterSpacing": 2,
@@ -2649,7 +2652,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#1F2937",
         "text": "EXPERIENCE",
         "fontSize": 26,
-        "fontFamily": "Inter",
+        "fontFamily": "Archivo",
         "bold": true,
         "fontWeight": "700",
         "lineHeight": 1.25,
@@ -2760,7 +2763,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#1F2937",
         "text": "EDUCATION",
         "fontSize": 26,
-        "fontFamily": "Inter",
+        "fontFamily": "Archivo",
         "bold": true,
         "fontWeight": "700",
         "lineHeight": 1.25,
@@ -2791,7 +2794,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     "accent": "#C9A24B",
     "eyebrow": "DOCUMENT",
     "headline": "Jordan Reyes",
-    "headlineFont": "Dancing Script",
+    "headlineFont": "Great Vibes",
     "ink": "#8E2A3C",
     "category": "document",
     "tags": [
@@ -2810,7 +2813,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     "fontDependencies": [
       "Cinzel",
       "Cormorant Garamond",
-      "Dancing Script",
+      "Great Vibes",
       "Inter"
     ],
     "layers": [
@@ -2907,7 +2910,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#8E2A3C",
         "text": "Jordan Reyes",
         "fontSize": 84,
-        "fontFamily": "Dancing Script",
+        "fontFamily": "Great Vibes",
         "lineHeight": 1.25,
         "align": "center",
         "fontSizeScale": 0.047891
@@ -3018,7 +3021,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     "accent": "#0EA5E9",
     "eyebrow": "DOCUMENT",
     "headline": "INVOICE",
-    "headlineFont": "Inter",
+    "headlineFont": "Archivo",
     "ink": "#0F172A",
     "category": "document",
     "tags": [
@@ -3037,8 +3040,9 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "#F1F5F9"
     ],
     "fontDependencies": [
+      "Archivo",
+      "DM Mono",
       "Inter",
-      "JetBrains Mono",
       "Caveat"
     ],
     "layers": [
@@ -3062,7 +3066,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#0F172A",
         "text": "INVOICE",
         "fontSize": 52,
-        "fontFamily": "Inter",
+        "fontFamily": "Archivo",
         "bold": true,
         "fontWeight": "700",
         "letterSpacing": 4,
@@ -3080,7 +3084,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#64748B",
         "text": "# INV-2026-014",
         "fontSize": 22,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "lineHeight": 1.25,
         "align": "left",
         "fontSizeScale": 0.017742
@@ -3288,7 +3292,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#0F172A",
         "text": "$2,400",
         "fontSize": 17,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "lineHeight": 1.25,
         "align": "right",
         "fontSizeScale": 0.01371
@@ -3333,7 +3337,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#0F172A",
         "text": "$1,800",
         "fontSize": 17,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "lineHeight": 1.25,
         "align": "right",
         "fontSizeScale": 0.01371
@@ -3379,7 +3383,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#0F172A",
         "text": "$4,200",
         "fontSize": 17,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "lineHeight": 1.25,
         "align": "right",
         "fontSizeScale": 0.01371
@@ -3409,7 +3413,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#0F172A",
         "text": "$336",
         "fontSize": 17,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "lineHeight": 1.25,
         "align": "right",
         "fontSizeScale": 0.01371
@@ -3451,7 +3455,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#FFFFFF",
         "text": "$4,536",
         "fontSize": 19,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "bold": true,
         "fontWeight": "700",
         "lineHeight": 1.25,
@@ -3482,7 +3486,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     "accent": "#F97316",
     "eyebrow": "DOCUMENT",
     "headline": "MARCH",
-    "headlineFont": "Anton",
+    "headlineFont": "Archivo Black",
     "ink": "#FFFFFF",
     "category": "document",
     "tags": [
@@ -3502,7 +3506,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "#FED7AA"
     ],
     "fontDependencies": [
-      "Anton",
+      "Archivo Black",
       "Inter",
       "Caveat"
     ],
@@ -3527,7 +3531,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#FFFFFF",
         "text": "MARCH",
         "fontSize": 88,
-        "fontFamily": "Anton",
+        "fontFamily": "Archivo Black",
         "lineHeight": 1.25,
         "align": "left",
         "fontSizeScale": 0.070968
@@ -4079,7 +4083,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     "accent": "#7630D7",
     "eyebrow": "DOCUMENT",
     "headline": "JORDAN REYES",
-    "headlineFont": "Inter",
+    "headlineFont": "Archivo",
     "ink": "#FFFFFF",
     "category": "document",
     "tags": [
@@ -4095,8 +4099,9 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "#D1D5DB"
     ],
     "fontDependencies": [
+      "Archivo",
       "Inter",
-      "JetBrains Mono"
+      "DM Mono"
     ],
     "layers": [
       {
@@ -4127,7 +4132,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#FFFFFF",
         "text": "JORDAN REYES",
         "fontSize": 40,
-        "fontFamily": "Inter",
+        "fontFamily": "Archivo",
         "bold": true,
         "fontWeight": "700",
         "letterSpacing": 2,
@@ -4176,7 +4181,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#D1D5DB",
         "text": "hello@jordanreyes.co\n+1 555 0199\njordanreyes.co",
         "fontSize": 16,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "lineHeight": 1.8,
         "align": "left",
         "fontSizeScale": 0.015238
@@ -4699,7 +4704,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     "accent": "#0E2A47",
     "eyebrow": "SOCIAL",
     "headline": "OPEN HOUSE",
-    "headlineFont": "Inter",
+    "headlineFont": "Archivo",
     "ink": "#FFFFFF",
     "category": "social",
     "tags": [
@@ -4718,8 +4723,9 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "#1C4E85"
     ],
     "fontDependencies": [
-      "Inter",
-      "Playfair Display"
+      "Archivo",
+      "Playfair Display",
+      "Inter"
     ],
     "layers": [
       {
@@ -4804,7 +4810,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#FFFFFF",
         "text": "OPEN HOUSE",
         "fontSize": 84,
-        "fontFamily": "Inter",
+        "fontFamily": "Archivo",
         "bold": true,
         "fontWeight": "700",
         "letterSpacing": 2,
@@ -4901,8 +4907,9 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "#C7C7CF"
     ],
     "fontDependencies": [
-      "Inter",
+      "Archivo",
       "Anton",
+      "Inter",
       "Poppins"
     ],
     "layers": [
@@ -4927,7 +4934,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#E63946",
         "text": "IRON CLAD GYM PRESENTS",
         "fontSize": 30,
-        "fontFamily": "Inter",
+        "fontFamily": "Archivo",
         "bold": true,
         "fontWeight": "700",
         "letterSpacing": 6,
@@ -5017,7 +5024,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#111114",
         "text": "JOIN NOW — $49",
         "fontSize": 40,
-        "fontFamily": "Inter",
+        "fontFamily": "Archivo",
         "bold": true,
         "fontWeight": "700",
         "lineHeight": 1.25,
@@ -5044,7 +5051,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     "accent": "#5B4BFF",
     "eyebrow": "SOCIAL",
     "headline": "Design Systems",
-    "headlineFont": "Inter",
+    "headlineFont": "Archivo",
     "ink": "#FFFFFF",
     "category": "social",
     "tags": [
@@ -5063,6 +5070,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     ],
     "fontDependencies": [
       "Inter",
+      "Archivo",
       "Poppins"
     ],
     "layers": [
@@ -5114,7 +5122,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#FFFFFF",
         "text": "Design Systems",
         "fontSize": 84,
-        "fontFamily": "Inter",
+        "fontFamily": "Archivo",
         "bold": true,
         "fontWeight": "700",
         "lineHeight": 1.25,
@@ -5131,7 +5139,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#FFD166",
         "text": "that Scale",
         "fontSize": 84,
-        "fontFamily": "Inter",
+        "fontFamily": "Archivo",
         "bold": true,
         "fontWeight": "700",
         "lineHeight": 1.25,
@@ -5711,7 +5719,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     "accent": "#0A66C2",
     "eyebrow": "SOCIAL",
     "headline": "MAYA PATEL",
-    "headlineFont": "Inter",
+    "headlineFont": "Archivo",
     "ink": "#FFFFFF",
     "category": "social",
     "tags": [
@@ -5726,6 +5734,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "#D6E4F0"
     ],
     "fontDependencies": [
+      "Archivo",
       "Inter"
     ],
     "layers": [
@@ -5769,7 +5778,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#FFFFFF",
         "text": "MAYA PATEL",
         "fontSize": 62,
-        "fontFamily": "Inter",
+        "fontFamily": "Archivo",
         "bold": true,
         "fontWeight": "700",
         "letterSpacing": 2,
@@ -5845,7 +5854,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     "accent": "#8B5CF6",
     "eyebrow": "PRESENTATION",
     "headline": "CLOUDPEAK",
-    "headlineFont": "Inter",
+    "headlineFont": "Archivo",
     "ink": "#FFFFFF",
     "category": "presentation",
     "tags": [
@@ -5864,8 +5873,9 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     ],
     "fontDependencies": [
       "Space Grotesk",
+      "Archivo",
       "Inter",
-      "JetBrains Mono",
+      "DM Mono",
       "Playfair Display"
     ],
     "layers": [
@@ -5917,7 +5927,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#FFFFFF",
         "text": "CLOUDPEAK",
         "fontSize": 150,
-        "fontFamily": "Inter",
+        "fontFamily": "Archivo",
         "bold": true,
         "fontWeight": "700",
         "letterSpacing": 3,
@@ -5966,7 +5976,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#6E6C8A",
         "text": "Alex Mercer, CEO · alex@cloudpeak.io",
         "fontSize": 26,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "lineHeight": 1.25,
         "align": "left",
         "fontSizeScale": 0.013542
@@ -6033,7 +6043,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
             "color": "#FFFFFF",
             "text": "Scaling is still manual",
             "fontSize": 92,
-            "fontFamily": "Inter",
+            "fontFamily": "Archivo",
             "bold": true,
             "fontWeight": "700",
             "lineHeight": 1.25,
@@ -6144,7 +6154,8 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     ],
     "fontDependencies": [
       "Inter",
-      "Playfair Display"
+      "Playfair Display",
+      "Archivo"
     ],
     "layers": [
       {
@@ -6241,7 +6252,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#D9A441",
         "text": "+38%",
         "fontSize": 110,
-        "fontFamily": "Inter",
+        "fontFamily": "Archivo",
         "bold": true,
         "fontWeight": "700",
         "lineHeight": 1.25,
@@ -6287,7 +6298,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     "accent": "#5B4BFF",
     "eyebrow": "PRESENTATION",
     "headline": "CSS Grid",
-    "headlineFont": "Inter",
+    "headlineFont": "Archivo",
     "ink": "#FFFFFF",
     "category": "presentation",
     "tags": [
@@ -6305,6 +6316,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     ],
     "fontDependencies": [
       "Space Grotesk",
+      "Archivo",
       "Inter",
       "Poppins"
     ],
@@ -6337,7 +6349,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#FFFFFF",
         "text": "CSS Grid",
         "fontSize": 140,
-        "fontFamily": "Inter",
+        "fontFamily": "Archivo",
         "bold": true,
         "fontWeight": "700",
         "lineHeight": 1.25,
@@ -6354,7 +6366,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#FFD166",
         "text": "Masterclass",
         "fontSize": 140,
-        "fontFamily": "Inter",
+        "fontFamily": "Archivo",
         "bold": true,
         "fontWeight": "700",
         "lineHeight": 1.25,
@@ -6584,7 +6596,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     "accent": "#3B82F6",
     "eyebrow": "PRESENTATION",
     "headline": "Shipping in 2027",
-    "headlineFont": "Inter",
+    "headlineFont": "Archivo",
     "ink": "#FFFFFF",
     "category": "presentation",
     "tags": [
@@ -6605,6 +6617,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     ],
     "fontDependencies": [
       "Space Grotesk",
+      "Archivo",
       "Inter"
     ],
     "layers": [
@@ -6636,7 +6649,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#FFFFFF",
         "text": "Shipping in 2027",
         "fontSize": 92,
-        "fontFamily": "Inter",
+        "fontFamily": "Archivo",
         "bold": true,
         "fontWeight": "700",
         "lineHeight": 1.25,
@@ -6842,7 +6855,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     "accent": "#F25CA2",
     "eyebrow": "PRESENTATION",
     "headline": "The humans behind it",
-    "headlineFont": "Inter",
+    "headlineFont": "Archivo",
     "ink": "#FFFFFF",
     "category": "presentation",
     "tags": [
@@ -6861,8 +6874,9 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     ],
     "fontDependencies": [
       "Space Grotesk",
-      "Inter",
-      "Poppins"
+      "Archivo",
+      "Poppins",
+      "Inter"
     ],
     "layers": [
       {
@@ -6893,7 +6907,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#FFFFFF",
         "text": "The humans behind it",
         "fontSize": 96,
-        "fontFamily": "Inter",
+        "fontFamily": "Archivo",
         "bold": true,
         "fontWeight": "700",
         "lineHeight": 1.25,
@@ -7127,6 +7141,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "Anton",
       "Space Grotesk",
       "Caveat",
+      "Archivo",
       "Inter"
     ],
     "layers": [
@@ -7270,7 +7285,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#0C0C14",
         "text": "TICKETS $25",
         "fontSize": 38,
-        "fontFamily": "Inter",
+        "fontFamily": "Archivo",
         "bold": true,
         "fontWeight": "700",
         "lineHeight": 1.25,
@@ -7513,7 +7528,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "Cormorant Garamond",
       "Inter",
       "Playfair Display",
-      "JetBrains Mono"
+      "DM Mono"
     ],
     "layers": [
       {
@@ -7632,7 +7647,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#A67C52",
         "text": "3.5",
         "fontSize": 36,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "lineHeight": 1.25,
         "align": "right",
         "fontSizeScale": 0.029032
@@ -7678,7 +7693,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#A67C52",
         "text": "4.5",
         "fontSize": 36,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "lineHeight": 1.25,
         "align": "right",
         "fontSizeScale": 0.029032
@@ -7724,7 +7739,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#A67C52",
         "text": "5",
         "fontSize": 36,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "lineHeight": 1.25,
         "align": "right",
         "fontSizeScale": 0.029032
@@ -7787,7 +7802,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#A67C52",
         "text": "5.5",
         "fontSize": 36,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "lineHeight": 1.25,
         "align": "right",
         "fontSizeScale": 0.029032
@@ -7833,7 +7848,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#A67C52",
         "text": "5.5",
         "fontSize": 36,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "lineHeight": 1.25,
         "align": "right",
         "fontSizeScale": 0.029032
@@ -7900,7 +7915,8 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     "fontDependencies": [
       "Inter",
       "Playfair Display",
-      "JetBrains Mono"
+      "Archivo",
+      "DM Mono"
     ],
     "layers": [
       {
@@ -8008,7 +8024,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#2E4A3B",
         "text": "VALUE $180",
         "fontSize": 56,
-        "fontFamily": "Inter",
+        "fontFamily": "Archivo",
         "bold": true,
         "fontWeight": "700",
         "lineHeight": 1.25,
@@ -8053,7 +8069,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#CDE5D7",
         "text": "CODE\nCALM-2026",
         "fontSize": 26,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "lineHeight": 1.6,
         "align": "center",
         "fontSizeScale": 0.020968
@@ -8097,6 +8113,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     "fontDependencies": [
       "Anton",
       "Poppins",
+      "Archivo",
       "Inter"
     ],
     "layers": [
@@ -8187,7 +8204,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#FCBF49",
         "text": "$649K",
         "fontSize": 72,
-        "fontFamily": "Inter",
+        "fontFamily": "Archivo",
         "bold": true,
         "fontWeight": "700",
         "lineHeight": 1.25,
@@ -8268,7 +8285,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     "fontDependencies": [
       "Cormorant Garamond",
       "Inter",
-      "JetBrains Mono"
+      "DM Mono"
     ],
     "layers": [
       {
@@ -8364,7 +8381,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#9B9783",
         "text": "atelier@aureliavance.co · +33 6 55 01 88\naureliavance.co · Paris",
         "fontSize": 20,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "lineHeight": 1.8,
         "align": "left",
         "fontSizeScale": 0.019048
@@ -8522,6 +8539,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "#1D3557"
     ],
     "fontDependencies": [
+      "Archivo",
       "Inter",
       "Anton",
       "Poppins"
@@ -8547,7 +8565,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#FFFFFF",
         "text": "PIZZA NIGHT",
         "fontSize": 76,
-        "fontFamily": "Inter",
+        "fontFamily": "Archivo",
         "bold": true,
         "fontWeight": "700",
         "lineHeight": 1.25,
@@ -8998,6 +9016,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "#E8E8F0"
     ],
     "fontDependencies": [
+      "Archivo",
       "Inter",
       "Playfair Display",
       "Poppins"
@@ -9023,7 +9042,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#FFFFFF",
         "text": "THE ELM STREET BUGLE",
         "fontSize": 36,
-        "fontFamily": "Inter",
+        "fontFamily": "Archivo",
         "bold": true,
         "fontWeight": "700",
         "letterSpacing": 3,
@@ -9189,7 +9208,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#F2CC8F",
         "text": "MARKET DAY",
         "fontSize": 36,
-        "fontFamily": "Inter",
+        "fontFamily": "Archivo",
         "bold": true,
         "fontWeight": "700",
         "lineHeight": 1.25,
@@ -9436,7 +9455,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "Inter",
       "Space Grotesk",
       "Poppins",
-      "JetBrains Mono"
+      "DM Mono"
     ],
     "layers": [
       {
@@ -9621,7 +9640,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#4CC9F0",
         "text": "Read free at canvix.dev/whitepapers",
         "fontSize": 24,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "lineHeight": 1.25,
         "align": "left",
         "fontSizeScale": 0.019355
@@ -9654,8 +9673,9 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "#D9C5C0"
     ],
     "fontDependencies": [
-      "Inter",
+      "Archivo",
       "Playfair Display",
+      "Inter",
       "Cormorant Garamond"
     ],
     "layers": [
@@ -9679,7 +9699,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#8C2F39",
         "text": "FOR IMMEDIATE RELEASE",
         "fontSize": 34,
-        "fontFamily": "Inter",
+        "fontFamily": "Archivo",
         "bold": true,
         "fontWeight": "700",
         "letterSpacing": 4,
@@ -9799,7 +9819,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#8C2F39",
         "text": "MEDIA CONTACT",
         "fontSize": 24,
-        "fontFamily": "Inter",
+        "fontFamily": "Archivo",
         "bold": true,
         "fontWeight": "700",
         "letterSpacing": 3,
@@ -9869,7 +9889,8 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     "fontDependencies": [
       "Inter",
       "Poppins",
-      "JetBrains Mono"
+      "DM Mono",
+      "Archivo"
     ],
     "layers": [
       {
@@ -9927,7 +9948,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#86BBD8",
         "text": "THU · NOV 6\n10:00 – 11:00",
         "fontSize": 28,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "lineHeight": 1.6,
         "align": "right",
         "fontSizeScale": 0.022581
@@ -9969,7 +9990,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#2F4858",
         "text": "AGENDA",
         "fontSize": 28,
-        "fontFamily": "Inter",
+        "fontFamily": "Archivo",
         "bold": true,
         "fontWeight": "700",
         "letterSpacing": 3,
@@ -10003,7 +10024,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#86BBD8",
         "text": "10:00",
         "fontSize": 28,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "lineHeight": 1.25,
         "align": "left",
         "fontSizeScale": 0.022581
@@ -10066,7 +10087,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#86BBD8",
         "text": "10:05",
         "fontSize": 28,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "lineHeight": 1.25,
         "align": "left",
         "fontSizeScale": 0.022581
@@ -10129,7 +10150,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#86BBD8",
         "text": "10:25",
         "fontSize": 28,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "lineHeight": 1.25,
         "align": "left",
         "fontSizeScale": 0.022581
@@ -10192,7 +10213,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#86BBD8",
         "text": "10:50",
         "fontSize": 28,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "lineHeight": 1.25,
         "align": "left",
         "fontSizeScale": 0.022581
@@ -10249,7 +10270,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#86BBD8",
         "text": "NOTES",
         "fontSize": 22,
-        "fontFamily": "Inter",
+        "fontFamily": "Archivo",
         "bold": true,
         "fontWeight": "700",
         "letterSpacing": 3,
@@ -10298,7 +10319,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     "accent": "#111111",
     "eyebrow": "DOCUMENT",
     "headline": "INVOICE",
-    "headlineFont": "Inter",
+    "headlineFont": "Archivo",
     "ink": "#111111",
     "category": "document",
     "tags": [
@@ -10316,8 +10337,9 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "#E5E5E5"
     ],
     "fontDependencies": [
-      "Inter",
-      "JetBrains Mono"
+      "Archivo",
+      "DM Mono",
+      "Inter"
     ],
     "layers": [
       {
@@ -10330,7 +10352,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#111111",
         "text": "INVOICE",
         "fontSize": 64,
-        "fontFamily": "Inter",
+        "fontFamily": "Archivo",
         "bold": true,
         "fontWeight": "700",
         "letterSpacing": 8,
@@ -10348,7 +10370,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#8A8A8A",
         "text": "NO. 2026-047",
         "fontSize": 26,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "lineHeight": 1.25,
         "align": "left",
         "fontSizeScale": 0.020968
@@ -10391,7 +10413,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#FFFFFF",
         "text": "$4,850.00",
         "fontSize": 48,
-        "fontFamily": "Inter",
+        "fontFamily": "Archivo",
         "bold": true,
         "fontWeight": "700",
         "lineHeight": 1.25,
@@ -10573,7 +10595,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#2E2E2E",
         "text": "1",
         "fontSize": 26,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "lineHeight": 1.25,
         "align": "right",
         "fontSizeScale": 0.020968
@@ -10588,7 +10610,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#2E2E2E",
         "text": "1,200",
         "fontSize": 26,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "lineHeight": 1.25,
         "align": "right",
         "fontSizeScale": 0.020968
@@ -10634,7 +10656,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#2E2E2E",
         "text": "1",
         "fontSize": 26,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "lineHeight": 1.25,
         "align": "right",
         "fontSizeScale": 0.020968
@@ -10649,7 +10671,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#2E2E2E",
         "text": "2,150",
         "fontSize": 26,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "lineHeight": 1.25,
         "align": "right",
         "fontSizeScale": 0.020968
@@ -10695,7 +10717,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#2E2E2E",
         "text": "1",
         "fontSize": 26,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "lineHeight": 1.25,
         "align": "right",
         "fontSizeScale": 0.020968
@@ -10710,7 +10732,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#2E2E2E",
         "text": "1,500",
         "fontSize": 26,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "lineHeight": 1.25,
         "align": "right",
         "fontSizeScale": 0.020968
@@ -10772,7 +10794,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#5A5A5A",
         "text": "4,850",
         "fontSize": 26,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "lineHeight": 1.25,
         "align": "right",
         "fontSizeScale": 0.020968
@@ -10804,7 +10826,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#111111",
         "text": "$4,850",
         "fontSize": 30,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "bold": true,
         "fontWeight": "700",
         "lineHeight": 1.25,
@@ -10835,7 +10857,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     "accent": "#6C4AB6",
     "eyebrow": "DOCUMENT",
     "headline": "+64%",
-    "headlineFont": "Inter",
+    "headlineFont": "Archivo",
     "ink": "#6C4AB6",
     "category": "document",
     "tags": [
@@ -10855,6 +10877,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     "fontDependencies": [
       "Inter",
       "Playfair Display",
+      "Archivo",
       "Poppins"
     ],
     "layers": [
@@ -10936,7 +10959,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#6C4AB6",
         "text": "+64%",
         "fontSize": 88,
-        "fontFamily": "Inter",
+        "fontFamily": "Archivo",
         "bold": true,
         "fontWeight": "700",
         "lineHeight": 1.25,
@@ -10968,7 +10991,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#6C4AB6",
         "text": "−41%",
         "fontSize": 88,
-        "fontFamily": "Inter",
+        "fontFamily": "Archivo",
         "bold": true,
         "fontWeight": "700",
         "lineHeight": 1.25,
@@ -11000,7 +11023,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#6C4AB6",
         "text": "9 days",
         "fontSize": 88,
-        "fontFamily": "Inter",
+        "fontFamily": "Archivo",
         "bold": true,
         "fontWeight": "700",
         "lineHeight": 1.25,
@@ -11162,7 +11185,8 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     ],
     "fontDependencies": [
       "Anton",
-      "Inter"
+      "Inter",
+      "Archivo"
     ],
     "layers": [
       {
@@ -11253,7 +11277,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#FFFFFF",
         "text": "NEW ★",
         "fontSize": 38,
-        "fontFamily": "Inter",
+        "fontFamily": "Archivo",
         "bold": true,
         "fontWeight": "700",
         "lineHeight": 1.25,
@@ -11282,7 +11306,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#00E5A0",
         "text": "1M VIEWS",
         "fontSize": 30,
-        "fontFamily": "Inter",
+        "fontFamily": "Archivo",
         "bold": true,
         "fontWeight": "700",
         "lineHeight": 1.25,
@@ -11344,7 +11368,8 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "Space Grotesk",
       "Inter",
       "Poppins",
-      "Caveat"
+      "Caveat",
+      "Archivo"
     ],
     "layers": [
       {
@@ -11477,7 +11502,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#0F172A",
         "text": "EPISODE 12",
         "fontSize": 32,
-        "fontFamily": "Inter",
+        "fontFamily": "Archivo",
         "bold": true,
         "fontWeight": "700",
         "lineHeight": 1.25,
@@ -11669,8 +11694,9 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "#FBBF24"
     ],
     "fontDependencies": [
-      "Inter",
-      "Poppins"
+      "Archivo",
+      "Poppins",
+      "Inter"
     ],
     "layers": [
       {
@@ -11729,7 +11755,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#059669",
         "text": "UNBOXING #23",
         "fontSize": 44,
-        "fontFamily": "Inter",
+        "fontFamily": "Archivo",
         "bold": true,
         "fontWeight": "700",
         "letterSpacing": 2,
@@ -11789,7 +11815,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#A7F3D0",
         "text": "FULL REVIEW →",
         "fontSize": 32,
-        "fontFamily": "Inter",
+        "fontFamily": "Archivo",
         "bold": true,
         "fontWeight": "700",
         "lineHeight": 1.25,
@@ -12200,7 +12226,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     "fontDependencies": [
       "Playfair Display",
       "Space Grotesk",
-      "JetBrains Mono"
+      "DM Mono"
     ],
     "layers": [
       {
@@ -12305,7 +12331,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#94A3B8",
         "text": "MARA CHEN · DESIGN LEAD",
         "fontSize": 26,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "letterSpacing": 3,
         "lineHeight": 1.25,
         "align": "left",
@@ -12321,7 +12347,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#64748B",
         "text": "EPISODE 42 — BUILDING FOR HUMANS",
         "fontSize": 24,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "letterSpacing": 2,
         "lineHeight": 1.25,
         "align": "left",
@@ -12371,7 +12397,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "#D8D2C4"
     ],
     "fontDependencies": [
-      "JetBrains Mono",
+      "DM Mono",
       "Playfair Display",
       "Outfit",
       "Inter"
@@ -12397,7 +12423,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#C9D8CE",
         "text": "JUST LISTED",
         "fontSize": 30,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "bold": true,
         "fontWeight": "700",
         "letterSpacing": 8,
@@ -12629,7 +12655,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#9AA79F",
         "text": "HELEN PARK · PARK & CO REAL ESTATE",
         "fontSize": 22,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "letterSpacing": 3,
         "lineHeight": 1.25,
         "align": "left",
@@ -12660,7 +12686,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "#000000"
     ],
     "fontDependencies": [
-      "JetBrains Mono",
+      "DM Mono",
       "Bebas Neue",
       "Inter"
     ],
@@ -12686,7 +12712,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#C6FF3D",
         "text": "SUMMER SHRED · 6-WEEK BOOTCAMP",
         "fontSize": 28,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "bold": true,
         "fontWeight": "700",
         "letterSpacing": 4,
@@ -12779,7 +12805,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#0D0D0D",
         "text": "COACH D  ·  @SHREDCAMP",
         "fontSize": 26,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "bold": true,
         "fontWeight": "700",
         "letterSpacing": 3,
@@ -12796,7 +12822,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     "accent": "#B4441C",
     "eyebrow": "SOCIAL",
     "headline": "Taco",
-    "headlineFont": "Playfair Display",
+    "headlineFont": "Fraunces",
     "ink": "#3D2B1F",
     "category": "social",
     "tags": [
@@ -12814,8 +12840,8 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "#000000"
     ],
     "fontDependencies": [
-      "JetBrains Mono",
-      "Playfair Display",
+      "DM Mono",
+      "Fraunces",
       "Caveat",
       "Lora",
       "Inter",
@@ -12842,7 +12868,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#B4441C",
         "text": "TONIGHT AT CASA VERDE",
         "fontSize": 27,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "bold": true,
         "fontWeight": "700",
         "letterSpacing": 5,
@@ -12860,7 +12886,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#3D2B1F",
         "text": "Taco",
         "fontSize": 130,
-        "fontFamily": "Playfair Display",
+        "fontFamily": "Fraunces",
         "lineHeight": 1.25,
         "align": "left",
         "fontSizeScale": 0.12037
@@ -13002,7 +13028,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "#A79A7E"
     ],
     "fontDependencies": [
-      "JetBrains Mono",
+      "DM Mono",
       "Cormorant Garamond",
       "Inter",
       "Lora"
@@ -13018,7 +13044,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#8A7B5C",
         "text": "ATELIER NOIR — COLLECTION JOURNAL",
         "fontSize": 24,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "letterSpacing": 6,
         "lineHeight": 1.25,
         "align": "left",
@@ -13186,7 +13212,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "#818CF8"
     ],
     "fontDependencies": [
-      "JetBrains Mono",
+      "DM Mono",
       "Outfit",
       "Inter"
     ],
@@ -13221,7 +13247,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#A5B4FC",
         "text": "FREE LIVE WEBINAR — SEAT 7",
         "fontSize": 24,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "bold": true,
         "fontWeight": "700",
         "letterSpacing": 4,
@@ -13391,7 +13417,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     "accent": "#0D9488",
     "eyebrow": "SOCIAL",
     "headline": "Building calm software for busy teams.",
-    "headlineFont": "Playfair Display",
+    "headlineFont": "Fraunces",
     "ink": "#FFFFFF",
     "category": "social",
     "tags": [
@@ -13408,8 +13434,8 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "#2DD4BF"
     ],
     "fontDependencies": [
-      "JetBrains Mono",
-      "Playfair Display",
+      "DM Mono",
+      "Fraunces",
       "Inter"
     ],
     "layers": [
@@ -13455,7 +13481,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#5EEAD4",
         "text": "PRODUCT DESIGN · DESIGN SYSTEMS · TEAM LEADERSHIP",
         "fontSize": 25,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "bold": true,
         "fontWeight": "700",
         "letterSpacing": 5,
@@ -13473,7 +13499,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#FFFFFF",
         "text": "Building calm software for busy teams.",
         "fontSize": 60,
-        "fontFamily": "Playfair Display",
+        "fontFamily": "Fraunces",
         "lineHeight": 1.25,
         "align": "left",
         "fontSizeScale": 0.037879
@@ -13522,7 +13548,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "#F0E4D0"
     ],
     "fontDependencies": [
-      "JetBrains Mono",
+      "DM Mono",
       "Playfair Display",
       "Inter",
       "Lora",
@@ -13565,7 +13591,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#B45309",
         "text": "WEEKNIGHT DINNER",
         "fontSize": 26,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "bold": true,
         "fontWeight": "700",
         "letterSpacing": 6,
@@ -13729,7 +13755,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "#000000"
     ],
     "fontDependencies": [
-      "JetBrains Mono",
+      "DM Mono",
       "Pacifico",
       "Outfit",
       "Inter"
@@ -13837,7 +13863,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#9D174D",
         "text": "IT’S YOUR DAY",
         "fontSize": 34,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "bold": true,
         "fontWeight": "700",
         "letterSpacing": 8,
@@ -13979,7 +14005,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "Inter",
       "Anton",
       "Bebas Neue",
-      "JetBrains Mono",
+      "DM Mono",
       "Outfit"
     ],
     "layers": [
@@ -14072,7 +14098,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#EF4444",
         "text": "USE CODE: BFRIDAY70",
         "fontSize": 30,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "bold": true,
         "fontWeight": "700",
         "letterSpacing": 3,
@@ -14146,7 +14172,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     "accent": "#A855F7",
     "eyebrow": "SOCIAL",
     "headline": "LATE NIGHT",
-    "headlineFont": "Cinzel",
+    "headlineFont": "Monoton",
     "ink": "#FACC15",
     "category": "social",
     "tags": [
@@ -14166,7 +14192,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     ],
     "fontDependencies": [
       "Space Mono",
-      "Cinzel",
+      "Monoton",
       "Inter"
     ],
     "layers": [
@@ -14238,7 +14264,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#FACC15",
         "text": "LATE NIGHT",
         "fontSize": 100,
-        "fontFamily": "Cinzel",
+        "fontFamily": "Monoton",
         "lineHeight": 1.25,
         "align": "center",
         "fontSizeScale": 0.092593
@@ -14253,7 +14279,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#FFFFFF",
         "text": "DRIVE",
         "fontSize": 100,
-        "fontFamily": "Cinzel",
+        "fontFamily": "Monoton",
         "lineHeight": 1.25,
         "align": "center",
         "fontSizeScale": 0.092593
@@ -14283,7 +14309,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     "accent": "#F5F5F5",
     "eyebrow": "SOCIAL",
     "headline": "MON-",
-    "headlineFont": "Anton",
+    "headlineFont": "Archivo Black",
     "ink": "#FFFFFF",
     "category": "social",
     "tags": [
@@ -14302,9 +14328,9 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "#000000"
     ],
     "fontDependencies": [
-      "Anton",
+      "Archivo Black",
       "Inter",
-      "JetBrains Mono"
+      "DM Mono"
     ],
     "layers": [
       {
@@ -14317,7 +14343,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#FFFFFF",
         "text": "MON-",
         "fontSize": 230,
-        "fontFamily": "Anton",
+        "fontFamily": "Archivo Black",
         "lineHeight": 1.25,
         "align": "left",
         "fontSizeScale": 0.212963
@@ -14332,7 +14358,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#FACC15",
         "text": "DAY",
         "fontSize": 230,
-        "fontFamily": "Anton",
+        "fontFamily": "Archivo Black",
         "lineHeight": 1.25,
         "align": "left",
         "fontSizeScale": 0.212963
@@ -14390,7 +14416,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#737373",
         "text": "#TEAMNOSLEEPSQUAD · GYM OPENS 5 AM",
         "fontSize": 24,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "letterSpacing": 2,
         "lineHeight": 1.25,
         "align": "left",
@@ -14678,7 +14704,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     "accent": "#5B7C6A",
     "eyebrow": "SOCIAL",
     "headline": "Grand Opening",
-    "headlineFont": "Playfair Display",
+    "headlineFont": "Prata",
     "ink": "#2F4237",
     "category": "social",
     "tags": [
@@ -14695,8 +14721,8 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "#000000"
     ],
     "fontDependencies": [
-      "JetBrains Mono",
-      "Playfair Display",
+      "DM Mono",
+      "Prata",
       "Inter",
       "Cormorant Garamond"
     ],
@@ -14733,7 +14759,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#5B7C6A",
         "text": "YOU ARE INVITED",
         "fontSize": 26,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "letterSpacing": 7,
         "lineHeight": 1.25,
         "align": "center",
@@ -14749,7 +14775,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#2F4237",
         "text": "Grand Opening",
         "fontSize": 88,
-        "fontFamily": "Playfair Display",
+        "fontFamily": "Prata",
         "lineHeight": 1.25,
         "align": "center",
         "fontSizeScale": 0.081481
@@ -14878,7 +14904,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "#60A5FA"
     ],
     "fontDependencies": [
-      "JetBrains Mono",
+      "DM Mono",
       "Outfit",
       "Space Grotesk",
       "Inter"
@@ -14914,7 +14940,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#64748B",
         "text": "SERIES A · CONFIDENTIAL · 2026",
         "fontSize": 26,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "bold": true,
         "fontWeight": "700",
         "letterSpacing": 5,
@@ -15014,7 +15040,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
             "color": "#2563EB",
             "text": "THE PROBLEM",
             "fontSize": 26,
-            "fontFamily": "JetBrains Mono",
+            "fontFamily": "DM Mono",
             "bold": true,
             "fontWeight": "700",
             "letterSpacing": 5,
@@ -15208,7 +15234,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
             "color": "#94A3B8",
             "text": "LOOP · 02",
             "fontSize": 20,
-            "fontFamily": "JetBrains Mono",
+            "fontFamily": "DM Mono",
             "letterSpacing": 3,
             "lineHeight": 1.25,
             "align": "left",
@@ -15229,7 +15255,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
             "color": "#2563EB",
             "text": "TRACTION",
             "fontSize": 26,
-            "fontFamily": "JetBrains Mono",
+            "fontFamily": "DM Mono",
             "bold": true,
             "fontWeight": "700",
             "letterSpacing": 5,
@@ -15480,7 +15506,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
             "color": "#2563EB",
             "text": "WHY NOW",
             "fontSize": 26,
-            "fontFamily": "JetBrains Mono",
+            "fontFamily": "DM Mono",
             "bold": true,
             "fontWeight": "700",
             "letterSpacing": 5,
@@ -15513,7 +15539,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
             "color": "#94A3B8",
             "text": "LOOP · 03",
             "fontSize": 20,
-            "fontFamily": "JetBrains Mono",
+            "fontFamily": "DM Mono",
             "letterSpacing": 3,
             "lineHeight": 1.25,
             "align": "left",
@@ -15534,7 +15560,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
             "color": "#38BDF8",
             "text": "THE ASK",
             "fontSize": 26,
-            "fontFamily": "JetBrains Mono",
+            "fontFamily": "DM Mono",
             "bold": true,
             "fontWeight": "700",
             "letterSpacing": 5,
@@ -15716,7 +15742,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     "accent": "#F97316",
     "eyebrow": "PRESENTATION",
     "headline": "Marketing Plan",
-    "headlineFont": "Playfair Display",
+    "headlineFont": "Fraunces",
     "ink": "#FFFFFF",
     "category": "presentation",
     "tags": [
@@ -15739,8 +15765,8 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "#E7E5E4"
     ],
     "fontDependencies": [
-      "JetBrains Mono",
-      "Playfair Display",
+      "DM Mono",
+      "Fraunces",
       "Inter",
       "Outfit"
     ],
@@ -15765,7 +15791,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#FFEDD5",
         "text": "FY 2026",
         "fontSize": 30,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "bold": true,
         "fontWeight": "700",
         "letterSpacing": 6,
@@ -15783,7 +15809,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#FFFFFF",
         "text": "Marketing Plan",
         "fontSize": 96,
-        "fontFamily": "Playfair Display",
+        "fontFamily": "Fraunces",
         "lineHeight": 1.25,
         "align": "left",
         "fontSizeScale": 0.05
@@ -15813,7 +15839,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#C2410C",
         "text": "WHAT’S INSIDE",
         "fontSize": 24,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "bold": true,
         "fontWeight": "700",
         "letterSpacing": 5,
@@ -15911,7 +15937,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
             "color": "#F97316",
             "text": "01 · CHANNEL MIX",
             "fontSize": 25,
-            "fontFamily": "JetBrains Mono",
+            "fontFamily": "DM Mono",
             "bold": true,
             "fontWeight": "700",
             "letterSpacing": 4,
@@ -16064,7 +16090,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
             "color": "#FDBA74",
             "text": "THE BET",
             "fontSize": 24,
-            "fontFamily": "JetBrains Mono",
+            "fontFamily": "DM Mono",
             "bold": true,
             "fontWeight": "700",
             "letterSpacing": 4,
@@ -16097,7 +16123,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
             "color": "#A8A29E",
             "text": "NORTHWIND · MARKETING PLAN · 02",
             "fontSize": 19,
-            "fontFamily": "JetBrains Mono",
+            "fontFamily": "DM Mono",
             "letterSpacing": 3,
             "lineHeight": 1.25,
             "align": "left",
@@ -16118,7 +16144,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
             "color": "#F97316",
             "text": "03 · TARGETS",
             "fontSize": 25,
-            "fontFamily": "JetBrains Mono",
+            "fontFamily": "DM Mono",
             "bold": true,
             "fontWeight": "700",
             "letterSpacing": 4,
@@ -16294,7 +16320,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
             "color": "#A8A29E",
             "text": "NORTHWIND · MARKETING PLAN · 03",
             "fontSize": 19,
-            "fontFamily": "JetBrains Mono",
+            "fontFamily": "DM Mono",
             "letterSpacing": 3,
             "lineHeight": 1.25,
             "align": "left",
@@ -16333,7 +16359,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "#EEF2FF"
     ],
     "fontDependencies": [
-      "JetBrains Mono",
+      "DM Mono",
       "Manrope",
       "Inter"
     ],
@@ -16358,7 +16384,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#C7D2FE",
         "text": "ONLINE COURSE · 6 WEEKS · COHORT #7",
         "fontSize": 25,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "bold": true,
         "fontWeight": "700",
         "letterSpacing": 4,
@@ -16478,7 +16504,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
             "color": "#4338CA",
             "text": "WHAT WE COVER",
             "fontSize": 25,
-            "fontFamily": "JetBrains Mono",
+            "fontFamily": "DM Mono",
             "bold": true,
             "fontWeight": "700",
             "letterSpacing": 4,
@@ -16523,7 +16549,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
             "color": "#4338CA",
             "text": "01",
             "fontSize": 40,
-            "fontFamily": "JetBrains Mono",
+            "fontFamily": "DM Mono",
             "bold": true,
             "fontWeight": "700",
             "lineHeight": 1.25,
@@ -16582,7 +16608,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
             "color": "#4338CA",
             "text": "02",
             "fontSize": 40,
-            "fontFamily": "JetBrains Mono",
+            "fontFamily": "DM Mono",
             "bold": true,
             "fontWeight": "700",
             "lineHeight": 1.25,
@@ -16641,7 +16667,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
             "color": "#4338CA",
             "text": "03",
             "fontSize": 40,
-            "fontFamily": "JetBrains Mono",
+            "fontFamily": "DM Mono",
             "bold": true,
             "fontWeight": "700",
             "lineHeight": 1.25,
@@ -16700,7 +16726,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
             "color": "#4338CA",
             "text": "04",
             "fontSize": 40,
-            "fontFamily": "JetBrains Mono",
+            "fontFamily": "DM Mono",
             "bold": true,
             "fontWeight": "700",
             "lineHeight": 1.25,
@@ -16759,7 +16785,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
             "color": "#4338CA",
             "text": "05",
             "fontSize": 40,
-            "fontFamily": "JetBrains Mono",
+            "fontFamily": "DM Mono",
             "bold": true,
             "fontWeight": "700",
             "lineHeight": 1.25,
@@ -16818,7 +16844,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
             "color": "#C7D2FE",
             "text": "06",
             "fontSize": 40,
-            "fontFamily": "JetBrains Mono",
+            "fontFamily": "DM Mono",
             "bold": true,
             "fontWeight": "700",
             "lineHeight": 1.25,
@@ -16872,7 +16898,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
             "color": "#A5B4FC",
             "text": "OUTCOMES",
             "fontSize": 25,
-            "fontFamily": "JetBrains Mono",
+            "fontFamily": "DM Mono",
             "bold": true,
             "fontWeight": "700",
             "letterSpacing": 4,
@@ -17004,7 +17030,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     "accent": "#FFFFFF",
     "eyebrow": "PRESENTATION",
     "headline": "Studio Mono",
-    "headlineFont": "Playfair Display",
+    "headlineFont": "Bodoni Moda",
     "ink": "#FFFFFF",
     "category": "presentation",
     "tags": [
@@ -17025,8 +17051,8 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "#404040"
     ],
     "fontDependencies": [
-      "JetBrains Mono",
-      "Playfair Display",
+      "DM Mono",
+      "Bodoni Moda",
       "Inter"
     ],
     "layers": [
@@ -17040,7 +17066,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#737373",
         "text": "PORTFOLIO · 2026",
         "fontSize": 25,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "letterSpacing": 6,
         "lineHeight": 1.25,
         "align": "left",
@@ -17056,7 +17082,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#FFFFFF",
         "text": "Studio Mono",
         "fontSize": 150,
-        "fontFamily": "Playfair Display",
+        "fontFamily": "Bodoni Moda",
         "lineHeight": 1.25,
         "align": "left",
         "fontSizeScale": 0.078125
@@ -17143,7 +17169,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
             "color": "#737373",
             "text": "SELECTED WORK",
             "fontSize": 25,
-            "fontFamily": "JetBrains Mono",
+            "fontFamily": "DM Mono",
             "letterSpacing": 5,
             "lineHeight": 1.25,
             "align": "left",
@@ -17159,7 +17185,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
             "color": "#0A0A0A",
             "text": "Four of nineteen.",
             "fontSize": 74,
-            "fontFamily": "Playfair Display",
+            "fontFamily": "Bodoni Moda",
             "lineHeight": 1.25,
             "align": "left",
             "fontSizeScale": 0.038542
@@ -17333,7 +17359,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
             "color": "#737373",
             "text": "START A PROJECT",
             "fontSize": 25,
-            "fontFamily": "JetBrains Mono",
+            "fontFamily": "DM Mono",
             "letterSpacing": 6,
             "lineHeight": 1.25,
             "align": "left",
@@ -17349,7 +17375,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
             "color": "#FFFFFF",
             "text": "Let’s make",
             "fontSize": 130,
-            "fontFamily": "Playfair Display",
+            "fontFamily": "Bodoni Moda",
             "italic": true,
             "lineHeight": 1.25,
             "align": "left",
@@ -17365,7 +17391,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
             "color": "#A3E635",
             "text": "something rare.",
             "fontSize": 130,
-            "fontFamily": "Playfair Display",
+            "fontFamily": "Bodoni Moda",
             "italic": true,
             "lineHeight": 1.25,
             "align": "left",
@@ -17448,7 +17474,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     "accent": "#10B981",
     "eyebrow": "PRESENTATION",
     "headline": "The quarter,",
-    "headlineFont": "Playfair Display",
+    "headlineFont": "Fraunces",
     "ink": "#FFFFFF",
     "category": "presentation",
     "tags": [
@@ -17471,8 +17497,8 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "#FEF2F2"
     ],
     "fontDependencies": [
-      "JetBrains Mono",
-      "Playfair Display",
+      "DM Mono",
+      "Fraunces",
       "Inter",
       "Space Grotesk"
     ],
@@ -17487,7 +17513,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#34D399",
         "text": "Q1 2026 · BUSINESS REVIEW",
         "fontSize": 26,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "bold": true,
         "fontWeight": "700",
         "letterSpacing": 5,
@@ -17505,7 +17531,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#FFFFFF",
         "text": "The quarter,",
         "fontSize": 100,
-        "fontFamily": "Playfair Display",
+        "fontFamily": "Fraunces",
         "lineHeight": 1.25,
         "align": "left",
         "fontSizeScale": 0.052083
@@ -17520,7 +17546,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#34D399",
         "text": "on one slide.",
         "fontSize": 100,
-        "fontFamily": "Playfair Display",
+        "fontFamily": "Fraunces",
         "italic": true,
         "lineHeight": 1.25,
         "align": "left",
@@ -17570,7 +17596,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
             "color": "#062033",
             "text": "SCORECARD",
             "fontSize": 25,
-            "fontFamily": "JetBrains Mono",
+            "fontFamily": "DM Mono",
             "bold": true,
             "fontWeight": "700",
             "letterSpacing": 4,
@@ -17588,7 +17614,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
             "color": "#062033",
             "text": "Green across the board.",
             "fontSize": 62,
-            "fontFamily": "Playfair Display",
+            "fontFamily": "Fraunces",
             "lineHeight": 1.25,
             "align": "left",
             "fontSizeScale": 0.032292
@@ -17793,7 +17819,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
             "color": "#34D399",
             "text": "NEXT QUARTER · FOCUS",
             "fontSize": 25,
-            "fontFamily": "JetBrains Mono",
+            "fontFamily": "DM Mono",
             "bold": true,
             "fontWeight": "700",
             "letterSpacing": 4,
@@ -17811,7 +17837,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
             "color": "#FFFFFF",
             "text": "Three bets, one theme:",
             "fontSize": 80,
-            "fontFamily": "Playfair Display",
+            "fontFamily": "Fraunces",
             "lineHeight": 1.25,
             "align": "left",
             "fontSizeScale": 0.041667
@@ -17826,7 +17852,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
             "color": "#34D399",
             "text": "keep what we won.",
             "fontSize": 80,
-            "fontFamily": "Playfair Display",
+            "fontFamily": "Fraunces",
             "italic": true,
             "lineHeight": 1.25,
             "align": "left",
@@ -17852,7 +17878,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
             "color": "#34D399",
             "text": "01",
             "fontSize": 36,
-            "fontFamily": "JetBrains Mono",
+            "fontFamily": "DM Mono",
             "bold": true,
             "fontWeight": "700",
             "lineHeight": 1.25,
@@ -17911,7 +17937,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
             "color": "#34D399",
             "text": "02",
             "fontSize": 36,
-            "fontFamily": "JetBrains Mono",
+            "fontFamily": "DM Mono",
             "bold": true,
             "fontWeight": "700",
             "lineHeight": 1.25,
@@ -17970,7 +17996,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
             "color": "#34D399",
             "text": "03",
             "fontSize": 36,
-            "fontFamily": "JetBrains Mono",
+            "fontFamily": "DM Mono",
             "bold": true,
             "fontWeight": "700",
             "lineHeight": 1.25,
@@ -18623,7 +18649,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     "accent": "#0D9488",
     "eyebrow": "PRESENTATION",
     "headline": "Grow Together",
-    "headlineFont": "Playfair Display",
+    "headlineFont": "Prata",
     "ink": "#134E4A",
     "category": "presentation",
     "tags": [
@@ -18644,8 +18670,8 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "#FDE68A"
     ],
     "fontDependencies": [
-      "JetBrains Mono",
-      "Playfair Display",
+      "DM Mono",
+      "Prata",
       "Lora",
       "Inter",
       "Space Grotesk",
@@ -18672,7 +18698,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#CCFBF1",
         "text": "ANNUAL IMPACT REPORT · 2025",
         "fontSize": 26,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "bold": true,
         "fontWeight": "700",
         "letterSpacing": 5,
@@ -18690,7 +18716,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#134E4A",
         "text": "Grow Together",
         "fontSize": 110,
-        "fontFamily": "Playfair Display",
+        "fontFamily": "Prata",
         "lineHeight": 1.25,
         "align": "left",
         "fontSizeScale": 0.057292
@@ -18773,7 +18799,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
             "color": "#0F766E",
             "text": "WHERE THE GROWTH WENT",
             "fontSize": 25,
-            "fontFamily": "JetBrains Mono",
+            "fontFamily": "DM Mono",
             "bold": true,
             "fontWeight": "700",
             "letterSpacing": 4,
@@ -18791,7 +18817,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
             "color": "#134E4A",
             "text": "Every dollar, twice over.",
             "fontSize": 62,
-            "fontFamily": "Playfair Display",
+            "fontFamily": "Prata",
             "lineHeight": 1.25,
             "align": "left",
             "fontSizeScale": 0.032292
@@ -18937,7 +18963,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
             "color": "#FDE68A",
             "text": "2026 · WHAT’S NEXT",
             "fontSize": 25,
-            "fontFamily": "JetBrains Mono",
+            "fontFamily": "DM Mono",
             "bold": true,
             "fontWeight": "700",
             "letterSpacing": 4,
@@ -18955,7 +18981,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
             "color": "#FFFFFF",
             "text": "A garden within",
             "fontSize": 100,
-            "fontFamily": "Playfair Display",
+            "fontFamily": "Prata",
             "lineHeight": 1.25,
             "align": "left",
             "fontSizeScale": 0.052083
@@ -18970,7 +18996,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
             "color": "#FDE68A",
             "text": "ten minutes of everyone.",
             "fontSize": 100,
-            "fontFamily": "Playfair Display",
+            "fontFamily": "Prata",
             "italic": true,
             "lineHeight": 1.25,
             "align": "left",
@@ -19052,7 +19078,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "#8B7BB8"
     ],
     "fontDependencies": [
-      "JetBrains Mono",
+      "DM Mono",
       "Outfit",
       "Space Grotesk",
       "Inter"
@@ -19088,7 +19114,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#A78BFA",
         "text": "INTRODUCING · SPRING ’26 EVENT",
         "fontSize": 26,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "bold": true,
         "fontWeight": "700",
         "letterSpacing": 5,
@@ -19157,7 +19183,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
             "color": "#A78BFA",
             "text": "THREE IDEAS, ONE APP",
             "fontSize": 25,
-            "fontFamily": "JetBrains Mono",
+            "fontFamily": "DM Mono",
             "bold": true,
             "fontWeight": "700",
             "letterSpacing": 4,
@@ -19356,7 +19382,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
             "color": "#A78BFA",
             "text": "AVAILABILITY",
             "fontSize": 25,
-            "fontFamily": "JetBrains Mono",
+            "fontFamily": "DM Mono",
             "bold": true,
             "fontWeight": "700",
             "letterSpacing": 4,
@@ -19471,7 +19497,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     "accent": "#B08D57",
     "eyebrow": "PRINT",
     "headline": "Amara",
-    "headlineFont": "Dancing Script",
+    "headlineFont": "Great Vibes",
     "ink": "#3E3226",
     "category": "print",
     "tags": [
@@ -19488,7 +19514,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     ],
     "fontDependencies": [
       "Cormorant Garamond",
-      "Dancing Script",
+      "Great Vibes",
       "Inter"
     ],
     "layers": [
@@ -19542,7 +19568,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#3E3226",
         "text": "Amara",
         "fontSize": 110,
-        "fontFamily": "Dancing Script",
+        "fontFamily": "Great Vibes",
         "lineHeight": 1.25,
         "align": "center",
         "fontSizeScale": 0.101852
@@ -19573,7 +19599,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#3E3226",
         "text": "Julian",
         "fontSize": 110,
-        "fontFamily": "Dancing Script",
+        "fontFamily": "Great Vibes",
         "lineHeight": 1.25,
         "align": "center",
         "fontSizeScale": 0.101852
@@ -19729,7 +19755,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "#000000"
     ],
     "fontDependencies": [
-      "JetBrains Mono",
+      "DM Mono",
       "Anton",
       "Inter",
       "Outfit"
@@ -19755,7 +19781,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#A3E635",
         "text": "IRON DISTRICT GYM · MEMBERSHIP DRIVE",
         "fontSize": 28,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "bold": true,
         "fontWeight": "700",
         "letterSpacing": 5,
@@ -19843,7 +19869,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#A3E635",
         "text": "SPRING RATES — FIRST 100 JOINERS",
         "fontSize": 26,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "bold": true,
         "fontWeight": "700",
         "letterSpacing": 3,
@@ -20022,7 +20048,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     "accent": "#7C5A3A",
     "eyebrow": "PRINT",
     "headline": "GROUND & CO",
-    "headlineFont": "DM Serif Display",
+    "headlineFont": "Abril Fatface",
     "ink": "#F5EDE0",
     "category": "print",
     "tags": [
@@ -20042,7 +20068,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "#000000"
     ],
     "fontDependencies": [
-      "DM Serif Display",
+      "Abril Fatface",
       "Inter",
       "Caveat",
       "Lora"
@@ -20068,7 +20094,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#F5EDE0",
         "text": "GROUND & CO",
         "fontSize": 72,
-        "fontFamily": "DM Serif Display",
+        "fontFamily": "Abril Fatface",
         "lineHeight": 1.25,
         "align": "center",
         "fontSizeScale": 0.066667
@@ -20578,7 +20604,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "Bungee",
       "Inter",
       "Outfit",
-      "JetBrains Mono"
+      "DM Mono"
     ],
     "layers": [
       {
@@ -20703,7 +20729,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#A78BFA",
         "text": "TICKETS AT STATICBLOOM.BAND · ALL AGES",
         "fontSize": 24,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "letterSpacing": 3,
         "lineHeight": 1.25,
         "align": "center",
@@ -20718,7 +20744,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     "accent": "#7C9885",
     "eyebrow": "PRINT",
     "headline": "Breathe.",
-    "headlineFont": "Caveat",
+    "headlineFont": "Amatic SC",
     "ink": "#3E5347",
     "category": "print",
     "tags": [
@@ -20738,9 +20764,9 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "#000000"
     ],
     "fontDependencies": [
-      "Caveat",
+      "Amatic SC",
       "Lora",
-      "JetBrains Mono",
+      "DM Mono",
       "Inter"
     ],
     "layers": [
@@ -20787,7 +20813,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#3E5347",
         "text": "Breathe.",
         "fontSize": 130,
-        "fontFamily": "Caveat",
+        "fontFamily": "Amatic SC",
         "bold": true,
         "fontWeight": "700",
         "lineHeight": 1.25,
@@ -20804,7 +20830,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#7C9885",
         "text": "MOVE. RETURN.",
         "fontSize": 64,
-        "fontFamily": "Caveat",
+        "fontFamily": "Amatic SC",
         "bold": true,
         "fontWeight": "700",
         "letterSpacing": 8,
@@ -20863,7 +20889,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#7C9885",
         "text": "THIS WEEK AT STILL POINT",
         "fontSize": 24,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "bold": true,
         "fontWeight": "700",
         "letterSpacing": 4,
@@ -20979,7 +21005,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#8FA396",
         "text": "STILL POINT YOGA · 8 HARBOR LANE · stillpoint.studio",
         "fontSize": 22,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "letterSpacing": 2,
         "lineHeight": 1.25,
         "align": "center",
@@ -21242,7 +21268,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     "fontDependencies": [
       "Outfit",
       "Inter",
-      "JetBrains Mono"
+      "DM Mono"
     ],
     "layers": [
       {
@@ -21389,7 +21415,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#4B5563",
         "text": "TORRES WORKS · BUILD SINCE 2016",
         "fontSize": 18,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "letterSpacing": 3,
         "lineHeight": 1.25,
         "align": "left",
@@ -21423,8 +21449,9 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "#000000"
     ],
     "fontDependencies": [
-      "JetBrains Mono",
+      "DM Mono",
       "Righteous",
+      "Quicksand",
       "Outfit"
     ],
     "layers": [
@@ -21463,7 +21490,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#C4B5FD",
         "text": "EVERY THURSDAY NIGHT",
         "fontSize": 28,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "bold": true,
         "fontWeight": "700",
         "letterSpacing": 6,
@@ -21496,7 +21523,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#DDD6FE",
         "text": "poetry · music · stand-up · stories",
         "fontSize": 34,
-        "fontFamily": "Outfit",
+        "fontFamily": "Quicksand",
         "bold": true,
         "fontWeight": "700",
         "letterSpacing": 2,
@@ -21530,7 +21557,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#EDE9FE",
         "text": "5-minute slots · sign-up at 7, show at 8\nall levels, all voices, warm room",
         "fontSize": 29,
-        "fontFamily": "Outfit",
+        "fontFamily": "Quicksand",
         "lineHeight": 1.5,
         "align": "center",
         "fontSizeScale": 0.026852
@@ -21572,7 +21599,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#A78BFA",
         "text": "THE VELVET ROOM · 32 CEDAR ST · ALL AGES",
         "fontSize": 22,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "letterSpacing": 2,
         "lineHeight": 1.25,
         "align": "center",
@@ -21587,7 +21614,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     "accent": "#FACC15",
     "eyebrow": "PRINT",
     "headline": "MOVING",
-    "headlineFont": "Anton",
+    "headlineFont": "Archivo Black",
     "ink": "#1C1917",
     "category": "print",
     "tags": [
@@ -21603,7 +21630,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "#A8A29E"
     ],
     "fontDependencies": [
-      "Anton",
+      "Archivo Black",
       "Inter",
       "Caveat"
     ],
@@ -21618,7 +21645,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#1C1917",
         "text": "THIS SATURDAY · 8 AM – 2 PM · RAIN OR SHINE",
         "fontSize": 34,
-        "fontFamily": "Anton",
+        "fontFamily": "Archivo Black",
         "lineHeight": 1.25,
         "align": "center",
         "fontSizeScale": 0.031481
@@ -21633,7 +21660,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#1C1917",
         "text": "MOVING",
         "fontSize": 170,
-        "fontFamily": "Anton",
+        "fontFamily": "Archivo Black",
         "lineHeight": 1.25,
         "align": "center",
         "fontSizeScale": 0.157407
@@ -21648,7 +21675,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#DC2626",
         "text": "SALE",
         "fontSize": 170,
-        "fontFamily": "Anton",
+        "fontFamily": "Archivo Black",
         "lineHeight": 1.25,
         "align": "center",
         "fontSizeScale": 0.157407
@@ -21663,7 +21690,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#1C1917",
         "text": "EVERYTHING MUST GO",
         "fontSize": 54,
-        "fontFamily": "Anton",
+        "fontFamily": "Archivo Black",
         "lineHeight": 1.25,
         "align": "center",
         "fontSizeScale": 0.05
@@ -21749,7 +21776,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#1C1917",
         "text": "47 BIRCH RD",
         "fontSize": 40,
-        "fontFamily": "Anton",
+        "fontFamily": "Archivo Black",
         "lineHeight": 1.25,
         "align": "left",
         "fontSizeScale": 0.037037
@@ -22266,7 +22293,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     "accent": "#FB7185",
     "eyebrow": "DOCUMENT",
     "headline": "Kai Nakamura",
-    "headlineFont": "Playfair Display",
+    "headlineFont": "Fraunces",
     "ink": "#FFFFFF",
     "category": "document",
     "tags": [
@@ -22289,7 +22316,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "#000000"
     ],
     "fontDependencies": [
-      "Playfair Display",
+      "Fraunces",
       "Outfit",
       "Inter",
       "Lora"
@@ -22315,7 +22342,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#FFFFFF",
         "text": "Kai Nakamura",
         "fontSize": 68,
-        "fontFamily": "Playfair Display",
+        "fontFamily": "Fraunces",
         "bold": true,
         "fontWeight": "700",
         "lineHeight": 1.25,
@@ -22427,7 +22454,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#1F2937",
         "text": "Senior Product Designer — Fable",
         "fontSize": 30,
-        "fontFamily": "Playfair Display",
+        "fontFamily": "Fraunces",
         "bold": true,
         "fontWeight": "700",
         "lineHeight": 1.25,
@@ -22474,7 +22501,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#1F2937",
         "text": "Product Designer — Hearth",
         "fontSize": 30,
-        "fontFamily": "Playfair Display",
+        "fontFamily": "Fraunces",
         "bold": true,
         "fontWeight": "700",
         "lineHeight": 1.25,
@@ -22521,7 +22548,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#1F2937",
         "text": "Design Intern — Studio Dash",
         "fontSize": 30,
-        "fontFamily": "Playfair Display",
+        "fontFamily": "Fraunces",
         "bold": true,
         "fontWeight": "700",
         "lineHeight": 1.25,
@@ -22830,7 +22857,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     "accent": "#1E3A5F",
     "eyebrow": "DOCUMENT",
     "headline": "Rachel Okonjo",
-    "headlineFont": "Dancing Script",
+    "headlineFont": "Great Vibes",
     "ink": "#172A40",
     "category": "document",
     "tags": [
@@ -22850,7 +22877,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     "fontDependencies": [
       "Playfair Display",
       "Inter",
-      "Dancing Script"
+      "Great Vibes"
     ],
     "layers": [
       {
@@ -23043,7 +23070,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#172A40",
         "text": "Rachel Okonjo",
         "fontSize": 52,
-        "fontFamily": "Dancing Script",
+        "fontFamily": "Great Vibes",
         "lineHeight": 1.25,
         "align": "left",
         "fontSizeScale": 0.041935
@@ -23106,7 +23133,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "#CCFBF1"
     ],
     "fontDependencies": [
-      "JetBrains Mono",
+      "DM Mono",
       "Outfit",
       "Inter"
     ],
@@ -23131,7 +23158,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#0F766E",
         "text": "PROJECT PROPOSAL · #2026-014",
         "fontSize": 22,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "bold": true,
         "fontWeight": "700",
         "letterSpacing": 3,
@@ -23257,7 +23284,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#0F766E",
         "text": "TIMELINE",
         "fontSize": 20,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "bold": true,
         "fontWeight": "700",
         "letterSpacing": 3,
@@ -23522,7 +23549,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     ],
     "fontDependencies": [
       "Space Grotesk",
-      "JetBrains Mono",
+      "DM Mono",
       "Inter",
       "Caveat"
     ],
@@ -23554,7 +23581,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#64748B",
         "text": "#INV-2026-0347",
         "fontSize": 24,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "letterSpacing": 2,
         "lineHeight": 1.25,
         "align": "left",
@@ -24116,7 +24143,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     "accent": "#2563EB",
     "eyebrow": "DOCUMENT",
     "headline": "The Willow Weekly",
-    "headlineFont": "Outfit",
+    "headlineFont": "Quicksand",
     "ink": "#FFFFFF",
     "category": "document",
     "tags": [
@@ -24140,7 +24167,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     ],
     "fontDependencies": [
       "Inter",
-      "Outfit",
+      "Quicksand",
       "Lora"
     ],
     "layers": [
@@ -24192,7 +24219,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#FFFFFF",
         "text": "The Willow Weekly",
         "fontSize": 74,
-        "fontFamily": "Outfit",
+        "fontFamily": "Quicksand",
         "bold": true,
         "fontWeight": "700",
         "lineHeight": 1.25,
@@ -24224,7 +24251,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#1E40AF",
         "text": "🌟 STUDENTS OF THE MONTH",
         "fontSize": 30,
-        "fontFamily": "Outfit",
+        "fontFamily": "Quicksand",
         "bold": true,
         "fontWeight": "700",
         "lineHeight": 1.25,
@@ -24266,7 +24293,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#1E40AF",
         "text": "📚 SPRING BOOK FAIR — NEXT WEEK",
         "fontSize": 28,
-        "fontFamily": "Outfit",
+        "fontFamily": "Quicksand",
         "bold": true,
         "fontWeight": "700",
         "lineHeight": 1.25,
@@ -24298,7 +24325,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#1E40AF",
         "text": "🥗 LUNCH MENU CHANGES",
         "fontSize": 30,
-        "fontFamily": "Outfit",
+        "fontFamily": "Quicksand",
         "bold": true,
         "fontWeight": "700",
         "lineHeight": 1.25,
@@ -24340,7 +24367,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#854D0E",
         "text": "DATES TO KNOW",
         "fontSize": 26,
-        "fontFamily": "Outfit",
+        "fontFamily": "Quicksand",
         "bold": true,
         "fontWeight": "700",
         "lineHeight": 1.25,
@@ -24382,7 +24409,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#166534",
         "text": "🏃 FUN RUN SPONSORS",
         "fontSize": 26,
-        "fontFamily": "Outfit",
+        "fontFamily": "Quicksand",
         "bold": true,
         "fontWeight": "700",
         "lineHeight": 1.25,
@@ -24430,7 +24457,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#1E40AF",
         "text": "A NOTE FROM MRS. ADEYEMI",
         "fontSize": 26,
-        "fontFamily": "Outfit",
+        "fontFamily": "Quicksand",
         "bold": true,
         "fontWeight": "700",
         "lineHeight": 1.25,
@@ -24498,7 +24525,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "#64748B"
     ],
     "fontDependencies": [
-      "JetBrains Mono",
+      "DM Mono",
       "Space Grotesk",
       "Inter"
     ],
@@ -24557,7 +24584,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#818CF8",
         "text": "TECHNICAL WHITEPAPER · V1.2 · MARCH 2026",
         "fontSize": 22,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "bold": true,
         "fontWeight": "700",
         "letterSpacing": 3,
@@ -24658,7 +24685,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#64748B",
         "text": "engineering.canvix.dev/papers",
         "fontSize": 20,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "lineHeight": 1.25,
         "align": "left",
         "fontSizeScale": 0.016129
@@ -24695,7 +24722,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     "fontDependencies": [
       "Inter",
       "Manrope",
-      "JetBrains Mono"
+      "DM Mono"
     ],
     "layers": [
       {
@@ -24799,7 +24826,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#A8A29E",
         "text": "10:00",
         "fontSize": 26,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "bold": true,
         "fontWeight": "700",
         "lineHeight": 1.25,
@@ -24858,7 +24885,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#A8A29E",
         "text": "10:05",
         "fontSize": 26,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "bold": true,
         "fontWeight": "700",
         "lineHeight": 1.25,
@@ -24917,7 +24944,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#A8A29E",
         "text": "10:15",
         "fontSize": 26,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "bold": true,
         "fontWeight": "700",
         "lineHeight": 1.25,
@@ -24991,7 +25018,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#A8A29E",
         "text": "10:40",
         "fontSize": 26,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "bold": true,
         "fontWeight": "700",
         "lineHeight": 1.25,
@@ -25050,7 +25077,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#A8A29E",
         "text": "10:50",
         "fontSize": 26,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "bold": true,
         "fontWeight": "700",
         "lineHeight": 1.25,
@@ -25191,7 +25218,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     "accent": "#991B1B",
     "eyebrow": "DOCUMENT",
     "headline": "FERNWAY",
-    "headlineFont": "Playfair Display",
+    "headlineFont": "Bodoni Moda",
     "ink": "#111827",
     "category": "document",
     "tags": [
@@ -25210,8 +25237,9 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "#E5E7EB"
     ],
     "fontDependencies": [
-      "Playfair Display",
+      "Bodoni Moda",
       "Inter",
+      "Playfair Display",
       "Lora"
     ],
     "layers": [
@@ -25225,7 +25253,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#111827",
         "text": "FERNWAY",
         "fontSize": 54,
-        "fontFamily": "Playfair Display",
+        "fontFamily": "Bodoni Moda",
         "bold": true,
         "fontWeight": "700",
         "lineHeight": 1.25,
@@ -25495,7 +25523,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     "accent": "#EF4444",
     "eyebrow": "THUMBNAIL",
     "headline": "I HIT",
-    "headlineFont": "Bungee",
+    "headlineFont": "Luckiest Guy",
     "ink": "#FFFFFF",
     "category": "thumbnail",
     "tags": [
@@ -25514,7 +25542,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "#000000"
     ],
     "fontDependencies": [
-      "Bungee",
+      "Luckiest Guy",
       "Bebas Neue",
       "Inter"
     ],
@@ -25565,7 +25593,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#FFFFFF",
         "text": "I HIT",
         "fontSize": 90,
-        "fontFamily": "Bungee",
+        "fontFamily": "Luckiest Guy",
         "lineHeight": 1.25,
         "align": "left",
         "fontSizeScale": 0.070313
@@ -25580,7 +25608,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#FACC15",
         "text": "RANK 1",
         "fontSize": 90,
-        "fontFamily": "Bungee",
+        "fontFamily": "Luckiest Guy",
         "lineHeight": 1.25,
         "align": "left",
         "fontSizeScale": 0.070313
@@ -25643,7 +25671,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#FFFFFF",
         "text": "FINAL\nGAMEPLAY",
         "fontSize": 72,
-        "fontFamily": "Bungee",
+        "fontFamily": "Luckiest Guy",
         "lineHeight": 1.25,
         "align": "center",
         "fontSizeScale": 0.05625
@@ -25686,7 +25714,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "#334155"
     ],
     "fontDependencies": [
-      "JetBrains Mono",
+      "DM Mono",
       "Outfit",
       "Inter"
     ],
@@ -25750,7 +25778,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#0EA5E9",
         "text": "AFTER 6 MONTHS",
         "fontSize": 30,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "bold": true,
         "fontWeight": "700",
         "letterSpacing": 3,
@@ -25859,7 +25887,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     "accent": "#FB7185",
     "eyebrow": "THUMBNAIL",
     "headline": "slow morning,",
-    "headlineFont": "Dancing Script",
+    "headlineFont": "Sacramento",
     "ink": "#4C1D95",
     "category": "thumbnail",
     "tags": [
@@ -25877,10 +25905,10 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "#000000"
     ],
     "fontDependencies": [
-      "Outfit",
-      "Dancing Script",
+      "Quicksand",
+      "Sacramento",
       "Inter",
-      "JetBrains Mono"
+      "DM Mono"
     ],
     "layers": [
       {
@@ -25958,7 +25986,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#FFFFFF",
         "text": "a day in my life",
         "fontSize": 48,
-        "fontFamily": "Outfit",
+        "fontFamily": "Quicksand",
         "bold": true,
         "fontWeight": "700",
         "lineHeight": 1.25,
@@ -25975,7 +26003,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#4C1D95",
         "text": "slow morning,",
         "fontSize": 100,
-        "fontFamily": "Dancing Script",
+        "fontFamily": "Sacramento",
         "bold": true,
         "fontWeight": "700",
         "lineHeight": 1.25,
@@ -25992,7 +26020,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#BE185D",
         "text": "big news 🤍",
         "fontSize": 100,
-        "fontFamily": "Dancing Script",
+        "fontFamily": "Sacramento",
         "bold": true,
         "fontWeight": "700",
         "lineHeight": 1.25,
@@ -26037,7 +26065,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#E9D5FF",
         "text": "@liam.makes · vlog #214",
         "fontSize": 20,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "letterSpacing": 2,
         "lineHeight": 1.25,
         "align": "left",
@@ -26072,7 +26100,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "#000000"
     ],
     "fontDependencies": [
-      "JetBrains Mono",
+      "DM Mono",
       "Poppins",
       "Lora"
     ],
@@ -26087,7 +26115,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#16A34A",
         "text": "BEGINNER FRIENDLY · 15 MIN",
         "fontSize": 27,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "bold": true,
         "fontWeight": "700",
         "letterSpacing": 2,
@@ -26314,7 +26342,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "#000000"
     ],
     "fontDependencies": [
-      "JetBrains Mono",
+      "DM Mono",
       "Playfair Display",
       "Inter",
       "Outfit"
@@ -26363,7 +26391,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#F59E0B",
         "text": "THE DEEP WORK PODCAST · EP. 42",
         "fontSize": 24,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "bold": true,
         "fontWeight": "700",
         "letterSpacing": 2,
@@ -26658,7 +26686,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "#000000"
     ],
     "fontDependencies": [
-      "JetBrains Mono",
+      "DM Mono",
       "Playfair Display",
       "Lora",
       "Outfit"
@@ -26698,7 +26726,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#EA580C",
         "text": "WEEKNIGHT DINNER · UNDER $10",
         "fontSize": 25,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "bold": true,
         "fontWeight": "700",
         "letterSpacing": 2,
@@ -26808,7 +26836,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     "accent": "#78350F",
     "eyebrow": "LOGO",
     "headline": "NORTH PEAK",
-    "headlineFont": "Playfair Display",
+    "headlineFont": "Prata",
     "ink": "#FFF7E8",
     "category": "logo",
     "tags": [
@@ -26827,7 +26855,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     ],
     "fontDependencies": [
       "Cinzel",
-      "Playfair Display",
+      "Prata",
       "Inter"
     ],
     "layers": [
@@ -26921,7 +26949,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#FFF7E8",
         "text": "NORTH PEAK",
         "fontSize": 56,
-        "fontFamily": "Playfair Display",
+        "fontFamily": "Prata",
         "lineHeight": 1.25,
         "align": "center",
         "fontSizeScale": 0.07
@@ -27247,10 +27275,10 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     ],
     "fontDependencies": [
       "Cinzel",
-      "Cormorant Garamond",
+      "EB Garamond",
       "Playfair Display",
       "Inter",
-      "Dancing Script"
+      "Great Vibes"
     ],
     "layers": [
       {
@@ -27330,7 +27358,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#57534E",
         "text": "This certificate is proudly presented to",
         "fontSize": 30,
-        "fontFamily": "Cormorant Garamond",
+        "fontFamily": "EB Garamond",
         "italic": true,
         "lineHeight": 1.25,
         "align": "center",
@@ -27379,7 +27407,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#44403C",
         "text": "for outstanding achievement in\n{{course_name}}",
         "fontSize": 34,
-        "fontFamily": "Cormorant Garamond",
+        "fontFamily": "EB Garamond",
         "lineHeight": 1.25,
         "align": "center",
         "fontSizeScale": 0.019384
@@ -27394,7 +27422,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#57534E",
         "text": "{{date}}",
         "fontSize": 28,
-        "fontFamily": "Cormorant Garamond",
+        "fontFamily": "EB Garamond",
         "lineHeight": 1.25,
         "align": "center",
         "fontSizeScale": 0.015964
@@ -27443,7 +27471,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#1C1917",
         "text": "{{presenter_name}}",
         "fontSize": 48,
-        "fontFamily": "Dancing Script",
+        "fontFamily": "Great Vibes",
         "lineHeight": 1.25,
         "align": "center",
         "fontSizeScale": 0.027366
@@ -28489,7 +28517,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     ],
     "fontDependencies": [
       "Inter",
-      "JetBrains Mono"
+      "DM Mono"
     ],
     "layers": [
       {
@@ -28563,7 +28591,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#334155",
         "text": "{{email}}",
         "fontSize": 20,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "lineHeight": 1.25,
         "align": "center",
         "fontSizeScale": 0.019048
@@ -28578,7 +28606,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#334155",
         "text": "{{phone}}",
         "fontSize": 20,
-        "fontFamily": "JetBrains Mono",
+        "fontFamily": "DM Mono",
         "lineHeight": 1.25,
         "align": "center",
         "fontSizeScale": 0.019048
@@ -28853,7 +28881,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     "accent": "#6D28D9",
     "eyebrow": "PRINT",
     "headline": "{{event_name}}",
-    "headlineFont": "Anton",
+    "headlineFont": "Archivo Black",
     "ink": "#FFFFFF",
     "category": "print",
     "tags": [
@@ -28872,7 +28900,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     ],
     "fontDependencies": [
       "Inter",
-      "Anton",
+      "Archivo Black",
       "Space Grotesk"
     ],
     "layers": [
@@ -28922,7 +28950,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#FFFFFF",
         "text": "{{event_name}}",
         "fontSize": 110,
-        "fontFamily": "Anton",
+        "fontFamily": "Archivo Black",
         "lineHeight": 1.25,
         "align": "center",
         "fontSizeScale": 0.08871
@@ -29034,7 +29062,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
     "accent": "#DC2626",
     "eyebrow": "SOCIAL",
     "headline": "{{event_name}}",
-    "headlineFont": "Bungee",
+    "headlineFont": "Titan One",
     "ink": "#FCA5A5",
     "category": "social",
     "tags": [
@@ -29053,7 +29081,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
       "#F59E0B"
     ],
     "fontDependencies": [
-      "Bungee",
+      "Titan One",
       "Poppins"
     ],
     "layers": [
@@ -29112,7 +29140,7 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "color": "#FCA5A5",
         "text": "{{event_name}}",
         "fontSize": 104,
-        "fontFamily": "Bungee",
+        "fontFamily": "Titan One",
         "lineHeight": 1.25,
         "align": "center",
         "fontSizeScale": 0.096296

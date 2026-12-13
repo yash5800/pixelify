@@ -44,9 +44,13 @@ import {
 } from '@/lib/studioGeometry';
 import type { StudioSafeZoneKind } from '@/lib/studioFormats';
 import { resolvePageSize } from '@/lib/studioPageSize';
+import { getImageMaskCssClipPath } from '@/lib/studioMasks';
 import {
+  buildImageFilterCss,
   getContrastInk,
   getGroupBounds,
+  getTextCurveRadius,
+  getVignetteIntensity,
   getSlotImageSrc,
   isSlotLayer,
   resolveDynamicText,
@@ -1186,16 +1190,8 @@ export default function StageCanvas({
                         : null;
 
                     const filters = layer.filters;
-                    const filterCss = filters
-                      ? [
-                          filters.brightness !== 100 ? `brightness(${filters.brightness}%)` : '',
-                          filters.contrast !== 100 ? `contrast(${filters.contrast}%)` : '',
-                          filters.saturate !== 100 ? `saturate(${filters.saturate}%)` : '',
-                          filters.blur > 0 ? `blur(${filters.blur * visualScale * zoom}px)` : '',
-                        ]
-                          .filter(Boolean)
-                          .join(' ')
-                      : undefined;
+                    const filterCss = buildImageFilterCss(filters, visualScale * zoom) || undefined;
+                    const vignetteIntensity = getVignetteIntensity(filters);
 
                     const isLayerSelected = isCurrentPage && selectedIds.includes(layer.id);
 
@@ -1357,12 +1353,7 @@ export default function StageCanvas({
                                     layer.imageMask === 'rounded'
                                       ? '16%'
                                       : `${(layer.borderRadius || 0) * visualScale * zoom}px`,
-                                  clipPath:
-                                    layer.imageMask === 'circle'
-                                      ? 'circle(50% at 50% 50%)'
-                                      : layer.imageMask === 'hexagon'
-                                        ? 'polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%)'
-                                        : undefined,
+                                  clipPath: getImageMaskCssClipPath(layer.imageMask),
                                 }}
                               />
                             ) : (
@@ -1379,10 +1370,7 @@ export default function StageCanvas({
                                       : layer.imageMask === 'rounded'
                                         ? '16%'
                                         : `${(layer.borderRadius || 0) * visualScale * zoom}px`,
-                                  clipPath:
-                                    layer.imageMask === 'hexagon'
-                                      ? 'polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%)'
-                                      : undefined,
+                                  clipPath: getImageMaskCssClipPath(layer.imageMask),
                                   border: `1.5px dashed ${layer.strokeColor || '#262626'}`,
                                 }}
                               >
@@ -1419,12 +1407,7 @@ export default function StageCanvas({
                                     layer.imageMask === 'rounded'
                                       ? '16%'
                                       : `${(layer.borderRadius || 0) * visualScale * zoom}px`,
-                                  clipPath:
-                                    layer.imageMask === 'circle'
-                                      ? 'circle(50% at 50% 50%)'
-                                      : layer.imageMask === 'hexagon'
-                                        ? 'polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%)'
-                                        : undefined,
+                                  clipPath: getImageMaskCssClipPath(layer.imageMask),
                                   border:
                                     layer.strokeWidth && layer.strokeColor
                                       ? `${Math.max(1, layer.strokeWidth * visualScale * zoom)}px solid ${layer.strokeColor}`
@@ -1436,6 +1419,17 @@ export default function StageCanvas({
                                       : undefined,
                                 }}
                               />
+
+                              {vignetteIntensity > 0 && (
+                                <div
+                                  aria-hidden="true"
+                                  className="pointer-events-none absolute inset-0"
+                                  style={{
+                                    background: `radial-gradient(ellipse at center, transparent 52%, rgba(0,0,0,${(0.55 * vignetteIntensity) / 100}) 100%)`,
+                                    clipPath: getImageMaskCssClipPath(layer.imageMask),
+                                  }}
+                                />
+                              )}
 
                               {/* Interactive Crop Frame Overlay */}
                               {cropDraft && cropDraft.layerId === layer.id && (
@@ -1817,7 +1811,6 @@ export default function StageCanvas({
                                   }}
                                 >
                                   {layer.textCurve &&
-                                  layer.textCurve > 0 &&
                                   !resolveDynamicText(layer, idx, pages.length).includes('\n') ? (
                                     <span
                                       className="relative block h-full w-full"
@@ -1830,18 +1823,21 @@ export default function StageCanvas({
                                             all.length <= 1
                                               ? 0
                                               : -amount / 2 + (amount * glyphIndex) / (all.length - 1);
-                                          const radius = Math.max(
-                                            18,
-                                            (layer.w * pageSize.width * visualScale * zoom) /
-                                              ((amount * Math.PI) / 180 || 1)
-                                          );
+                                          // Signed radius (Task 21c): negative
+                                          // amount mirrors glyphs below center.
+                                          const radius =
+                                            getTextCurveRadius(
+                                              amount,
+                                              layer.w * pageSize.width * visualScale * zoom,
+                                              18
+                                            ) ?? 18;
                                           return (
                                             <span
                                               key={`${glyphIndex}-${glyph}`}
                                               aria-hidden="true"
                                               className="absolute left-1/2 top-1/2 inline-block"
                                               style={{
-                                                transform: `translate(-50%, -50%) rotate(${angle}deg) translateY(-${radius}px) rotate(${-angle}deg)`,
+                                                transform: `translate(-50%, -50%) rotate(${angle}deg) translateY(${-radius}px) rotate(${-angle}deg)`,
                                                 whiteSpace: 'pre',
                                                 fontSize: `${Math.max(8, (layer.fontSize || 48) * visualScale * zoom)}px`,
                                                 color: layer.gradientFill ? 'transparent' : layer.color,
