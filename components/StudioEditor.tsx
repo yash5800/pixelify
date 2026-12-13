@@ -96,6 +96,7 @@ import {
 } from '@/lib/studioRenderer';
 import { clampPageHeight, resolvePageSize, validatePageSize } from '@/lib/studioPageSize';
 import { formatBytes } from '@/lib/bgUtils';
+import { exportExtensionForBlobType } from '@/lib/studioSvgExport';
 import {
   FONT_FAMILIES,
   type ElementPreset,
@@ -2480,6 +2481,10 @@ export default function StudioEditor() {
         // Quality preset (Task 12): JPEG/WebP encode at the chosen quality;
         // PNG is lossless and ignores it. Default preserves the old 0.94.
         blob = await renderStudioPageToBlob(activePage, pageIndex, pages.length, activePageSize.width, activePageSize.height, format, quality);
+        // Name the download (and toast) after the ACTUAL encoded bytes:
+        // canvas.toBlob falls back to PNG when WebP/JPEG encode is
+        // unsupported, so `format` alone can mislabel the file.
+        ext = exportExtensionForBlobType(blob.type, ext);
         detail = `${activePageSize.width}×${activePageSize.height} px · ${formatBytes(blob.size)}`;
       }
 

@@ -16,26 +16,43 @@ export function escapeSvgXml(value: string): string {
 }
 
 export interface SvgLinearGradient {
-  /** The `<linearGradient>` def markup (escaped id, corrected direction). */
+  /** The `<linearGradient>` def markup (escaped id, user-space endpoints). */
   def: string;
   /** Fill reference for the def, e.g. `url(#gradient-abc)`. */
   href: string;
+}
+
+/** Target rectangle (user/page px) a gradient is painted over. */
+export interface SvgGradientBBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
 }
 
 /**
  * Builds an SVG linear gradient from a CSS `linear-gradient(...)` value, or
  * null when the value is not a linear gradient.
  *
- * Direction convention (shared with the canvas path in
- * `gradientForRect`/`paintPageBackground`, which use `deg - 90`): CSS
- * 0deg = up, 90deg = right, 180deg = down. The default SVG gradient vector
- * points east and SVG `rotate()` is clockwise in screen coordinates, so
- * rotating by `deg - 90` points the gradient along (sin deg, -cos deg) —
- * exactly the CSS direction. (The previous exporter used `90 - deg`, which
- * mirrors every gradient vertically vs the PNG/canvas render; fixed in
- * Task 12 and pinned by scripts/studio-svg-export.test.mjs.)
+ * Endpoints are emitted with `gradientUnits="userSpaceOnUse"`, computed per
+ * target bbox exactly as the canvas path does (`gradientForRect` /
+ * `paintPageBackground` in lib/studioRenderer.ts): direction
+ * (cos(deg−90°), sin(deg−90°)) = (sin deg, −cos deg) — CSS 0deg=up,
+ * 90deg=right, 180deg=down — from bbox center ± dir·(hypot(w,h)/2).
+ *
+ * Why not a `gradientTransform="rotate(...)"` in the default
+ * objectBoundingBox space (Task 12 round 1 + review): bbox scaling skews
+ * the direction on non-square targets (135° on 800×600 rendered at
+ * atan2(600,800)≈36.9°) and compresses stop spacing vs canvas. User-space
+ * endpoints are screen-correct at any aspect; pinned by the screen-space
+ * oracle in scripts/studio-svg-export.test.mjs. (The pre-Task-12 exporter
+ * additionally used rotate(90−deg), mirroring every gradient vertically.)
  */
-export function buildSvgLinearGradient(value: string, id: string): SvgLinearGradient | null {
+export function buildSvgLinearGradient(
+  value: string,
+  id: string,
+  bbox: SvgGradientBBox
+): SvgLinearGradient | null {
   const match = /^linear-gradient\(\s*([-\d.]+)deg\s*,\s*(.+)\)$/i.exec((value || '').trim());
   if (!match) return null;
   const stops = match[2]
@@ -50,11 +67,34 @@ export function buildSvgLinearGradient(value: string, id: string): SvgLinearGrad
       return `<stop offset="${offset}" stop-color="${escapeSvgXml(bits[1].trim())}"/>`;
     })
     .join('');
+  const angle = ((Number(match[1]) - 90) * Math.PI) / 180;
+  const cx = bbox.x + bbox.w / 2;
+  const cy = bbox.y + bbox.h / 2;
+  const reach = Math.hypot(bbox.w, bbox.h) / 2;
+  const dx = Math.cos(angle) * reach;
+  const dy = Math.sin(angle) * reach;
   const safeId = escapeSvgXml(id);
   return {
-    def: `<linearGradient id="${safeId}" gradientTransform="rotate(${Number(match[1]) - 90} .5 .5)">${stops}</linearGradient>`,
+    def: `<linearGradient id="${safeId}" gradientUnits="userSpaceOnUse" x1="${cx - dx}" y1="${cy - dy}" x2="${cx + dx}" y2="${cy + dy}">${stops}</linearGradient>`,
     href: `url(#${safeId})`,
   };
+}
+
+/**
+ * File extension for an encoded export blob, derived from the blob's actual
+ * MIME type (Task 12 review round 1, Important 2). `canvas.toBlob` falls
+ * back to PNG when the requested type (e.g. WebP) is unsupported, so the
+ * requested format alone can mislabel the download. Rule: known raster
+ * types map png/jpg/webp (case-insensitive, parameters ignored); an empty
+ * type (some canvas implementations report '') or an unrecognized type
+ * falls back to the requested extension.
+ */
+export function exportExtensionForBlobType(blobType: string, requestedExtension: string): string {
+  const mime = (blobType || '').split(';')[0].trim().toLowerCase();
+  if (mime === 'image/png') return 'png';
+  if (mime === 'image/jpeg') return 'jpg';
+  if (mime === 'image/webp') return 'webp';
+  return requestedExtension;
 }
 
 /**

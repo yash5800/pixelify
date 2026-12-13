@@ -872,7 +872,7 @@ export async function renderStudioPageToSvgBlob(page: StudioPage, pageIndex: num
   // Gradient direction/clip building lives in ./studioSvgExport (pure,
   // node-testable). The old inline rotate(90-deg) mirrored every gradient
   // vs the canvas render — fixed there (Task 12).
-  const bgGradient = buildSvgLinearGradient(page.background, 'page-gradient');
+  const bgGradient = buildSvgLinearGradient(page.background, 'page-gradient', { x: 0, y: 0, w: width, h: height });
   if (bgGradient) defs.push(bgGradient.def);
   const backgroundFill = bgGradient?.href || (page.background === 'transparent' ? 'none' : xml(page.background));
   const nodes: string[] = [`<rect width="100%" height="100%" fill="${backgroundFill}"/>`];
@@ -909,7 +909,7 @@ export async function renderStudioPageToSvgBlob(page: StudioPage, pageIndex: num
     const w = layer.w * width;
     const h = layer.h * height;
     const transform = layer.rotation ? ` transform="rotate(${layer.rotation} ${x + w / 2} ${y + h / 2})"` : '';
-    const layerGradient = buildSvgLinearGradient(layer.gradientFill || layer.color, `gradient-${layer.id}`);
+    const layerGradient = buildSvgLinearGradient(layer.gradientFill || layer.color, `gradient-${layer.id}`, { x, y, w, h });
     if (layerGradient) defs.push(layerGradient.def);
     const fill = layerGradient?.href || xml(layer.color || '#000');
     if (layer.kind === 'rect' || layer.kind === 'circle') {
@@ -1017,7 +1017,18 @@ export async function renderStudioPageToSvgBlob(page: StudioPage, pageIndex: num
       const totalTextH = rows.length * lineStep;
       const startY = y + Math.max(fontSize * 0.5, (h - totalTextH) / 2 + lineStep * 0.5);
       const body = rows.map((row, index) => `<tspan x="${tx}" dy="${index ? lineStep : 0}">${xml(row)}</tspan>`).join('');
-      const textGradient = layer.gradientFill ? buildSvgLinearGradient(layer.gradientFill, `gradient-text-${layer.id}`) : null;
+      // Mirror the canvas text gradient rect (gradientForRect call in
+      // drawStudioLayer): local rect (-w/2, startY, w, max(lineH,totalTextH))
+      // with startY = max(-h/2+padY, -totalTextH/2), padY 10/2 (bg pill or
+      // not) at export scale 1 — expressed here in page coordinates.
+      const textPadY = layer.bgPill && layer.bgPill !== 'none' ? 10 : 2;
+      const textGradientBbox = {
+        x,
+        y: y + h / 2 + Math.max(-h / 2 + textPadY, -totalTextH / 2),
+        w,
+        h: Math.max(lineStep, totalTextH),
+      };
+      const textGradient = layer.gradientFill ? buildSvgLinearGradient(layer.gradientFill, `gradient-text-${layer.id}`, textGradientBbox) : null;
       if (textGradient) defs.push(textGradient.def);
       const color = textGradient?.href || xml(layer.color);
       if (layer.textCurve && layer.textCurve > 0 && rows.length === 1) {

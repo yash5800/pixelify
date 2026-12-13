@@ -712,7 +712,8 @@ task report).
 
 | Path | Verdict |
 |---|---|
-| Linear gradients (page bg, rect/circle fill, text fill) | **BUG (fixed).** Exporter used `rotate(90-deg)`, vertically mirroring every gradient vs the canvas path (CSS convention deg−90). Fix: `deg − 90` in `lib/studioSvgExport.ts:buildSvgLinearGradient`, pinned by direction-oracle unit test + browser smoke (135deg→rotate(45), 45deg→rotate(−45)). This closes the §7.4/§7.5(5) spike finding. |
+| Linear gradients (page bg, rect/circle fill, text fill) | **BUG (fixed, review round 1).** Exporter used `rotate(90-deg)`, vertically mirroring every gradient vs the canvas path. Fix in `lib/studioSvgExport.ts:buildSvgLinearGradient`: `gradientUnits="userSpaceOnUse"` endpoints per target bbox mirroring canvas `gradientForRect` (center ± dir·diag/2, dir=(sin deg,−cos deg)) — a bbox-space rotate skews direction on non-square targets (135° on 800×600 → 36.9° screen) and compresses stop spacing. Pinned by screen-space oracle unit test (135° on 800×600 → endpoints (46.4466,−53.5534)→(753.5534,653.5534), screen angle exactly 45°) + browser smoke. This closes the §7.4/§7.5(5) spike finding. |
+| Raster download extension | **BUG (fixed, review round 1).** Extension came from the requested format; `canvas.toBlob` PNG fallback on WebP-less engines downloaded PNG bytes as `.webp`. Now derived from `blob.type` via `exportExtensionForBlobType` (empty/unknown type → requested extension); toast follows the actual type. |
 | Explicit gradient stop offsets | **BUG (fixed).** Offset `%` was dropped (`offset="30"` clamps to 100% in SVG); now emitted as `30%`. |
 | Vector-shape gradients (`studioShapes`) | Correct already (deg−90 convention); untouched. |
 | Text, table, circle/rect/line, chart element (nested artwork SVG), stroke | Verified rendering in browser smoke (source + runtime). |
