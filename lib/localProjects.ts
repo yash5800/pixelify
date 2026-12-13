@@ -12,9 +12,11 @@ import type {
 } from './studioTypes';
 
 const DB_NAME = 'pixelify-local-projects';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 const PROJECTS = 'projects';
 const ASSETS = 'assets';
+const FOLDERS = 'folders';
+const VERSIONS = 'versions';
 const STUDIO_UPLOADS = 'studio_uploads';
 const STUDIO_FONTS = 'studio_fonts';
 
@@ -31,6 +33,98 @@ export interface LocalProjectSummary {
   height?: number;
   pageCount?: number;
   layerCount?: number;
+  folderId?: string | null;
+  starred?: boolean;
+  trashedAt?: number | null;
+}
+
+export interface StudioFolder {
+  id: string;
+  name: string;
+  parentId?: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface StudioProjectVersion {
+  id: string;
+  projectId: string;
+  label: string;
+  stateJson: string;
+  createdAt: number;
+  manual: boolean;
+}
+
+export interface LocalProjectOrgFilter {
+  folderId?: string | null;
+  starredOnly?: boolean;
+  includeTrashed?: boolean;
+  trashedOnly?: boolean;
+}
+
+export const VERSION_CAP = 30;
+export const TRASH_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+
+type OrgFields = { folderId?: string | null; starred?: boolean; trashedAt?: number | null };
+
+/**
+ * v2 -> v3 record migration (pure): organisation fields default on read
+ * (`folderId: null`, `starred: false`, `trashedAt: null`) without touching
+ * `state` — layers stay byte-identical, so a v2 project opens and renders
+ * exactly as before (Review Focus #1). Idempotent; input never mutated.
+ */
+export function migrateProjectRecord<T extends OrgFields>(rec: T): T & Required<OrgFields> {
+  return {
+    ...rec,
+    folderId: rec.folderId ?? null,
+    starred: rec.starred ?? false,
+    trashedAt: rec.trashedAt ?? null,
+  };
+}
+
+/** True when a trashed record has passed the 30-day retention window. */
+export function isTrashExpired(trashedAt: number | null | undefined, now: number = Date.now()): boolean {
+  return trashedAt != null && now - trashedAt >= TRASH_RETENTION_MS;
+}
+
+/**
+ * Pure version prune: cap the total at `cap` (default 30/design). Manual
+ * versions are always kept; auto versions fill the remaining slots newest
+ * first and the oldest autos are dropped. Survivors newest-first.
+ */
+export function pruneVersions<T extends { createdAt: number; manual: boolean }>(versions: T[], cap = VERSION_CAP): T[] {
+  const sorted = [...versions].sort((a, b) => b.createdAt - a.createdAt);
+  if (sorted.length <= cap) return sorted;
+  const manuals = sorted.filter((v) => v.manual);
+  const autos = sorted.filter((v) => !v.manual);
+  const kept = [...manuals, ...autos.slice(0, Math.max(0, cap - manuals.length))];
+  return kept.sort((a, b) => b.createdAt - a.createdAt);
+}
+
+/**
+ * Pure deleteFolder semantics: projects filed in `folderId` become
+ * unfiled (`folderId: null`); the projects themselves are never removed
+ * and other fields/state stay untouched.
+ */
+export function unfileProjectsFromFolder<T extends OrgFields>(records: T[], folderId: string): T[] {
+  return records.map((rec) => {
+    const migrated = migrateProjectRecord(rec);
+    return (migrated.folderId === folderId ? { ...migrated, folderId: null } : migrated) as T;
+  });
+}
+
+/** Organisation filter over a (migrated) record; trashed hidden by default. */
+export function matchesProjectOrgFilter(rec: OrgFields, filter?: LocalProjectOrgFilter): boolean {
+  if (!filter) return rec.trashedAt == null;
+  const trashed = rec.trashedAt != null;
+  if (filter.trashedOnly) {
+    if (!trashed) return false;
+  } else if (!filter.includeTrashed && trashed) {
+    return false;
+  }
+  if (filter.starredOnly && !rec.starred) return false;
+  if (filter.folderId !== undefined && (rec.folderId ?? null) !== filter.folderId) return false;
+  return true;
 }
 
 export interface LocalProjectPayload<T = unknown> extends LocalProjectSummary {
@@ -92,6 +186,10 @@ function openDb(): Promise<IDBDatabase | null> {
       if (!db.objectStoreNames.contains(ASSETS)) db.createObjectStore(ASSETS, { keyPath: 'projectId' });
       if (!db.objectStoreNames.contains(STUDIO_UPLOADS)) db.createObjectStore(STUDIO_UPLOADS, { keyPath: 'id' });
       if (!db.objectStoreNames.contains(STUDIO_FONTS)) db.createObjectStore(STUDIO_FONTS, { keyPath: 'id' });
+      // v3 (additive only): folders + versions stores; existing stores and
+      // their records are never deleted or rewritten by the upgrade.
+      if (!db.objectStoreNames.contains(FOLDERS)) db.createObjectStore(FOLDERS, { keyPath: 'id' });
+      if (!db.objectStoreNames.contains(VERSIONS)) db.createObjectStore(VERSIONS, { keyPath: 'id' });
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => resolve(null);
@@ -107,7 +205,10 @@ function transactionDone(tx: IDBTransaction): Promise<void> {
   });
 }
 
-export async function listLocalProjects(kind?: LocalProjectKind): Promise<LocalProjectSummary[]> {
+export async function listLocalProjects(
+  kind?: LocalProjectKind,
+  filter?: LocalProjectOrgFilter
+): Promise<LocalProjectSummary[]> {
   const db = await openDb();
   if (!db) return [];
   try {
@@ -119,8 +220,9 @@ export async function listLocalProjects(kind?: LocalProjectKind): Promise<LocalP
     });
     await transactionDone(tx);
     return records
-      .filter((record) => matchesLocalProjectKind(record.state, kind))
-      .map(({ id, name, sourceName, updatedAt, hasResult, signature, width, height, pageCount, layerCount }) => ({
+      .map((record) => migrateProjectRecord(record))
+      .filter((record) => matchesLocalProjectKind(record.state, kind) && matchesProjectOrgFilter(record, filter))
+      .map(({ id, name, sourceName, updatedAt, hasResult, signature, width, height, pageCount, layerCount, folderId, starred, trashedAt }) => ({
         id,
         name,
         sourceName,
@@ -131,6 +233,9 @@ export async function listLocalProjects(kind?: LocalProjectKind): Promise<LocalP
         height,
         pageCount,
         layerCount,
+        folderId,
+        starred,
+        trashedAt,
       }))
       .sort((a, b) => b.updatedAt - a.updatedAt);
   } catch {
@@ -157,9 +262,33 @@ export async function findDuplicateStudioProject(
   );
 }
 
+async function getStoredProjectRecord(id: string): Promise<ProjectRecord | null> {
+  const db = await openDb();
+  if (!db) return null;
+  try {
+    const tx = db.transaction(PROJECTS, 'readonly');
+    const record = await new Promise<ProjectRecord | undefined>((resolve, reject) => {
+      const request = tx.objectStore(PROJECTS).get(id);
+      request.onsuccess = () => resolve(request.result as ProjectRecord | undefined);
+      request.onerror = () => reject(request.error);
+    });
+    await transactionDone(tx);
+    return record ? migrateProjectRecord(record) : null;
+  } catch {
+    return null;
+  } finally {
+    db.close();
+  }
+}
+
 export async function saveLocalProject<T>(project: LocalProjectPayload<T>): Promise<SaveProjectReceipt> {
   const db = await openDb();
   if (!db) throw new Error('This browser does not support local project storage.');
+  // Preserve organisation fields across ordinary saves unless the caller
+  // explicitly supplies them (a canvas save must not unfile/unstar/trash).
+  const existing = project.folderId === undefined && project.starred === undefined && project.trashedAt === undefined
+    ? await getStoredProjectRecord(project.id)
+    : null;
   try {
     const tx = db.transaction([PROJECTS, ASSETS], 'readwrite');
     tx.objectStore(PROJECTS).put({
@@ -173,6 +302,9 @@ export async function saveLocalProject<T>(project: LocalProjectPayload<T>): Prom
       height: project.height,
       pageCount: project.pageCount,
       layerCount: project.layerCount,
+      folderId: project.folderId ?? existing?.folderId ?? null,
+      starred: project.starred ?? existing?.starred ?? false,
+      trashedAt: project.trashedAt ?? existing?.trashedAt ?? null,
       state: project.state,
     } satisfies ProjectRecord);
     tx.objectStore(ASSETS).put({
@@ -218,7 +350,7 @@ export async function readLocalProject<T = unknown>(id: string): Promise<LocalPr
     await transactionDone(tx);
     if (!metadata || !assets) return null;
     return {
-      ...metadata,
+      ...migrateProjectRecord(metadata),
       source: assets.source,
       result: assets.result,
       customBackground: assets.customBackground,
@@ -235,9 +367,243 @@ export async function deleteLocalProject(id: string): Promise<void> {
   const db = await openDb();
   if (!db) return;
   try {
-    const tx = db.transaction([PROJECTS, ASSETS], 'readwrite');
+    const stores = db.objectStoreNames.contains(VERSIONS) ? [PROJECTS, ASSETS, VERSIONS] : [PROJECTS, ASSETS];
+    const tx = db.transaction(stores, 'readwrite');
     tx.objectStore(PROJECTS).delete(id);
     tx.objectStore(ASSETS).delete(id);
+    if (stores.includes(VERSIONS)) {
+      const request = tx.objectStore(VERSIONS).getAll();
+      request.onsuccess = () => {
+        for (const version of (request.result as StudioProjectVersion[]) || []) {
+          if (version.projectId === id) tx.objectStore(VERSIONS).delete(version.id);
+        }
+      };
+    }
+    await transactionDone(tx);
+  } finally {
+    db.close();
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Project Organisation (Task 16, IndexedDB v3): folders, star, trash,
+// versions. Deleting a folder unfiles its projects (never deletes them);
+// trashing keeps the record restorable for 30 days; versions cap at
+// VERSION_CAP per design with manual snapshots preserved.
+// ---------------------------------------------------------------------------
+
+function newStorageId(): string {
+  return typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+async function getAllFromStore<T>(store: string): Promise<T[]> {
+  const db = await openDb();
+  if (!db) return [];
+  try {
+    const tx = db.transaction(store, 'readonly');
+    const records = await new Promise<T[]>((resolve, reject) => {
+      const request = tx.objectStore(store).getAll();
+      request.onsuccess = () => resolve((request.result as T[]) || []);
+      request.onerror = () => reject(request.error);
+    });
+    await transactionDone(tx);
+    return records;
+  } catch {
+    return [];
+  } finally {
+    db.close();
+  }
+}
+
+async function patchProjectRecord(id: string, patch: Partial<OrgFields>): Promise<void> {
+  const db = await openDb();
+  if (!db) return;
+  try {
+    const tx = db.transaction(PROJECTS, 'readwrite');
+    const store = tx.objectStore(PROJECTS);
+    const request = store.get(id);
+    request.onsuccess = () => {
+      const record = request.result as ProjectRecord | undefined;
+      if (record) store.put({ ...migrateProjectRecord(record), ...patch });
+    };
+    await transactionDone(tx);
+  } finally {
+    db.close();
+  }
+}
+
+export async function listFolders(): Promise<StudioFolder[]> {
+  const folders = await getAllFromStore<StudioFolder>(FOLDERS);
+  return folders.sort((a, b) => a.name.localeCompare(b.name) || a.createdAt - b.createdAt);
+}
+
+export async function createFolder(name: string, parentId?: string): Promise<StudioFolder> {
+  const clean = name.trim();
+  if (!clean) throw new Error('Folder name is required.');
+  const now = Date.now();
+  const folder: StudioFolder = {
+    id: `folder-${newStorageId()}`,
+    name: clean,
+    ...(parentId ? { parentId } : {}),
+    createdAt: now,
+    updatedAt: now,
+  };
+  const db = await openDb();
+  if (!db) throw new Error('This browser does not support local project storage.');
+  try {
+    const tx = db.transaction(FOLDERS, 'readwrite');
+    tx.objectStore(FOLDERS).put(folder);
+    await transactionDone(tx);
+  } finally {
+    db.close();
+  }
+  return folder;
+}
+
+export async function renameFolder(id: string, name: string): Promise<void> {
+  const clean = name.trim();
+  if (!clean) throw new Error('Folder name is required.');
+  const db = await openDb();
+  if (!db) return;
+  try {
+    const tx = db.transaction(FOLDERS, 'readwrite');
+    const store = tx.objectStore(FOLDERS);
+    const request = store.get(id);
+    request.onsuccess = () => {
+      const folder = request.result as StudioFolder | undefined;
+      if (folder) store.put({ ...folder, name: clean, updatedAt: Date.now() });
+    };
+    await transactionDone(tx);
+  } finally {
+    db.close();
+  }
+}
+
+export async function deleteFolder(id: string): Promise<void> {
+  const db = await openDb();
+  if (!db) return;
+  try {
+    const tx = db.transaction([FOLDERS, PROJECTS], 'readwrite');
+    const folderStore = tx.objectStore(FOLDERS);
+    const projectStore = tx.objectStore(PROJECTS);
+    const foldersRequest = folderStore.getAll();
+    const projectsRequest = projectStore.getAll();
+    const [folders, projects] = await Promise.all([
+      new Promise<StudioFolder[]>((resolve, reject) => {
+        foldersRequest.onsuccess = () => resolve((foldersRequest.result as StudioFolder[]) || []);
+        foldersRequest.onerror = () => reject(foldersRequest.error);
+      }),
+      new Promise<ProjectRecord[]>((resolve, reject) => {
+        projectsRequest.onsuccess = () => resolve((projectsRequest.result as ProjectRecord[]) || []);
+        projectsRequest.onerror = () => reject(projectsRequest.error);
+      }),
+    ]);
+    const deleted = folders.find((f) => f.id === id);
+    for (const record of unfileProjectsFromFolder(projects.map((r) => migrateProjectRecord(r)), id)) {
+      if (record.folderId === null) {
+        const original = projects.find((p) => p.id === record.id);
+        if (original && original.folderId === id) projectStore.put(record);
+      }
+    }
+    // Child folders are promoted to the deleted folder's parent (never deleted).
+    for (const folder of folders) {
+      if (folder.parentId === id) {
+        folderStore.put(deleted?.parentId ? { ...folder, parentId: deleted.parentId, updatedAt: Date.now() } : { ...folder, parentId: undefined, updatedAt: Date.now() });
+      }
+    }
+    folderStore.delete(id);
+    await transactionDone(tx);
+  } finally {
+    db.close();
+  }
+}
+
+export async function moveProjectToFolder(id: string, folderId: string | null): Promise<void> {
+  await patchProjectRecord(id, { folderId });
+}
+
+export async function setProjectStarred(id: string, starred: boolean): Promise<void> {
+  await patchProjectRecord(id, { starred });
+}
+
+export async function trashProject(id: string): Promise<void> {
+  await patchProjectRecord(id, { trashedAt: Date.now() });
+}
+
+export async function restoreProject(id: string): Promise<void> {
+  await patchProjectRecord(id, { trashedAt: null });
+}
+
+/** Permanent removal: project, its assets and all of its versions. */
+export async function purgeProject(id: string): Promise<void> {
+  await deleteLocalProject(id);
+}
+
+/** Permanently removes trash older than the 30-day retention window. */
+export async function purgeExpiredTrash(now: number = Date.now()): Promise<number> {
+  const records = await getAllFromStore<ProjectRecord>(PROJECTS);
+  const expired = records.filter((r) => isTrashExpired(migrateProjectRecord(r).trashedAt, now));
+  for (const record of expired) await deleteLocalProject(record.id);
+  return expired.length;
+}
+
+export async function listVersions(projectId: string): Promise<StudioProjectVersion[]> {
+  const versions = await getAllFromStore<StudioProjectVersion>(VERSIONS);
+  return versions
+    .filter((v) => v.projectId === projectId)
+    .sort((a, b) => b.createdAt - a.createdAt);
+}
+
+export async function saveVersion(
+  projectId: string,
+  label: string,
+  stateJson: string,
+  options?: { manual?: boolean; id?: string; createdAt?: number }
+): Promise<StudioProjectVersion> {
+  const version: StudioProjectVersion = {
+    id: options?.id || `version-${newStorageId()}`,
+    projectId,
+    label: label.trim() || 'Untitled snapshot',
+    stateJson,
+    createdAt: options?.createdAt ?? Date.now(),
+    manual: options?.manual ?? false,
+  };
+  const db = await openDb();
+  if (!db) throw new Error('This browser does not support local project storage.');
+  try {
+    const tx = db.transaction(VERSIONS, 'readwrite');
+    tx.objectStore(VERSIONS).put(version);
+    await transactionDone(tx);
+  } finally {
+    db.close();
+  }
+  // Auto-prune oldest autos beyond the cap; manuals always kept.
+  const all = await listVersions(projectId);
+  const keptIds = new Set(pruneVersions(all).map((v) => v.id));
+  const pruned = all.filter((v) => !keptIds.has(v.id));
+  if (pruned.length) {
+    const pruneDb = await openDb();
+    if (pruneDb) {
+      try {
+        const tx = pruneDb.transaction(VERSIONS, 'readwrite');
+        for (const old of pruned) tx.objectStore(VERSIONS).delete(old.id);
+        await transactionDone(tx);
+      } finally {
+        pruneDb.close();
+      }
+    }
+  }
+  return version;
+}
+
+export async function deleteVersion(id: string): Promise<void> {
+  const db = await openDb();
+  if (!db) return;
+  try {
+    const tx = db.transaction(VERSIONS, 'readwrite');
+    tx.objectStore(VERSIONS).delete(id);
     await transactionDone(tx);
   } finally {
     db.close();
