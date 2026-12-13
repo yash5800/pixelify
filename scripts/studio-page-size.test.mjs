@@ -6,7 +6,7 @@
 // and old files without per-page fields parse unchanged.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { resolvePageSize, validatePageSize } from '../lib/studioPageSize.ts';
+import { clampPageHeight, containSize, resolvePageSize, validatePageSize } from '../lib/studioPageSize.ts';
 import { exportStudioProjectJson, parseStudioProjectJson } from '../lib/studioBackup.ts';
 
 const PROJECT = { width: 1200, height: 900 };
@@ -51,6 +51,36 @@ test('validatePageSize: caps 64-8192 px/side, <=24 MP, integers only', () => {
   assert.equal(validatePageSize(null), false);
   assert.equal(validatePageSize(undefined), false);
   assert.equal(validatePageSize({}), false);
+});
+
+test('clampPageHeight: growth on a wide page saturates at the 24MP cap, never invalid', () => {
+  // 6000x4000 is 24MP exactly; doc auto-grow wants 5000 (30MP) — the
+  // clamp must stop at 4000 so validatePageSize keeps passing and
+  // resolvePageSize does not snap the page back to project size.
+  const clamped = clampPageHeight(6000, 5000);
+  assert.equal(clamped, 4000);
+  assert.equal(validatePageSize({ width: 6000, height: clamped }), true);
+  assert.deepEqual(
+    resolvePageSize(page({ width: 6000, height: clamped, unit: 'px' }), PROJECT),
+    { width: 6000, height: 4000 },
+  );
+  // Widest allowed side: floor(24_000_000 / 8192) = 2929.
+  assert.equal(clampPageHeight(8192, 8192), 2929);
+  assert.equal(validatePageSize({ width: 8192, height: clampPageHeight(8192, 8192) }), true);
+  // Narrow pages are bounded by the side cap, not pixels.
+  assert.equal(clampPageHeight(1080, 9000), 8192);
+  // Growth within caps passes through untouched.
+  assert.equal(clampPageHeight(1080, 2100), 2100);
+});
+
+test('containSize: preserves aspect inside bounds (mixed-size GIF/video letterbox)', () => {
+  assert.deepEqual(containSize({ width: 1080, height: 1920 }, { width: 720, height: 540 }), { width: 304, height: 540 });
+  assert.deepEqual(containSize({ width: 1920, height: 1080 }, { width: 720, height: 540 }), { width: 720, height: 405 });
+  // Same-size input returns the bounds size (basis pages render direct).
+  assert.deepEqual(containSize({ width: 720, height: 540 }, { width: 720, height: 540 }), { width: 720, height: 540 });
+  // Aspect is preserved: fitted ratio matches source ratio within rounding.
+  const fitted = containSize({ width: 1080, height: 1920 }, { width: 1280, height: 720 });
+  assert.ok(Math.abs(fitted.width / fitted.height - 1080 / 1920) < 0.01, 'aspect preserved, not stretched');
 });
 
 function mixedState() {

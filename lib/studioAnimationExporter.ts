@@ -1,7 +1,7 @@
 import { ArrayBufferTarget, Muxer } from 'mp4-muxer';
 import type { StudioLayer, StudioPage } from './studioTypes';
 import { encodeFramesToGifBlob } from './studioAnimationMath';
-import { resolvePageSize } from './studioPageSize';
+import { containSize, resolvePageSize } from './studioPageSize';
 import {
   preloadStudioPageAssets,
   renderStudioPageFrameToCanvas,
@@ -160,6 +160,9 @@ interface AnimationExportTimeline {
   totalDurationMs: number;
   exportW: number;
   exportH: number;
+  /** Resolved size of the basis (first visible) page; segments matching it render direct with no padding. */
+  basisWidth: number;
+  basisHeight: number;
 }
 
 function buildAnimationTimeline(
@@ -178,9 +181,11 @@ function buildAnimationTimeline(
 
   // GIF/video frames share one canvas, so a mixed-size deck cannot vary
   // dims per page (Task 10): the frame size follows the first visible
-  // page's resolved size, and each segment renders with its own page
-  // width as the font-scale base in runFrameCaptureLoop. With no
-  // per-page overrides the basis is the passed project size, identical
+  // page's resolved size, each segment renders with its own page width
+  // as the font-scale base, and off-basis segments are contain-fit
+  // (aspect-preserved, padded — never stretched) onto the frame in
+  // runFrameCaptureLoop. With no per-page overrides the basis is the
+  // passed project size and every segment is basis-sized, identical
   // to the pre-Task-10 behavior.
   const basis = resolvePageSize(visible[0].page, { width, height });
   width = basis.width;
@@ -201,6 +206,8 @@ function buildAnimationTimeline(
       totalDurationMs: durationMs,
       exportW,
       exportH,
+      basisWidth: width,
+      basisHeight: height,
     };
   }
 
@@ -214,7 +221,7 @@ function buildAnimationTimeline(
     remaining -= d;
   }
   const totalDurationMs = segments.reduce((sum, s) => sum + s.durationMs, 0);
-  return { segments, totalDurationMs, exportW, exportH };
+  return { segments, totalDurationMs, exportW, exportH, basisWidth: width, basisHeight: height };
 }
 
 function waitAnimationStep(ms: number): Promise<void> {
@@ -239,6 +246,9 @@ async function runFrameCaptureLoop(
   const canvas = document.createElement('canvas');
   canvas.width = timeline.exportW;
   canvas.height = timeline.exportH;
+  // Off-basis segments render here at their own aspect, then composite
+  // contain-fit onto the shared frame (see below).
+  const segmentCanvas = document.createElement('canvas');
 
   const pageAssets = new Map<number, Map<string, StudioImageSource>>();
   const gifTracks = new Map<string, DecodedGifTrack>();
@@ -305,16 +315,56 @@ async function runFrameCaptureLoop(
 
       // Per-segment font-scale base = the page's own resolved width
       // (Task 10); equals the project width for pages without overrides.
-      const segmentBase = resolvePageSize(activeSeg.page, projectSize).width;
-      await renderStudioPageFrameToCanvas(
-        canvas,
-        pageForFrame,
-        activeSeg.pageIndex,
-        totalPages,
-        segmentBase,
-        baseMap,
-        { elapsedMs: localMs, overrideImages: overrides }
-      );
+      const segmentSize = resolvePageSize(activeSeg.page, projectSize);
+      const segmentBase = segmentSize.width;
+      if (segmentSize.width === timeline.basisWidth && segmentSize.height === timeline.basisHeight) {
+        // Basis-sized segment (every segment of a uniform deck): render
+        // direct onto the shared frame exactly as before.
+        await renderStudioPageFrameToCanvas(
+          canvas,
+          pageForFrame,
+          activeSeg.pageIndex,
+          totalPages,
+          segmentBase,
+          baseMap,
+          { elapsedMs: localMs, overrideImages: overrides }
+        );
+      } else {
+        // Mixed-size deck: contain-fit this segment at its own aspect
+        // onto the shared frame — never stretch. Padding uses the page
+        // background when it is a plain color, white for opaque video,
+        // otherwise transparent (GIF keeps transparency).
+        const fitted = containSize(segmentSize, { width: timeline.exportW, height: timeline.exportH });
+        segmentCanvas.width = fitted.width;
+        segmentCanvas.height = fitted.height;
+        await renderStudioPageFrameToCanvas(
+          segmentCanvas,
+          pageForFrame,
+          activeSeg.pageIndex,
+          totalPages,
+          segmentBase,
+          baseMap,
+          { elapsedMs: localMs, overrideImages: overrides }
+        );
+        const mainCtx = canvas.getContext('2d');
+        if (!mainCtx) throw new Error('Canvas 2D context unavailable for animation export.');
+        mainCtx.save();
+        mainCtx.clearRect(0, 0, canvas.width, canvas.height);
+        const pageBg = (pageForFrame.background || '').trim();
+        if (pageBg && pageBg !== 'transparent' && (/^#[0-9a-f]{3,8}$/i.test(pageBg) || /^[a-z]+$/i.test(pageBg))) {
+          mainCtx.fillStyle = pageBg;
+          mainCtx.fillRect(0, 0, canvas.width, canvas.height);
+        } else if (forceOpaqueBg) {
+          mainCtx.fillStyle = '#ffffff';
+          mainCtx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+        mainCtx.drawImage(
+          segmentCanvas,
+          Math.round((canvas.width - fitted.width) / 2),
+          Math.round((canvas.height - fitted.height) / 2)
+        );
+        mainCtx.restore();
+      }
 
       await onFrame(canvas, f, globalMs);
       onProgress?.({ phase: 'capturing', complete: f + 1, total: totalFrames });

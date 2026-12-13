@@ -92,7 +92,7 @@ import {
   renderStudioPageToBlob,
   renderStudioPagesToPdfBlob,
 } from '@/lib/studioRenderer';
-import { resolvePageSize, validatePageSize } from '@/lib/studioPageSize';
+import { clampPageHeight, resolvePageSize, validatePageSize } from '@/lib/studioPageSize';
 import {
   FONT_FAMILIES,
   type ElementPreset,
@@ -2579,11 +2579,19 @@ export default function StudioEditor() {
       // override height (project height and other pages untouched); a
       // page without one keeps the legacy behavior of growing the shared
       // project height, layers rescaled the same way in both cases.
-      const effectiveHeight = resolvePageSize(activePage, { width, height }).height;
+      const effectiveSize = resolvePageSize(activePage, { width, height });
+      const effectiveHeight = effectiveSize.height;
       const hasSizeOverride = validatePageSize(activePage);
       const bottomPx = (target.y + neededHeightNorm) * effectiveHeight;
       if (docMode === 'auto' && bottomPx > effectiveHeight - 96 && effectiveHeight < MAX_SIDE) {
-        const nextH = Math.min(MAX_SIDE, Math.max(effectiveHeight + 240, Math.round(bottomPx + 160)));
+        const grownH = Math.min(MAX_SIDE, Math.max(effectiveHeight + 240, Math.round(bottomPx + 160)));
+        // Override pages: clamp by the 24MP cap for the page width so
+        // the written {width, height} pair stays valid — an MP-invalid
+        // pair would be rejected by resolvePageSize on the next render,
+        // snapping the page back to project size with layers rescaled
+        // against the discarded height. The legacy project-height path
+        // below keeps the side-only clamp, unchanged.
+        const nextH = hasSizeOverride ? clampPageHeight(effectiveSize.width, grownH) : grownH;
         const yScale = effectiveHeight / Math.max(1, nextH);
         setPages((cur) =>
           cur.map((page, pIdx) =>

@@ -1,4 +1,4 @@
-import { isValidStudioDimensions } from './studioFormats';
+import { isValidStudioDimensions, MAX_STUDIO_PIXELS, MAX_STUDIO_SIDE } from './studioFormats';
 import type { StudioPage } from './studioTypes';
 
 export interface StudioSize {
@@ -35,4 +35,35 @@ export function resolvePageSize(
     return { width: page.width, height: page.height };
   }
   return { width: project.width, height: project.height };
+}
+
+/**
+ * Clamps a desired height for a fixed page width to the studio caps:
+ * at most MAX_STUDIO_SIDE and at most MAX_STUDIO_PIXELS total pixels
+ * (floor(MAX_STUDIO_PIXELS / width)). Used when doc auto-grow grows a
+ * page-size override height, so the written pair always passes
+ * validatePageSize and resolvePageSize never discards it on the next
+ * render. For a valid starting size the result is >= the current
+ * height only when the pixel cap allows room; growth saturates at the
+ * cap instead of producing an invalid override.
+ */
+export function clampPageHeight(width: number, desiredHeight: number): number {
+  const maxByPixels = Math.floor(MAX_STUDIO_PIXELS / Math.max(1, width));
+  return Math.min(desiredHeight, MAX_STUDIO_SIDE, maxByPixels);
+}
+
+/**
+ * Largest size with `size`'s aspect that fits inside `bounds`
+ * (contain-fit, never upscale-distorted). Used by GIF/video export to
+ * letterbox mixed-size pages onto the shared frame canvas without
+ * stretching. Pure integer math; sides are at least 1px.
+ */
+export function containSize(size: StudioSize, bounds: StudioSize): StudioSize {
+  const safeW = Math.max(1, size.width);
+  const safeH = Math.max(1, size.height);
+  const scale = Math.min(Math.max(1, bounds.width) / safeW, Math.max(1, bounds.height) / safeH);
+  return {
+    width: Math.max(1, Math.round(safeW * scale)),
+    height: Math.max(1, Math.round(safeH * scale)),
+  };
 }
