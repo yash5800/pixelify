@@ -95,6 +95,8 @@ import {
   renderStudioPagesToPdfBlob,
 } from '@/lib/studioRenderer';
 import { clampPageHeight, resolvePageSize, validatePageSize } from '@/lib/studioPageSize';
+import { relayoutPages, type MagicResizePreset } from '@/lib/magicResize';
+import MagicResizeDialog from './editor/MagicResizeDialog';
 import { PRINT_DPI, printBleedPx } from '@/lib/printMarks';
 import { formatBytes } from '@/lib/bgUtils';
 import { exportExtensionForBlobType } from '@/lib/studioSvgExport';
@@ -422,6 +424,7 @@ export default function StudioEditor() {
   const [resizeTaxonomyError, setResizeTaxonomyError] = useState('');
   const [openResizeGroupSlugs, setOpenResizeGroupSlugs] = useState<ReadonlySet<string>>(new Set());
   const [scaleLayersOnResize, setScaleLayersOnResize] = useState(true);
+  const [magicResizeOpen, setMagicResizeOpen] = useState(false);
 
   async function ensureResizeTaxonomy() {
     if (resizeTaxonomyGroups || resizeTaxonomyLoading) return;
@@ -2855,6 +2858,93 @@ export default function StudioEditor() {
     pushToast('success', 'Canvas resized', `${nextW} × ${nextH} px`);
   };
 
+  // Magic Resize (Task 19): channel-preset relayout via lib/magicResize.
+  // In-place replaces pages + project size; copy writes a new local
+  // project through saveLocalProject and leaves the editor untouched.
+  const applyMagicResizeInPlace = (preset: MagicResizePreset) => {
+    const to = { width: preset.width, height: preset.height };
+    if (!validatePageSize(to)) {
+      pushToast('warning', 'Invalid Magic Resize target', 'Use 64–8,192 px and under 24 MP.');
+      return;
+    }
+    saveHistory();
+    setPages(relayoutPages(pages, { width, height }, to));
+    setWidth(to.width);
+    setHeight(to.height);
+    const matched = findMatchingStudioFormat(to.width, to.height, null);
+    setFormatId(matched?.id ?? null);
+    setShowSafeZones(Boolean(matched?.safeZone));
+    syncUrlDimensions(to.width, to.height, matched?.id ?? null, docMode);
+    pushToast('success', 'Magic Resize applied', `${preset.name} · ${to.width} × ${to.height} px`);
+  };
+
+  const saveMagicResizeCopy = async (preset: MagicResizePreset): Promise<boolean> => {
+    const to = { width: preset.width, height: preset.height };
+    if (!validatePageSize(to)) {
+      pushToast('warning', 'Invalid Magic Resize target', 'Use 64–8,192 px and under 24 MP.');
+      return false;
+    }
+    if (projectBusy) return false;
+    setProjectBusy(true);
+    try {
+      const nextPages = relayoutPages(pages, { width, height }, to);
+      const cleanName = fileName.trim() || 'Untitled design';
+      const copyName = `${cleanName} (${preset.short})`;
+      const copyPageIndex = Math.min(pageIndex, Math.max(0, nextPages.length - 1));
+      const copyState: StudioProjectState = {
+        ...currentProjectState,
+        pages: nextPages,
+        pageIndex: copyPageIndex,
+        width: to.width,
+        height: to.height,
+      };
+      const activeNextPage = nextPages[copyPageIndex] || nextPages[0];
+      let preview: Blob;
+      try {
+        preview = await renderStudioPageToBlob(
+          activeNextPage,
+          copyPageIndex,
+          nextPages.length,
+          to.width,
+          to.height,
+          'png'
+        );
+      } catch {
+        preview = new Blob([], { type: 'image/png' });
+      }
+      const firstImage = nextPages
+        .flatMap((p) => p.layers)
+        .find((l) => l.kind === 'image' && l.blob);
+      const receipt = await saveLocalProject<StudioProjectState>({
+        id: uid(),
+        name: copyName,
+        sourceName: `${cleanName}.png`,
+        updatedAt: Date.now(),
+        hasResult: true,
+        signature: computeStudioSignature(copyName, copyState),
+        width: to.width,
+        height: to.height,
+        pageCount: nextPages.length,
+        layerCount: nextPages.reduce((total, p) => total + p.layers.length, 0),
+        source: firstImage?.blob || preview,
+        result: preview,
+        state: copyState,
+      });
+      setLocalProjects(await listLocalProjects('studio'));
+      pushToast('success', `Saved resized copy “${receipt.name}”`, `Location: ${receipt.storageLocation}`);
+      return true;
+    } catch (err) {
+      pushToast(
+        'error',
+        'Magic Resize copy failed',
+        err instanceof Error ? err.message : 'Could not save the resized copy.'
+      );
+      return false;
+    } finally {
+      setProjectBusy(false);
+    }
+  };
+
   const addPage = () => {
     saveHistory();
     const nextPage: StudioPage = { id: uid(), title: '', background: '#ffffff', layers: [] };
@@ -4082,6 +4172,22 @@ export default function StudioEditor() {
               <span>Scale typography proportionally to new width</span>
             </label>
 
+            <button
+              type="button"
+              onClick={() => {
+                setResizeOpen(false);
+                setMagicResizeOpen(true);
+              }}
+              className="mt-3 flex min-h-[44px] w-full cursor-pointer items-center justify-between gap-2 rounded-[10px] border border-[#262626] bg-[#090909] px-3 text-left text-[11px] font-medium text-white transition-colors duration-150 hover:border-[#3a3a3a] hover:bg-[#1c1c1c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0099ff] active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100"
+            >
+              <span>
+                Magic Resize…
+                <span className="block text-[9.5px] font-normal text-[#888888]">
+                  12 channel presets · resize in place or save a copy
+                </span>
+              </span>
+            </button>
+
             <div className="mt-5 flex items-center gap-2">
               <button
                 type="submit"
@@ -4382,6 +4488,16 @@ export default function StudioEditor() {
             setSaveAsTemplateOpen(false);
             void handleSaveAsUserTemplate(name);
           }}
+        />
+      )}
+
+      {magicResizeOpen && (
+        <MagicResizeDialog
+          currentWidth={width}
+          currentHeight={height}
+          onClose={() => setMagicResizeOpen(false)}
+          onResizeInPlace={applyMagicResizeInPlace}
+          onSaveCopy={saveMagicResizeCopy}
         />
       )}
 
