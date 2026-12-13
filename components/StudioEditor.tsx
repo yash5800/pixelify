@@ -118,11 +118,13 @@ import {
   AppsDrawer,
   ProjectsDrawer,
   STUDIO_TEMPLATES,
+  TemplateFillDialog,
   TemplatesDrawer,
   UploadsDrawer,
   type StarterTemplateId,
 } from './editor/StudioSideDrawers';
-import { getTemplatePages } from '@/Real_Assests/templates/studioTemplates';
+import { getTemplatePages, type StudioTemplateDefinition } from '@/Real_Assests/templates/studioTemplates';
+import { extractTemplateFields, fillTemplateFields, type TemplateField } from '@/lib/templateFields';
 import ContextualToolbar from './editor/ContextualToolbar';
 import DrawToolsToolbar, {
   type ActiveDrawTool,
@@ -188,14 +190,20 @@ function buildStarterPage(template: string | null, width: number): StudioPage {
  * page with its own background. Single-page templates resolve to the
  * exact same page `buildStarterPage` produces.
  */
-function buildStarterPages(template: string | null, width: number): StudioPage[] {
+function buildStarterPages(
+  template: string | null,
+  width: number,
+  filledValues?: Record<string, string>
+): StudioPage[] {
   const match = STUDIO_TEMPLATES.find((t) => t.id === template);
   if (!match) return [buildStarterPage(template, width)];
   return getTemplatePages(match).map((tplPage) => ({
     id: uid(),
     title: match.title,
     background: tplPage.background,
-    layers: tplPage.layers.map((templateLayer) => {
+    // Smart templates: fill a deep copy of the page layers first; the
+    // stored template definition is never written back (Task 6).
+    layers: (filledValues ? fillTemplateFields(tplPage.layers, filledValues) : tplPage.layers).map((templateLayer) => {
       const { fontSizeScale, ...layer } = templateLayer;
       return {
         ...layer,
@@ -204,6 +212,14 @@ function buildStarterPages(template: string | null, width: number): StudioPage[]
       };
     }),
   }));
+}
+
+/** Smart fields across every page of a template (declared metadata enriched). */
+function getTemplateSmartFields(template: StudioTemplateDefinition): TemplateField[] {
+  return extractTemplateFields(
+    getTemplatePages(template).flatMap((page) => page.layers),
+    template.fields
+  );
 }
 
 const RESIZE_PLATFORM_FILTERS: { id: 'featured' | StudioFormatPlatform; label: string }[] = [
@@ -298,6 +314,13 @@ export default function StudioEditor() {
   const [copiedStyle, setCopiedStyle] = useState<CopiedLayerStyle | null>(null);
   const [templateQuery, setTemplateQuery] = useState('');
   const [pendingTemplateId, setPendingTemplateId] = useState<StarterTemplateId | null>(null);
+  // Smart-template fill (Task 6): set when an apply targets a template
+  // with {{key}} markers; the fill dialog collects values before applying.
+  const [pendingFillTemplate, setPendingFillTemplate] = useState<{
+    tplId: StarterTemplateId;
+    strategy: 'replace' | 'new-page';
+    fields: TemplateField[];
+  } | null>(null);
   const [userKit, setUserKit] = useState<UserKit>(DEFAULT_USER_KIT);
   const [kitLiveSync, setKitLiveSync] = useState(true);
   const [kitSavedLabel, setKitSavedLabel] = useState<string | null>(null);
@@ -2561,9 +2584,20 @@ export default function StudioEditor() {
 
   const applyTemplateWithStrategy = (
     tplId: StarterTemplateId,
-    strategy: 'replace' | 'new-page'
+    strategy: 'replace' | 'new-page',
+    filledValues?: Record<string, string>
   ) => {
     const tpl = STUDIO_TEMPLATES.find((t) => t.id === tplId);
+    // Smart templates open the fill dialog instead of applying directly
+    // (Task 6). Doc templates apply via docContent, not layer markers.
+    // No history snapshot is taken until values are submitted.
+    if (filledValues === undefined && tpl && !tpl.docContent) {
+      const smartFields = getTemplateSmartFields(tpl);
+      if (smartFields.length) {
+        setPendingFillTemplate({ tplId, strategy, fields: smartFields });
+        return;
+      }
+    }
     // Non-blocking degraded notice: any elements the converter could not
     // map 1:1 arrive as editable "(simplified placeholder)" layers.
     if (tpl?.degraded?.length) {
@@ -2616,17 +2650,17 @@ export default function StudioEditor() {
       setShowSafeZones(Boolean(targetPreset?.safeZone));
       syncUrlDimensions(nextW, nextH, targetPreset?.id ?? null, null);
       if (tpl?.additionalPages?.length) {
-        setPages(buildStarterPages(tplId, nextW));
+        setPages(buildStarterPages(tplId, nextW, filledValues));
         setPageIndex(0);
       } else {
-        updateCurrentPage(() => buildStarterPage(tplId, nextW));
+        updateCurrentPage(() => buildStarterPages(tplId, nextW, filledValues)[0]);
       }
       setSelectedIds([]);
       pushToast('success', 'Template applied', tpl?.title);
       return;
     }
 
-    const starterPages = buildStarterPages(tplId, width);
+    const starterPages = buildStarterPages(tplId, width, filledValues);
     const starter = starterPages[0];
     if (strategy === 'new-page') {
       setPages((cur) => [...cur, ...starterPages]);
@@ -2648,6 +2682,21 @@ export default function StudioEditor() {
     setSelectedIds([]);
     pushToast('success', 'Template applied', tpl?.title);
   };
+
+  // Deep-linked smart templates (?template=...) open the fill dialog on
+  // load instead of landing with raw {{markers}}; cancelling leaves the
+  // starter pages as built (previous behaviour).
+  const smartDeepLinkOpenedRef = useRef(false);
+  useEffect(() => {
+    if (smartDeepLinkOpenedRef.current) return;
+    smartDeepLinkOpenedRef.current = true;
+    const tpl = initialTemplateDef;
+    if (!tpl || tpl.docContent) return;
+    const smartFields = getTemplateSmartFields(tpl);
+    if (smartFields.length) {
+      setPendingFillTemplate({ tplId: tpl.id, strategy: 'replace', fields: smartFields });
+    }
+  }, [initialTemplateDef]);
 
   const commitKitUpdate = (updater: (prev: UserKit) => UserKit) => {
     const next = saveUserKit({ ...updater(userKit), updatedAt: Date.now() });
@@ -3726,6 +3775,23 @@ export default function StudioEditor() {
               </div>
             </div>
           </div>
+        );
+      })()}
+
+      {pendingFillTemplate && (() => {
+        const fillTpl = STUDIO_TEMPLATES.find((t) => t.id === pendingFillTemplate.tplId);
+        if (!fillTpl) return null;
+        return (
+          <TemplateFillDialog
+            template={fillTpl}
+            fields={pendingFillTemplate.fields}
+            onCancel={() => setPendingFillTemplate(null)}
+            onApply={(values) => {
+              const pending = pendingFillTemplate;
+              setPendingFillTemplate(null);
+              applyTemplateWithStrategy(pending.tplId, pending.strategy, values);
+            }}
+          />
         );
       })()}
 

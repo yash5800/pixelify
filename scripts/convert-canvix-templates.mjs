@@ -697,6 +697,19 @@ export function convertCanvixTemplateDetailed(def) {
     ...convertedPages.flatMap((r) => r.layers).map((l) => l.color).filter((c) => c && c !== 'transparent'),
   ].filter(Boolean))].slice(0, 12);
 
+  // Smart-template field metadata (Task 6 pass-through): Canvix defs may
+  // declare `fields: [{key,label,example}]` for their {{key}} markers.
+  // Carry well-formed entries verbatim (deduped by key, first wins);
+  // absent/empty stays absent so non-smart templates are byte-unchanged.
+  const seenFieldKeys = new Set();
+  const templateFields = (Array.isArray(safeDef.fields) ? safeDef.fields : [])
+    .filter((f) => f && typeof f.key === 'string' && f.key && !seenFieldKeys.has(f.key) && seenFieldKeys.add(f.key))
+    .map((f) => ({
+      key: f.key,
+      label: typeof f.label === 'string' && f.label ? f.label : f.key,
+      ...(typeof f.example === 'string' && f.example ? { example: f.example } : {}),
+    }));
+
   const g = gcd(Math.round(width), Math.round(height));
   const template = {
     id: safeDef.slug ? `canvix-${safeDef.slug}` : 'canvix-template',
@@ -713,6 +726,7 @@ export function convertCanvixTemplateDetailed(def) {
     palette,
     fontDependencies,
     layers: templateLayers,
+    ...(templateFields.length ? { fields: templateFields } : {}),
     ...(additionalPages.length ? { additionalPages } : {}),
   };
   return { template, degraded };

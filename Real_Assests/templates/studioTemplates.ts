@@ -1,4 +1,5 @@
 import type { StudioDocContent, StudioLayer } from '@/lib/studioTypes';
+import type { TemplateField } from '@/lib/templateFields';
 import type { StudioFormatPlatform } from '@/lib/studioFormats';
 import { DOC_TEMPLATES } from './docTemplates';
 import { MOTION_TEMPLATES } from './motionTemplates';
@@ -107,6 +108,13 @@ export interface StudioTemplateDefinition {
   fontDependencies?: string[];
   assetSources?: StudioTemplateAssetSource[];
   layers: TemplateLayer[];
+  /**
+   * Smart-template field metadata (converted Canvix v17 templates):
+   * labels/examples for the `{{key}}` markers in layer text/table
+   * cells. Absent = no declared fields; extraction derives labels
+   * from keys. The fill flow reads this and never writes back.
+   */
+  fields?: TemplateField[];
   /** Pages beyond page 1 (multi-page templates, e.g. converted Canvix decks). Absent for single-page templates. */
   additionalPages?: StudioTemplateAdditionalPage[];
   /**

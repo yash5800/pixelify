@@ -33,11 +33,16 @@ import type { StudioFormatPlatform, StudioFormatPreset } from '@/lib/studioForma
 import HorizontalPillScroll from './HorizontalPillScroll';
 import {
   getTemplateAspectRatio,
+  getTemplatePages,
   matchesTemplateSearchTag,
   STUDIO_TEMPLATES,
   TEMPLATE_SEARCH_FILTER_OPTIONS,
   type StarterTemplateId,
 } from '@/Real_Assests/templates/studioTemplates';
+import {
+  extractTemplateFields,
+  type TemplateField,
+} from '@/lib/templateFields';
 
 export { STUDIO_TEMPLATES, type StarterTemplateId };
 
@@ -564,6 +569,17 @@ export function TemplatesDrawer({
                     Simplified elements: {preview.degraded.join(', ')} arrive as editable placeholders.
                   </p>
                 ) : null}
+                {(() => {
+                  const smartFields = extractTemplateFields(
+                    getTemplatePages(preview).flatMap((page) => page.layers),
+                    preview.fields
+                  );
+                  return smartFields.length ? (
+                    <p className="mt-0.5 text-[11px] leading-relaxed text-[#999999]">
+                      Fillable template — fields: {smartFields.map((f) => f.label).join(', ')}. Applying opens a fill form first.
+                    </p>
+                  ) : null;
+                })()}
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 <button
@@ -598,6 +614,102 @@ export function TemplatesDrawer({
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * Smart-template fill form (Task 6): shown instead of applying a
+ * template whose layers carry `{{key}}` markers directly. Apply
+ * hands the entered (non-blank) values to the caller, which fills
+ * a deep copy of the template layers — the stored template
+ * definition is never written back. Blank fields leave their
+ * markers visible on the applied copy.
+ */
+export function TemplateFillDialog({
+  template,
+  fields,
+  onCancel,
+  onApply,
+}: {
+  template: (typeof STUDIO_TEMPLATES)[number];
+  fields: TemplateField[];
+  onCancel: () => void;
+  onApply: (values: Record<string, string>) => void;
+}) {
+  const [values, setValues] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCancel();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [onCancel]);
+
+  return (
+    <div
+      className="fixed inset-0 z-[130] grid place-items-center bg-black/80 p-4"
+      role="presentation"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onCancel();
+      }}
+    >
+      <form
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="template-fill-title"
+        className="studio-modal flex max-h-[85vh] w-full max-w-[440px] flex-col rounded-[20px] border border-[#262626] bg-[#141414] p-5 shadow-2xl"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const filled: Record<string, string> = {};
+          for (const field of fields) {
+            const value = values[field.key];
+            if (value !== undefined && value !== '') filled[field.key] = value;
+          }
+          onApply(filled);
+        }}
+      >
+        <h3 id="template-fill-title" className="truncate text-[14px] font-semibold text-white">
+          {template.title}
+        </h3>
+        <p className="mt-1 text-[12px] leading-relaxed text-[#999999]">
+          Add your details, then apply. Fields left blank keep their placeholders.
+        </p>
+        <div className="mt-4 min-h-0 space-y-3.5 overflow-y-auto">
+          {fields.map((field, index) => (
+            <label key={field.key} className="block" htmlFor={`template-fill-${field.key}`}>
+              <span className="block text-[12px] font-medium text-white">{field.label}</span>
+              <input
+                id={`template-fill-${field.key}`}
+                type="text"
+                autoFocus={index === 0}
+                value={values[field.key] ?? ''}
+                placeholder={field.example || field.label}
+                onChange={(e) =>
+                  setValues((cur) => ({ ...cur, [field.key]: e.target.value }))
+                }
+                className="mt-1.5 h-11 w-full rounded-[10px] border border-[#262626] bg-[#090909] px-3 text-[13px] text-white outline-none transition-colors duration-150 placeholder:text-[#666666] focus:border-[#0099ff]"
+              />
+            </label>
+          ))}
+        </div>
+        <div className="mt-5 flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center rounded-full border border-[#262626] bg-[#1c1c1c] px-4 text-[12px] font-medium text-white transition-colors duration-150 hover:border-white/40"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center rounded-full bg-white px-5 text-[12px] font-semibold text-black transition duration-150 hover:bg-white/90 active:scale-[0.98]"
+          >
+            Apply
+          </button>
+        </div>
+      </form>
     </div>
   );
 }

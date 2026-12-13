@@ -27482,6 +27482,28 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "align": "center",
         "fontSizeScale": 0.010262
       }
+    ],
+    "fields": [
+      {
+        "key": "recipient_name",
+        "label": "Recipient name",
+        "example": "Ada Lovelace"
+      },
+      {
+        "key": "course_name",
+        "label": "Course / achievement",
+        "example": "Advanced Data Structures"
+      },
+      {
+        "key": "date",
+        "label": "Date",
+        "example": "14 March 2026"
+      },
+      {
+        "key": "presenter_name",
+        "label": "Presenter / signatory",
+        "example": "Dr. Grace Hopper"
+      }
     ]
   },
   {
@@ -27663,6 +27685,28 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "align": "center",
         "fontSizeScale": 0.022805
       }
+    ],
+    "fields": [
+      {
+        "key": "recipient_name",
+        "label": "Recipient name",
+        "example": "Grace Hopper"
+      },
+      {
+        "key": "achievement",
+        "label": "Achievement",
+        "example": " completing the Mentor Program"
+      },
+      {
+        "key": "date",
+        "label": "Date",
+        "example": "20 June 2026"
+      },
+      {
+        "key": "organisation",
+        "label": "Organisation",
+        "example": "Canvix Academy"
+      }
     ]
   },
   {
@@ -27842,6 +27886,28 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "lineHeight": 1.25,
         "align": "center",
         "fontSizeScale": 0.014823
+      }
+    ],
+    "fields": [
+      {
+        "key": "recipient_name",
+        "label": "Recipient name",
+        "example": "Alan Turing"
+      },
+      {
+        "key": "program",
+        "label": "Program",
+        "example": "Machine Learning Foundations"
+      },
+      {
+        "key": "hours",
+        "label": "Hours completed",
+        "example": "120"
+      },
+      {
+        "key": "date",
+        "label": "Date",
+        "example": "1 December 2026"
       }
     ]
   },
@@ -28037,6 +28103,28 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "align": "center",
         "fontSizeScale": 0.025086
       }
+    ],
+    "fields": [
+      {
+        "key": "recipient_name",
+        "label": "Recipient name",
+        "example": "Katherine Johnson"
+      },
+      {
+        "key": "reason",
+        "label": "Reason",
+        "example": "her extraordinary volunteer work"
+      },
+      {
+        "key": "date",
+        "label": "Date",
+        "example": "5 May 2026"
+      },
+      {
+        "key": "from",
+        "label": "From",
+        "example": "The Community Team"
+      }
     ]
   },
   {
@@ -28183,6 +28271,33 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "align": "center",
         "fontSizeScale": 0.020952
       }
+    ],
+    "fields": [
+      {
+        "key": "full_name",
+        "label": "Full name",
+        "example": "Ada Lovelace"
+      },
+      {
+        "key": "job_title",
+        "label": "Job title",
+        "example": "Chief Mathematician"
+      },
+      {
+        "key": "company",
+        "label": "Company",
+        "example": "Analytical Engines Ltd"
+      },
+      {
+        "key": "phone",
+        "label": "Phone",
+        "example": "+44 20 7946 0102"
+      },
+      {
+        "key": "email",
+        "label": "Email",
+        "example": "ada@example.com"
+      }
     ]
   },
   {
@@ -28327,6 +28442,28 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "align": "center",
         "fontSizeScale": 0.022857
       }
+    ],
+    "fields": [
+      {
+        "key": "full_name",
+        "label": "Full name",
+        "example": "Frida Vega"
+      },
+      {
+        "key": "role",
+        "label": "Role",
+        "example": "Illustrator & Muralist"
+      },
+      {
+        "key": "handle",
+        "label": "Social handle",
+        "example": "@fridadraws"
+      },
+      {
+        "key": "website",
+        "label": "Website",
+        "example": "fridavega.art"
+      }
     ]
   },
   {
@@ -28446,6 +28583,28 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "align": "center",
         "fontSizeScale": 0.019048
       }
+    ],
+    "fields": [
+      {
+        "key": "full_name",
+        "label": "Full name",
+        "example": "Kenji Mori"
+      },
+      {
+        "key": "title",
+        "label": "Title",
+        "example": "Product Designer"
+      },
+      {
+        "key": "email",
+        "label": "Email",
+        "example": "kenji@studio.jp"
+      },
+      {
+        "key": "phone",
+        "label": "Phone",
+        "example": "+81 3 1234 5678"
+      }
     ]
   },
   {
@@ -28552,6 +28711,18 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "h": 0.018519,
         "color": "#B45309"
       }
+    ],
+    "fields": [
+      {
+        "key": "quote",
+        "label": "Quote",
+        "example": "Simplicity is the ultimate sophistication."
+      },
+      {
+        "key": "author",
+        "label": "Author",
+        "example": "Leonardo da Vinci"
+      }
     ]
   },
   {
@@ -28655,6 +28826,23 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "lineHeight": 1.25,
         "align": "center",
         "fontSizeScale": 0.025926
+      }
+    ],
+    "fields": [
+      {
+        "key": "quote",
+        "label": "Quote",
+        "example": "Make it work, make it right, make it fast."
+      },
+      {
+        "key": "author",
+        "label": "Author",
+        "example": "Kent Beck"
+      },
+      {
+        "key": "handle",
+        "label": "Your handle",
+        "example": "@buildinpublic"
       }
     ]
   },
@@ -28814,6 +29002,28 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "lineHeight": 1.25,
         "align": "center",
         "fontSizeScale": 0.024194
+      }
+    ],
+    "fields": [
+      {
+        "key": "event_name",
+        "label": "Event name",
+        "example": "DESIGN WEEK 26"
+      },
+      {
+        "key": "date",
+        "label": "Date",
+        "example": "SAT 12 SEP · 18:00"
+      },
+      {
+        "key": "venue",
+        "label": "Venue",
+        "example": "The Foundry, 21 Maker St"
+      },
+      {
+        "key": "ticket_price",
+        "label": "Ticket price",
+        "example": "$25"
       }
     ]
   },
@@ -28982,6 +29192,23 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "lineHeight": 1.25,
         "align": "center",
         "fontSizeScale": 0.031481
+      }
+    ],
+    "fields": [
+      {
+        "key": "event_name",
+        "label": "Event name",
+        "example": "SUMMER BLOCK PARTY"
+      },
+      {
+        "key": "date",
+        "label": "Date",
+        "example": "JULY 4 · 4 PM"
+      },
+      {
+        "key": "location",
+        "label": "Location",
+        "example": "Riverside Park"
       }
     ]
   },
@@ -29261,6 +29488,28 @@ export const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = [
         "lineHeight": 1.25,
         "align": "center",
         "fontSizeScale": 0.032258
+      }
+    ],
+    "fields": [
+      {
+        "key": "invoice_no",
+        "label": "Invoice number",
+        "example": "INV-2026-042"
+      },
+      {
+        "key": "client_name",
+        "label": "Client name",
+        "example": "Northwind Traders Inc."
+      },
+      {
+        "key": "due_date",
+        "label": "Due date",
+        "example": "30 June 2026"
+      },
+      {
+        "key": "amount",
+        "label": "Amount due",
+        "example": "$ 2,400.00"
       }
     ]
   }

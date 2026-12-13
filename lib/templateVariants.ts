@@ -22,6 +22,7 @@
 // ─────────────────────────────────────────────────────────────
 
 import type { StudioLayer } from './studioTypes';
+import type { TemplateField } from './templateFields';
 
 // ── plain-data deep clone ─────────────────────────────────────
 
@@ -287,6 +288,8 @@ export interface VariantTemplateSource {
     layers: Array<Omit<StudioLayer, 'id'> & { id?: string }>;
     background?: string;
   }>;
+  /** Smart-field metadata; variants clone it verbatim with the template. */
+  fields?: TemplateField[];
 }
 
 function auroraTemplate<T extends VariantTemplateSource>(base: T): T {
