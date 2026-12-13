@@ -1,3 +1,5 @@
+import type { SizePresetGroup } from './sizePresetTaxonomy';
+
 export type StudioFormatPlatform =
   | 'instagram'
   | 'youtube'
@@ -752,7 +754,98 @@ export function resolveStudioDimensionsFromSearch(search: URLSearchParams): {
 // consumer chunk (verified in the Task 8 build). Only the group type is
 // re-exported (erased at runtime). See the taxonomy module header for the
 // source basis and the platform/category mapping rationale.
-export type { SizePresetGroup } from './sizePresetTaxonomy';
+export type { SizePresetGroup };
+
+export const QUICK_PRESET_GROUP_SLUG = 'quick';
+
+function presetSearchText(
+  preset: StudioFormatPreset,
+  groupLabel: string,
+  groupSlug: string,
+  includePlatformLabel: boolean
+): string {
+  const tags = (preset as { tags?: unknown }).tags;
+  const tagText = Array.isArray(tags) ? tags.join(' ') : typeof tags === 'string' ? tags : '';
+  return [
+    groupLabel,
+    groupSlug,
+    preset.title,
+    preset.shortTitle ?? '',
+    preset.id,
+    preset.description,
+    preset.badge,
+    preset.ratio,
+    `${preset.width}x${preset.height}`,
+    `${preset.width}×${preset.height}`,
+    tagText,
+    includePlatformLabel ? STUDIO_PLATFORM_LABELS[preset.platform] ?? preset.platform : '',
+  ]
+    .join(' ')
+    .toLocaleLowerCase();
+}
+
+/**
+ * Pure filter for the grouped format picker. The quick group (existing 43)
+ * always comes first. An empty/whitespace query returns the quick group
+ * followed by every supplied taxonomy group untouched; a non-empty query
+ * matches group label/slug, preset title/shortTitle/id/description/badge/
+ * ratio/dimensions, and any optional `tags`. Quick presets also match on
+ * their platform label (existing behavior); taxonomy presets deliberately
+ * do not — their `platform` is a lossy nearest-union mapping (e.g. Twitch
+ * -> youtube), so picker UI must label them by title/group, not platform.
+ * Empty groups are dropped. `groups` defaults to [] so callers that have
+ * not lazily loaded the taxonomy yet still get the quick group.
+ */
+export function filterPresetGroups(
+  query: string,
+  groups: SizePresetGroup[] = []
+): SizePresetGroup[] {
+  const needle = query.trim().toLocaleLowerCase();
+  const quickGroup: SizePresetGroup = {
+    slug: QUICK_PRESET_GROUP_SLUG,
+    label: 'Quick picks',
+    presets: STUDIO_FORMAT_PRESETS,
+  };
+  if (!needle) {
+    return [quickGroup, ...groups];
+  }
+  const result: SizePresetGroup[] = [];
+  const quickMatches = STUDIO_FORMAT_PRESETS.filter((preset) =>
+    presetSearchText(preset, quickGroup.label, quickGroup.slug, true).includes(needle)
+  );
+  if (quickMatches.length > 0) {
+    result.push({ ...quickGroup, presets: quickMatches });
+  }
+  for (const group of groups) {
+    const matches = group.presets.filter((preset) =>
+      presetSearchText(preset, group.label, group.slug, false).includes(needle)
+    );
+    if (matches.length > 0) {
+      result.push({ slug: group.slug, label: group.label, presets: matches });
+    }
+  }
+  return result;
+}
+
+/** Pure lookup across the quick set and any supplied taxonomy groups. */
+export function findPresetInGroups(
+  id: string | null | undefined,
+  groups: SizePresetGroup[] = []
+): StudioFormatPreset | undefined {
+  if (!id) return undefined;
+  return findStudioFormatById(id) ?? groups.flatMap((g) => g.presets).find((p) => p.id === id);
+}
+
+/**
+ * Lazily load the curated taxonomy (Task 8 data module). The dynamic
+ * `import()` keeps the preset data out of every eager studioFormats chunk;
+ * callers should invoke this only after user interaction (expanding the
+ * grouped picker / typing a search), never on first paint.
+ */
+export async function loadSizePresetGroups(): Promise<SizePresetGroup[]> {
+  const mod = await import('./sizePresetTaxonomy');
+  return mod.SIZE_PRESET_GROUPS;
+}
 
 export function buildStudioEditorUrlParams(options: {
   width: number;

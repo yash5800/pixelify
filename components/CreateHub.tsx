@@ -1,19 +1,23 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import {
-  ArrowRight, Camera, Check, ChevronRight, CircleHelp, FileImage, FileText, Image as ImageIcon,
+  ArrowRight, Camera, Check, ChevronDown, ChevronRight, CircleHelp, FileImage, FileText, Image as ImageIcon,
   LayoutTemplate, MonitorPlay, Palette, Plus, Printer, Search, Shapes, Sparkles, Upload, X,
 } from 'lucide-react';
 import { stageHandoff } from '@/lib/workspaceHandoff';
 import { ICON_TOTAL } from '@/data/icons';
 import {
   buildStudioEditorUrlParams,
+  filterPresetGroups,
+  loadSizePresetGroups,
   MAX_STUDIO_PIXELS,
   MAX_STUDIO_SIDE,
+  QUICK_PRESET_GROUP_SLUG,
   STUDIO_FORMAT_PRESETS,
   STUDIO_PLATFORM_LABELS,
+  type SizePresetGroup,
   type StudioFormatCategory,
   type StudioFormatPlatform,
   type StudioFormatPreset,
@@ -65,6 +69,15 @@ export default function CreateHub() {
   const [opening, setOpening] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [formError, setFormError] = useState('');
+  // Grouped taxonomy picker (Task 9): loaded lazily via dynamic import only
+  // after interaction (expanding "All sizes", typing a search, or opening a
+  // non-default category) so the 43-preset first paint is unchanged.
+  const [taxonomyGroups, setTaxonomyGroups] = useState<SizePresetGroup[] | null>(null);
+  const [taxonomyLoading, setTaxonomyLoading] = useState(false);
+  const [taxonomyError, setTaxonomyError] = useState('');
+  const [allSizesOpen, setAllSizesOpen] = useState(false);
+  const [openTaxonomySlugs, setOpenTaxonomySlugs] = useState<ReadonlySet<string>>(new Set());
+  const taxonomyLoadingRef = useRef(false);
   const locale = pathname.split('/').filter(Boolean)[0];
   const prefix = locale && /^[a-z]{2}$/.test(locale) && locale !== 'create' ? `/${locale}` : '';
 
@@ -89,6 +102,60 @@ export default function CreateHub() {
     const needle = query.trim().toLocaleLowerCase();
     return PREMIUM_PILOT_TEMPLATES.filter((item) => !needle || [item.title, item.headline, item.category, ...(item.tags || [])].filter(Boolean).join(' ').toLocaleLowerCase().includes(needle));
   }, [query]);
+
+  async function ensureTaxonomy() {
+    if (taxonomyGroups || taxonomyLoadingRef.current) return;
+    taxonomyLoadingRef.current = true;
+    setTaxonomyLoading(true);
+    setTaxonomyError('');
+    try {
+      setTaxonomyGroups(await loadSizePresetGroups());
+    } catch {
+      setTaxonomyError('Could not load the full size list. The quick formats above still work.');
+    } finally {
+      taxonomyLoadingRef.current = false;
+      setTaxonomyLoading(false);
+    }
+  }
+
+  // Search typing and category browsing are interactions: only then fetch
+  // the taxonomy chunk (never on mount / first paint).
+  useEffect(() => {
+    if (query.trim() || category !== 'for-you') void ensureTaxonomy();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, category]);
+
+  const taxonomyForCategory = useMemo(() => {
+    if (!taxonomyGroups) return [] as SizePresetGroup[];
+    if (category === 'for-you') return taxonomyGroups;
+    return taxonomyGroups
+      .map((group) => ({ ...group, presets: group.presets.filter((p) => p.category === category) }))
+      .filter((group) => group.presets.length > 0);
+  }, [taxonomyGroups, category]);
+
+  const searching = query.trim().length > 0;
+  const taxonomySearchGroups = useMemo(
+    () =>
+      searching && taxonomyGroups
+        ? filterPresetGroups(query, taxonomyForCategory).filter((g) => g.slug !== QUICK_PRESET_GROUP_SLUG)
+        : [],
+    [searching, query, taxonomyGroups, taxonomyForCategory]
+  );
+  const taxonomyVisibleGroups = searching ? taxonomySearchGroups : taxonomyForCategory;
+  const taxonomyHasResults = taxonomyVisibleGroups.some((g) => g.presets.length > 0);
+  const taxonomyPresetTotal = useMemo(
+    () => taxonomyVisibleGroups.reduce((sum, g) => sum + g.presets.length, 0),
+    [taxonomyVisibleGroups]
+  );
+
+  function toggleTaxonomyGroup(slug: string) {
+    setOpenTaxonomySlugs((prev) => {
+      const next = new Set(prev);
+      if (next.has(slug)) next.delete(slug);
+      else next.add(slug);
+      return next;
+    });
+  }
 
   function openPreset(preset: StudioFormatPreset, template?: string) {
     const params = buildStudioEditorUrlParams({
@@ -227,6 +294,81 @@ export default function CreateHub() {
       </div>
     </section>
   ) : null;
+
+  // Taxonomy cards mirror the quick-card style, except the chip shows the
+  // group label — never STUDIO_PLATFORM_LABELS[preset.platform], whose
+  // taxonomy values are lossy nearest-union mappings (e.g. Twitch -> YouTube).
+  const TaxonomyGroupSection = ({ group }: { group: SizePresetGroup }) => {
+    const open = searching || openTaxonomySlugs.has(group.slug);
+    const header = (
+      <>
+        <span className="flex min-w-0 items-center gap-2">
+          <span className="truncate text-[15px] font-semibold tracking-[-.02em] text-white">{group.label}</span>
+          <span className="shrink-0 text-xs text-[#999999]">{group.presets.length} sizes</span>
+        </span>
+        <ChevronDown
+          size={17}
+          aria-hidden
+          className={`shrink-0 text-[#999999] transition-transform duration-150 motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
+        />
+      </>
+    );
+    return (
+      <section className="mb-3 overflow-hidden rounded-[15px] border border-[#262626] bg-[#141414]" aria-label={group.label}>
+        {searching ? (
+          <div className="flex min-h-[44px] items-center justify-between px-4" aria-expanded={open}>{header}</div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => toggleTaxonomyGroup(group.slug)}
+            aria-expanded={open}
+            className="flex min-h-[44px] w-full items-center justify-between px-4 text-left transition-colors duration-150 hover:bg-[#1c1c1c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0099ff] active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100"
+          >
+            {header}
+          </button>
+        )}
+        {open && (
+          <div className="grid grid-cols-2 gap-3 px-3 pb-3 pt-1 md:grid-cols-3 xl:grid-cols-4">
+            {group.presets.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => openPreset(item)}
+                className="group min-w-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0099ff] focus-visible:ring-offset-2 focus-visible:ring-offset-[#090909] active:scale-[0.98] motion-reduce:active:scale-100"
+              >
+                <span className="relative flex h-[132px] items-center justify-center overflow-hidden rounded-[15px] border border-[#262626] bg-[#141414] transition-[border-color,background-color,box-shadow] duration-150 group-hover:border-[#3a3a3a] group-hover:bg-[#1c1c1c] group-hover:shadow-[0_12px_36px_rgba(0,0,0,0.45)] motion-reduce:transition-none sm:h-[154px]">
+                  <span
+                    className="relative grid h-[76px] w-[76px] place-items-center rounded-[17px] border border-white/15 text-white shadow-[0_8px_24px_rgba(0,0,0,.45)] transition-transform duration-150 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+                    style={{ background: `linear-gradient(145deg, ${item.colors[0]}, ${item.colors[1]})` }}
+                  >
+                    <span className="px-1 text-center text-[10px] font-bold leading-tight tracking-[.08em]">{item.badge}</span>
+                  </span>
+                  <span className="absolute left-2.5 top-2.5 max-w-[80%] truncate rounded-full border border-[#262626] bg-[#090909]/85 px-2 py-0.5 text-[9px] font-medium text-[#cccccc]">
+                    {group.label}
+                  </span>
+                  {item.docMode === 'auto' ? (
+                    <span className="absolute bottom-2.5 right-2.5 rounded-full border border-[#0099ff]/40 bg-[#0099ff]/15 px-2 py-0.5 text-[9px] font-semibold text-[#66c2ff]">
+                      AUTO SIZE
+                    </span>
+                  ) : item.safeZone ? (
+                    <span className="absolute bottom-2.5 right-2.5 rounded-full border border-[#262626] bg-[#090909]/85 px-2 py-0.5 text-[9px] font-semibold text-[#999999]">
+                      SAFE GUIDE
+                    </span>
+                  ) : item.category === 'print' ? (
+                    <span className="absolute bottom-2.5 right-2.5 rounded-full border border-[#262626] bg-[#090909]/85 px-2 py-0.5 text-[9px] font-semibold text-[#999999]">
+                      PRINT
+                    </span>
+                  ) : null}
+                </span>
+                <span className="mt-2 block truncate text-[13px] font-medium text-white">{item.title}</span>
+                <span className="mt-0.5 block truncate text-[11px] text-[#999999]">{item.description}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
+    );
+  };
 
   return (
     <main className="ai-studio fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-0 backdrop-blur-md sm:p-4 lg:p-7" aria-label="Create a design">
@@ -437,6 +579,45 @@ export default function CreateHub() {
                   </span>
                   <ChevronRight size={17} className="text-[#666666]" />
                 </button>
+                <section className="mt-6" aria-label="All sizes by group">
+                  <button
+                    type="button"
+                    aria-expanded={allSizesOpen}
+                    onClick={() => {
+                      const next = !allSizesOpen;
+                      setAllSizesOpen(next);
+                      if (next) void ensureTaxonomy();
+                    }}
+                    className="flex min-h-[44px] w-full items-center justify-between gap-3 rounded-[15px] border border-[#262626] bg-[#141414] px-4 py-3 text-left transition-colors duration-150 hover:border-[#3a3a3a] hover:bg-[#1c1c1c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0099ff] active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100"
+                  >
+                    <span className="min-w-0">
+                      <span className="block text-[14px] font-semibold text-white">All sizes by group</span>
+                      <span className="mt-0.5 block text-[11px] text-[#999999]">
+                        {taxonomyLoading
+                          ? 'Loading sizes…'
+                          : taxonomyGroups
+                            ? `${taxonomyPresetTotal} more sizes — paper, passport, merch, ads and more`
+                            : 'Paper, passport, merch, ads and hundreds more'}
+                      </span>
+                    </span>
+                    <ChevronDown
+                      size={18}
+                      aria-hidden
+                      className={`shrink-0 text-[#999999] transition-transform duration-150 motion-reduce:transition-none ${allSizesOpen ? 'rotate-180' : ''}`}
+                    />
+                  </button>
+                  {taxonomyError ? (
+                    <p role="alert" className="mt-3 rounded-[12px] border border-[#ff5577]/30 bg-[#ff5577]/10 px-3.5 py-2.5 text-xs text-[#ff8fa3]">
+                      {taxonomyError}
+                    </p>
+                  ) : null}
+                  {allSizesOpen && taxonomyLoading && !taxonomyGroups ? (
+                    <p className="px-1 py-4 text-[12px] text-[#999999]">Loading sizes…</p>
+                  ) : null}
+                  {allSizesOpen && taxonomyGroups
+                    ? taxonomyVisibleGroups.map((group) => <TaxonomyGroupSection key={group.slug} group={group} />)
+                    : null}
+                </section>
               </>
             )}
             {(category !== 'for-you' || query) && (
@@ -471,8 +652,28 @@ export default function CreateHub() {
                   )}
                 </div>
                 <Section title="Available designs" items={filtered} />
+                {taxonomyVisibleGroups.length > 0 ? (
+                  <section className="mb-9" aria-label={searching ? 'More sizes matching your search' : 'All sizes by group'}>
+                    <div className="mb-3 flex items-center justify-between">
+                      <h2 className="text-[17px] font-semibold tracking-[-.02em] text-white">
+                        {searching ? 'More sizes' : 'All sizes by group'}
+                      </h2>
+                      <span className="text-xs text-[#999999]">{taxonomyPresetTotal} sizes</span>
+                    </div>
+                    {taxonomyVisibleGroups.map((group) => (
+                      <TaxonomyGroupSection key={group.slug} group={group} />
+                    ))}
+                  </section>
+                ) : taxonomyLoading ? (
+                  <p className="mb-6 text-[12px] text-[#999999]">Loading more sizes…</p>
+                ) : null}
+                {taxonomyError ? (
+                  <p role="alert" className="mb-4 rounded-[12px] border border-[#ff5577]/30 bg-[#ff5577]/10 px-3.5 py-2.5 text-xs text-[#ff8fa3]">
+                    {taxonomyError}
+                  </p>
+                ) : null}
                 <PilotSection title="Art-directed templates" />
-                {filtered.length === 0 && (
+                {filtered.length === 0 && !taxonomyHasResults && filteredPilot.length === 0 && (
                   <div className="rounded-[15px] border border-[#262626] bg-[#141414] px-5 py-12 text-center">
                     <ImageIcon className="mx-auto mb-3 text-[#666666]" size={24} />
                     <p className="text-sm font-medium text-white">No matching formats</p>

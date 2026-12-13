@@ -5,12 +5,14 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import {
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Copy,
   Keyboard,
   Lock,
   Plus,
+  Search,
   Trash2,
   X,
 } from 'lucide-react';
@@ -18,13 +20,17 @@ import { toast } from 'sonner';
 import { takeHandoff } from '@/lib/workspaceHandoff';
 import {
   buildStudioEditorUrlParams,
+  filterPresetGroups,
   findMatchingStudioFormat,
   isValidStudioDimensions,
+  loadSizePresetGroups,
   MAX_STUDIO_PIXELS,
   MAX_STUDIO_SIDE,
+  QUICK_PRESET_GROUP_SLUG,
   resolveStudioDimensionsFromSearch,
   STUDIO_FORMAT_PRESETS,
   STUDIO_PLATFORM_LABELS,
+  type SizePresetGroup,
   type StudioFormatPlatform,
 } from '@/lib/studioFormats';
 import { exportStudioProjectJson, parseStudioProjectJson } from '@/lib/studioBackup';
@@ -400,7 +406,54 @@ export default function StudioEditor() {
   const [resizeHeight, setResizeHeight] = useState(String(initialSize.height));
   const [resizeFormatId, setResizeFormatId] = useState<string | null>(initialSize.formatId);
   const [resizeDocMode, setResizeDocMode] = useState<'auto' | null>(initialSize.docMode);
+  // Grouped taxonomy picker in the resize dialog (Task 9): loaded lazily via
+  // dynamic import only when the user expands it / searches inside it, so
+  // the editor's first paint keeps only the existing 43 quick presets.
+  const [resizeTaxonomyGroups, setResizeTaxonomyGroups] = useState<SizePresetGroup[] | null>(null);
+  const [resizeTaxonomyOpen, setResizeTaxonomyOpen] = useState(false);
+  const [resizePresetQuery, setResizePresetQuery] = useState('');
+  const [resizeTaxonomyLoading, setResizeTaxonomyLoading] = useState(false);
+  const [resizeTaxonomyError, setResizeTaxonomyError] = useState('');
+  const [openResizeGroupSlugs, setOpenResizeGroupSlugs] = useState<ReadonlySet<string>>(new Set());
   const [scaleLayersOnResize, setScaleLayersOnResize] = useState(true);
+
+  async function ensureResizeTaxonomy() {
+    if (resizeTaxonomyGroups || resizeTaxonomyLoading) return;
+    setResizeTaxonomyLoading(true);
+    setResizeTaxonomyError('');
+    try {
+      setResizeTaxonomyGroups(await loadSizePresetGroups());
+    } catch {
+      setResizeTaxonomyError('Could not load the full size list. The presets above still work.');
+    } finally {
+      setResizeTaxonomyLoading(false);
+    }
+  }
+
+  const resizePresetSearching = resizePresetQuery.trim().length > 0;
+  const resizeTaxonomyVisible = useMemo(
+    () =>
+      resizeTaxonomyGroups
+        ? filterPresetGroups(resizePresetQuery, resizeTaxonomyGroups).filter(
+            (g) => g.slug !== QUICK_PRESET_GROUP_SLUG
+          )
+        : [],
+    [resizePresetQuery, resizeTaxonomyGroups]
+  );
+  const resizeTaxonomyTotal = useMemo(
+    () => (resizeTaxonomyGroups ? resizeTaxonomyGroups.reduce((sum, g) => sum + g.presets.length, 0) : 0),
+    [resizeTaxonomyGroups]
+  );
+
+  function toggleResizeGroup(slug: string) {
+    setOpenResizeGroupSlugs((prev) => {
+      const next = new Set(prev);
+      if (next.has(slug)) next.delete(slug);
+      else next.add(slug);
+      return next;
+    });
+  }
+
   const [cropDraft, setCropDraft] = useState<CropDraft | null>(null);
   const [cropBusy, setCropBusy] = useState(false);
   const [eraserLayerId, setEraserLayerId] = useState<string | null>(null);
@@ -3549,7 +3602,7 @@ export default function StudioEditor() {
         >
           <form
             onSubmit={applyResize}
-            className="studio-modal w-full max-w-[560px] rounded-[20px] border border-[#262626] bg-[#141414] p-5 shadow-[0_24px_80px_rgba(0,0,0,0.8)]"
+            className="studio-modal max-h-[92vh] w-full max-w-[560px] overflow-y-auto rounded-[20px] border border-[#262626] bg-[#141414] p-5 shadow-[0_24px_80px_rgba(0,0,0,0.8)]"
             role="dialog"
             aria-modal="true"
             aria-labelledby="resize-title"
@@ -3623,6 +3676,136 @@ export default function StudioEditor() {
                   </button>
                 );
               })}
+            </div>
+
+            {/* Grouped taxonomy picker (Task 9): lazy-loaded on expand/search.
+                Rows label taxonomy presets by group, never by mapped platform. */}
+            <div className="mb-4 border-t border-[#262626] pt-3">
+              <button
+                type="button"
+                aria-expanded={resizeTaxonomyOpen}
+                onClick={() => {
+                  const next = !resizeTaxonomyOpen;
+                  setResizeTaxonomyOpen(next);
+                  if (next) void ensureResizeTaxonomy();
+                }}
+                className="flex min-h-[44px] w-full cursor-pointer items-center justify-between gap-2 rounded-[10px] border border-[#262626] bg-[#090909] px-3 text-left text-[11px] font-medium text-white transition-colors duration-150 hover:border-[#3a3a3a] hover:bg-[#1c1c1c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0099ff] active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100"
+              >
+                <span>
+                  All sizes by group
+                  <span className="block text-[9.5px] font-normal text-[#888888]">
+                    {resizeTaxonomyLoading
+                      ? 'Loading sizes…'
+                      : resizeTaxonomyGroups
+                        ? `${resizeTaxonomyTotal} sizes — paper, passport, merch and more`
+                        : 'Paper, passport, merch and hundreds more'}
+                  </span>
+                </span>
+                <ChevronDown
+                  size={15}
+                  aria-hidden
+                  className={`shrink-0 text-[#999999] transition-transform duration-150 motion-reduce:transition-none ${resizeTaxonomyOpen ? 'rotate-180' : ''}`}
+                />
+              </button>
+              {resizeTaxonomyError ? (
+                <p role="alert" className="mt-2 text-[11px] text-[#ff8fa3]">{resizeTaxonomyError}</p>
+              ) : null}
+              {resizeTaxonomyOpen && (
+                <>
+                  <label className="mt-2 flex h-[44px] items-center gap-2 rounded-[10px] border border-[#262626] bg-[#090909] px-3 transition focus-within:border-[#0099ff] focus-within:ring-2 focus-within:ring-[#0099ff]/15">
+                    <Search size={15} className="shrink-0 text-[#999999]" />
+                    <input
+                      value={resizePresetQuery}
+                      onChange={(e) => {
+                        setResizePresetQuery(e.target.value);
+                        if (e.target.value.trim() && !resizeTaxonomyGroups) void ensureResizeTaxonomy();
+                      }}
+                      placeholder="Search all sizes…"
+                      className="min-w-0 flex-1 bg-transparent text-[12px] text-white outline-none placeholder:text-[#666666]"
+                      aria-label="Search all sizes"
+                    />
+                    {resizePresetQuery && (
+                      <button type="button" onClick={() => setResizePresetQuery('')} aria-label="Clear size search" className="text-[#999999] hover:text-white">
+                        <X size={14} />
+                      </button>
+                    )}
+                  </label>
+                  <div className="studio-hover-scroll mt-2 max-h-56 space-y-1.5 overflow-y-auto pr-1">
+                    {resizeTaxonomyLoading && !resizeTaxonomyGroups ? (
+                      <p className="px-1 py-2 text-[11px] text-[#888888]">Loading sizes…</p>
+                    ) : null}
+                    {resizeTaxonomyVisible.map((group) => {
+                      const groupOpen = resizePresetSearching || openResizeGroupSlugs.has(group.slug);
+                      const headerContent = (
+                        <>
+                          <span className="min-w-0 truncate font-medium text-white">{group.label}</span>
+                          <span className="flex shrink-0 items-center gap-1.5">
+                            <span className="text-[9.5px] text-[#888888]">{group.presets.length} sizes</span>
+                            <ChevronDown
+                              size={13}
+                              aria-hidden
+                              className={`text-[#999999] transition-transform duration-150 motion-reduce:transition-none ${groupOpen ? 'rotate-180' : ''}`}
+                            />
+                          </span>
+                        </>
+                      );
+                      return (
+                        <div key={group.slug} className="overflow-hidden rounded-[10px] border border-[#262626] bg-[#090909]">
+                          {resizePresetSearching ? (
+                            <div className="flex min-h-[44px] items-center justify-between gap-2 px-2.5" aria-expanded={groupOpen}>{headerContent}</div>
+                          ) : (
+                            <button
+                              type="button"
+                              aria-expanded={groupOpen}
+                              onClick={() => toggleResizeGroup(group.slug)}
+                              className="flex min-h-[44px] w-full cursor-pointer items-center justify-between gap-2 px-2.5 text-left text-[11px] transition-colors duration-150 hover:bg-[#1c1c1c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0099ff] active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100"
+                            >
+                              {headerContent}
+                            </button>
+                          )}
+                          {groupOpen && (
+                            <div className="space-y-1.5 px-1.5 pb-1.5">
+                              {group.presets.map((p) => {
+                                const selected = Number(resizeWidth) === p.width && Number(resizeHeight) === p.height && resizeFormatId === p.id;
+                                return (
+                                  <button
+                                    key={p.id}
+                                    type="button"
+                                    onClick={() => {
+                                      setResizeWidth(String(p.width));
+                                      setResizeHeight(String(p.height));
+                                      setResizeFormatId(p.id);
+                                      setResizeDocMode(p.docMode || null);
+                                    }}
+                                    className={`flex min-h-[44px] w-full cursor-pointer items-center justify-between gap-2 rounded-[10px] border px-2.5 py-2 text-left text-[11px] transition-colors duration-150 active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 ${
+                                      selected
+                                        ? 'border-[#0099ff] bg-[#0099ff]/15 text-white'
+                                        : 'border-[#262626] bg-[#1c1c1c] text-[#cccccc] hover:border-[#3a3a3a] hover:text-white'
+                                    }`}
+                                  >
+                                    <span className="min-w-0">
+                                      <span className="block truncate font-medium text-white">{p.title}</span>
+                                      <span className="block text-[9.5px] text-[#888888]">
+                                        {group.label} · {p.width}×{p.height}
+                                      </span>
+                                    </span>
+                                    <span className="shrink-0 rounded bg-[#090909] px-1.5 py-0.5 font-mono text-[9.5px] text-[#999999]">
+                                      {p.ratio}
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                    {resizeTaxonomyGroups && resizeTaxonomyVisible.length === 0 ? (
+                      <p className="px-1 py-2 text-[11px] text-[#888888]">No matching sizes. Try another search.</p>
+                    ) : null}
+                  </div>
+                </>
+              )}
             </div>
 
             <div className="grid grid-cols-2 gap-3">

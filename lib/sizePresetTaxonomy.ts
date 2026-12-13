@@ -404,7 +404,7 @@ export const SIZE_PRESET_GROUPS: SizePresetGroup[] = [
     ['discord-avatar-512', 'Discord Profile Avatar (512×512)', 512, 512, { badge: 'DC DP', safeZone: 'circle-avatar' }],
     ['discord-event-cover-800x400', 'Discord Event Cover (800×400)', 800, 400, { badge: 'DC EVENT' }],
     ['twitch-profile-800', 'Twitch Profile Photo (800×800)', 800, 800, { platform: 'youtube', badge: 'TWITCH DP', safeZone: 'circle-avatar' }],
-    ['twitch-banner-1920x480', 'Twitch Channel Banner (1920×480)', 1920, 480, { platform: 'youtube', badge: 'TWITCH' }],
+    ['twitch-banner-1200x480', 'Twitch Channel Banner (1200×480)', 1200, 480, { platform: 'youtube', badge: 'TWITCH', note: 'Standard profile banner (5:2)' }],
     ['twitch-panel-320x160', 'Twitch Profile Panel (320×160)', 320, 160, { platform: 'youtube', badge: 'PANEL' }],
     ['twitch-offline-banner-1920x1080', 'Twitch Offline Banner (1920×1080)', 1920, 1080, { platform: 'youtube', badge: 'OFFLINE' }],
     ['kick-banner-1920x1050', 'Kick Channel Banner (1920×1050)', 1920, 1050, { platform: 'youtube', badge: 'KICK' }],
