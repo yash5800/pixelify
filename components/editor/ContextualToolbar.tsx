@@ -40,11 +40,15 @@ import type { ElementAnimation } from '@/components/bgremove/elementSpecs';
 import {
   addTableCol,
   addTableRow,
+  applyImageFilterPreset,
+  buildImageFilterCss,
   cellKey,
   DEFAULT_IMAGE_FILTERS,
   deleteTableCol,
   deleteTableRow,
   equalizeTableSizes,
+  getVignetteIntensity,
+  IMAGE_FILTER_PRESETS,
   isSlotLayer,
   mergeTableCells,
   moveTableCol,
@@ -2113,26 +2117,104 @@ export default function ContextualToolbar({
               Reset
             </button>
           </div>
+          <div className="grid grid-cols-4 gap-1.5">
+            {IMAGE_FILTER_PRESETS.map((preset) => {
+              const presetFilters = applyImageFilterPreset(preset.id, 100);
+              const presetVignette = getVignetteIntensity(presetFilters);
+              const isActive = (filters.preset || 'original') === preset.id;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  title={preset.label}
+                  onClick={() => commitUpdate({ filters: presetFilters })}
+                  className={`overflow-hidden rounded-[8px] border text-left transition-colors ${
+                    isActive
+                      ? 'border-[#0099ff]'
+                      : 'border-[#262626] hover:border-[#3a3a3a]'
+                  }`}
+                >
+                  <span className="relative block h-9 w-full overflow-hidden bg-[#1c1c1c]">
+                    {layer.src ? (
+                      <img
+                        src={layer.src}
+                        alt=""
+                        draggable={false}
+                        className="h-full w-full object-cover"
+                        style={{
+                          filter: buildImageFilterCss(presetFilters) || undefined,
+                        }}
+                      />
+                    ) : (
+                      <span className="block h-full w-full bg-gradient-to-br from-[#3a3a3a] to-[#141414]" />
+                    )}
+                    {presetVignette > 0 && (
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0"
+                        style={{
+                          background: `radial-gradient(ellipse at center, transparent 52%, rgba(0,0,0,${(0.55 * presetVignette) / 100}) 100%)`,
+                        }}
+                      />
+                    )}
+                  </span>
+                  <span className="block bg-[#1c1c1c] px-1 py-0.5 text-center text-[9px] font-medium text-white">
+                    {preset.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          {filters.preset && (
+            <div>
+              <div className="flex justify-between text-[10.5px] text-[#999999]">
+                <span>Preset intensity</span>
+                <span className="text-white">{filters.intensity ?? 100}%</span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={filters.intensity ?? 100}
+                onPointerDown={onBeginHistoryStep}
+                onChange={(e) =>
+                  onUpdate({
+                    filters: applyImageFilterPreset(filters.preset as string, Number(e.target.value)),
+                  })
+                }
+                className="w-full accent-[#0099ff]"
+              />
+            </div>
+          )}
           {([
             { key: 'brightness' as const, label: 'Brightness', min: 40, max: 180 },
             { key: 'contrast' as const, label: 'Contrast', min: 40, max: 180 },
             { key: 'saturate' as const, label: 'Saturation', min: 0, max: 200 },
+            { key: 'grayscale' as const, label: 'Grayscale', min: 0, max: 100 },
+            { key: 'sepia' as const, label: 'Sepia', min: 0, max: 100 },
+            { key: 'hueRotate' as const, label: 'Hue rotate', min: -180, max: 180 },
+            { key: 'vignette' as const, label: 'Vignette', min: 0, max: 100 },
             { key: 'blur' as const, label: 'Blur', min: 0, max: 20 },
           ]).map((item) => (
             <div key={item.key}>
               <div className="flex justify-between text-[10.5px] text-[#999999]">
                 <span>{item.label}</span>
-                <span className="text-white">{filters[item.key]}</span>
+                <span className="text-white">{filters[item.key] ?? 0}</span>
               </div>
               <input
                 type="range"
                 min={item.min}
                 max={item.max}
-                value={filters[item.key]}
+                value={filters[item.key] ?? 0}
                 onPointerDown={onBeginHistoryStep}
                 onChange={(e) =>
                   onUpdate({
-                    filters: { ...filters, [item.key]: Number(e.target.value) },
+                    filters: {
+                      ...filters,
+                      [item.key]: Number(e.target.value),
+                      preset: undefined,
+                      intensity: undefined,
+                    },
                   })
                 }
                 className="w-full accent-[#0099ff]"

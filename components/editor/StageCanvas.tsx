@@ -46,8 +46,10 @@ import type { StudioSafeZoneKind } from '@/lib/studioFormats';
 import { resolvePageSize } from '@/lib/studioPageSize';
 import { getImageMaskCssClipPath } from '@/lib/studioMasks';
 import {
+  buildImageFilterCss,
   getContrastInk,
   getGroupBounds,
+  getVignetteIntensity,
   getSlotImageSrc,
   isSlotLayer,
   resolveDynamicText,
@@ -1187,16 +1189,8 @@ export default function StageCanvas({
                         : null;
 
                     const filters = layer.filters;
-                    const filterCss = filters
-                      ? [
-                          filters.brightness !== 100 ? `brightness(${filters.brightness}%)` : '',
-                          filters.contrast !== 100 ? `contrast(${filters.contrast}%)` : '',
-                          filters.saturate !== 100 ? `saturate(${filters.saturate}%)` : '',
-                          filters.blur > 0 ? `blur(${filters.blur * visualScale * zoom}px)` : '',
-                        ]
-                          .filter(Boolean)
-                          .join(' ')
-                      : undefined;
+                    const filterCss = buildImageFilterCss(filters, visualScale * zoom) || undefined;
+                    const vignetteIntensity = getVignetteIntensity(filters);
 
                     const isLayerSelected = isCurrentPage && selectedIds.includes(layer.id);
 
@@ -1424,6 +1418,17 @@ export default function StageCanvas({
                                       : undefined,
                                 }}
                               />
+
+                              {vignetteIntensity > 0 && (
+                                <div
+                                  aria-hidden="true"
+                                  className="pointer-events-none absolute inset-0"
+                                  style={{
+                                    background: `radial-gradient(ellipse at center, transparent 52%, rgba(0,0,0,${(0.55 * vignetteIntensity) / 100}) 100%)`,
+                                    clipPath: getImageMaskCssClipPath(layer.imageMask),
+                                  }}
+                                />
+                              )}
 
                               {/* Interactive Crop Frame Overlay */}
                               {cropDraft && cropDraft.layerId === layer.id && (

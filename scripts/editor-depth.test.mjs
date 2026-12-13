@@ -57,3 +57,69 @@ test('slot frame shape: new polygon masks derive a polygon frame (Task 21a)', as
   assert.equal(shape.kind, 'polygon');
   assert.equal(shape.points.length, 3);
 });
+
+// --- (b) filter gallery -------------------------------------------------
+
+test('filters: preset gallery covers grayscale/warm/cool/vintage/blur/sharpen/vignette', async () => {
+  const { IMAGE_FILTER_PRESETS } = await import('../lib/studioTypes.ts');
+  const ids = IMAGE_FILTER_PRESETS.map((preset) => preset.id);
+  for (const expected of ['original', 'grayscale', 'warm', 'cool', 'vintage', 'blur', 'sharpen', 'vignette']) {
+    assert.ok(ids.includes(expected), `missing filter preset ${expected}`);
+  }
+});
+
+test('filters: css builder emits extended fields and scales blur', async () => {
+  const { buildImageFilterCss } = await import('../lib/studioTypes.ts');
+  assert.equal(
+    buildImageFilterCss({ brightness: 100, contrast: 100, saturate: 100, blur: 0 }),
+    ''
+  );
+  const css = buildImageFilterCss(
+    { brightness: 110, contrast: 100, saturate: 100, blur: 4, grayscale: 60, sepia: 30, hueRotate: -15 },
+    2
+  );
+  assert.match(css, /brightness\(110%\)/);
+  assert.match(css, /grayscale\(60%\)/);
+  assert.match(css, /sepia\(30%\)/);
+  assert.match(css, /hue-rotate\(-15deg\)/);
+  assert.match(css, /blur\(8px\)/);
+  // Legacy stored filters without the new fields stay neutral.
+  assert.equal(buildImageFilterCss({ brightness: 100, contrast: 100, saturate: 100, blur: 0 }), '');
+});
+
+test('filters: applying a preset blends from neutral by intensity', async () => {
+  const { applyImageFilterPreset, getVignetteIntensity, DEFAULT_IMAGE_FILTERS } =
+    await import('../lib/studioTypes.ts');
+  const full = applyImageFilterPreset('grayscale', 100);
+  assert.equal(full.grayscale, 100);
+  assert.equal(full.brightness, 100);
+  assert.equal(full.preset, 'grayscale');
+  assert.equal(full.intensity, 100);
+
+  const half = applyImageFilterPreset('grayscale', 50);
+  assert.equal(half.grayscale, 50);
+
+  const warm = applyImageFilterPreset('warm', 100);
+  assert.ok((warm.sepia || 0) > 0, 'warm preset needs sepia');
+
+  const vintage = applyImageFilterPreset('vintage', 100);
+  assert.ok(getVignetteIntensity(vintage) > 0, 'vintage preset needs vignette');
+
+  const original = applyImageFilterPreset('original', 80);
+  assert.deepEqual(
+    { brightness: original.brightness, contrast: original.contrast, saturate: original.saturate, blur: original.blur },
+    { brightness: 100, contrast: 100, saturate: 100, blur: 0 }
+  );
+  assert.equal(original.preset, undefined);
+  assert.ok(DEFAULT_IMAGE_FILTERS.brightness === 100);
+});
+
+test('filters: unknown preset falls back to defaults; vignette clamps', async () => {
+  const { applyImageFilterPreset, getVignetteIntensity } = await import('../lib/studioTypes.ts');
+  const fallback = applyImageFilterPreset('not-a-preset', 100);
+  assert.equal(fallback.brightness, 100);
+  assert.equal(fallback.preset, undefined);
+  assert.equal(getVignetteIntensity({ vignette: 140 }), 100);
+  assert.equal(getVignetteIntensity({}), 0);
+  assert.equal(getVignetteIntensity({ vignette: -5 }), 0);
+});

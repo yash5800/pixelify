@@ -16,8 +16,10 @@ import { PRINT_DPI, bleedExtensionBands, printBleedPx, printLayoutInPoints } fro
 import { buildSvgLinearGradient, getSvgImageClipShape } from './studioSvgExport';
 import { getImageMaskPolygonPoints } from './studioMasks';
 import {
+  buildImageFilterCss,
   cellKey,
   getSlotFrameShape,
+  getVignetteIntensity,
   getSlotImageSrc,
   isSlotLayer,
   resolveDynamicText,
@@ -561,15 +563,8 @@ async function drawStudioLayer(
   if (layer.kind === 'image') {
     const img = preloadedImages.get(layer.id);
     if (img) {
-      const filters = layer.filters;
-      if (filters) {
-        const parts: string[] = [];
-        if (filters.brightness !== 100) parts.push(`brightness(${filters.brightness}%)`);
-        if (filters.contrast !== 100) parts.push(`contrast(${filters.contrast}%)`);
-        if (filters.saturate !== 100) parts.push(`saturate(${filters.saturate}%)`);
-        if (filters.blur > 0) parts.push(`blur(${filters.blur * scale}px)`);
-        if (parts.length) ctx.filter = parts.join(' ');
-      }
+      const filterCss = buildImageFilterCss(layer.filters, scale);
+      if (filterCss) ctx.filter = filterCss;
       const radius = Math.min(w / 2, h / 2, (layer.borderRadius || 0) * scale);
       ctx.save();
       const maskPoints = getImageMaskPolygonPoints(layer.imageMask);
@@ -602,6 +597,20 @@ async function drawStudioLayer(
         else dw = h * imgAspect;
       }
       ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
+      // Task 21b vignette: radial darkening overlay inside the same clip;
+      // filter is cleared first so blur does not soften the gradient.
+      const vignette = getVignetteIntensity(layer.filters);
+      if (vignette > 0) {
+        ctx.filter = 'none';
+        const gradient = ctx.createRadialGradient(
+          0, 0, Math.min(w, h) * 0.42,
+          0, 0, Math.max(w, h) * 0.72
+        );
+        gradient.addColorStop(0, 'rgba(0,0,0,0)');
+        gradient.addColorStop(1, `rgba(0,0,0,${(0.55 * vignette) / 100})`);
+        ctx.fillStyle = gradient;
+        ctx.fillRect(-w / 2, -h / 2, w, h);
+      }
       ctx.restore();
 
       if (layer.strokeWidth && layer.strokeColor) {
