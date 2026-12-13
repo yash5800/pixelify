@@ -147,7 +147,12 @@ import {
   type StarterTemplateId,
 } from './editor/StudioSideDrawers';
 import { getTemplateAspectRatio, getTemplatePages, type StudioTemplateDefinition } from '@/Real_Assests/templates/studioTemplates';
-import { extractTemplateFields, fillTemplateFields, type TemplateField } from '@/lib/templateFields';
+import {
+  extractTemplateFields,
+  fillTemplateFields,
+  shouldDeferDeepLinkStarterPages,
+  type TemplateField,
+} from '@/lib/templateFields';
 import { bulkFillProjects, type BulkFillProgress, type BulkFillResult } from '@/lib/csvBulkFill';
 import ContextualToolbar from './editor/ContextualToolbar';
 import DrawToolsToolbar, {
@@ -308,10 +313,15 @@ export default function StudioEditor() {
     () => STUDIO_TEMPLATES.find((t) => t.id === search.get('template')) ?? null,
     [search]
   );
-  const initialPages = useMemo(
-    () => buildStarterPages(search.get('template'), initialSize.width),
-    [initialSize.width, search]
-  );
+  const initialPages = useMemo(() => {
+    // Deep-linked SMART templates defer starter-page construction until
+    // the fill dialog confirms (Item 6): pages start blank, so cancelling
+    // the fill can never leave raw {{markers}} in a savable design.
+    if (shouldDeferDeepLinkStarterPages(STUDIO_TEMPLATES.find((t) => t.id === search.get('template')) ?? null)) {
+      return [buildStarterPage(null, initialSize.width)];
+    }
+    return buildStarterPages(search.get('template'), initialSize.width);
+  }, [initialSize.width, search]);
   const initialElementCategory = useMemo<ElementCategoryId | null>(() => {
     const value = search.get('elements');
     const photosTabParam = search.get('photosTab');
@@ -382,6 +392,9 @@ export default function StudioEditor() {
     tplId: StarterTemplateId;
     strategy: 'replace' | 'new-page';
     fields: TemplateField[];
+    /** True only for the ?template= deep-link open (Item 6): cancelling
+     *  discards starter pages entirely instead of leaving them in place. */
+    fromDeepLink?: boolean;
   } | null>(null);
   // CSV bulk fill (Task 7): set when the user starts a bulk fill for a
   // smart template; the dialog collects the CSV and runs the fill.
@@ -3449,8 +3462,10 @@ export default function StudioEditor() {
   };
 
   // Deep-linked smart templates (?template=...) open the fill dialog on
-  // load instead of landing with raw {{markers}}; cancelling leaves the
-  // starter pages as built (previous behaviour).
+  // load. Starter pages were deferred (blank) at init — they are only
+  // built from the confirmed values in applyTemplateWithStrategy — and
+  // cancelling discards them entirely (back to the blank page), so raw
+  // {{markers}} never reach a savable/exportable design (Item 6).
   const smartDeepLinkOpenedRef = useRef(false);
   useEffect(() => {
     if (smartDeepLinkOpenedRef.current) return;
@@ -3459,7 +3474,7 @@ export default function StudioEditor() {
     if (!tpl || tpl.docContent) return;
     const smartFields = getTemplateSmartFields(tpl);
     if (smartFields.length) {
-      setPendingFillTemplate({ tplId: tpl.id, strategy: 'replace', fields: smartFields });
+      setPendingFillTemplate({ tplId: tpl.id, strategy: 'replace', fields: smartFields, fromDeepLink: true });
     }
   }, [initialTemplateDef]);
 
@@ -4712,7 +4727,19 @@ export default function StudioEditor() {
           <TemplateFillDialog
             template={fillTpl}
             fields={pendingFillTemplate.fields}
-            onCancel={() => setPendingFillTemplate(null)}
+            onCancel={() => {
+              const pending = pendingFillTemplate;
+              setPendingFillTemplate(null);
+              if (pending.fromDeepLink) {
+                // Discard the deep-linked starter pages entirely: back to
+                // blank, exactly as if the template was never deep-linked.
+                // (Initial pages were already deferred blank; this makes
+                // cancel safe even if the canvas was touched meanwhile.)
+                setPages([buildStarterPage(null, width)]);
+                setPageIndex(0);
+                setSelectedIds([]);
+              }
+            }}
             onApply={(values) => {
               const pending = pendingFillTemplate;
               setPendingFillTemplate(null);

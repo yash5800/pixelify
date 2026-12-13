@@ -98,6 +98,34 @@ export function extractTemplateFields<L extends FieldBearingLayer>(
   });
 }
 
+/** Structural minimum for the deep-link deferral check below. */
+export interface DeepLinkTemplateLike<L extends FieldBearingLayer = FieldBearingLayer> {
+  docContent?: unknown;
+  layers: readonly L[];
+  additionalPages?: readonly { layers: readonly L[] }[];
+  fields?: readonly TemplateField[];
+}
+
+/**
+ * True when a `?template=` deep link targets a smart (marker-carrying,
+ * non-doc) template. The editor uses this to DEFER starter-page
+ * construction until the fill dialog is confirmed: building the starter
+ * pages up front would leave raw `{{markers}}` in a savable/exportable
+ * design if the user cancels the fill. Plain templates (no markers),
+ * docContent templates (applied via doc content, not markers), and
+ * reserved dynamic tokens (`{{page}}` etc.) never defer.
+ */
+export function shouldDeferDeepLinkStarterPages<L extends FieldBearingLayer>(
+  template: DeepLinkTemplateLike<L> | null | undefined
+): boolean {
+  if (!template || template.docContent) return false;
+  const layers = [
+    ...(template.layers || []),
+    ...(template.additionalPages || []).flatMap((page) => page?.layers || []),
+  ];
+  return extractTemplateFields(layers, template.fields).length > 0;
+}
+
 // ── plain-data deep clone (mirrors lib/templateVariants) ──────
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {

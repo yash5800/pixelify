@@ -5,7 +5,14 @@
 //                           template definition is never mutated (purity).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { extractTemplateFields, fillTemplateFields } from '../lib/templateFields.ts';
+import {
+  extractTemplateFields,
+  fillTemplateFields,
+  shouldDeferDeepLinkStarterPages,
+} from '../lib/templateFields.ts';
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { CONVERTED_CANVIX_TEMPLATES } from '../Real_Assests/templates/convertedCanvixTemplates.ts';
 import { convertCanvixTemplate } from './convert-canvix-templates.mjs';
 
@@ -191,6 +198,39 @@ test('corpus: all 12 smart source templates (and only they, modulo variants) car
     const keys = extractTemplateFields(t.layers, t.fields).map((f) => f.key);
     assert.deepEqual(keys, t.fields.map((f) => f.key), `${t.id}: declared keys match layer markers`);
   }
+});
+
+// ── Item 6: deep-link starter-page deferral ───────────────────
+// A ?template=<smart> deep link must not build starter pages carrying
+// raw {{markers}} before the fill dialog opens: cancelling would leave
+// markers in a savable/exportable design. The editor defers starter
+// construction (blank page) until fill values are confirmed.
+test('deep-link deferral: smart templates defer, plain/doc/null templates do not', () => {
+  const smart = { layers: [layer({ text: 'Hi {{name}}' })] };
+  const smartAdditional = {
+    layers: [layer({ text: 'plain' })],
+    additionalPages: [{ layers: [layer({ text: 'Dear {{name}}' })] }],
+  };
+  const plain = { layers: [layer({ text: 'Hello there' })] };
+  const docSmart = { docContent: { bodyHtml: '<p>x</p>' }, layers: [layer({ text: 'Hi {{name}}' })] };
+  const reservedOnly = { layers: [layer({ text: 'Page {{page}} of {{total_pages}}' })] };
+  assert.equal(shouldDeferDeepLinkStarterPages(smart), true);
+  assert.equal(shouldDeferDeepLinkStarterPages(smartAdditional), true, 'markers on later pages also defer');
+  assert.equal(shouldDeferDeepLinkStarterPages(plain), false);
+  assert.equal(shouldDeferDeepLinkStarterPages(docSmart), false, 'doc templates apply via docContent, not markers');
+  assert.equal(shouldDeferDeepLinkStarterPages(reservedOnly), false, 'reserved dynamic tokens are not fill fields');
+  assert.equal(shouldDeferDeepLinkStarterPages(null), false);
+  assert.equal(shouldDeferDeepLinkStarterPages(undefined), false);
+});
+
+test('deep-link deferral wiring is pinned in StudioEditor (initial pages + cancel discards)', () => {
+  const editor = readFileSync(
+    resolve(dirname(fileURLToPath(import.meta.url)), '../components/StudioEditor.tsx'),
+    'utf8'
+  );
+  assert.match(editor, /shouldDeferDeepLinkStarterPages\(/, 'initial pages consult the deferral helper');
+  assert.match(editor, /fromDeepLink/, 'deep-link fill pendings are flagged');
+  assert.match(editor, /pending\.fromDeepLink[\s\S]{0,400}buildStarterPage\(null/, 'cancel on a deep-link fill discards starter pages to blank');
 });
 
 test('converter pass-through: declared fields survive conversion; absent stays absent', () => {
