@@ -231,6 +231,34 @@ export function buildImageFilterCss(
   return parts.join(' ');
 }
 
+/**
+ * True when any numeric filter field (vignette included) differs from its
+ * neutral value in IMAGE_FILTER_NEUTRALS — the single source of truth, so
+ * detection never diverges from preset blending. Absent fields are neutral
+ * (legacy projects). SVG export drops all of these silently, so the export
+ * UI warns from this predicate (final-fix Item 3).
+ */
+export function hasNonNeutralImageFilters(
+  filters: Partial<Record<ImageFilterField, number>> | undefined
+): boolean {
+  if (!filters) return false;
+  return (Object.keys(IMAGE_FILTER_NEUTRALS) as ImageFilterField[]).some((field) => {
+    const value = filters[field];
+    return value !== undefined && Number.isFinite(value) && value !== IMAGE_FILTER_NEUTRALS[field];
+  });
+}
+
+/** True when any visible page has a visible layer with non-neutral filters. */
+export function pagesHaveNonNeutralImageFilters(
+  pages: readonly Pick<StudioPage, 'hidden' | 'layers'>[]
+): boolean {
+  return pages.some(
+    (page) =>
+      !page.hidden &&
+      page.layers.some((layer) => layer.visible !== false && hasNonNeutralImageFilters(layer.filters))
+  );
+}
+
 /** Clamped 0..100 vignette strength for overlay rendering. */
 export function getVignetteIntensity(
   filters: Pick<ImageFilters, 'vignette'> | undefined

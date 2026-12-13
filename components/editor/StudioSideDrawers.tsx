@@ -1315,6 +1315,7 @@ export function VersionHistoryDialog({
   const [label, setLabel] = useState('');
   const [busy, setBusy] = useState(false);
   const [confirmRestoreId, setConfirmRestoreId] = useState<string | null>(null);
+  const [confirmDeleteVersionId, setConfirmDeleteVersionId] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
 
   const refresh = async () => {
@@ -1459,6 +1460,31 @@ export function VersionHistoryDialog({
                       </button>
                     </div>
                   </div>
+                ) : confirmDeleteVersionId === version.id ? (
+                  <div className="mt-2.5 rounded-[10px] border border-[#ff5577]/40 bg-[#ff5577]/10 p-2.5 text-[11px]">
+                    <p className="font-medium text-[#ff9bb0]">Delete snapshot “{version.label}” permanently?</p>
+                    <div className="mt-2 flex items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => setConfirmDeleteVersionId(null)}
+                        className="inline-flex min-h-[44px] cursor-pointer items-center rounded-full border border-[#262626] bg-[#141414] px-3.5 text-[10.5px] font-medium text-[#cccccc] hover:text-white disabled:opacity-40"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => {
+                          setConfirmDeleteVersionId(null);
+                          void run(() => deleteVersion(version.id), 'Snapshot deleted.');
+                        }}
+                        className="inline-flex min-h-[44px] cursor-pointer items-center rounded-full bg-[#ff5577] px-4 text-[10.5px] font-semibold text-white hover:bg-[#ff4066] disabled:opacity-40"
+                      >
+                        Delete snapshot
+                      </button>
+                    </div>
+                  </div>
                 ) : (
                   <div className="mt-2 flex items-center gap-2">
                     <button
@@ -1474,7 +1500,7 @@ export function VersionHistoryDialog({
                     <button
                       type="button"
                       disabled={busy}
-                      onClick={() => void run(() => deleteVersion(version.id), 'Snapshot deleted.')}
+                      onClick={() => setConfirmDeleteVersionId(version.id)}
                       aria-label={`Delete ${version.label}`}
                       className="grid h-11 w-11 cursor-pointer place-items-center rounded-full text-[#999999] transition-colors duration-150 hover:bg-[#ff5577]/20 hover:text-[#ff5577] motion-reduce:transition-none"
                     >
@@ -1545,6 +1571,7 @@ export function ProjectsDrawer({
   const [renamingFolderId, setRenamingFolderId] = useState<string | null>(null);
   const [renameFolderName, setRenameFolderName] = useState('');
   const [confirmDeleteFolderId, setConfirmDeleteFolderId] = useState<string | null>(null);
+  const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
   const [bulkMoveFolderId, setBulkMoveFolderId] = useState('');
 
   const refreshOrg = async () => {
@@ -1571,6 +1598,7 @@ export function ProjectsDrawer({
       await refreshOrg();
       await onProjectsRefresh?.();
       setSelectedIds([]);
+      setConfirmBulkDelete(false);
       setOrgNotice(done);
     } catch (error) {
       setOrgNotice(error instanceof Error ? error.message : 'Could not update projects.');
@@ -1598,6 +1626,10 @@ export function ProjectsDrawer({
   });
   const visibleSet = inTrashView ? trashed : visibleProjects;
   const activeFolder = folders.find((f) => f.id === orgFilter) || null;
+
+  useEffect(() => {
+    if (!inTrashView) setConfirmBulkDelete(false);
+  }, [inTrashView]);
 
   const toggleSelected = (id: string) => {
     setSelectedIds((cur) => (cur.includes(id) ? cur.filter((v) => v !== id) : [...cur, id]));
@@ -2020,6 +2052,7 @@ export function ProjectsDrawer({
               {selectedIds.length} selected
             </p>
             {inTrashView ? (
+              <>
               <div className="mt-2 flex flex-wrap gap-2">
                 <button
                   type="button"
@@ -2034,17 +2067,47 @@ export function ProjectsDrawer({
                 <button
                   type="button"
                   disabled={orgDisabled}
-                  onClick={() => void runOrg(async () => {
-                    for (const id of selectedIds) await purgeProject(id);
-                  }, 'Deleted selected projects forever.')}
+                  onClick={() => setConfirmBulkDelete((v) => !v)}
+                  aria-expanded={confirmBulkDelete}
                   className="inline-flex min-h-[44px] cursor-pointer items-center rounded-full bg-[#ff5577] px-4 text-[11.5px] font-semibold text-white hover:bg-[#ff4066] disabled:opacity-40"
                 >
                   Delete forever
                 </button>
-                <button type="button" onClick={() => setSelectedIds([])} className="inline-flex min-h-[44px] cursor-pointer items-center rounded-full border border-[#262626] bg-[#1c1c1c] px-3.5 text-[11.5px] font-medium text-white transition-colors duration-150 hover:border-white/40 motion-reduce:transition-none">
+                <button type="button" onClick={() => { setSelectedIds([]); setConfirmBulkDelete(false); }} className="inline-flex min-h-[44px] cursor-pointer items-center rounded-full border border-[#262626] bg-[#1c1c1c] px-3.5 text-[11.5px] font-medium text-white transition-colors duration-150 hover:border-white/40 motion-reduce:transition-none">
                   Clear
                 </button>
               </div>
+              {confirmBulkDelete && (
+              <div className="mt-2.5 rounded-[10px] border border-[#ff5577]/40 bg-[#ff5577]/10 p-2.5 text-[11px]">
+                <p className="font-medium text-[#ff9bb0]">
+                  Delete {selectedIds.length} {selectedIds.length === 1 ? 'project' : 'projects'} forever? This permanently removes them from this device.
+                </p>
+                <div className="mt-2 flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    disabled={orgDisabled}
+                    onClick={() => setConfirmBulkDelete(false)}
+                    className="inline-flex min-h-[44px] cursor-pointer items-center rounded-full border border-[#262626] bg-[#141414] px-3.5 text-[10.5px] font-medium text-[#cccccc] hover:text-white disabled:opacity-40"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={orgDisabled}
+                    onClick={() => {
+                      setConfirmBulkDelete(false);
+                      void runOrg(async () => {
+                        for (const id of selectedIds) await purgeProject(id);
+                      }, 'Deleted selected projects forever.');
+                    }}
+                    className="inline-flex min-h-[44px] cursor-pointer items-center rounded-full bg-[#ff5577] px-4 text-[10.5px] font-semibold text-white hover:bg-[#ff4066] disabled:opacity-40"
+                  >
+                    Delete forever
+                  </button>
+                </div>
+              </div>
+              )}
+              </>
             ) : (
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <label className="sr-only" htmlFor="bulk-move-folder">Move selected to folder</label>

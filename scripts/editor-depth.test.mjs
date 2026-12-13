@@ -126,6 +126,25 @@ test('curve: signed radius for positive and negative arcs (Task 21c)', async () 
   assert.equal(getTextCurveRadius(0, 600, 20), null);
 });
 
+test('filters: non-neutral detection uses the shared neutral table (incl. vignette)', async () => {
+  const { hasNonNeutralImageFilters, pagesHaveNonNeutralImageFilters, applyImageFilterPreset } =
+    await import('../lib/studioTypes.ts');
+  assert.equal(hasNonNeutralImageFilters(undefined), false);
+  assert.equal(hasNonNeutralImageFilters({ brightness: 100, contrast: 100, saturate: 100, blur: 0 }), false);
+  assert.equal(hasNonNeutralImageFilters({ brightness: 100, contrast: 100, saturate: 100, blur: 0, grayscale: 0, sepia: 0, hueRotate: 0, vignette: 0 }), false);
+  assert.equal(hasNonNeutralImageFilters(applyImageFilterPreset('grayscale', 100)), true);
+  assert.equal(hasNonNeutralImageFilters(applyImageFilterPreset('vintage', 100)), true);
+  assert.equal(hasNonNeutralImageFilters({ brightness: 100, contrast: 100, saturate: 100, blur: 0, vignette: 45 }), true, 'vignette alone counts (SVG drops it)');
+  assert.equal(hasNonNeutralImageFilters({ brightness: 101, contrast: 100, saturate: 100, blur: 0 }), true);
+  const page = (layers, extra = {}) => ({ id: 'p', background: '#fff', layers, ...extra });
+  const layer = (filters, extra = {}) => ({ id: 'l', kind: 'image', name: 'x', x: 0, y: 0, w: 1, h: 1, color: '#fff', filters, ...extra });
+  assert.equal(pagesHaveNonNeutralImageFilters([page([layer({ brightness: 100, contrast: 100, saturate: 100, blur: 0 })])]), false);
+  assert.equal(pagesHaveNonNeutralImageFilters([page([layer({ brightness: 100, contrast: 100, saturate: 100, blur: 0, sepia: 20 })])]), true);
+  assert.equal(pagesHaveNonNeutralImageFilters([page([layer({ brightness: 100, contrast: 100, saturate: 100, blur: 0, sepia: 20 }, { visible: false })])]), false, 'hidden layer ignored');
+  assert.equal(pagesHaveNonNeutralImageFilters([page([layer({ brightness: 100, contrast: 100, saturate: 100, blur: 0, sepia: 20 })], { hidden: true })]), false, 'hidden page ignored');
+  assert.equal(pagesHaveNonNeutralImageFilters([]), false);
+});
+
 test('filters: unknown preset falls back to defaults; vignette clamps', async () => {
   const { applyImageFilterPreset, getVignetteIntensity } = await import('../lib/studioTypes.ts');
   const fallback = applyImageFilterPreset('not-a-preset', 100);

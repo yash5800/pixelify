@@ -48,6 +48,7 @@ import {
   saveLocalProject,
   saveStudioFont,
   saveStudioUpload,
+  resolveVersionState,
   saveVersion,
   trashProject,
   STUDIO_STORAGE_LABEL,
@@ -64,6 +65,7 @@ import {
   getContrastInk,
   isSlotLayer,
   moveLayerToIndex,
+  pagesHaveNonNeutralImageFilters,
   reorderLayer,
   resetSlotLayer,
   type AnimatedIconSpec,
@@ -1164,10 +1166,9 @@ export default function StudioEditor() {
   // dirty work, taken after the existing autosave cadence above persists
   // a change (lastSavedAt advance gates it). Manual snapshots in the
   // Projects drawer are always kept; oldest autos prune at the cap.
-  async function serializeStateForVersion(state: StudioProjectState, name: string): Promise<string> {
-    const blob = await exportStudioProjectJson({ name, state });
-    return blob.text();
-  }
+  // Final-fix Item 4: snapshots store the state object natively (IndexedDB
+  // structured-clones it, Blobs included) instead of re-exporting the whole
+  // project JSON on every autosave; saveVersion applies the byte-cap guard.
 
   useEffect(() => {
     if (!currentProjectId || !lastSavedAt) return;
@@ -1177,11 +1178,9 @@ export default function StudioEditor() {
     lastAutoVersionAtRef.current = now;
     const projectId = currentProjectId;
     const state = currentProjectState;
-    const name = fileName;
     void (async () => {
       try {
-        const stateJson = await serializeStateForVersion(state, name);
-        await saveVersion(projectId, `Auto ${new Date(now).toLocaleString()}`, stateJson, { manual: false });
+        await saveVersion(projectId, `Auto ${new Date(now).toLocaleString()}`, state, { manual: false });
       } catch {
         // Automatic snapshots are best-effort; the project itself is saved.
       }
@@ -2169,8 +2168,7 @@ export default function StudioEditor() {
         ? currentProjectState
         : (await readLocalProject<StudioProjectState>(projectId))?.state;
     if (!state?.pages?.length) throw new Error('This project could not be read for a snapshot.');
-    const stateJson = await serializeStateForVersion(state, projectId === currentProjectId ? fileName : label);
-    await saveVersion(projectId, label, stateJson, { manual: true });
+    await saveVersion(projectId, label, state, { manual: true });
   };
 
   const handleRestoreProjectVersion = async (projectId: string, version: StudioProjectVersion) => {
@@ -2178,18 +2176,39 @@ export default function StudioEditor() {
     if (!payload) throw new Error('This project could not be opened.');
     // Old state is auto-versioned first, so restoring never destroys it.
     if (payload.state?.pages?.length) {
-      const beforeJson = await serializeStateForVersion(payload.state, payload.name);
-      await saveVersion(projectId, `Before restore ${new Date().toLocaleString()}`, beforeJson, { manual: false });
+      await saveVersion(projectId, `Before restore ${new Date().toLocaleString()}`, payload.state, { manual: false });
     }
     let restoredState: StudioProjectState;
-    try {
-      const parsed = await parseStudioProjectJson(
-        new File([version.stateJson], 'version.pixelify.json', { type: 'application/json' })
-      );
-      restoredState = parsed.state;
-    } catch {
-      const raw = JSON.parse(version.stateJson) as StudioProjectState & { state?: StudioProjectState };
-      restoredState = raw.state || raw;
+    // Object snapshots only here; legacy strings take the parse path below
+    // so their data: srcs rehydrate to Blobs as before.
+    const objectState = resolveVersionState({ state: version.state, stateJson: undefined });
+    if (objectState) {
+      // Mirror openProject: fresh object URLs for stored layer Blobs.
+      restoredState = {
+        ...objectState,
+        pages: objectState.pages.map((page) => ({
+          ...page,
+          layers: page.layers.map((layer) =>
+            layer.kind === 'image' && layer.blob
+              ? { ...layer, src: URL.createObjectURL(layer.blob) }
+              : layer
+          ),
+        })),
+      };
+    } else if (typeof version.stateJson === 'string' && version.stateJson) {
+      // Legacy string snapshot (Task 16 dev usage): keep the original
+      // portable-file parse (data: srcs rehydrate to Blobs) defensively.
+      try {
+        const parsed = await parseStudioProjectJson(
+          new File([version.stateJson], 'version.pixelify.json', { type: 'application/json' })
+        );
+        restoredState = parsed.state;
+      } catch {
+        const raw = JSON.parse(version.stateJson) as StudioProjectState & { state?: StudioProjectState };
+        restoredState = raw.state || raw;
+      }
+    } else {
+      throw new Error('This snapshot could not be restored.');
     }
     if (!restoredState?.pages?.length) throw new Error('This snapshot could not be restored.');
     // A restored snapshot returns the project to the live list (trashedAt: null).
@@ -2754,7 +2773,17 @@ export default function StudioEditor() {
       a.download = `${fileName || 'pixelify-design'}.${ext}`;
       a.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      pushToast('success', `Exported ${ext.toUpperCase()}`, detail);
+      // Item 3: SVG export emits no image filters/vignette — qualify the
+      // toast instead of claiming unqualified success when they were dropped.
+      if (format === 'svg' && pagesHaveNonNeutralImageFilters([activePage])) {
+        pushToast(
+          'warning',
+          'Exported SVG (filters not applied)',
+          `${detail} · Image filters and vignette are not included in SVG — export PNG/JPEG/WebP for the filtered look.`
+        );
+      } else {
+        pushToast('success', `Exported ${ext.toUpperCase()}`, detail);
+      }
     } catch (err) {
       pushToast('error', 'Export failed', err instanceof Error ? err.message : undefined);
     } finally {
@@ -2858,11 +2887,19 @@ export default function StudioEditor() {
       a.download = `${simpleExportStem(fileName || 'pixelify-design')}.zip`;
       a.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      pushToast(
-        'success',
-        'Exported ZIP',
-        `${visible.length} ${visible.length === 1 ? 'page' : 'pages'} · ${formatBytes(zipBlob.size)}`
-      );
+      if (format === 'svg' && pagesHaveNonNeutralImageFilters(pages)) {
+        pushToast(
+          'warning',
+          'Exported ZIP (SVG filters not applied)',
+          `${visible.length} ${visible.length === 1 ? 'page' : 'pages'} · ${formatBytes(zipBlob.size)} · Image filters/vignette are not included in SVG pages.`
+        );
+      } else {
+        pushToast(
+          'success',
+          'Exported ZIP',
+          `${visible.length} ${visible.length === 1 ? 'page' : 'pages'} · ${formatBytes(zipBlob.size)}`
+        );
+      }
     } catch (err) {
       pushToast('error', 'ZIP export failed', err instanceof Error ? err.message : undefined);
     } finally {
@@ -3609,6 +3646,7 @@ export default function StudioEditor() {
         onExportAllPagesZip={(fmt, quality) => void handleExportAllPagesZip(fmt, quality)}
         onExportPrintPdf={() => void handleExportPrintPdf()}
         onExportDoc={(fmt) => void handleExportDoc(fmt)}
+        svgFilterWarning={pagesHaveNonNeutralImageFilters(pages)}
         onExportProjectJson={() => void handleExportProjectJson()}
         onImportProjectJson={() => projectImportRef.current?.click()}
         onSaveAsTemplate={() => setSaveAsTemplateOpen(true)}

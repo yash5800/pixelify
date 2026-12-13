@@ -41,6 +41,7 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { assertSafeSvg } from './svg-safety.mjs';
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(SCRIPT_DIR, '..');
@@ -181,9 +182,12 @@ function titleOf(svg, fallback) {
 }
 function addSvgFile(packFiles, packId, item) {
   const content = item.svg.trim();
+  const rel = `${packId}/${packId === 'canvix-stickers' || packId === 'canvix-illustrations' ? `${item.categorySlug}/` : ''}${item.id}.svg`;
+  // Fail closed (Item 2 gate): script elements, on* handlers, javascript:
+  // hrefs and foreignObject never enter the vendored corpus.
+  assertSafeSvg(content, rel);
   const hash = sha256(content);
   if (isDuplicate(hash, packId, item.id)) return;
-  const rel = `${packId}/${packId === 'canvix-stickers' || packId === 'canvix-illustrations' ? `${item.categorySlug}/` : ''}${item.id}.svg`;
   const abs = path.join(packsDir, rel);
   mkdirSync(path.dirname(abs), { recursive: true });
   writeFileSync(abs, `${content}\n`);

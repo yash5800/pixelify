@@ -11,6 +11,11 @@ import {
   matchesProjectOrgFilter,
   isTrashExpired,
   TRASH_RETENTION_MS,
+  estimateVersionBytes,
+  versionByteSize,
+  selectAutoVersionsToPruneForBytes,
+  resolveVersionState,
+  VERSION_BYTE_CAP,
 } from '../lib/localProjects.ts';
 
 const v2Record = (extra = {}) => ({
@@ -123,6 +128,72 @@ test('pruneVersions under cap returns everything; custom cap honoured', () => {
   // Manuals alone over cap: all manuals kept (manual preservation is absolute).
   const manyManuals = Array.from({ length: 5 }, (_, i) => version(i + 1, { manual: true }));
   assert.equal(pruneVersions(manyManuals, 3).length, 5);
+});
+
+// --- Final-fix Item 4: object snapshots, byte estimate + byte-cap prune ---
+const sizedVersion = (n, bytes, extra = {}) => ({
+  id: `sv${n}`,
+  projectId: 'p1',
+  label: `sized ${n}`,
+  createdAt: n * 1000,
+  manual: false,
+  bytes,
+  ...extra,
+});
+
+test('estimateVersionBytes counts strings, nested data URLs and Blob sizes', () => {
+  assert.equal(estimateVersionBytes('abc'), 3);
+  assert.equal(estimateVersionBytes(42), 2);
+  assert.equal(estimateVersionBytes(null), 4);
+  assert.equal(estimateVersionBytes(undefined), 0);
+  const dataUrl = `data:image/png;base64,${'A'.repeat(100)}`;
+  const state = { pages: [{ layers: [{ src: dataUrl, blob: new Blob(['12345']) }] }] };
+  const est = estimateVersionBytes(state);
+  assert.ok(est >= dataUrl.length + 5, `data URL + blob counted (got ${est})`);
+  assert.ok(est < dataUrl.length + 500, `estimate stays tight (got ${est})`);
+  // Stored byte size wins when present; legacy strings fall back to estimate.
+  assert.equal(versionByteSize(sizedVersion(1, 777)), 777);
+  assert.equal(versionByteSize({ ...sizedVersion(2, 0), bytes: undefined, stateJson: 'abcd' }), 4);
+  assert.ok(VERSION_BYTE_CAP > 0, 'byte cap documented positive');
+});
+
+test('byte-cap prune drops oldest autos only, never manuals, until under cap', () => {
+  const versions = [
+    sizedVersion(1, 100), // oldest auto
+    sizedVersion(2, 100),
+    sizedVersion(3, 100),
+    sizedVersion(4, 100, { manual: true, createdAt: 500 }),
+  ];
+  // Total 400; incoming 100, cap 300 -> prune 2 oldest autos (100,200) only.
+  const prune = selectAutoVersionsToPruneForBytes(versions, 100, 300);
+  assert.deepEqual(prune.map((v) => v.id), ['sv1', 'sv2']);
+  // Under cap: nothing pruned.
+  assert.deepEqual(selectAutoVersionsToPruneForBytes(versions, 0, 1000), []);
+  // Manuals alone over cap: autos pruned, manual kept, selection stops there.
+  const prune2 = selectAutoVersionsToPruneForBytes(versions, 500, 300);
+  assert.deepEqual(prune2.map((v) => v.id), ['sv1', 'sv2', 'sv3']);
+  assert.ok(!prune2.some((v) => v.manual));
+  // Input untouched.
+  assert.equal(versions.length, 4);
+});
+
+test('resolveVersionState round-trips object snapshots and legacy strings defensively', () => {
+  const objectState = {
+    editorType: 'studio',
+    pages: [{ id: 'pg', title: 'Cover', background: '#fff', layers: [{ id: 'l', kind: 'image', name: 'Photo', x: 0, y: 0, w: 1, h: 1, color: '#fff', src: 'data:image/png;base64,AAAA' }] }],
+    pageIndex: 0,
+    width: 1080,
+    height: 1080,
+    comments: [],
+  };
+  const fromObject = resolveVersionState({ id: 'v', projectId: 'p1', label: 'x', createdAt: 1, manual: true, state: objectState });
+  assert.deepEqual(fromObject, objectState);
+  assert.notEqual(fromObject, objectState, 'clone, not alias');
+  const legacyPortable = JSON.stringify({ schema: 'pixelify.studio.project.v1', name: 'Old', state: objectState });
+  assert.deepEqual(resolveVersionState({ id: 'v', projectId: 'p1', label: 'x', createdAt: 1, manual: false, stateJson: legacyPortable }), objectState);
+  assert.deepEqual(resolveVersionState({ id: 'v', projectId: 'p1', label: 'x', createdAt: 1, manual: false, stateJson: JSON.stringify(objectState) }), objectState);
+  assert.equal(resolveVersionState({ id: 'v', projectId: 'p1', label: 'x', createdAt: 1, manual: false, stateJson: 'not json' }), null);
+  assert.equal(resolveVersionState({ id: 'v', projectId: 'p1', label: 'x', createdAt: 1, manual: false }), null);
 });
 
 test('deleteFolder pure semantics: projects unfiled to null, never deleted', () => {

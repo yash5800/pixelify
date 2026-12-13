@@ -50,7 +50,14 @@ export interface StudioProjectVersion {
   id: string;
   projectId: string;
   label: string;
-  stateJson: string;
+  /** New snapshots: structured-clone-native state stored directly by
+   *  IndexedDB (may contain Blobs). Preferred over `stateJson`. */
+  state?: StudioProjectState;
+  /** Legacy snapshots (Task 16 dev usage): exported-project JSON string.
+   *  Read defensively via resolveVersionState / the legacy parse path. */
+  stateJson?: string;
+  /** Estimated stored size in bytes at save time (see estimateVersionBytes). */
+  bytes?: number;
   createdAt: number;
   manual: boolean;
 }
@@ -63,6 +70,13 @@ export interface LocalProjectOrgFilter {
 }
 
 export const VERSION_CAP = 30;
+/**
+ * Total version-snapshot byte budget per design (final-fix Item 4): 25 MiB.
+ * Photo-heavy snapshots (data URLs / Blobs) otherwise accumulate to hundreds
+ * of MB across 30 slots and starve the main project save. Autos are pruned
+ * oldest-first under this cap; manuals are never pruned by the guard.
+ */
+export const VERSION_BYTE_CAP = 25 * 1024 * 1024;
 export const TRASH_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
 type OrgFields = { folderId?: string | null; starred?: boolean; trashedAt?: number | null };
@@ -99,6 +113,100 @@ export function pruneVersions<T extends { createdAt: number; manual: boolean }>(
   const autos = sorted.filter((v) => !v.manual);
   const kept = [...manuals, ...autos.slice(0, Math.max(0, cap - manuals.length))];
   return kept.sort((a, b) => b.createdAt - a.createdAt);
+}
+
+/**
+ * Estimated serialized size (final-fix Item 4, measured method): strings via
+ * TextEncoder UTF-8 byte length (data URLs counted at full length), Blobs via
+ * `.size`, arrays/objects by summing children (+2 brackets, +key+quotes per
+ * entry), other primitives via String(value) length. A conservative proxy
+ * for the IndexedDB payload — exact IDB overhead varies by engine.
+ */
+export function estimateVersionBytes(value: unknown): number {
+  if (value === undefined) return 0;
+  if (value === null) return 4;
+  if (typeof value === 'string') return new TextEncoder().encode(value).length;
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value).length;
+  if (typeof Blob !== 'undefined' && value instanceof Blob) return value.size;
+  if (Array.isArray(value)) {
+    return 2 + value.reduce((sum, item) => sum + estimateVersionBytes(item) + 1, 0);
+  }
+  if (typeof value === 'object') {
+    return (
+      2 +
+      Object.entries(value as Record<string, unknown>).reduce(
+        (sum, [key, entry]) => sum + estimateVersionBytes(key) + 2 + estimateVersionBytes(entry) + 1,
+        0
+      )
+    );
+  }
+  return String(value).length;
+}
+
+/** Stored/requested size of a version: recorded `bytes` wins, else estimate. */
+export function versionByteSize(version: Pick<StudioProjectVersion, 'state' | 'stateJson' | 'bytes'>): number {
+  if (typeof version.bytes === 'number' && Number.isFinite(version.bytes) && version.bytes >= 0) {
+    return version.bytes;
+  }
+  return estimateVersionBytes(version.state ?? version.stateJson ?? '');
+}
+
+/**
+ * Pure byte-cap prune selection: oldest AUTO versions first until
+ * (total - pruned + incoming) <= capBytes or no autos remain. Manuals are
+ * never selected. Returns pruned versions oldest-first; input unmutated.
+ */
+export function selectAutoVersionsToPruneForBytes<T extends { createdAt: number; manual: boolean }>(
+  versions: readonly T[],
+  incomingBytes: number,
+  capBytes: number = VERSION_BYTE_CAP,
+  sizeOf: (version: T) => number = (version) => versionByteSize(version as unknown as StudioProjectVersion)
+): T[] {
+  let total = versions.reduce((sum, version) => sum + sizeOf(version), 0);
+  const autosOldestFirst = versions
+    .filter((version) => !version.manual)
+    .sort((a, b) => a.createdAt - b.createdAt);
+  const prune: T[] = [];
+  for (const auto of autosOldestFirst) {
+    if (total + incomingBytes <= capBytes) break;
+    prune.push(auto);
+    total -= sizeOf(auto);
+  }
+  return prune;
+}
+
+/**
+ * Pure snapshot-state resolution: a deep clone of an object snapshot, or a
+ * defensively parsed legacy string (portable file unwraps `.state`, raw
+ * state used as-is). Null when neither shape yields pages. Note: legacy
+ * string snapshots keep data: srcs — callers needing Blob rehydration use
+ * the parseStudioProjectJson path instead (StudioEditor restore).
+ */
+export function resolveVersionState(
+  version: Pick<StudioProjectVersion, 'state' | 'stateJson'>
+): StudioProjectState | null {
+  const asState = (candidate: unknown): StudioProjectState | null => {
+    if (!candidate || typeof candidate !== 'object') return null;
+    const record = candidate as { pages?: unknown; state?: unknown };
+    if (Array.isArray(record.pages)) return candidate as StudioProjectState;
+    if (record.state && typeof record.state === 'object') return asState(record.state);
+    return null;
+  };
+  if (version.state) {
+    const found = asState(version.state);
+    if (found) {
+      return cloneTemplateValue(found);
+    }
+  }
+  if (typeof version.stateJson === 'string' && version.stateJson) {
+    try {
+      const parsed = asState(JSON.parse(version.stateJson));
+      return parsed ? cloneTemplateValue(parsed) : null;
+    } catch {
+      return null;
+    }
+  }
+  return null;
 }
 
 /**
@@ -559,17 +667,58 @@ export async function listVersions(projectId: string): Promise<StudioProjectVers
 export async function saveVersion(
   projectId: string,
   label: string,
-  stateJson: string,
+  state: StudioProjectState | string,
   options?: { manual?: boolean; id?: string; createdAt?: number }
 ): Promise<StudioProjectVersion> {
+  // Clone synchronously (before any await) so later live-state edits cannot
+  // leak into this snapshot. Object snapshots store natively in IndexedDB;
+  // the legacy string form is kept only for defensive compatibility.
+  const storedState =
+    typeof state === 'string' ? undefined : cloneTemplateValue(state) as StudioProjectState;
+  const storedJson = typeof state === 'string' ? state : undefined;
+  const bytes = estimateVersionBytes(storedState ?? storedJson ?? '');
   const version: StudioProjectVersion = {
     id: options?.id || `version-${newStorageId()}`,
     projectId,
     label: label.trim() || 'Untitled snapshot',
-    stateJson,
+    ...(storedState ? { state: storedState } : {}),
+    ...(storedJson !== undefined ? { stateJson: storedJson } : {}),
+    bytes,
     createdAt: options?.createdAt ?? Date.now(),
     manual: options?.manual ?? false,
   };
+  // Byte guard (best-effort, before the put frees quota first): prune
+  // oldest autos until total + incoming <= VERSION_BYTE_CAP. Manuals are
+  // never pruned; if manuals alone exceed the cap the save still succeeds
+  // and concern is reported via console.warn.
+  try {
+    const existing = await listVersions(projectId);
+    const pruneIds = selectAutoVersionsToPruneForBytes(existing, bytes).map((v) => v.id);
+    const prunedBytes = existing
+      .filter((v) => pruneIds.includes(v.id))
+      .reduce((sum, v) => sum + versionByteSize(v), 0);
+    const totalAfter = existing.reduce((sum, v) => sum + versionByteSize(v), 0) - prunedBytes + bytes;
+    if (totalAfter > VERSION_BYTE_CAP) {
+      // eslint-disable-next-line no-console
+      console.warn(
+        `Version snapshots for ${projectId} exceed the ${VERSION_BYTE_CAP}-byte budget (${totalAfter} bytes); manual snapshots are preserved — consider deleting some.`
+      );
+    }
+    if (pruneIds.length) {
+      const pruneDb = await openDb();
+      if (pruneDb) {
+        try {
+          const tx = pruneDb.transaction(VERSIONS, 'readwrite');
+          for (const id of pruneIds) tx.objectStore(VERSIONS).delete(id);
+          await transactionDone(tx);
+        } finally {
+          pruneDb.close();
+        }
+      }
+    }
+  } catch {
+    // Guard is best-effort; the snapshot put below may still succeed.
+  }
   const db = await openDb();
   if (!db) throw new Error('This browser does not support local project storage.');
   try {

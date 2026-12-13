@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   Archive,
   Check,
   ChevronDown,
@@ -59,6 +60,9 @@ interface EditorTopBarProps {
    *  omitted hides the menu item. Distinct from the screen PDF above. */
   onExportPrintPdf?: () => void;
   onExportDoc?: (format: 'docx' | 'pdf' | 'md' | 'html') => void;
+  /** True when any visible layer has non-neutral image filters/vignette,
+   *  which SVG export drops — badges the SVG entries (final-fix Item 3). */
+  svgFilterWarning?: boolean;
   onExportProjectJson: () => void;
   onImportProjectJson: () => void;
   onSaveAsTemplate?: () => void;
@@ -134,6 +138,7 @@ export default function EditorTopBar({
   onExportAllPagesZip,
   onExportPrintPdf,
   onExportDoc,
+  svgFilterWarning,
   onExportProjectJson,
   onImportProjectJson,
   onSaveAsTemplate,
@@ -322,7 +327,13 @@ export default function EditorTopBar({
                       className="flex w-full items-center justify-between rounded-[10px] px-3 py-1.5 text-left text-[12px] text-[#cccccc] transition-colors hover:bg-[#1c1c1c] hover:text-white"
                     >
                       <span>Export as {fmt.toUpperCase()}</span>
-                      <span className="text-[10px] text-[#666666]">{width}×{height}</span>
+                      {fmt === 'svg' && svgFilterWarning ? (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#ff9bb0]">
+                          <AlertTriangle size={11} aria-hidden="true" /> Filters dropped
+                        </span>
+                      ) : (
+                        <span className="text-[10px] text-[#666666]">{width}×{height}</span>
+                      )}
                     </button>
                   ))}
               <div className="mt-1.5 rounded-[10px] border border-[#262626] bg-[#090909] px-2.5 py-2 text-[10px] leading-relaxed text-[#777777]">
@@ -637,9 +648,20 @@ export default function EditorTopBar({
                       className="flex w-full items-center justify-between rounded-[10px] px-3 py-2 text-left text-[12px] text-white transition-colors hover:bg-[#1c1c1c]"
                     >
                       <span>{item.label}</span>
-                      <Download size={12} className="text-[#0099ff]" />
+                      {item.id === 'svg' && svgFilterWarning ? (
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#ff5577]/50 bg-[#ff5577]/15 px-2 py-0.5 text-[10px] font-semibold text-[#ff9bb0]">
+                          <AlertTriangle size={11} aria-hidden="true" /> Filters dropped
+                        </span>
+                      ) : (
+                        <Download size={12} className="text-[#0099ff]" />
+                      )}
                     </button>
                     ))}
+                    {svgFilterWarning && (
+                      <p className="mx-1 mt-1.5 rounded-[10px] border border-[#ff5577]/40 bg-[#ff5577]/10 px-2.5 py-2 text-[10.5px] leading-snug text-[#ff9bb0]" role="status">
+                        SVG export does not apply image filters or vignette. Use PNG, JPEG, or WebP for the filtered look.
+                      </p>
+                    )}
                   {onExportPrintPdf && (
                     <button
                       type="button"
@@ -675,7 +697,13 @@ export default function EditorTopBar({
                           className="flex min-h-[44px] w-full items-center justify-between rounded-[10px] px-3 py-2 text-left text-[12px] text-white transition-colors duration-150 ease-out hover:bg-[#1c1c1c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0099ff]"
                         >
                           <span>All pages · {fmt.toUpperCase()} (.zip)</span>
-                          <Archive size={12} className="text-[#0099ff]" aria-hidden="true" />
+                          {fmt === 'svg' && svgFilterWarning ? (
+                            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#ff5577]/50 bg-[#ff5577]/15 px-2 py-0.5 text-[10px] font-semibold text-[#ff9bb0]">
+                              <AlertTriangle size={11} aria-hidden="true" /> Filters dropped
+                            </span>
+                          ) : (
+                            <Archive size={12} className="text-[#0099ff]" aria-hidden="true" />
+                          )}
                         </button>
                       ))}
                     </div>

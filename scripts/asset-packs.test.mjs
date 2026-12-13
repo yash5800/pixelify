@@ -6,9 +6,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { findDangerousSvgConstructs } from './svg-safety.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const packsDir = resolve(root, 'Real_Assests/packs');
@@ -100,6 +101,46 @@ test('asset-manifest.json gains one entry per pack file', () => {
       assert.ok(packPaths.has(`packs/${file.file}`), `asset-manifest has packs/${file.file}`);
     }
   }
+});
+
+test('svg safety detector flags dangerous constructs (synthetic poison)', () => {
+  assert.deepEqual(findDangerousSvgConstructs('<svg><script>alert(1)</script></svg>'), ['script element']);
+  assert.deepEqual(findDangerousSvgConstructs('<svg onload="alert(1)"></svg>'), ['on* event-handler attribute']);
+  assert.deepEqual(findDangerousSvgConstructs('<svg><a href="javascript:alert(1)"><rect/></a></svg>'), ['javascript: URL']);
+  assert.deepEqual(findDangerousSvgConstructs('<svg><foreignObject><body/></foreignObject></svg>'), ['foreignObject element']);
+  assert.deepEqual(findDangerousSvgConstructs('<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>'), []);
+});
+
+test('no vendored pack SVG contains dangerous constructs (independent corpus scan)', () => {
+  // Independent scan (not the detector under test above): a future poisoned
+  // refresh of Real_Assests/packs or public/packs must fail this suite.
+  const patterns = [
+    ['script element', /<script[\s/>]/i],
+    ['on* event-handler attribute', /\son[a-zA-Z]+\s*=/i],
+    ['javascript: URL', /javascript\s*:/i],
+    ['foreignObject element', /<foreignObject[\s/>]/i],
+  ];
+  const walkSvg = (dir, out = []) => {
+    if (!existsSync(dir)) return out;
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const p = resolve(dir, entry.name);
+      if (entry.isDirectory()) walkSvg(p, out);
+      else if (entry.isFile() && entry.name.toLowerCase().endsWith('.svg')) out.push(p);
+    }
+    return out;
+  };
+  const files = [...walkSvg(resolve(root, 'Real_Assests/packs')), ...walkSvg(resolve(root, 'public/packs'))];
+  assert.ok(files.length > 0, 'vendored pack SVG files found on disk');
+  const violations = [];
+  for (const file of files) {
+    const text = readFileSync(file, 'utf8');
+    for (const [label, re] of patterns) {
+      if (re.test(text)) violations.push(`${file}: ${label}`);
+    }
+  }
+  assert.deepEqual(violations, [], 'dangerous SVG constructs in vendored packs');
+  // eslint-disable-next-line no-console
+  console.log(`asset-packs svg-safety: scanned ${files.length} SVG files, clean`);
 });
 
 test('drawer data module and third-party notices exist', () => {
