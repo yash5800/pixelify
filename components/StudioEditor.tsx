@@ -35,6 +35,7 @@ import {
 } from '@/lib/studioFormats';
 import { exportStudioProjectJson, parseStudioProjectJson } from '@/lib/studioBackup';
 import {
+  buildUserTemplateWorkingPages,
   deleteLocalProject,
   deleteStudioFont,
   deleteStudioUpload,
@@ -52,6 +53,7 @@ import {
   STUDIO_STORAGE_LABEL,
   type LocalProjectSummary,
   type StudioProjectVersion,
+  type UserTemplateSnapshot,
 } from '@/lib/localProjects';
 import {
   adaptColorForBackground,
@@ -3347,6 +3349,56 @@ export default function StudioEditor() {
     return result;
   };
 
+  // Apply a saved user template (Item 2): opens its snapshot pages as the
+  // working design through the same state path as openProject, but keeps
+  // an undo snapshot first (history) instead of clearing it, so applying
+  // over current work is reversible. Upload-id image layers rehydrate
+  // from the uploads library; blob-only layers stay blank (disclosed in
+  // the save dialog). The stored snapshot is never aliased/mutated.
+  const applyUserTemplate = async (templateId: string) => {
+    if (projectBusy) return;
+    setProjectBusy(true);
+    try {
+      const payload = await readLocalProject<UserTemplateSnapshot>(templateId);
+      const snapshot = payload?.state;
+      if (!snapshot?.pages?.length) throw new Error('This template could not be opened.');
+      const workingPages = buildUserTemplateWorkingPages(snapshot, uploads).map((page) => ({
+        ...page,
+        layers: page.layers.map((layer) =>
+          layer.kind === 'image' && layer.blob && !layer.src
+            ? { ...layer, src: URL.createObjectURL(layer.blob) }
+            : layer
+        ),
+      }));
+      saveHistory();
+      setPages(workingPages);
+      setPageIndex(0);
+      setSelectedIds([]);
+      const nextWidth = Number.isFinite(snapshot.width) && snapshot.width > 0 ? snapshot.width : width;
+      const nextHeight = Number.isFinite(snapshot.height) && snapshot.height > 0 ? snapshot.height : height;
+      setWidth(nextWidth);
+      setHeight(nextHeight);
+      const matched = findMatchingStudioFormat(nextWidth, nextHeight);
+      const restoredDocMode = snapshot.docMode ?? matched?.docMode ?? null;
+      setFormatId(matched?.id ?? null);
+      setDocMode(restoredDocMode);
+      if (restoredDocMode === 'auto') setPageFlow('vertical');
+      setDocContent(snapshot.docContent || DEFAULT_STUDIO_DOC_CONTENT);
+      setDocTemplateKey((k) => k + 1);
+      setOutlineOpen(false);
+      syncUrlDimensions(nextWidth, nextHeight, matched?.id ?? null, restoredDocMode);
+      pushToast('success', 'Template applied', snapshot.name);
+    } catch (error) {
+      pushToast(
+        'error',
+        'Could not apply template',
+        error instanceof Error ? error.message : 'This template could not be opened.'
+      );
+    } finally {
+      setProjectBusy(false);
+    }
+  };
+
   const handleSaveAsUserTemplate = async (name: string) => {
     try {
       const receipt = await saveAsUserTemplate(name, currentProjectState);
@@ -3665,6 +3717,7 @@ export default function StudioEditor() {
                   applyTemplateWithStrategy(tplId, 'replace');
                 }}
                 onBulkFillTemplate={openCsvBulkFill}
+                onApplyUserTemplate={(id) => void applyUserTemplate(id)}
               />
             )}
 

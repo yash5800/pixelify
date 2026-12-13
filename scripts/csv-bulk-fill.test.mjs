@@ -8,7 +8,11 @@ import assert from 'node:assert/strict';
 import { parseBulkCsv, bulkFillProjects, BULK_CSV_ROW_CAP } from '../lib/csvBulkFill.ts';
 import { extractTemplateFields, fillTemplateFields } from '../lib/templateFields.ts';
 import { CONVERTED_CANVIX_TEMPLATES } from '../Real_Assests/templates/convertedCanvixTemplates.ts';
-import { buildUserTemplateSnapshot, matchesLocalProjectKind } from '../lib/localProjects.ts';
+import {
+  buildUserTemplateSnapshot,
+  buildUserTemplateWorkingPages,
+  matchesLocalProjectKind,
+} from '../lib/localProjects.ts';
 
 const FIELDS = [
   { key: 'recipient_name', label: 'Recipient name' },
@@ -409,6 +413,38 @@ test('user-template snapshot: pages only, blob dropped, uploadId kept, blob: src
   assert.ok(state.pages[0].layers[0].blob instanceof Blob);
   snapshot.pages[0].layers[2].text = 'MUTATED';
   assert.equal(state.pages[0].layers[2].text, 'Hello {{name}}');
+});
+
+test('user-template apply: working pages clone snapshot, rehydrate uploadId layers, blob-only stays blank', () => {
+  const snapshot = buildUserTemplateSnapshot('My cert', {
+    editorType: 'studio', pageIndex: 0, width: 1200, height: 900,
+    pages: [{
+      id: 'page-1', title: 'P1', background: '#ffffff',
+      layers: [
+        { kind: 'image', name: 'photo.png', x: 0, y: 0, w: 0.5, h: 0.5, color: '#fff', src: 'blob:http://localhost/1234', blob: new Blob(['x']), uploadId: 'up-1' },
+        { kind: 'image', name: 'asset.png', x: 0, y: 0, w: 0.4, h: 0.4, color: '#fff', src: '/assets/bundled.png', uploadId: 'up-2' },
+        { kind: 'image', name: 'memory.png', x: 0, y: 0, w: 0.3, h: 0.3, color: '#fff', blob: new Blob(['y']) },
+        { kind: 'text', name: 'T', x: 0, y: 0, w: 0.5, h: 0.2, color: '#111', text: 'Hello' },
+      ],
+    }],
+  });
+  const uploadBlob = new Blob(['up']);
+  const pages = buildUserTemplateWorkingPages(snapshot, [
+    { id: 'up-1', url: 'blob:http://localhost/uploads/1', blob: uploadBlob },
+  ]);
+  assert.equal(pages.length, 1);
+  const [withUpload, durable, blobOnly, txt] = pages[0].layers;
+  assert.equal(withUpload.src, 'blob:http://localhost/uploads/1', 'uploadId rehydrated from uploads library');
+  assert.equal(withUpload.blob, uploadBlob);
+  assert.equal(durable.src, '/assets/bundled.png', 'durable src kept when upload missing');
+  assert.equal(blobOnly.src, undefined, 'blob-only layer has no durable source in snapshot (disclosed limitation)');
+  assert.equal(blobOnly.blob, undefined, 'embedded blob bytes never entered the snapshot');
+  assert.equal(txt.text, 'Hello');
+  // Input unmutated + output independent.
+  assert.equal(snapshot.pages[0].layers[0].src, undefined);
+  pages[0].layers[3].text = 'MUTATED';
+  assert.equal(snapshot.pages[0].layers[3].text, 'Hello');
+  assert.throws(() => buildUserTemplateWorkingPages({ ...snapshot, pages: [] }), /no pages/i);
 });
 
 test('local project kinds: user templates are their own kind, never listed as studio or cutout', () => {

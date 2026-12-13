@@ -37,7 +37,9 @@ import {
   deleteVersion,
   listFolders,
   listLocalProjects,
+  listUserTemplates,
   listVersions,
+  readLocalProject,
   moveProjectToFolder,
   purgeExpiredTrash,
   purgeProject,
@@ -49,6 +51,7 @@ import {
   type LocalProjectSummary,
   type StudioFolder,
   type StudioProjectVersion,
+  type UserTemplateSnapshot,
 } from '@/lib/localProjects';
 import type { StudioLayer, StudioUploadSummary } from '@/lib/studioTypes';
 import type { StudioFormatPlatform, StudioFormatPreset } from '@/lib/studioFormats';
@@ -184,6 +187,49 @@ function TemplateArtwork({
   </span>;
 }
 
+/**
+ * Thumbnail for a saved user template ("My templates", Item 2). The
+ * stored snapshot pages are already StudioPages — unlike the library's
+ * StudioTemplateDefinitions they need no buildTemplatePreviewPage
+ * adapter — so the real renderer paints page 1 directly. A failed
+ * render (e.g. a blanked blob-only image) falls back to the plain
+ * surface with no broken-image icon, mirroring TemplateArtwork.
+ */
+function UserTemplateArtwork({ summary }: { summary: LocalProjectSummary }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const payload = await readLocalProject<UserTemplateSnapshot>(summary.id);
+        const page = payload?.state.pages?.[0];
+        if (!page || cancelled) return;
+        const dataUrl = await renderStudioPageThumbnail(
+          page,
+          0,
+          payload.state.pages.length,
+          payload.state.width || summary.width || 1080,
+          payload.state.height || summary.height || 1080,
+          320
+        );
+        if (!cancelled) setUrl(dataUrl);
+      } catch {
+        // Keep the plain surface fallback.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [summary.id, summary.width, summary.height]);
+  return (
+    <span className="relative block aspect-[4/3] w-full overflow-hidden rounded-[10px] bg-[#090909]">
+      {url && (
+        <img src={url} alt="" draggable={false} className="absolute inset-0 h-full w-full object-contain" />
+      )}
+    </span>
+  );
+}
+
 const TEMPLATE_FILTER_PILLS: { id: string; label: string; platform?: StudioFormatPlatform }[] = [
   { id: 'for-format', label: 'For this format' },
   { id: 'All', label: 'All' },
@@ -215,6 +261,7 @@ export function TemplatesDrawer({
   onQueryChange,
   onApplyTemplate,
   onBulkFillTemplate,
+  onApplyUserTemplate,
 }: {
   query: string;
   activeFormat?: StudioFormatPreset | null;
@@ -222,6 +269,8 @@ export function TemplatesDrawer({
   onQueryChange: (q: string) => void;
   onApplyTemplate: (templateId: StarterTemplateId) => void;
   onBulkFillTemplate?: (templateId: StarterTemplateId) => void;
+  /** Apply a saved user template by its local-project id (Item 2). */
+  onApplyUserTemplate?: (templateId: string) => void;
 }) {
   const hasContext = Boolean(activeFormat || docMode === 'auto');
   const [filterId, setFilterId] = useState<string>(hasContext ? 'for-format' : 'All');
@@ -231,6 +280,7 @@ export function TemplatesDrawer({
   const [favorites, setFavorites] = useState<string[]>([]);
   const [recent, setRecent] = useState<string[]>([]);
   const [previewId, setPreviewId] = useState<string | null>(null);
+  const [userTemplates, setUserTemplates] = useState<LocalProjectSummary[]>([]);
   const searchDropdownRef = useRef<HTMLDivElement>(null);
   const infoPopoverRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -248,6 +298,28 @@ export function TemplatesDrawer({
       setFavorites(JSON.parse(localStorage.getItem('pixelify.studio.template_favorites') || '[]'));
       setRecent(JSON.parse(localStorage.getItem('pixelify.studio.template_recent') || '[]'));
     } catch { /* local template preferences are optional */ }
+  }, []);
+
+  // Saved user templates ("My templates", Item 2): the drawer remounts
+  // each time the Templates tab opens, so a fresh list picks up anything
+  // saved since the last open. Mount-only (via ref) — the apply prop is
+  // an inline callback whose identity changes every editor render.
+  const applyUserTemplateRef = useRef(onApplyUserTemplate);
+  applyUserTemplateRef.current = onApplyUserTemplate;
+  useEffect(() => {
+    if (!applyUserTemplateRef.current) return;
+    let cancelled = false;
+    void listUserTemplates()
+      .then((list) => {
+        if (!cancelled) setUserTemplates(list);
+      })
+      .catch(() => {
+        // Section simply stays hidden when storage is unavailable.
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -317,6 +389,13 @@ export function TemplatesDrawer({
     return list;
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeFormat, docMode, favorites, filterId, query, recent, searchTagFilter]);
+
+  const visibleUserTemplates = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    return needle
+      ? userTemplates.filter((t) => t.name.toLowerCase().includes(needle))
+      : userTemplates;
+  }, [query, userTemplates]);
 
   const preview = previewId ? STUDIO_TEMPLATES.find((t) => t.id === previewId) : null;
   const previewAspect = preview ? getTemplateAspectRatio(preview.ratio) : null;
@@ -453,6 +532,45 @@ export function TemplatesDrawer({
         </HorizontalPillScroll>
       </div>
       <div ref={scrollContainerRef} className="studio-templates-scroll min-h-0 flex-1 space-y-3 overflow-y-auto p-3.5">
+        {onApplyUserTemplate && visibleUserTemplates.length > 0 && searchTagFilter === 'all' && (filterId === 'All' || filterId === 'for-format') && (
+          <>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#999999]">My templates</p>
+            <div className="grid grid-cols-2 gap-2.5">
+              {visibleUserTemplates.map((tpl) => (
+                <div
+                  key={tpl.id}
+                  className="rounded-[15px] border border-[#262626] bg-[#141414] p-2 text-left transition-colors duration-150 hover:border-[#3a3a3a]"
+                >
+                  <button
+                    type="button"
+                    onClick={() => onApplyUserTemplate(tpl.id)}
+                    aria-label={`Apply template ${tpl.name}`}
+                    className="block w-full cursor-pointer overflow-hidden rounded-[10px] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0099ff]"
+                  >
+                    <UserTemplateArtwork summary={tpl} />
+                  </button>
+                  <span
+                    className="mt-1.5 block truncate text-[12.5px] font-medium tracking-[-0.01em] text-white"
+                    title={tpl.name}
+                  >
+                    {tpl.name}
+                  </span>
+                  <span className="block text-[11px] text-[#999999]">
+                    {tpl.pageCount ?? 1} page{(tpl.pageCount ?? 1) === 1 ? '' : 's'}
+                    {tpl.width && tpl.height ? ` · ${tpl.width}×${tpl.height}` : ''}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onApplyUserTemplate(tpl.id)}
+                    className="mt-2 inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-full bg-white px-4 text-[12px] font-semibold text-black transition duration-150 hover:bg-white/90 active:scale-[0.98]"
+                  >
+                    Apply
+                  </button>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
         {recent.length > 0 && !query && searchTagFilter === 'all' && filterId === 'All' && (
           <>
             <p className="text-[11px] font-semibold uppercase tracking-wider text-[#8c8c96]">Recently used</p>
@@ -1057,7 +1175,9 @@ export function SaveAsTemplateDialog({
           Save as template
         </h3>
         <p className="mt-1 text-[12px] leading-relaxed text-[#999999]">
-          Stores a snapshot of the current pages on this device, ready to reuse as a template.
+          Stores a snapshot of the current pages on this device — apply it later from Templates → My templates.
+          Images kept in your uploads library or at a saved web address are reused; images that only exist as
+          temporary in-memory copies will be left blank in the template.
         </p>
         <label className="mt-4 block" htmlFor="save-as-template-name">
           <span className="block text-[12px] font-medium text-white">Template name</span>

@@ -718,6 +718,39 @@ export async function listUserTemplates(): Promise<LocalProjectSummary[]> {
   return listLocalProjects('user-template');
 }
 
+/**
+ * Working pages for applying a stored user template (Item 2): a deep
+ * clone of the snapshot pages (the stored snapshot is never mutated or
+ * aliased), with image layers rehydrated from the uploads library by
+ * `uploadId` when that upload is still present. Layers whose snapshot
+ * entry has no durable source (blob-only images, whose blob bytes and
+ * `blob:` URLs were stripped at save time) stay blank — the save dialog
+ * discloses this; no asset pipeline is invented here.
+ */
+export function buildUserTemplateWorkingPages(
+  snapshot: UserTemplateSnapshot,
+  uploads: readonly Pick<StudioUploadSummary, 'id' | 'url' | 'blob'>[] = []
+): StudioPage[] {
+  if (!snapshot?.pages?.length) {
+    throw new Error('This template has no pages to apply.');
+  }
+  const uploadById = new Map(uploads.map((upload) => [upload.id, upload]));
+  const pages = cloneTemplateValue(snapshot.pages) as StudioPage[];
+  return pages.map((page) => ({
+    ...page,
+    layers: page.layers.map((layer) => {
+      if (!layer.uploadId) return layer;
+      const upload = uploadById.get(layer.uploadId);
+      if (!upload) return layer;
+      return {
+        ...layer,
+        src: upload.url ?? layer.src,
+        blob: upload.blob,
+      };
+    }),
+  }));
+}
+
 // ---------------------------------------------------------------------------
 // Studio Uploads Library (persisted images reusable & deletable by the user)
 // ---------------------------------------------------------------------------
