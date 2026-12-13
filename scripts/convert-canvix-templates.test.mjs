@@ -102,7 +102,7 @@ test('image + emoji sticker: image layer and emoji text layer', () => {
   assert.ok(emoji, 'emoji sticker becomes a text layer');
   assert.equal(emoji.fontSize, 130);
   const byline = layers.find((l) => l.kind === 'text' && l.text.startsWith('MARA CHEN'));
-  assert.equal(byline.fontFamily, 'JetBrains Mono'); // DM Mono substitution
+  assert.equal(byline.fontFamily, 'DM Mono'); // catalog since Task 21e expansion
   const line = layers.find((l) => l.kind === 'line');
   assert.equal(line.color, '#334155');
   assert.ok(Math.abs(line.w - 90 / 1080) < 1e-6);
@@ -120,7 +120,7 @@ test('group: children keep page coords and share groupId; ungrouped layers do no
   assert.ok(Math.abs(rect.x - 120 / 1080) < 1e-6);
   assert.ok(Math.abs(rect.y - 180 / 1080) < 1e-6);
   const headline = grouped.find((l) => l.text === 'Grouped headline');
-  assert.equal(headline.fontFamily, 'Anton'); // Archivo Black substitution
+  assert.equal(headline.fontFamily, 'Archivo Black'); // catalog since Task 21e
   const heading = layers.find((l) => l.text === 'GROUP SPIKE');
   assert.equal(heading.groupId, undefined);
 });
@@ -232,10 +232,12 @@ test('rotation pivots: top-left-pivot types compensate, center-pivot types do no
 
 test('font substitution: catalog kept, known families mapped, unknown falls back by class', () => {
   assert.equal(resolveFontFamily('Inter'), 'Inter');
-  assert.equal(resolveFontFamily('DM Mono'), 'JetBrains Mono');
-  assert.equal(resolveFontFamily('Archivo Black'), 'Anton');
-  assert.equal(resolveFontFamily('EB Garamond'), 'Cormorant Garamond');
-  assert.equal(resolveFontFamily('Figtree'), 'Inter');
+  // Task 21e: the former substitution set joined the catalog, so these
+  // families now pass through verbatim (see FONT_SUBSTITUTIONS).
+  assert.equal(resolveFontFamily('DM Mono'), 'DM Mono');
+  assert.equal(resolveFontFamily('Archivo Black'), 'Archivo Black');
+  assert.equal(resolveFontFamily('EB Garamond'), 'EB Garamond');
+  assert.equal(resolveFontFamily('Figtree'), 'Figtree');
   assert.equal(resolveFontFamily('Some Unknown Mono'), 'JetBrains Mono');
   assert.equal(resolveFontFamily('Unknown Script Font'), 'Caveat');
   assert.equal(resolveFontFamily(undefined), 'Inter');
@@ -249,7 +251,7 @@ test('convertCanvixTemplate: metadata, gradient bg, template layers without ids'
   assert.equal(tpl.bg, 'linear-gradient(225deg, #FF5C8A, #FFB84C)');
   assert.equal(tpl.accent, '#FF5C8A');
   assert.equal(tpl.headline, 'MEGA');
-  assert.equal(tpl.headlineFont, 'Anton');
+  assert.equal(tpl.headlineFont, 'Anton'); // mega-sale headline uses catalog Anton verbatim
   assert.equal(tpl.ratio, '1:1');
   assert.ok(tpl.fontDependencies.includes('Anton'));
   assert.ok(tpl.fontDependencies.includes('Poppins'));
@@ -261,8 +263,7 @@ test('convertCanvixTemplate: metadata, gradient bg, template layers without ids'
   }
   const shapes = convertCanvixTemplate(shapesGradient);
   assert.equal(shapes.bg, '#0F1015');
-  assert.ok(shapes.fontDependencies.includes('Inter')); // Figtree substituted
-  assert.ok(!shapes.fontDependencies.includes('Figtree'));
+  assert.ok(shapes.fontDependencies.includes('Figtree')); // catalog since Task 21e
   assert.equal(shapes.ratio, '1:1');
 });
 

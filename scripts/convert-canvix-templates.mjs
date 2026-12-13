@@ -62,30 +62,13 @@ function loadPixelifyFontFamilies() {
 export const PIXELIFY_FONT_FAMILIES = loadPixelifyFontFamilies();
 const PIXELIFY_FONT_IDS = new Set(PIXELIFY_FONT_FAMILIES);
 
-// Deterministic substitutions for families used by the 122 shipped Canvix
-// templates that Pixelify's 33-family catalog does not carry. Rationale:
-// closest catalog family by class (mono/script/serif/display/sans) and
-// weight. Revisit in Wave 5 if the font catalog expands (data-only change).
-export const FONT_SUBSTITUTIONS = {
-  'DM Mono': 'JetBrains Mono',
-  'Archivo': 'Inter',
-  'Archivo Black': 'Anton',
-  'Fraunces': 'Playfair Display',
-  'Quicksand': 'Outfit',
-  'Bodoni Moda': 'Playfair Display',
-  'Prata': 'Playfair Display',
-  'Great Vibes': 'Dancing Script',
-  'Kalam': 'Caveat',
-  'Luckiest Guy': 'Bungee',
-  'EB Garamond': 'Cormorant Garamond',
-  'Amatic SC': 'Caveat',
-  'Monoton': 'Cinzel',
-  'Sacramento': 'Dancing Script',
-  'Figtree': 'Inter',
-  'Indie Flower': 'Caveat',
-  'Abril Fatface': 'DM Serif Display',
-  'Titan One': 'Bungee',
-};
+// Deterministic substitutions for families used by converted templates
+// that Pixelify's catalog does not carry. Task 21e (Wave 5) moved the
+// entire former substitution set (DM Mono, Archivo, Fraunces, ...) into
+// FONT_FAMILIES as data-only OFL entries, so this map is now empty and
+// resolveFontFamily passes those families through verbatim; entries
+// here are only for future non-catalog families.
+export const FONT_SUBSTITUTIONS = {};
 
 export function resolveFontFamily(name) {
   const family = typeof name === 'string' ? name.trim() : '';

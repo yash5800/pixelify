@@ -135,3 +135,30 @@ test('filters: unknown preset falls back to defaults; vignette clamps', async ()
   assert.equal(getVignetteIntensity({}), 0);
   assert.equal(getVignetteIntensity({ vignette: -5 }), 0);
 });
+
+// --- (e) font catalog ---------------------------------------------------
+
+test('fonts: OFL expansion families present with license recorded', async () => {
+  const { FONT_FAMILIES } = await import('../components/bgremove/DesignAssets.ts');
+  const byId = new Map(FONT_FAMILIES.map((font) => [font.id, font]));
+  const expanded = [
+    'DM Mono', 'Archivo', 'Archivo Black', 'Figtree', 'Quicksand',
+    'Fraunces', 'Bodoni Moda', 'Prata', 'EB Garamond', 'Abril Fatface',
+    'Great Vibes', 'Kalam', 'Amatic SC', 'Sacramento', 'Indie Flower',
+    'Luckiest Guy', 'Monoton', 'Titan One',
+  ];
+  for (const id of expanded) {
+    assert.ok(byId.has(id), `missing expanded font family ${id}`);
+    assert.match(byId.get(id).license || '', /OFL/, `${id} must record its OFL license`);
+  }
+  assert.ok(FONT_FAMILIES.length >= 51, `catalog should hold >= 51 families, got ${FONT_FAMILIES.length}`);
+  const ids = FONT_FAMILIES.map((font) => font.id);
+  assert.equal(new Set(ids).size, ids.length, 'font ids must be unique');
+});
+
+test('fonts: converter passes expanded families through verbatim', async () => {
+  const { resolveFontFamily } = await import('./convert-canvix-templates.mjs');
+  assert.equal(resolveFontFamily('DM Mono'), 'DM Mono');
+  assert.equal(resolveFontFamily('Fraunces'), 'Fraunces');
+  assert.equal(resolveFontFamily('Archivo Black'), 'Archivo Black');
+});
