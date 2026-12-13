@@ -640,7 +640,7 @@ export default function EditorTopBar({
                       <div className="px-2 pb-1 text-[10px] font-medium uppercase tracking-wider text-[#999999]">
                         Download all pages (.zip)
                       </div>
-                      {(['png', 'svg', 'pdf'] as const).map((fmt) => (
+                      {(['png', 'svg'] as const).map((fmt) => (
                         <button
                           key={fmt}
                           type="button"

@@ -40,9 +40,15 @@ function trimToCap(stem: string): string {
  */
 export function simpleExportStem(title: string): string {
   let stem = trimToCap(cleanStem(title)) || 'untitled';
-  const base = stem.split('.')[0] ?? stem;
-  if (WINDOWS_RESERVED_BASE.test(base)) {
-    stem = trimToCap(`${base}_${stem.slice(base.length)}`) || 'untitled';
+  // Windows checks the segment before the first dot, ignoring trailing
+  // spaces there — so right-strip spaces/dots from that segment before
+  // testing, and drop them when inserting the suffix (`con .txt` and
+  // `con\t.txt` both become `con_.txt`, never `con._txt`).
+  const dotIndex = stem.indexOf('.');
+  const rawBase = dotIndex >= 0 ? stem.slice(0, dotIndex) : stem;
+  const base = rawBase.replace(/[.\s]+$/, '');
+  if (base && WINDOWS_RESERVED_BASE.test(base)) {
+    stem = trimToCap(`${base}_${stem.slice(rawBase.length)}`) || 'untitled';
   }
   return stem;
 }

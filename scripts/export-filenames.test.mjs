@@ -26,6 +26,14 @@ test('simpleExportStem: Windows reserved device names are neutralized at the bas
   assert.equal(simpleExportStem('LPT9.png'), 'LPT9_.png');
   assert.ok(!isReservedBase(simpleExportStem('CON')));
   assert.ok(!isReservedBase(simpleExportStem('aux.txt')));
+  // Whitespace before the dot must not bypass the reserved-name check
+  // (Task 13 review Important 1): the suffix lands after the trimmed base,
+  // before the dot — `con_.txt`, never `con .txt` or `con._txt`.
+  assert.equal(simpleExportStem('con .txt'), 'con_.txt');
+  assert.equal(simpleExportStem('con\t.txt'), 'con_.txt');
+  assert.equal(simpleExportStem('aux .png'), 'aux_.png');
+  assert.equal(simpleExportStem('CON .png'), 'CON_.png');
+  assert.ok(!isReservedBase(simpleExportStem('con .txt').split('.')[0].trimEnd()));
   // Lookalikes that are NOT reserved stay untouched.
   assert.equal(simpleExportStem('console'), 'console');
   assert.equal(simpleExportStem('con artist'), 'con artist');
