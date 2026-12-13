@@ -183,6 +183,28 @@ test('triangle/star/polygon/path map to 24x24 path elements', () => {
   assert.ok(paths[3].path.startsWith('M12 21.12'), `path scaled, got ${paths[3].path}`);
 });
 
+test('malformed path data never hangs: stray numbers after Z are dropped, empty paths degrade', () => {
+  const shape = (id, pathData) => ({
+    ...BASE, id, type: 'path', x: 0, y: 0, width: 240, height: 240,
+    fill: '#FF0000', stroke: 'transparent', strokeWidth: 0, cornerRadius: 0, pathData,
+  });
+  const page = pageOf([
+    // Valid prefix + stray numbers after Z (arity 0): must complete, stray dropped.
+    shape('bad1', 'M50 88 C22 66 4 48 4 28 Z 99 99'),
+    // Only stray numbers after Z: nothing drawable -> degraded placeholder.
+    shape('bad2', 'Z 10 20 30'),
+    // Incomplete param group (M needs 2 numbers): nothing drawable -> degraded.
+    shape('bad3', 'M50'),
+  ]);
+  const { layers, degraded } = convertCanvixPage(page, { width: 1080, height: 1080 });
+  const good = layers.find((l) => l.kind === 'element' && l.elementKind === 'path');
+  assert.ok(good, 'valid prefix still converts to a path layer');
+  assert.equal(good.path, 'M12 21.12C5.28 15.84 0.96 11.52 0.96 6.72Z');
+  assert.deepEqual(degraded, ['path']);
+  const placeholders = layers.filter((l) => l.name.includes('Path (simplified placeholder)'));
+  assert.equal(placeholders.length, 2);
+});
+
 test('rotation pivots: top-left-pivot types compensate, center-pivot types do not', () => {
   const rect = {
     ...BASE, id: 'r1', type: 'rect', x: 100, y: 100, width: 200, height: 100,
@@ -214,7 +236,7 @@ test('font substitution: catalog kept, known families mapped, unknown falls back
 
 test('convertCanvixTemplate: metadata, gradient bg, template layers without ids', () => {
   const tpl = convertCanvixTemplate(textOnly);
-  assert.equal(tpl.id, 'mega-sale');
+  assert.equal(tpl.id, 'canvix-mega-sale'); // StarterTemplateId-compatible prefixed id
   assert.equal(tpl.title, 'Mega Sale Post');
   // Canvix bg angle 135 (down-left) -> CSS 225deg
   assert.equal(tpl.bg, 'linear-gradient(225deg, #FF5C8A, #FFB84C)');

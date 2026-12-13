@@ -117,14 +117,20 @@ function scalePathTo24(pathData) {
     if (!cmd || params.length === 0) return;
     const upper = cmd.toUpperCase();
     const arity = PATH_ARITY[upper];
-    for (let i = 0; i < params.length; i += arity) {
-      const group = params.slice(i, i + arity).map((v, j) => {
+    const groupParams = params;
+    params = [];
+    // Arity 0 (Z) or unknown command: stray numbers after Z are malformed —
+    // drop them instead of looping forever on `i += 0`.
+    if (!arity) return;
+    // Only complete param groups are emitted; a trailing incomplete group is
+    // dropped (never hangs, never emits a partial group).
+    for (let i = 0; i + arity <= groupParams.length; i += arity) {
+      const group = groupParams.slice(i, i + arity).map((v, j) => {
         if (upper === 'A' && (j === 2 || j === 3 || j === 4)) return fmt(v);
         return fmt(v * scale);
       });
       out += `${i === 0 ? cmd : ' '}${group.join(' ')}`;
     }
-    params = [];
   };
   for (const tok of tokens) {
     if (/^[MLHVCSQTAZmlhvcsqtaz]$/.test(tok)) {
@@ -285,6 +291,12 @@ export function convertCanvixPage(page, canvas) {
       else if (el.type === 'star') path = starPath24(el.numPoints, el.innerRatio);
       else if (el.type === 'polygon') path = polygonPath24(el.sides);
       else path = scalePathTo24(el.pathData || '');
+      // Malformed pathData (empty, or only stray numbers after Z, or only
+      // incomplete param groups) scales to nothing drawable — degrade to a
+      // flagged placeholder instead of emitting an invisible empty path.
+      if (el.type === 'path' && !/[MLHVCSQTAmlhvcsqta]/.test(path)) {
+        return convertDegraded(el, ctx);
+      }
       layer = baseLayer(el, 'element', TYPE_NAMES[el.type]);
       layer.elementKind = 'path';
       layer.path = path;
@@ -502,7 +514,7 @@ export function convertCanvixTemplate(def) {
 
   const g = gcd(Math.round(width), Math.round(height));
   return {
-    id: safeDef.slug || 'canvix-template',
+    id: safeDef.slug ? `canvix-${safeDef.slug}` : 'canvix-template',
     title: safeDef.name || safeDef.slug || 'Canvix template',
     bg: backgroundCss(firstPage.background),
     accent: safeDef.accent || '#0099ff',
