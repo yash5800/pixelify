@@ -49,6 +49,7 @@ import {
   buildImageFilterCss,
   getContrastInk,
   getGroupBounds,
+  getTextCurveRadius,
   getVignetteIntensity,
   getSlotImageSrc,
   isSlotLayer,
@@ -1810,7 +1811,6 @@ export default function StageCanvas({
                                   }}
                                 >
                                   {layer.textCurve &&
-                                  layer.textCurve > 0 &&
                                   !resolveDynamicText(layer, idx, pages.length).includes('\n') ? (
                                     <span
                                       className="relative block h-full w-full"
@@ -1823,18 +1823,21 @@ export default function StageCanvas({
                                             all.length <= 1
                                               ? 0
                                               : -amount / 2 + (amount * glyphIndex) / (all.length - 1);
-                                          const radius = Math.max(
-                                            18,
-                                            (layer.w * pageSize.width * visualScale * zoom) /
-                                              ((amount * Math.PI) / 180 || 1)
-                                          );
+                                          // Signed radius (Task 21c): negative
+                                          // amount mirrors glyphs below center.
+                                          const radius =
+                                            getTextCurveRadius(
+                                              amount,
+                                              layer.w * pageSize.width * visualScale * zoom,
+                                              18
+                                            ) ?? 18;
                                           return (
                                             <span
                                               key={`${glyphIndex}-${glyph}`}
                                               aria-hidden="true"
                                               className="absolute left-1/2 top-1/2 inline-block"
                                               style={{
-                                                transform: `translate(-50%, -50%) rotate(${angle}deg) translateY(-${radius}px) rotate(${-angle}deg)`,
+                                                transform: `translate(-50%, -50%) rotate(${angle}deg) translateY(${-radius}px) rotate(${-angle}deg)`,
                                                 whiteSpace: 'pre',
                                                 fontSize: `${Math.max(8, (layer.fontSize || 48) * visualScale * zoom)}px`,
                                                 color: layer.gradientFill ? 'transparent' : layer.color,

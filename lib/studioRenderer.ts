@@ -19,6 +19,7 @@ import {
   buildImageFilterCss,
   cellKey,
   getSlotFrameShape,
+  getTextCurveRadius,
   getVignetteIntensity,
   getSlotImageSrc,
   isSlotLayer,
@@ -820,9 +821,11 @@ async function drawStudioLayer(
     }
 
     ctx.fillStyle = gradientForRect(ctx, layer.gradientFill || layer.color, -w / 2, startY, w, Math.max(lineH, totalTextH)) || layer.color || '#090909';
-    if (layer.textCurve && layer.textCurve > 0 && lines.length === 1) {
+    if (layer.textCurve && lines.length === 1) {
       const value = lines[0];
-      const radius = Math.max(scaledFontSize, w / (layer.textCurve * Math.PI / 180));
+      // Signed radius (Task 21c): negative curves mirror the arc below
+      // the baseline through the same sin/cos placement formulas.
+      const radius = getTextCurveRadius(layer.textCurve, w, scaledFontSize) ?? scaledFontSize;
       const total = ctx.measureText(value).width;
       let cursor = -total / 2;
       for (const glyph of value) {
@@ -1051,10 +1054,17 @@ export async function renderStudioPageToSvgBlob(page: StudioPage, pageIndex: num
       const textGradient = layer.gradientFill ? buildSvgLinearGradient(layer.gradientFill, `gradient-text-${layer.id}`, textGradientBbox) : null;
       if (textGradient) defs.push(textGradient.def);
       const color = textGradient?.href || xml(layer.color);
-      if (layer.textCurve && layer.textCurve > 0 && rows.length === 1) {
+      if (layer.textCurve && rows.length === 1) {
         const curveId = `curve-${xml(layer.id)}`;
-        const radius = Math.max(fontSize, w / (layer.textCurve * Math.PI / 180));
-        defs.push(`<path id="${curveId}" d="M ${x} ${y + radius} A ${radius} ${radius} 0 0 1 ${x + w} ${y + radius}" fill="none"/>`);
+        const signedRadius = getTextCurveRadius(layer.textCurve, w, fontSize) ?? fontSize;
+        const radius = Math.abs(signedRadius);
+        // Positive: arc over the top (sweep 1, chord at y+radius — unchanged).
+        // Negative (Task 21c): mirrored ∪ arc below the chord (sweep 0);
+        // textPath on the left-to-right bottom arc keeps glyph tops
+        // toward the circle center, matching the canvas signed formulas.
+        const chordY = signedRadius < 0 ? y : y + radius;
+        const sweep = signedRadius < 0 ? 0 : 1;
+        defs.push(`<path id="${curveId}" d="M ${x} ${chordY} A ${radius} ${radius} 0 0 ${sweep} ${x + w} ${chordY}" fill="none"/>`);
         nodes.push(`<text font-family="${xml(layer.fontFamily || 'sans-serif')}" font-size="${fontSize}" font-weight="${layer.fontWeight || '400'}" font-style="${layer.italic ? 'italic' : 'normal'}" letter-spacing="${layer.letterSpacing || 0}" fill="${color}" opacity="${opacity}"${transform}><textPath href="#${curveId}" startOffset="50%" text-anchor="middle">${xml(rows[0])}</textPath></text>`);
       } else {
         nodes.push(`<text x="${tx}" y="${startY}" text-anchor="${anchor}" dominant-baseline="middle" font-family="${xml(layer.fontFamily || 'sans-serif')}" font-size="${fontSize}" font-weight="${layer.fontWeight || '400'}" font-style="${layer.italic ? 'italic' : 'normal'}" letter-spacing="${layer.letterSpacing || 0}" fill="${color}" opacity="${opacity}"${transform}>${body}</text>`);

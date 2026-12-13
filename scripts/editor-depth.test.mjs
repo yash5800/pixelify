@@ -114,6 +114,18 @@ test('filters: applying a preset blends from neutral by intensity', async () => 
   assert.ok(DEFAULT_IMAGE_FILTERS.brightness === 100);
 });
 
+// --- (c) curved text ----------------------------------------------------
+
+test('curve: signed radius for positive and negative arcs (Task 21c)', async () => {
+  const { getTextCurveRadius } = await import('../lib/studioTypes.ts');
+  assert.ok(Math.abs(getTextCurveRadius(120, 600, 20) - 600 / ((120 * Math.PI) / 180)) < 1e-9);
+  assert.ok(Math.abs(getTextCurveRadius(-120, 600, 20) + 600 / ((120 * Math.PI) / 180)) < 1e-9);
+  // Minimum-radius clamp preserves the sign.
+  assert.equal(getTextCurveRadius(180, 100, 48), 48);
+  assert.equal(getTextCurveRadius(-180, 100, 48), -48);
+  assert.equal(getTextCurveRadius(0, 600, 20), null);
+});
+
 test('filters: unknown preset falls back to defaults; vignette clamps', async () => {
   const { applyImageFilterPreset, getVignetteIntensity } = await import('../lib/studioTypes.ts');
   const fallback = applyImageFilterPreset('not-a-preset', 100);

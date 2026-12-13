@@ -570,6 +570,23 @@ export function adaptColorForBackground(color: string, bg?: string): string {
 // ---------------------------------------------------------------------------
 // Dynamic Text, Layer Ordering, Alignment, Dimension & Group Helpers
 // ---------------------------------------------------------------------------
+/**
+ * Signed arc radius for curved text (Task 21c): positive curve arches up,
+ * negative mirrors below the baseline. Magnitude is width/arc-angle
+ * clamped below by `minRadiusPx`; the sign survives the clamp so the
+ * canvas formulas (sin/cos around the radius) mirror exactly. Returns
+ * null for a zero/undefined curve (straight text).
+ */
+export function getTextCurveRadius(
+  curveDeg: number | undefined,
+  widthPx: number,
+  minRadiusPx: number
+): number | null {
+  if (!curveDeg || !Number.isFinite(curveDeg)) return null;
+  const magnitude = Math.max(minRadiusPx, widthPx / (Math.abs(curveDeg) * (Math.PI / 180)));
+  return curveDeg < 0 ? -magnitude : magnitude;
+}
+
 export function resolveDynamicText(
   layer: Pick<StudioLayer, 'text' | 'dynamicToken' | 'uppercase'>,
   pageIndex: number,
