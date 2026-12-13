@@ -745,6 +745,15 @@ export function resolveStudioDimensionsFromSearch(search: URLSearchParams): {
   };
 }
 
+// Task 8 taxonomy (curated grouped presets, ids disjoint from the 43 above)
+// lives in lib/sizePresetTaxonomy.ts as a data-only module: the Task 9 picker
+// must lazy-`import()` it rather than importing it here through a value
+// re-export, which would pull the data into every eager studioFormats
+// consumer chunk (verified in the Task 8 build). Only the group type is
+// re-exported (erased at runtime). See the taxonomy module header for the
+// source basis and the platform/category mapping rationale.
+export type { SizePresetGroup } from './sizePresetTaxonomy';
+
 export function buildStudioEditorUrlParams(options: {
   width: number;
   height: number;
