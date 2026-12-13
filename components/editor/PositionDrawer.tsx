@@ -31,6 +31,7 @@ import {
   resizeLayerDimensions,
   type StudioLayer,
 } from '@/lib/studioTypes';
+import { IMAGE_MASK_OPTIONS } from '@/lib/studioMasks';
 
 interface PositionDrawerProps {
   layers: StudioLayer[];
@@ -218,7 +219,11 @@ export default function PositionDrawer({
                 <h3 className="text-[12px] font-semibold text-white">Fill & text effects</h3>
                 {(selectedLayer.kind === 'text' || selectedLayer.kind === 'rect' || selectedLayer.kind === 'circle') && <label className="block text-[10.5px] font-medium text-[#999]">Linear gradient <span className="text-[#666]">(optional)</span><input type="text" value={selectedLayer.gradientFill || ''} onFocus={onBeginHistoryStep} onChange={(event) => onUpdateLayer(selectedLayer.id, { gradientFill: event.target.value || undefined })} placeholder="linear-gradient(135deg, #ff4d6d, #784bff)" className="mt-1 h-8 w-full rounded-lg border border-[#262626] bg-[#090909] px-2 text-[10px] text-white outline-none focus:border-[#0099ff]" /></label>}
                 {selectedLayer.kind === 'text' && <label className="block text-[10.5px] font-medium text-[#999]">Curved text <span className="text-white">{selectedLayer.textCurve || 0}°</span><input type="range" min="0" max="180" step="5" value={selectedLayer.textCurve || 0} onPointerDown={onBeginHistoryStep} onChange={(event) => onUpdateLayer(selectedLayer.id, { textCurve: Number(event.target.value) || undefined })} className="mt-2 w-full accent-[#0099ff]" /></label>}
-                {selectedLayer.kind === 'image' && <label className="block text-[10.5px] font-medium text-[#999]">Image mask<select value={selectedLayer.imageMask || 'none'} onFocus={onBeginHistoryStep} onChange={(event) => onUpdateLayer(selectedLayer.id, { imageMask: event.target.value as StudioLayer['imageMask'] })} className="mt-1 h-8 w-full rounded-lg border border-[#262626] bg-[#090909] px-2 text-[11px] text-white outline-none"><option value="none">No mask</option><option value="circle">Circle</option><option value="rounded">Rounded frame</option><option value="hexagon">Hexagon</option></select></label>}
+                {selectedLayer.kind === 'image' && <label className="block text-[10.5px] font-medium text-[#999]">Image mask<select value={selectedLayer.imageMask || 'none'} onFocus={onBeginHistoryStep} onChange={(event) => onUpdateLayer(selectedLayer.id, { imageMask: event.target.value as StudioLayer['imageMask'] })} className="mt-1 h-8 w-full rounded-lg border border-[#262626] bg-[#090909] px-2 text-[11px] text-white outline-none">{IMAGE_MASK_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}</select></label>}
               </div>}
               {/* Advanced numeric W / H / Ratio / X / Y / Rotate */}
               <div>

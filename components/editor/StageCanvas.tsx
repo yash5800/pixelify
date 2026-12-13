@@ -44,6 +44,7 @@ import {
 } from '@/lib/studioGeometry';
 import type { StudioSafeZoneKind } from '@/lib/studioFormats';
 import { resolvePageSize } from '@/lib/studioPageSize';
+import { getImageMaskCssClipPath } from '@/lib/studioMasks';
 import {
   getContrastInk,
   getGroupBounds,
@@ -1357,12 +1358,7 @@ export default function StageCanvas({
                                     layer.imageMask === 'rounded'
                                       ? '16%'
                                       : `${(layer.borderRadius || 0) * visualScale * zoom}px`,
-                                  clipPath:
-                                    layer.imageMask === 'circle'
-                                      ? 'circle(50% at 50% 50%)'
-                                      : layer.imageMask === 'hexagon'
-                                        ? 'polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%)'
-                                        : undefined,
+                                  clipPath: getImageMaskCssClipPath(layer.imageMask),
                                 }}
                               />
                             ) : (
@@ -1379,10 +1375,7 @@ export default function StageCanvas({
                                       : layer.imageMask === 'rounded'
                                         ? '16%'
                                         : `${(layer.borderRadius || 0) * visualScale * zoom}px`,
-                                  clipPath:
-                                    layer.imageMask === 'hexagon'
-                                      ? 'polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%)'
-                                      : undefined,
+                                  clipPath: getImageMaskCssClipPath(layer.imageMask),
                                   border: `1.5px dashed ${layer.strokeColor || '#262626'}`,
                                 }}
                               >
@@ -1419,12 +1412,7 @@ export default function StageCanvas({
                                     layer.imageMask === 'rounded'
                                       ? '16%'
                                       : `${(layer.borderRadius || 0) * visualScale * zoom}px`,
-                                  clipPath:
-                                    layer.imageMask === 'circle'
-                                      ? 'circle(50% at 50% 50%)'
-                                      : layer.imageMask === 'hexagon'
-                                        ? 'polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%)'
-                                        : undefined,
+                                  clipPath: getImageMaskCssClipPath(layer.imageMask),
                                   border:
                                     layer.strokeWidth && layer.strokeColor
                                       ? `${Math.max(1, layer.strokeWidth * visualScale * zoom)}px solid ${layer.strokeColor}`

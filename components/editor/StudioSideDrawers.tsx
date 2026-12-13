@@ -29,6 +29,7 @@ import SignaturePad, { type SignatureResult } from '@/components/bgremove/Signat
 import IconScoutLibrary, { type IconScoutAsset } from '@/components/bgremove/IconScoutLibrary';
 import { STUDIO_STORAGE_LABEL, type LocalProjectSummary } from '@/lib/localProjects';
 import type { StudioLayer, StudioUploadSummary } from '@/lib/studioTypes';
+import { getImageMaskCssClipPath } from '@/lib/studioMasks';
 import type { StudioFormatPlatform, StudioFormatPreset } from '@/lib/studioFormats';
 import HorizontalPillScroll from './HorizontalPillScroll';
 import {
@@ -91,7 +92,7 @@ function TemplateArtwork({
       const scale = (layer as typeof layer & { fontSizeScale?: number }).fontSizeScale;
       const shared: CSSProperties = { position: 'absolute', left: `${layer.x * 100}%`, top: `${layer.y * 100}%`, width: `${layer.w * 100}%`, height: `${layer.h * 100}%`, opacity: layer.opacity ?? 1, transform: layer.rotation ? `rotate(${layer.rotation}deg)` : undefined };
       if (layer.kind === 'text') return <span key={`${layer.name}-${index}`} style={{ ...shared, display: 'flex', alignItems: 'center', justifyContent: layer.align === 'center' ? 'center' : layer.align === 'right' ? 'flex-end' : 'flex-start', overflow: 'hidden', whiteSpace: 'pre-wrap', fontFamily: layer.fontFamily || template.headlineFont, fontSize: `${Math.max(4, (scale || (layer.fontSize || 18) / 1080) * 240)}px`, fontWeight: layer.fontWeight || '700', lineHeight: layer.lineHeight || 1, color: layer.gradientFill ? 'transparent' : layer.color, backgroundImage: layer.gradientFill, backgroundClip: layer.gradientFill ? 'text' : undefined, WebkitBackgroundClip: layer.gradientFill ? 'text' : undefined, textAlign: layer.align || 'left', letterSpacing: layer.letterSpacing ? `${layer.letterSpacing * 0.22}px` : undefined }}>{layer.text}</span>;
-      if (layer.kind === 'image' && layer.src) return <img key={`${layer.name}-${index}`} src={layer.src} alt="" loading="lazy" draggable={false} style={{ ...shared, objectFit: layer.objectFit || 'contain', clipPath: layer.imageMask === 'circle' ? 'circle(50%)' : layer.imageMask === 'hexagon' ? 'polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)' : undefined }} />;
+      if (layer.kind === 'image' && layer.src) return <img key={`${layer.name}-${index}`} src={layer.src} alt="" loading="lazy" draggable={false} style={{ ...shared, objectFit: layer.objectFit || 'contain', clipPath: getImageMaskCssClipPath(layer.imageMask) }} />;
       if (layer.kind === 'circle' || layer.kind === 'rect') return <span key={`${layer.name}-${index}`} style={{ ...shared, background: layer.gradientFill || layer.color, borderRadius: layer.kind === 'circle' ? '50%' : `${Math.min(20, (layer.borderRadius || 0) * 0.2)}px`, boxShadow: layer.glow ? `0 0 12px ${layer.color}` : undefined }} />;
       if (layer.kind === 'line') return <span key={`${layer.name}-${index}`} style={{ ...shared, height: `${Math.max(1, layer.strokeWidth || 1)}px`, background: layer.color }} />;
       if (layer.kind === 'element') {

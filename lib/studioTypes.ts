@@ -14,6 +14,7 @@ import type {
 } from '@/components/bgremove/elementSpecs';
 import type { IconRecord } from '@/data/icons';
 import type { IconStyleOptions } from '@/components/icons/icon-utils';
+import { getImageMaskPolygonPoints, type NormalizedPoint } from './studioMasks';
 
 /** A static, recolourable SVG icon placed on the studio canvas. */
 export interface StudioIconSpec {
@@ -259,7 +260,17 @@ export interface StudioLayer {
   naturalWidth?: number;
   naturalHeight?: number;
   objectFit?: 'contain' | 'cover';
-  imageMask?: 'none' | 'circle' | 'rounded' | 'hexagon';
+  imageMask?:
+    | 'none'
+    | 'circle'
+    | 'rounded'
+    | 'hexagon'
+    | 'triangle'
+    | 'diamond'
+    | 'star'
+    | 'heart'
+    | 'blob'
+    | 'arch';
   filters?: ImageFilters;
   /** Placeholder photo slot flag (image layers only); see StudioSlotSpec. */
   slot?: StudioSlotSpec;
@@ -633,6 +644,7 @@ export function resetSlotLayer(layer: StudioLayer): StudioLayer {
 export type SlotFrameShape =
   | { kind: 'ellipse' }
   | { kind: 'hexagon' }
+  | { kind: 'polygon'; points: readonly NormalizedPoint[] }
   | { kind: 'rect'; radiusPx: number };
 
 export function getSlotFrameShape(
@@ -642,6 +654,10 @@ export function getSlotFrameShape(
 ): SlotFrameShape {
   if (layer.imageMask === 'circle') return { kind: 'ellipse' };
   if (layer.imageMask === 'hexagon') return { kind: 'hexagon' };
+  // Task 21a polygon masks (triangle/diamond/star/heart/blob/arch) share
+  // the same normalized points as the occupied clip.
+  const maskPoints = getImageMaskPolygonPoints(layer.imageMask);
+  if (maskPoints) return { kind: 'polygon', points: maskPoints };
   if (layer.imageMask === 'rounded') return { kind: 'rect', radiusPx: minSidePx * 0.12 };
   return { kind: 'rect', radiusPx: borderRadiusPx };
 }

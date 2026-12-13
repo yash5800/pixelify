@@ -1,4 +1,5 @@
 import type { StudioLayer } from './studioTypes';
+import { getImageMaskPolygonPoints } from './studioMasks';
 
 /**
  * Pure SVG-building helpers for `renderStudioPageToSvgBlob` (Task 12).
@@ -116,6 +117,11 @@ export function getSvgImageClipShape(
   }
   if (layer.imageMask === 'hexagon') {
     return `<polygon points="${x + w * 0.25},${y} ${x + w * 0.75},${y} ${x + w},${y + h / 2} ${x + w * 0.75},${y + h} ${x + w * 0.25},${y + h} ${x},${y + h / 2}"/>`;
+  }
+  // Task 21a polygonal masks share the canvas normalized points.
+  const maskPoints = getImageMaskPolygonPoints(layer.imageMask);
+  if (maskPoints) {
+    return `<polygon points="${maskPoints.map(([px, py]) => `${x + px * w},${y + py * h}`).join(' ')}"/>`;
   }
   if (layer.imageMask === 'rounded') {
     return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${Math.min(w, h) * 0.12}"/>`;

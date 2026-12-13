@@ -14,6 +14,7 @@ import { computeLayerMotionTransform } from './studioAnimationMath';
 import { resolvePageSize } from './studioPageSize';
 import { PRINT_DPI, bleedExtensionBands, printBleedPx, printLayoutInPoints } from './printMarks';
 import { buildSvgLinearGradient, getSvgImageClipShape } from './studioSvgExport';
+import { getImageMaskPolygonPoints } from './studioMasks';
 import {
   cellKey,
   getSlotFrameShape,
@@ -571,11 +572,14 @@ async function drawStudioLayer(
       }
       const radius = Math.min(w / 2, h / 2, (layer.borderRadius || 0) * scale);
       ctx.save();
+      const maskPoints = getImageMaskPolygonPoints(layer.imageMask);
       if (layer.imageMask === 'circle') {
         ctx.beginPath(); ctx.ellipse(0, 0, w / 2, h / 2, 0, 0, Math.PI * 2); ctx.clip();
-      } else if (layer.imageMask === 'hexagon') {
+      } else if (maskPoints) {
+        // Shared normalized polygons incl. hexagon (identical coords to
+        // the previous hardcoded hexagon path).
         ctx.beginPath();
-        [[-w * .25, -h / 2], [w * .25, -h / 2], [w / 2, 0], [w * .25, h / 2], [-w * .25, h / 2], [-w / 2, 0]].forEach(([px, py], index) => index ? ctx.lineTo(px, py) : ctx.moveTo(px, py));
+        maskPoints.forEach(([px, py], index) => index ? ctx.lineTo((px - .5) * w, (py - .5) * h) : ctx.moveTo((px - .5) * w, (py - .5) * h));
         ctx.closePath(); ctx.clip();
       } else if (radius > 0 || layer.imageMask === 'rounded') {
         drawRoundRect(ctx, -w / 2, -h / 2, w, h, layer.imageMask === 'rounded' ? Math.min(w, h) * 0.12 : radius);
@@ -621,6 +625,10 @@ async function drawStudioLayer(
         } else if (shape.kind === 'hexagon') {
           ctx.beginPath();
           [[-w * .25, -h / 2], [w * .25, -h / 2], [w / 2, 0], [w * .25, h / 2], [-w * .25, h / 2], [-w / 2, 0]].forEach(([px, py], index) => index ? ctx.lineTo(px, py) : ctx.moveTo(px, py));
+          ctx.closePath();
+        } else if (shape.kind === 'polygon') {
+          ctx.beginPath();
+          shape.points.forEach(([px, py], index) => index ? ctx.lineTo((px - .5) * w, (py - .5) * h) : ctx.moveTo((px - .5) * w, (py - .5) * h));
           ctx.closePath();
         } else {
           drawRoundRect(ctx, -w / 2, -h / 2, w, h, shape.radiusPx);
@@ -978,7 +986,9 @@ export async function renderStudioPageToSvgBlob(page: StudioPage, pageIndex: num
           ? `<ellipse cx="${x + w / 2}" cy="${y + h / 2}" rx="${w / 2}" ry="${h / 2}" ${frameAttrs}/>`
           : frameShape.kind === 'hexagon'
             ? `<polygon points="${x + w * .25},${y} ${x + w * .75},${y} ${x + w},${y + h / 2} ${x + w * .75},${y + h} ${x + w * .25},${y + h} ${x},${y + h / 2}" ${frameAttrs}/>`
-            : `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${frameShape.radiusPx}" ${frameAttrs}/>`;
+            : frameShape.kind === 'polygon'
+              ? `<polygon points="${frameShape.points.map(([px, py]) => `${x + px * w},${y + py * h}`).join(' ')}" ${frameAttrs}/>`
+              : `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${frameShape.radiusPx}" ${frameAttrs}/>`;
       if (!effectiveSrc) {
         nodes.push(slotFrameNode);
       } else {
