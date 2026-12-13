@@ -12,7 +12,7 @@ import { buildStudioShapeDataUri, buildStudioShapeMarkup, placeStudioShapeMarkup
 import { BRUSHES, strokePath } from '@/components/bgremove/elementSpecs';
 import { computeLayerMotionTransform } from './studioAnimationMath';
 import { resolvePageSize } from './studioPageSize';
-import { PRINT_DPI, printBleedPx, printLayoutInPoints } from './printMarks';
+import { PRINT_DPI, bleedExtensionBands, printBleedPx, printLayoutInPoints } from './printMarks';
 import { buildSvgLinearGradient, getSvgImageClipShape } from './studioSvgExport';
 import {
   cellKey,
@@ -1108,8 +1108,9 @@ export async function renderStudioPageToSvgBlob(page: StudioPage, pageIndex: num
  * Creates a compact multi-page PDF with a high-quality JPEG render for each
  * visible page. Screen PDF (no options): MediaBox at 96dpi sizing, exactly
  * as before. Print PDF (Task 14, `options` supplied): per page at the
- * 300dpi working DPI — background extended by `bleedPx` (default 3mm),
- * /TrimBox + /BleedBox set, MediaBox covering bleed + slug, and crop marks
+ * 300dpi working DPI — trim raster edge-extended by `bleedPx` (default
+ * 3mm nominal, 35px ≈ 2.96mm encoded), /TrimBox + /BleedBox set, MediaBox
+ * covering bleed (+ slug when marks are on), and crop marks
  * stroked (DeviceRGB black) when `cropMarks` is true. RGB only, no CMYK.
  */
 export async function renderStudioPagesToPdfBlob(pages: StudioPage[], width: number, height: number, onProgress?: (complete: number, total: number) => void, options?: { bleedPx?: number; cropMarks?: boolean }): Promise<Blob> {
@@ -1129,9 +1130,12 @@ export async function renderStudioPagesToPdfBlob(pages: StudioPage[], width: num
     const canvas = await renderStudioPageToCanvas(page, index, pages.length, size.width, size.height, size.width);
     let exportCanvas = canvas;
     if (printMode && bleedPx > 0) {
-      // Extend the background by the bleed on every side and centre the
-      // trim render on it. Only the background bleeds (the Task 14 browser
-      // print profile): layers remain positioned within the trim rect.
+      // Edge-extend the trim raster into the bleed (Task 14 review fix):
+      // the trim canvas's 1px edge strips and corner pixels stretch into
+      // the bleed ring (see bleedExtensionBands), so artwork and gradients
+      // continue into the bleed with no white fringe or trim-edge seam;
+      // the trim render then draws centred on top. Transparent pages keep
+      // the white underlay (their edge pixels carry no colour to extend).
       exportCanvas = document.createElement('canvas');
       exportCanvas.width = canvas.width + bleedPx * 2;
       exportCanvas.height = canvas.height + bleedPx * 2;
@@ -1139,8 +1143,9 @@ export async function renderStudioPagesToPdfBlob(pages: StudioPage[], width: num
       if (!context) throw new Error('Could not prepare the PDF page.');
       if (page.background === 'transparent') {
         context.fillStyle = '#ffffff'; context.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
-      } else {
-        paintPageBackground(context, page.background, exportCanvas.width, exportCanvas.height);
+      }
+      for (const band of bleedExtensionBands(canvas.width, canvas.height, bleedPx)) {
+        context.drawImage(canvas, band.sx, band.sy, band.sw, band.sh, band.dx, band.dy, band.dw, band.dh);
       }
       context.drawImage(canvas, bleedPx, bleedPx);
     } else if (page.background === 'transparent') {

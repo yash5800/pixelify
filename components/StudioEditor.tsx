@@ -2525,10 +2525,11 @@ export default function StudioEditor() {
       a.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       const visibleCount = pages.filter((page) => !page.hidden).length;
+      const bleedMm = ((Math.round(printBleedPx(PRINT_DPI)) / PRINT_DPI) * 25.4).toFixed(2);
       pushToast(
         'success',
         'Exported Print PDF',
-        `${visibleCount} ${visibleCount === 1 ? 'page' : 'pages'} · 3 mm bleed · TrimBox · RGB`,
+        `${visibleCount} ${visibleCount === 1 ? 'page' : 'pages'} · ${bleedMm} mm edge-extended bleed · TrimBox · RGB`,
       );
     } catch (err) {
       pushToast('error', 'Print PDF export failed', err instanceof Error ? err.message : undefined);

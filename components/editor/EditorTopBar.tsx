@@ -653,7 +653,7 @@ export default function EditorTopBar({
                       <span>
                         <span className="block font-medium">Print PDF (bleed + crop marks)</span>
                         <span className="mt-0.5 block text-[10.5px] leading-snug text-[#999999]">
-                          3 mm bleed · TrimBox · RGB — for print shops
+                          Edge-extended bleed (≈3 mm) · TrimBox · RGB — for print shops
                         </span>
                       </span>
                       <Printer size={13} className="mt-0.5 shrink-0 text-[#0099ff]" aria-hidden="true" />

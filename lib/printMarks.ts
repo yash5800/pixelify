@@ -18,12 +18,13 @@
 // physically 3mm for every page regardless of preset size.
 //
 // Slugs: crop marks sit beyond the bleed edge (offset = bleed + gap), so
-// they fall outside the BleedBox. printLayoutInPoints therefore extends the
-// MediaBox by the slug (a per-side margin of offset+len-bleed) so the marks
-// are inside printable page space, with BleedBox/TrimBox inset within it —
-// the standard prepress layout. pdfTrimBox itself is stated relative to the
-// bleed-box corner (MediaBox = bleed box) per the Task 14 interface; the
-// layout helper shifts those boxes into slug-inclusive MediaBox coords.
+// they fall outside the BleedBox. With marks on, printLayoutInPoints extends
+// the MediaBox by the slug (per-side offset+len-bleed) so marks are inside
+// printable page space, BleedBox/TrimBox inset within it — the standard
+// prepress layout. With marks off there is no slug: MediaBox = BleedBox.
+// pdfTrimBox itself is stated relative to the bleed-box corner (MediaBox =
+// bleed box) per the Task 14 interface; the layout helper shifts those boxes
+// into MediaBox coords.
 //
 // RGB only: the page image stays /DeviceRGB and the marks are stroked in
 // DeviceRGB black. No CMYK path exists anywhere in this module.
@@ -139,12 +140,50 @@ export interface PrintLayout {
   slugPt: number;
 }
 
+export interface BleedExtensionBand {
+  /** Source rect in the trim canvas (px). */
+  sx: number; sy: number; sw: number; sh: number;
+  /** Destination rect in the bleed canvas (px). */
+  dx: number; dy: number; dw: number; dh: number;
+}
+
+/**
+ * Edge-extension bands that grow a W×H trim raster into its
+ * (W+2b)×(H+2b) bleed canvas (Task 14 review fix): the four 1px edge
+ * strips and four corner pixels of the trim image are stretched outward
+ * into the bleed ring, so artwork and gradients continue edge-to-edge
+ * with no fringe or seam; the trim render itself then draws centred at
+ * (bleedPx, bleedPx) on top. Pure geometry — the renderer performs the
+ * drawImage calls. Zero bleed yields no bands.
+ */
+export function bleedExtensionBands(
+  widthPx: number,
+  heightPx: number,
+  bleedPx: number,
+): BleedExtensionBand[] {
+  const b = Math.max(0, Math.round(bleedPx));
+  const w = Math.max(1, Math.round(widthPx));
+  const h = Math.max(1, Math.round(heightPx));
+  if (b === 0) return [];
+  return [
+    { sx: 0, sy: 0, sw: 1, sh: 1, dx: 0, dy: 0, dw: b, dh: b },
+    { sx: 0, sy: 0, sw: w, sh: 1, dx: b, dy: 0, dw: w, dh: b },
+    { sx: w - 1, sy: 0, sw: 1, sh: 1, dx: b + w, dy: 0, dw: b, dh: b },
+    { sx: 0, sy: 0, sw: 1, sh: h, dx: 0, dy: b, dw: b, dh: h },
+    { sx: w - 1, sy: 0, sw: 1, sh: h, dx: b + w, dy: b, dw: b, dh: h },
+    { sx: 0, sy: 0, sw: 1, sh: 1, dx: 0, dy: b + h, dw: b, dh: b },
+    { sx: 0, sy: h - 1, sw: w, sh: 1, dx: b, dy: b + h, dw: w, dh: b },
+    { sx: w - 1, sy: h - 1, sw: 1, sh: 1, dx: b + w, dy: b + h, dw: b, dh: b },
+  ];
+}
+
 /**
  * Full print-page layout in PDF points: pdfTrimBox shifted by the slug so
  * the MediaBox covers bleed + marks, plus the crop-mark segments converted
  * from bleed-inclusive canvas px with the Y-flip applied (top canvas marks
- * land at high PDF y). `cropMarks: false` yields the same boxes with no
- * segments — the pass-through the renderer's options rely on.
+ * land at high PDF y). The slug exists only to hold the marks, so
+ * `cropMarks: false` adds NO slug margin — MediaBox collapses onto the
+ * BleedBox (Task 14 review fix).
  */
 export function printLayoutInPoints(
   widthPx: number,
@@ -162,7 +201,7 @@ export function printLayoutInPoints(
   const defaults = printMarkGeometry(bleedPx, dpi);
   const markLenPx = options.markLenPx ?? defaults.markLenPx;
   const offsetPx = options.offsetPx ?? defaults.offsetPx;
-  const slugPx = Math.max(0, offsetPx + markLenPx - bleedPx);
+  const slugPx = options.cropMarks ? Math.max(0, offsetPx + markLenPx - bleedPx) : 0;
   const slugPt = pxToPt(slugPx, dpi);
 
   const { trim, bleed } = pdfTrimBox(widthPx, heightPx, bleedPx, dpi);

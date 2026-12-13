@@ -11,6 +11,7 @@ import {
   PRINT_DPI,
   PRINT_MARK_GAP_MM,
   PRINT_MARK_LEN_MM,
+  bleedExtensionBands,
   cropMarkSegments,
   pdfTrimBox,
   printBleedPx,
@@ -119,24 +120,54 @@ test('printLayoutInPoints: boxes, slug MediaBox, and Y-flip land marks at corner
   }
 });
 
-test('printLayoutInPoints: cropMarks=false draws no segments, boxes unchanged', () => {
-  const withMarks = printLayoutInPoints(2480, 3508, {
-    bleedPx: 35,
-    markLenPx: 118,
-    offsetPx: 59,
-    cropMarks: true,
-  });
-  const without = printLayoutInPoints(2480, 3508, {
-    bleedPx: 35,
-    markLenPx: 118,
-    offsetPx: 59,
-    cropMarks: false,
-  });
+// Task 14 review fix (round 1): slug exists only to hold crop marks, so
+// cropMarks:false must NOT add blank slug margin — MediaBox collapses onto
+// the BleedBox and TrimBox is inset by bleed only. (This deliberately
+// revises the round-0 expectation that boxes were unchanged.)
+test('printLayoutInPoints: cropMarks=false draws no segments and adds no slug margin', () => {
+  const opts = { bleedPx: 35, markLenPx: 118, offsetPx: 59 };
+  const withMarks = printLayoutInPoints(2480, 3508, { ...opts, cropMarks: true });
+  const without = printLayoutInPoints(2480, 3508, { ...opts, cropMarks: false });
   assert.equal(withMarks.segments.length, 8);
+  assert.ok(withMarks.slugPt > 0, 'marks on: slug reserves mark space');
   assert.deepEqual(without.segments, []);
-  assert.deepEqual(without.trimBox, withMarks.trimBox);
-  assert.deepEqual(without.bleedBox, withMarks.bleedBox);
-  assert.deepEqual(without.mediaBox, withMarks.mediaBox);
+  assert.equal(without.slugPt, 0, 'marks off: no slug');
+  assert.deepEqual(without.mediaBox, without.bleedBox, 'marks off: MediaBox = BleedBox');
+  const bleedPt = (35 * 72) / 300;
+  approxBox(without.trimBox, [bleedPt, bleedPt, bleedPt + (2480 * 72) / 300, bleedPt + (3508 * 72) / 300]);
+  // Trim size itself is unchanged either way — only the outer margin moves.
+  approx(without.trimBox[2] - without.trimBox[0], withMarks.trimBox[2] - withMarks.trimBox[0]);
+  approx(without.trimBox[3] - without.trimBox[1], withMarks.trimBox[3] - withMarks.trimBox[1]);
+  assert.notDeepEqual(without.mediaBox, withMarks.mediaBox, 'slug margin only present with marks');
+});
+
+test('bleedExtensionBands: edge strips + corners tile the bleed ring exactly', () => {
+  // Trim 1000×500, bleed 30 → bleed canvas 1060×560, trim at (30,30).
+  const bands = bleedExtensionBands(1000, 500, 30);
+  assert.deepEqual(bands, [
+    { sx: 0, sy: 0, sw: 1, sh: 1, dx: 0, dy: 0, dw: 30, dh: 30 }, // TL corner px
+    { sx: 0, sy: 0, sw: 1000, sh: 1, dx: 30, dy: 0, dw: 1000, dh: 30 }, // top edge row
+    { sx: 999, sy: 0, sw: 1, sh: 1, dx: 1030, dy: 0, dw: 30, dh: 30 }, // TR corner px
+    { sx: 0, sy: 0, sw: 1, sh: 500, dx: 0, dy: 30, dw: 30, dh: 500 }, // left edge col
+    { sx: 999, sy: 0, sw: 1, sh: 500, dx: 1030, dy: 30, dw: 30, dh: 500 }, // right edge col
+    { sx: 0, sy: 0, sw: 1, sh: 1, dx: 0, dy: 530, dw: 30, dh: 30 }, // BL corner px
+    { sx: 0, sy: 499, sw: 1000, sh: 1, dx: 30, dy: 530, dw: 1000, dh: 30 }, // bottom edge row
+    { sx: 999, sy: 499, sw: 1, sh: 1, dx: 1030, dy: 530, dw: 30, dh: 30 }, // BR corner px
+  ]);
+  // Every destination lies inside the bleed canvas and none intrudes into
+  // the trim rect interior (the centred trim render draws over boundaries).
+  for (const b of bands) {
+    assert.ok(b.dx >= 0 && b.dy >= 0 && b.dx + b.dw <= 1060 && b.dy + b.dh <= 560, JSON.stringify(b));
+    assert.ok(b.dx + b.dw <= 30 || b.dx >= 1030 || b.dy + b.dh <= 30 || b.dy >= 530, `band outside trim rect: ${JSON.stringify(b)}`);
+    assert.ok(b.sx >= 0 && b.sy >= 0 && b.sx + b.sw <= 1000 && b.sy + b.sh <= 500, `source inside trim: ${JSON.stringify(b)}`);
+  }
+  // Dest areas exactly cover the bleed ring: (W+2b)(H+2b) − WH.
+  const area = bands.reduce((a, b) => a + b.dw * b.dh, 0);
+  assert.equal(area, 1060 * 560 - 1000 * 500);
+});
+
+test('bleedExtensionBands: zero bleed yields no bands', () => {
+  assert.deepEqual(bleedExtensionBands(1000, 500, 0), []);
 });
 
 test('printLayoutInPoints: per-page sizes give per-page boxes (mixed deck)', () => {
