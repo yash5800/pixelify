@@ -739,3 +739,48 @@ success toast shows the actual encoded file size. A pre-export numeric size
 preset change (up to 24 MP pages) for an estimate the toast then supersedes
 with the exact size. Note: `blob.type` is unchecked — engines without WebP
 `toBlob` support would download a PNG named `.webp` (recorded concern).
+
+## 9. Task 20 — brush-eraser / object-remover seam note (entry criterion)
+
+Brief assumption: painting an ROI into `eraseMaskSrc` and handing it to the
+existing object-remover run. Verified seam differs in two load-bearing ways;
+Task 20 proceeds on the seam below (no new model/worker; canvas-2D only).
+
+1. **`eraseMaskSrc` is a keep-mask, not a remove-ROI.** `StudioLayer.eraseMaskSrc`
+   (`lib/studioTypes.ts:256`) belongs to the existing *pixel* eraser:
+   `initEraserSession` (`components/StudioEditor.tsx:2252`) seeds a white
+   mask canvas (or reloads `eraseMaskSrc`), erase strokes use
+   `destination-out`, restore strokes repaint white, and the live composite
+   is `original × mask` (painted areas become transparent). On stroke-up the
+   composite is the layer `src`/`blob` and the mask data-URL is
+   `eraseMaskSrc`. Inverting that mask (alpha < 128) therefore yields exactly
+   the painted ROI for object removal — no parallel mask store is needed.
+2. **The Apps-drawer handoff cannot take a mask.** `AppsDrawer` AI Studio
+   lists "Magic Eraser" → `onOpenAiTool('object-remover')`
+   (`components/editor/StudioSideDrawers.tsx:1404,1411`) →
+   `StudioEditor.openAiTool` (`:2086`) builds a `File` from the layer and
+   renders `ObjectRemoverWorkspace` fullscreen (`:4262`) with only
+   `initialFile` + `onApplyToCanvas`. That workspace has its *own* brush and
+   repaints the ROI from scratch; there is no mask prop. The reusable run
+   API is `runObjectRemover(sourceCanvas, MaskData|VectorMaskInput, runner,
+   progress, signal)` in `utils/ai/pipelines.ts:134`, where `runner` comes
+   from `useAiTool('objectRemover')` (`hooks/useAiTool.ts:37`, same shared
+   worker machinery the workspace uses).
+3. **Coordinate path already exists.** `StageCanvas` overlay
+   (`components/editor/StageCanvas.tsx:1519`) reports normalized `u,v` for
+   the eraser target layer; `handleEraserPointer` clamps them to 0..1
+   before scaling to mask pixels. Brush size is 4..120 (panel) with a
+   source-pixel radius derived per image; Task 20 adds an explicit upper
+   clamp so an oversized brush cannot exceed half the smaller mask side.
+
+Task 20 implementation on this seam: reuse the pixel-eraser paint session
+as the ROI painter; a new "Remove painted area with AI" action in
+`PixelEraserPanel` inverts the session keep-mask into a `MaskData`, runs
+the existing `runObjectRemover` on the pristine `originalSrc` canvas, and
+on success replaces the layer `src`/`blob` (and `originalSrc`, so a reopened
+eraser does not resurrect pre-AI pixels) with an undo snapshot taken first;
+`eraseMaskSrc` is cleared. On failure the pixel-erase composite/mask stay
+as-is (Reset Edits still restores). Known pre-existing issue, **not** fixed
+here (Task 11 deferred minor): `resetSlotLayer` (`lib/studioTypes.ts:611`)
+does not clear `eraseMaskSrc`, so opening the eraser on a reset slot can
+apply a stale keep-mask to the placeholder/new image; noted, out of scope.

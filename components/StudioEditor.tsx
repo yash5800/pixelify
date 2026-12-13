@@ -109,6 +109,9 @@ import type { SignatureResult } from '@/components/bgremove/SignaturePad';
 import type { IconScoutAsset } from '@/components/bgremove/IconScoutLibrary';
 import type { StrokePoint } from '@/components/bgremove/elementSpecs';
 import { bgRemoverService } from '@/services/bgRemoverService';
+import { getAiToolClient } from '@/services/aiToolService';
+import { runObjectRemover } from '@/utils/ai/pipelines';
+import type { MaskData } from '@/utils/ai/tensor';
 
 import {
   DEFAULT_USER_KIT,
@@ -465,6 +468,9 @@ export default function StudioEditor() {
   const [eraserLayerId, setEraserLayerId] = useState<string | null>(null);
   const [eraserMode, setEraserMode] = useState<'erase' | 'restore'>('erase');
   const [eraserSize, setEraserSize] = useState(31);
+  const [aiEraserRunning, setAiEraserRunning] = useState(false);
+  const [aiEraserProgress, setAiEraserProgress] = useState(0);
+  const [aiEraserStatus, setAiEraserStatus] = useState('');
   const [inlineAiTool, setInlineAiTool] = useState<InlineAiTool | null>(null);
   const [inlineAiSourceFile, setInlineAiSourceFile] = useState<File | null>(null);
   const [backgroundRemovalRunning, setBackgroundRemovalRunning] = useState(false);
@@ -486,6 +492,7 @@ export default function StudioEditor() {
     lastPt: { x: number; y: number } | null;
     lastFlushAt: number;
   } | null>(null);
+  const aiEraserAbortRef = useRef<AbortController | null>(null);
   const copiedLayersRef = useRef<StudioLayer[]>([]);
 
   const activePage = pages[pageIndex] || pages[0];
@@ -2317,7 +2324,7 @@ export default function StudioEditor() {
     v: number
   ) => {
     const target = activePage?.layers.find((l) => l.id === layerId);
-    if (!target) return;
+    if (!target || aiEraserRunning) return;
     let session = eraserSessionRef.current;
     if (!session || session.layerId !== layerId) {
       session = await initEraserSession(target);
@@ -2331,9 +2338,15 @@ export default function StudioEditor() {
 
     const px = Math.max(0, Math.min(1, u)) * maskCanvas.width;
     const py = Math.max(0, Math.min(1, v)) * maskCanvas.height;
-    const brushRadiusPx = Math.max(
-      4,
-      (eraserSize * maskCanvas.width) / Math.max(120, target.w * activePageSize.width)
+    // Clamp the effective brush so an oversized size (or a tiny displayed
+    // layer) can never exceed half the smaller mask side.
+    const maxBrushPx = Math.max(4, Math.floor(Math.min(maskCanvas.width, maskCanvas.height) / 2));
+    const brushRadiusPx = Math.min(
+      maxBrushPx,
+      Math.max(
+        4,
+        (eraserSize * maskCanvas.width) / Math.max(120, target.w * activePageSize.width)
+      )
     );
 
     if (phase === 'down') {
@@ -2388,7 +2401,7 @@ export default function StudioEditor() {
   };
 
   const resetPixelEraserEdits = () => {
-    if (!eraserLayerId) return;
+    if (!eraserLayerId || aiEraserRunning) return;
     const target = activePage?.layers.find((l) => l.id === eraserLayerId);
     if (!target) return;
     const session = eraserSessionRef.current;
@@ -2406,6 +2419,122 @@ export default function StudioEditor() {
         src: target.originalSrc,
         eraseMaskSrc: undefined,
       });
+    }
+  };
+
+  // Brush-eraser ROI flow (Task 20): the painted pixel-eraser keep-mask
+  // (white = keep, transparent = painted away) is inverted into the object
+  // remover's ROI mask and run on the pristine original canvas kept in the
+  // eraser session. Success replaces the layer with an undo snapshot first
+  // and clears the mask; failure leaves the pixel-erase composite intact.
+  const runAiEraserRemoval = async () => {
+    const layerId = eraserLayerId;
+    if (!layerId || aiEraserRunning) return;
+    const target = activePage?.layers.find((l) => l.id === layerId);
+    if (!target?.src) return;
+
+    let session = eraserSessionRef.current;
+    if (!session || session.layerId !== layerId) {
+      session = await initEraserSession(target);
+    }
+    if (!session) {
+      pushToast('error', 'Could not read this image for AI removal');
+      return;
+    }
+
+    const { maskCanvas, origCanvas } = session;
+    const mctx = maskCanvas.getContext('2d');
+    if (!mctx) return;
+
+    const { width: maskW, height: maskH } = maskCanvas;
+    const maskData = mctx.getImageData(0, 0, maskW, maskH).data;
+    const roi = new Uint8Array(maskW * maskH);
+    let count = 0;
+    let minX = maskW;
+    let minY = maskH;
+    let maxX = -1;
+    let maxY = -1;
+    for (let y = 0; y < maskH; y++) {
+      const row = y * maskW;
+      for (let x = 0; x < maskW; x++) {
+        if (maskData[(row + x) * 4 + 3] < 128) {
+          roi[row + x] = 1;
+          count++;
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    if (count === 0 || maxX < 0) {
+      pushToast('warning', 'Paint over the object first', 'Use the Erase brush on the canvas, then run AI removal.');
+      return;
+    }
+    const mask: MaskData = {
+      data: roi,
+      width: maskW,
+      height: maskH,
+      count,
+      bbox: { x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1 },
+    };
+
+    const controller = new AbortController();
+    aiEraserAbortRef.current = controller;
+    setAiEraserRunning(true);
+    setAiEraserProgress(2);
+    setAiEraserStatus('Preparing the repair area');
+    setNotice('Removing painted area on-device…');
+    const client = getAiToolClient('objectRemover');
+    const unsubscribe = client.subscribe((s) => {
+      if (s.phase === 'downloading') setAiEraserStatus('Downloading Eren Model');
+      else if (s.phase === 'preparing') setAiEraserStatus('Preparing Eren Model');
+      if (s.phase === 'downloading' || s.phase === 'preparing') {
+        setAiEraserProgress((cur) => Math.max(cur, Math.min(15, Math.round(s.progress))));
+      }
+    });
+    try {
+      const output = await runObjectRemover(
+        origCanvas,
+        mask,
+        (feeds, outputNames, options) => client.run(feeds, outputNames, options),
+        (percent, text) => {
+          setAiEraserProgress(percent);
+          if (text) setAiEraserStatus(text);
+        },
+        controller.signal
+      );
+      const blob = await new Promise<Blob | null>((resolve) => output.canvas.toBlob(resolve, 'image/png'));
+      if (!blob) throw new Error('Could not encode the AI result.');
+      const src = URL.createObjectURL(blob);
+      saveHistory();
+      updateLayer(layerId, { src, blob, originalSrc: src, eraseMaskSrc: undefined });
+      // Re-seed the session from the AI result so further painting (or a
+      // reopened panel) starts from the repaired image, not the pre-AI
+      // original held by the old session.
+      eraserSessionRef.current = null;
+      try {
+        await initEraserSession({ ...target, src, blob, originalSrc: src, eraseMaskSrc: undefined });
+      } catch {
+        /* result is already applied; a stale session re-inits on next paint */
+      }
+      pushToast('success', 'Painted area removed', 'Use Undo anytime to revert.');
+    } catch (err) {
+      if ((err as { name?: string })?.name === 'AbortError' || controller.signal.aborted) {
+        pushToast('info', 'AI removal cancelled');
+      } else {
+        pushToast(
+          'error',
+          'AI removal failed',
+          err instanceof Error ? err.message : undefined
+        );
+      }
+    } finally {
+      unsubscribe();
+      if (aiEraserAbortRef.current === controller) aiEraserAbortRef.current = null;
+      setAiEraserRunning(false);
+      setAiEraserProgress(0);
+      setAiEraserStatus('');
     }
   };
 
@@ -3285,10 +3414,15 @@ export default function StudioEditor() {
                 mode={eraserMode}
                 size={eraserSize}
                 hasEdits={Boolean(activePage?.layers.find((l) => l.id === eraserLayerId)?.eraseMaskSrc)}
+                aiRunning={aiEraserRunning}
+                aiProgress={aiEraserProgress}
+                aiStatus={aiEraserStatus}
+                onRunAiRemoval={() => void runAiEraserRemoval()}
                 onModeChange={setEraserMode}
                 onSizeChange={setEraserSize}
                 onResetEdits={resetPixelEraserEdits}
                 onDone={() => {
+                  aiEraserAbortRef.current?.abort();
                   setEraserLayerId(null);
                   eraserSessionRef.current = null;
                 }}
