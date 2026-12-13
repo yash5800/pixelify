@@ -12,6 +12,7 @@ import { buildStudioShapeDataUri, buildStudioShapeMarkup, placeStudioShapeMarkup
 import { BRUSHES, strokePath } from '@/components/bgremove/elementSpecs';
 import { computeLayerMotionTransform } from './studioAnimationMath';
 import { resolvePageSize } from './studioPageSize';
+import { buildSvgLinearGradient, getSvgImageClipShape } from './studioSvgExport';
 import {
   cellKey,
   getSlotFrameShape,
@@ -868,17 +869,12 @@ const xml = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;'
 export async function renderStudioPageToSvgBlob(page: StudioPage, pageIndex: number, totalPages: number, width: number, height: number): Promise<Blob> {
   if (typeof document !== 'undefined' && 'fonts' in document) await document.fonts.ready;
   const defs: string[] = [];
-  const gradientDefs = (value: string, id: string) => {
-    const match = /^linear-gradient\(\s*([-\d.]+)deg\s*,\s*(.+)\)$/i.exec(value.trim());
-    if (!match) return null;
-    const stops = match[2].split(/,(?![^()]*\))/).map((part, index, all) => {
-      const bits = part.trim().match(/^(.*?)(?:\s+([\d.]+)%)?$/);
-      return bits?.[1] ? `<stop offset="${bits[2] || `${Math.round(index * 100 / Math.max(1, all.length - 1))}%`}" stop-color="${xml(bits[1].trim())}"/>` : '';
-    }).join('');
-    defs.push(`<linearGradient id="${id}" gradientTransform="rotate(${90 - Number(match[1])} .5 .5)">${stops}</linearGradient>`);
-    return `url(#${id})`;
-  };
-  const backgroundFill = gradientDefs(page.background, 'page-gradient') || (page.background === 'transparent' ? 'none' : xml(page.background));
+  // Gradient direction/clip building lives in ./studioSvgExport (pure,
+  // node-testable). The old inline rotate(90-deg) mirrored every gradient
+  // vs the canvas render — fixed there (Task 12).
+  const bgGradient = buildSvgLinearGradient(page.background, 'page-gradient');
+  if (bgGradient) defs.push(bgGradient.def);
+  const backgroundFill = bgGradient?.href || (page.background === 'transparent' ? 'none' : xml(page.background));
   const nodes: string[] = [`<rect width="100%" height="100%" fill="${backgroundFill}"/>`];
   for (const layer of page.layers) {
     if (layer.visible === false) continue;
@@ -913,7 +909,9 @@ export async function renderStudioPageToSvgBlob(page: StudioPage, pageIndex: num
     const w = layer.w * width;
     const h = layer.h * height;
     const transform = layer.rotation ? ` transform="rotate(${layer.rotation} ${x + w / 2} ${y + h / 2})"` : '';
-    const fill = gradientDefs(layer.gradientFill || layer.color, `gradient-${xml(layer.id)}`) || xml(layer.color || '#000');
+    const layerGradient = buildSvgLinearGradient(layer.gradientFill || layer.color, `gradient-${layer.id}`);
+    if (layerGradient) defs.push(layerGradient.def);
+    const fill = layerGradient?.href || xml(layer.color || '#000');
     if (layer.kind === 'rect' || layer.kind === 'circle') {
       const strokeAttr = layer.strokeWidth && layer.strokeColor ? ` stroke="${xml(layer.strokeColor)}" stroke-width="${layer.strokeWidth}"` : '';
       nodes.push(layer.kind === 'circle'
@@ -989,15 +987,14 @@ export async function renderStudioPageToSvgBlob(page: StudioPage, pageIndex: num
           const canvas = document.createElement('canvas'); canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
           canvas.getContext('2d')?.drawImage(image, 0, 0);
           const data = canvas.toDataURL('image/png');
+          // Clip follows the canvas rules (mask OR borderRadius): pill slots
+          // (borderRadius 999, no mask) clipped in PNG but not SVG before
+          // Task 12. See getSvgImageClipShape.
           let clip = '';
-          if (layer.imageMask && layer.imageMask !== 'none') {
+          const clipShape = getSvgImageClipShape(layer, x, y, w, h);
+          if (clipShape) {
             const clipId = `clip-${xml(layer.id)}`;
-            const shape = layer.imageMask === 'circle'
-              ? `<ellipse cx="${x + w / 2}" cy="${y + h / 2}" rx="${w / 2}" ry="${h / 2}"/>`
-              : layer.imageMask === 'hexagon'
-                ? `<polygon points="${x + w * .25},${y} ${x + w * .75},${y} ${x + w},${y + h / 2} ${x + w * .75},${y + h} ${x + w * .25},${y + h} ${x},${y + h / 2}"/>`
-                : `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${Math.min(w, h) * .12}"/>`;
-            defs.push(`<clipPath id="${clipId}">${shape}</clipPath>`);
+            defs.push(`<clipPath id="${clipId}">${clipShape}</clipPath>`);
             clip = ` clip-path="url(#${clipId})"`;
           }
           const fit = isSlotLayer(layer) ? layer.slot?.fit : layer.objectFit;
@@ -1020,7 +1017,9 @@ export async function renderStudioPageToSvgBlob(page: StudioPage, pageIndex: num
       const totalTextH = rows.length * lineStep;
       const startY = y + Math.max(fontSize * 0.5, (h - totalTextH) / 2 + lineStep * 0.5);
       const body = rows.map((row, index) => `<tspan x="${tx}" dy="${index ? lineStep : 0}">${xml(row)}</tspan>`).join('');
-      const color = layer.gradientFill ? gradientDefs(layer.gradientFill, `gradient-text-${xml(layer.id)}`) || xml(layer.color) : xml(layer.color);
+      const textGradient = layer.gradientFill ? buildSvgLinearGradient(layer.gradientFill, `gradient-text-${layer.id}`) : null;
+      if (textGradient) defs.push(textGradient.def);
+      const color = textGradient?.href || xml(layer.color);
       if (layer.textCurve && layer.textCurve > 0 && rows.length === 1) {
         const curveId = `curve-${xml(layer.id)}`;
         const radius = Math.max(fontSize, w / (layer.textCurve * Math.PI / 180));

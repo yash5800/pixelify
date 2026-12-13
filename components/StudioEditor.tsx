@@ -95,6 +95,7 @@ import {
   renderStudioPagesToPdfBlob,
 } from '@/lib/studioRenderer';
 import { clampPageHeight, resolvePageSize, validatePageSize } from '@/lib/studioPageSize';
+import { formatBytes } from '@/lib/bgUtils';
 import {
   FONT_FAMILIES,
   type ElementPreset,
@@ -2430,7 +2431,7 @@ export default function StudioEditor() {
     }
   };
 
-  const handleExport = async (format: 'png' | 'jpeg' | 'webp' | 'svg' | 'pdf' | 'gif' | 'mp4') => {
+  const handleExport = async (format: 'png' | 'jpeg' | 'webp' | 'svg' | 'pdf' | 'gif' | 'mp4', quality = 0.94) => {
     if (!activePage) return;
     setNotice(
       format === 'pdf'
@@ -2474,10 +2475,12 @@ export default function StudioEditor() {
         detail = `${pages.filter((page) => !page.hidden).length} pages`;
       } else if (format === 'svg') {
         blob = await renderStudioPageToSvgBlob(activePage, pageIndex, pages.length, activePageSize.width, activePageSize.height);
-        detail = `${activePageSize.width}×${activePageSize.height} px`;
+        detail = `${activePageSize.width}×${activePageSize.height} px · ${formatBytes(blob.size)}`;
       } else {
-        blob = await renderStudioPageToBlob(activePage, pageIndex, pages.length, activePageSize.width, activePageSize.height, format);
-        detail = `${activePageSize.width}×${activePageSize.height} px`;
+        // Quality preset (Task 12): JPEG/WebP encode at the chosen quality;
+        // PNG is lossless and ignores it. Default preserves the old 0.94.
+        blob = await renderStudioPageToBlob(activePage, pageIndex, pages.length, activePageSize.width, activePageSize.height, format, quality);
+        detail = `${activePageSize.width}×${activePageSize.height} px · ${formatBytes(blob.size)}`;
       }
 
       const url = URL.createObjectURL(blob);
@@ -3085,7 +3088,7 @@ export default function StudioEditor() {
         height={activePageSize.height}
         onSave={(asCopy) => void handleSaveProject(Boolean(asCopy))}
         docMode={docMode}
-        onExport={(fmt) => void handleExport(fmt)}
+        onExport={(fmt, quality) => void handleExport(fmt, quality)}
         onExportDoc={(fmt) => void handleExportDoc(fmt)}
         onExportProjectJson={() => void handleExportProjectJson()}
         onImportProjectJson={() => projectImportRef.current?.click()}

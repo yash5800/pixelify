@@ -698,3 +698,43 @@ Conditions for Wave 1 (recorded decisions needed, none blocking):
    audit; converter output is CSS-correct for the canvas path.
 6. **Table/chart/audio native mappings** remain available as Wave 1+
    follow-ups (Pixelify support exists); spike degrades per brief.
+
+## 8. Task 12 — SVG verification + transparency/quality audit (R7 rescope)
+
+R7 ruling: SVG export was already wired (§2 correction 2) — not re-wired.
+Task 12 instead verified the SVG paths and audited raster transparency/
+quality. Evidence: `scripts/studio-svg-export.test.mjs` (pure-helper unit
+tests), inventory wiring assertions, and a temporary-browser-harness smoke
+(16/16 checks, harness deleted before commit; script/output retained by the
+task report).
+
+### 8.1 SVG findings
+
+| Path | Verdict |
+|---|---|
+| Linear gradients (page bg, rect/circle fill, text fill) | **BUG (fixed).** Exporter used `rotate(90-deg)`, vertically mirroring every gradient vs the canvas path (CSS convention deg−90). Fix: `deg − 90` in `lib/studioSvgExport.ts:buildSvgLinearGradient`, pinned by direction-oracle unit test + browser smoke (135deg→rotate(45), 45deg→rotate(−45)). This closes the §7.4/§7.5(5) spike finding. |
+| Explicit gradient stop offsets | **BUG (fixed).** Offset `%` was dropped (`offset="30"` clamps to 100% in SVG); now emitted as `30%`. |
+| Vector-shape gradients (`studioShapes`) | Correct already (deg−90 convention); untouched. |
+| Text, table, circle/rect/line, chart element (nested artwork SVG), stroke | Verified rendering in browser smoke (source + runtime). |
+| Image occupancy / slots | **BUG (fixed).** Occupied pill/rounded-radius slots were unclipped in SVG (clip only on `imageMask`); SVG now clips by the canvas rules incl. `borderRadius` clamped at min(w,h)/2 (`getSvgImageClipShape`). Task 11 deferred minor closed. |
+| Multi-page dims | Verified: handler passes `activePageSize` per page (800×600 vs 400×900 smoke). SVG exports the active page only (all-pages/ZIP is the later Wave-3 naming task). |
+| Occupied-slot frame stroke | Not drawn in SVG (canvas strokes after the image). Recorded as deferred minor — frame outline missing on occupied slots in SVG only. |
+
+### 8.2 Raster transparency/quality audit (empirical, Chromium)
+
+| Format | Transparency (transparent page bg) | Quality control |
+|---|---|---|
+| PNG | **Preserved** (corner [0,0,0,0]) | Lossless; quality arg ignored by encoder |
+| WebP | **Preserved** (corner alpha 0) | `canvas.toBlob` quality — was hard-coded 0.94 |
+| JPEG | **Dropped** — transparent becomes opaque black ([0,0,0,255]) | Was hard-coded 0.94 |
+| SVG | Preserved (bg rect `fill="none"`) | Vector; n/a |
+| PDF | Whited-out bg, JPEG 0.94 fixed (unchanged) | n/a |
+
+Gap closed: quality was unreachable from the UI. The export popover now has
+Low 0.6 / Balanced 0.8 / Best 0.94 presets (default Best = previous
+behavior) plumbed to `renderStudioPageToBlob(..., format, quality)`, and the
+success toast shows the actual encoded file size. A pre-export numeric size
+*estimate* was deliberately not shipped: it needs a full extra render per
+preset change (up to 24 MP pages) for an estimate the toast then supersedes
+with the exact size. Note: `blob.type` is unchecked — engines without WebP
+`toBlob` support would download a PNG named `.webp` (recorded concern).

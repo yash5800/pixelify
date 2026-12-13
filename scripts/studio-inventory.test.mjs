@@ -93,3 +93,41 @@ test('layer capabilities present today are recorded', () => {
   for (const f of ['textCurve', 'gradientFill', 'imageMask', 'filters', 'chart', 'audio', 'groupId'])
     assert.ok(LAYER_FIELDS.includes(f), f);
 });
+
+// Task 12 (R7 rescope): SVG export was ALREADY wired before this task (Wave 0
+// audit correction §2) — these assertions pin that reality instead of
+// re-wiring it, plus the export-quality plumbing added by the audit.
+const readSource = (rel) =>
+  readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '..', rel), 'utf8');
+
+test('SVG export wiring is pinned (menu entry + handler + per-page size)', () => {
+  const topBar = readSource('components/editor/EditorTopBar.tsx');
+  assert.match(topBar, /SVG · Editable vectors/, 'SVG menu entry');
+  const editor = readSource('components/StudioEditor.tsx');
+  assert.match(
+    editor,
+    /format === 'svg'[\s\S]*?renderStudioPageToSvgBlob\(activePage, pageIndex, pages\.length, activePageSize\.width, activePageSize\.height\)/,
+    'SVG handler resolves the ACTIVE page at its per-page size (Task 10)'
+  );
+});
+
+test('raster quality presets are wired through to renderStudioPageToBlob', () => {
+  const topBar = readSource('components/editor/EditorTopBar.tsx');
+  for (const [label, value] of [['Low', '0.6'], ['Balanced', '0.8'], ['Best', '0.94']])
+    assert.ok(topBar.includes(label) && topBar.includes(value), `preset ${label} ${value}`);
+  const editor = readSource('components/StudioEditor.tsx');
+  assert.match(
+    editor,
+    /renderStudioPageToBlob\(activePage, pageIndex, pages\.length, activePageSize\.width, activePageSize\.height, format, quality\)/,
+    'chosen quality reaches the raster exporter'
+  );
+});
+
+test('SVG renderer delegates gradient + clip building to the pure helpers', () => {
+  const renderer = readSource('lib/studioRenderer.ts');
+  assert.ok(renderer.includes('buildSvgLinearGradient'), 'gradient via helper');
+  assert.ok(renderer.includes('getSvgImageClipShape'), 'image clip via helper');
+  const helpers = readSource('lib/studioSvgExport.ts');
+  // Regression guard for the mirrored-gradient bug: never rotate(90-deg).
+  assert.ok(!/rotate\(\$\{90 -/.test(helpers), 'no mirrored rotate(90-deg)');
+});

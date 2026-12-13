@@ -50,7 +50,7 @@ interface EditorTopBarProps {
   height: number;
   docMode?: 'auto' | null;
   onSave: (asCopy?: boolean) => void;
-  onExport: (format: 'png' | 'jpeg' | 'webp' | 'svg' | 'pdf' | 'gif' | 'mp4') => void;
+  onExport: (format: 'png' | 'jpeg' | 'webp' | 'svg' | 'pdf' | 'gif' | 'mp4', quality: number) => void;
   onExportDoc?: (format: 'docx' | 'pdf' | 'md' | 'html') => void;
   onExportProjectJson: () => void;
   onImportProjectJson: () => void;
@@ -64,6 +64,16 @@ interface EditorTopBarProps {
   userKit?: UserKit;
   onOpenYourKit?: () => void;
 }
+
+/** Raster export quality presets (Task 12 audit): JPEG/WebP trade size vs
+ *  artifacts; PNG is lossless and ignores the value. `best` preserves the
+ *  previous hard-coded 0.94 default. */
+const EXPORT_QUALITY_PRESETS = [
+  { id: 'low', label: 'Low', quality: 0.6 },
+  { id: 'balanced', label: 'Balanced', quality: 0.8 },
+  { id: 'best', label: 'Best', quality: 0.94 },
+] as const;
+type ExportQualityPresetId = (typeof EXPORT_QUALITY_PRESETS)[number]['id'];
 
 const MODE_OPTIONS: {
   id: EditorMode;
@@ -130,6 +140,9 @@ export default function EditorTopBar({
   const [fileMenuOpen, setFileMenuOpen] = useState(false);
   const [modeMenuOpen, setModeMenuOpen] = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const [exportQuality, setExportQuality] = useState<ExportQualityPresetId>('best');
+  const exportQualityValue =
+    EXPORT_QUALITY_PRESETS.find((preset) => preset.id === exportQuality)?.quality ?? 0.94;
   const [saveInfoOpen, setSaveInfoOpen] = useState(false);
 
   const fileMenuRef = useRef<HTMLDivElement>(null);
@@ -295,7 +308,7 @@ export default function EditorTopBar({
                       type="button"
                       onClick={() => {
                         setFileMenuOpen(false);
-                        onExport(fmt);
+                        onExport(fmt, exportQualityValue);
                       }}
                       className="flex w-full items-center justify-between rounded-[10px] px-3 py-1.5 text-left text-[12px] text-[#cccccc] transition-colors hover:bg-[#1c1c1c] hover:text-white"
                     >
@@ -594,7 +607,9 @@ export default function EditorTopBar({
                       <Download size={12} className="text-[#0099ff]" />
                     </button>
                   ))
-                : ([
+                : (
+                  <>
+                    {([
                     { id: 'png' as const, label: 'PNG · Lossless' },
                     { id: 'jpeg' as const, label: 'JPEG · High quality' },
                     { id: 'webp' as const, label: 'WebP · Compact' },
@@ -608,14 +623,41 @@ export default function EditorTopBar({
                       type="button"
                       onClick={() => {
                         setExportMenuOpen(false);
-                        onExport(item.id);
+                        onExport(item.id, exportQualityValue);
                       }}
                       className="flex w-full items-center justify-between rounded-[10px] px-3 py-2 text-left text-[12px] text-white transition-colors hover:bg-[#1c1c1c]"
                     >
                       <span>{item.label}</span>
                       <Download size={12} className="text-[#0099ff]" />
                     </button>
-                  ))}
+                    ))}
+                  <div className="mt-1.5 border-t border-[#262626] px-3 pb-1.5 pt-2.5">
+                    <div className="mb-1.5 text-[10px] font-medium uppercase tracking-wider text-[#666666]">
+                      Quality · JPEG/WebP
+                    </div>
+                    <div className="flex gap-1 rounded-[10px] border border-[#262626] bg-[#1c1c1c] p-1" role="group" aria-label="Export quality">
+                      {EXPORT_QUALITY_PRESETS.map((preset) => (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          aria-pressed={exportQuality === preset.id}
+                          onClick={() => setExportQuality(preset.id)}
+                          className={`h-11 flex-1 rounded-[8px] text-[12px] transition-colors duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0099ff] ${
+                            exportQuality === preset.id
+                              ? 'bg-[#262626] font-medium text-white'
+                              : 'text-[#999999] hover:text-white'
+                          }`}
+                        >
+                          {preset.label}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="mt-1.5 text-[10px] leading-snug text-[#666666]">
+                      PNG stays lossless. Exact file size is shown after export.
+                    </p>
+                  </div>
+                  </>
+                )}
             </div>
           )}
         </div>
