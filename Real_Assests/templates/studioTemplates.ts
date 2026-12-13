@@ -1,4 +1,4 @@
-import type { StudioDocContent, StudioLayer } from '@/lib/studioTypes';
+import type { StudioDocContent, StudioLayer, StudioPage } from '@/lib/studioTypes';
 import type { TemplateField } from '@/lib/templateFields';
 import type { StudioFormatPlatform } from '@/lib/studioFormats';
 import { DOC_TEMPLATES } from './docTemplates';
@@ -871,6 +871,81 @@ export function getTemplatePages(
       layers: page.layers,
     })),
   ];
+}
+
+/**
+ * Deep-clones plain template data (layers are JSON-shaped drafts; non-plain
+ * values such as Blob pass through by reference). Preview pages must never
+ * share nested objects (table cells, specs) with the stored template.
+ */
+function cloneTemplatePreviewValue<T>(value: T): T {
+  if (Array.isArray(value)) return value.map((item) => cloneTemplatePreviewValue(item)) as T;
+  if (value !== null && typeof value === 'object') {
+    const proto = Object.getPrototypeOf(value);
+    if (proto === Object.prototype || proto === null) {
+      const copy: Record<string, unknown> = {};
+      for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+        copy[key] = cloneTemplatePreviewValue(entry);
+      }
+      return copy as T;
+    }
+  }
+  return value;
+}
+
+/**
+ * Builds the page-1 StudioPage the real renderer paints template previews
+ * from (Task 22). Lives here (not lib/studioRenderer) because this module
+ * owns the TemplateLayer draft type and stays node-testable without pulling
+ * canvas/DOM renderer imports. Mirrors the editor apply path
+ * (StudioEditor.buildStarterPage): fresh ids, fontSizeScale resolved
+ * against the base width with the same 14px floor, every other field
+ * preserved verbatim on a deep clone. additionalPages are ignored.
+ */
+export function buildTemplatePreviewPage(
+  template: StudioTemplateDefinition,
+  baseWidth = 1080
+): StudioPage {
+  const safeBaseWidth = Number.isFinite(baseWidth) && baseWidth > 0 ? baseWidth : 1080;
+  return {
+    id: `preview-${template.id}`,
+    title: template.title,
+    background: template.bg,
+    layers: template.layers.map((draft, index) => {
+      const { fontSizeScale, ...rest } = draft;
+      const layer = cloneTemplatePreviewValue(rest);
+      return {
+        ...layer,
+        id: `${template.id}-preview-layer-${index}`,
+        ...(fontSizeScale
+          ? { fontSize: Math.max(14, Math.round(safeBaseWidth * fontSizeScale)) }
+          : {}),
+      };
+    }),
+  };
+}
+
+/**
+ * Canvas-space size a preview thumbnail renders at: pixel-dimension ratios
+ * (A4, doc, certificates) pass through as-is; bare aspect ratios scale so
+ * the longest side is 1080px. Mirrors StudioEditor's bulk-fill sizing.
+ */
+export function getTemplatePreviewSize(template: Pick<StudioTemplateDefinition, 'ratio'>): {
+  width: number;
+  height: number;
+} {
+  const { w, h } = getTemplateAspectRatio(template.ratio);
+  if (w >= 64 && h >= 64) return { width: w, height: h };
+  const scale = 1080 / Math.max(w, h);
+  return {
+    width: Math.max(64, Math.round(w * scale)),
+    height: Math.max(64, Math.round(h * scale)),
+  };
+}
+
+/** Thumbnail dataURL cache key: one render per template per width bucket. */
+export function getTemplatePreviewCacheKey(templateId: string, maxSide: number): string {
+  return `${templateId}@${maxSide}`;
 }
 
 export const TEMPLATE_SEARCH_FILTER_OPTIONS = [
