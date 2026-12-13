@@ -9,7 +9,11 @@
 //   · Ink    — typography swap (same-category font exchange)
 //
 // Pure transforms over StudioLayer[]: inputs are never mutated
-// (callers may deep-freeze templates). Near-monochrome colours
+// (callers may deep-freeze templates) and outputs are deep
+// copies of every plain-data field, so bases and their Aurora/
+// Ink siblings can coexist in one array and be edited in place
+// independently (only inherently uncloneable values such as
+// Blob pass by reference). Near-monochrome colours
 // (saturation < 0.08 — whites, blacks, greys) are returned
 // unchanged by Aurora, and non-hex values ('transparent', named
 // colours) pass through untouched. Variants are computed at
@@ -18,6 +22,46 @@
 // ─────────────────────────────────────────────────────────────
 
 import type { StudioLayer } from './studioTypes';
+
+// ── plain-data deep clone ─────────────────────────────────────
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (typeof value !== 'object' || value === null) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+/**
+ * Deep-copies arrays and plain objects recursively (with a
+ * WeakMap so shared sub-objects stay shared within the copy
+ * and cycles cannot overflow). Everything else — primitives,
+ * Blob, Date, class instances, functions — passes by reference:
+ * those are either immutable-enough or inherently uncloneable,
+ * and StudioLayer's only such field is `blob` (lib/studioTypes).
+ */
+function clonePlainData<T>(value: T): T {
+  const seen = new WeakMap<object, unknown>();
+  const walk = (v: unknown): unknown => {
+    if (Array.isArray(v)) {
+      const cached = seen.get(v);
+      if (cached) return cached;
+      const copy: unknown[] = [];
+      seen.set(v, copy);
+      for (const item of v) copy.push(walk(item));
+      return copy;
+    }
+    if (isPlainObject(v)) {
+      const cached = seen.get(v);
+      if (cached) return cached;
+      const copy: Record<string, unknown> = {};
+      seen.set(v, copy);
+      for (const [key, val] of Object.entries(v)) copy[key] = walk(val);
+      return copy;
+    }
+    return v;
+  };
+  return walk(value) as T;
+}
 
 // ── colour math (hex <-> HSL, ported from upstream) ──────────
 
@@ -115,57 +159,44 @@ function recolorCss(value: string): string {
 // ── Aurora: layer transform ───────────────────────────────────
 
 function auroraLayer(layer: StudioLayer): StudioLayer {
-  const out: StudioLayer = { ...layer };
-  if (typeof layer.color === 'string') out.color = recolorCss(layer.color);
-  if (typeof layer.gradientFill === 'string') out.gradientFill = recolorCss(layer.gradientFill);
-  if (typeof layer.strokeColor === 'string') out.strokeColor = recolorCss(layer.strokeColor);
-  if (typeof layer.bgPill === 'string') out.bgPill = recolorCss(layer.bgPill);
-  if (typeof layer.textShadow === 'string') out.textShadow = recolorCss(layer.textShadow);
-  if (typeof layer.depthColor === 'string') out.depthColor = recolorCss(layer.depthColor);
+  // Clone first: every plain-data field (specs, table geometry,
+  // icon records…) becomes variant-owned before we recolour.
+  const out = clonePlainData(layer);
+  if (typeof out.color === 'string') out.color = recolorCss(out.color);
+  if (typeof out.gradientFill === 'string') out.gradientFill = recolorCss(out.gradientFill);
+  if (typeof out.strokeColor === 'string') out.strokeColor = recolorCss(out.strokeColor);
+  if (typeof out.bgPill === 'string') out.bgPill = recolorCss(out.bgPill);
+  if (typeof out.textShadow === 'string') out.textShadow = recolorCss(out.textShadow);
+  if (typeof out.depthColor === 'string') out.depthColor = recolorCss(out.depthColor);
 
-  if (layer.table) {
-    const cells: NonNullable<StudioLayer['table']>['cells'] = {};
-    for (const [key, cell] of Object.entries(layer.table.cells)) {
-      const next = { ...cell };
-      if (typeof cell.bgColor === 'string') next.bgColor = recolorCss(cell.bgColor);
-      if (typeof cell.textColor === 'string') next.textColor = recolorCss(cell.textColor);
-      cells[key] = next;
+  if (out.table) {
+    out.table.borderColor = recolorCss(out.table.borderColor);
+    out.table.defaultBgColor = recolorCss(out.table.defaultBgColor);
+    for (const cell of Object.values(out.table.cells)) {
+      if (typeof cell.bgColor === 'string') cell.bgColor = recolorCss(cell.bgColor);
+      if (typeof cell.textColor === 'string') cell.textColor = recolorCss(cell.textColor);
     }
-    out.table = {
-      ...layer.table,
-      borderColor: recolorCss(layer.table.borderColor),
-      defaultBgColor: recolorCss(layer.table.defaultBgColor),
-      cells,
-    };
   }
 
   // Keys are the shape's source palette (renderer matches against
   // them); only the replacement values are recolourable.
-  if (layer.shapeSpec?.colorReplacements) {
-    const colorReplacements: Record<string, string> = {};
-    for (const [source, replacement] of Object.entries(layer.shapeSpec.colorReplacements)) {
-      colorReplacements[source] = recolorCss(replacement);
+  if (out.shapeSpec?.colorReplacements) {
+    for (const [source, replacement] of Object.entries(out.shapeSpec.colorReplacements)) {
+      out.shapeSpec.colorReplacements[source] = recolorCss(replacement);
     }
-    out.shapeSpec = { ...layer.shapeSpec, colorReplacements };
   }
 
-  if (layer.chart) out.chart = { ...layer.chart, palette: layer.chart.palette.map(recolorCss) };
-  if (layer.animatedIcon?.secondaryColor) {
-    out.animatedIcon = { ...layer.animatedIcon, secondaryColor: recolorCss(layer.animatedIcon.secondaryColor) };
+  if (out.chart) out.chart.palette = out.chart.palette.map(recolorCss);
+  if (out.animatedIcon?.secondaryColor) {
+    out.animatedIcon.secondaryColor = recolorCss(out.animatedIcon.secondaryColor);
   }
-  if (layer.studioIcon) {
-    const o = layer.studioIcon.options;
-    out.studioIcon = {
-      ...layer.studioIcon,
-      options: {
-        ...o,
-        fg: recolorCss(o.fg),
-        gradientFrom: recolorCss(o.gradientFrom),
-        gradientTo: recolorCss(o.gradientTo),
-        backgroundColor: recolorCss(o.backgroundColor),
-        shadowColor: recolorCss(o.shadowColor),
-      },
-    };
+  if (out.studioIcon) {
+    const o = out.studioIcon.options;
+    o.fg = recolorCss(o.fg);
+    o.gradientFrom = recolorCss(o.gradientFrom);
+    o.gradientTo = recolorCss(o.gradientTo);
+    o.backgroundColor = recolorCss(o.backgroundColor);
+    o.shadowColor = recolorCss(o.shadowColor);
   }
   return out;
 }
@@ -203,32 +234,29 @@ export const DEFAULT_INK_FONT_MAP: Record<string, string> = {
 };
 
 function inkLayer(layer: StudioLayer, fontMap: Record<string, string>): StudioLayer {
-  const swapped = layer.fontFamily ? fontMap[layer.fontFamily] : undefined;
-  let table = layer.table;
-  if (layer.table) {
-    let changed = false;
-    const cells: NonNullable<StudioLayer['table']>['cells'] = {};
-    for (const [key, cell] of Object.entries(layer.table.cells)) {
-      const nextFont = cell.fontFamily ? fontMap[cell.fontFamily] : undefined;
-      if (nextFont && nextFont !== cell.fontFamily) {
-        cells[key] = { ...cell, fontFamily: nextFont };
-        changed = true;
-      } else {
-        cells[key] = cell;
-      }
+  // Clone first (see auroraLayer): even layers/cells whose fonts
+  // are not swapped must not share plain-data structure with the
+  // input, or editing the variant would corrupt the base.
+  const out = clonePlainData(layer);
+  if (out.fontFamily) {
+    const swapped = fontMap[out.fontFamily];
+    if (swapped && swapped !== out.fontFamily) out.fontFamily = swapped;
+  }
+  if (out.table) {
+    for (const cell of Object.values(out.table.cells)) {
+      if (!cell.fontFamily) continue;
+      const swapped = fontMap[cell.fontFamily];
+      if (swapped && swapped !== cell.fontFamily) cell.fontFamily = swapped;
     }
-    if (changed) table = { ...layer.table, cells };
   }
-  if (!swapped || swapped === layer.fontFamily) {
-    return table === layer.table ? layer : { ...layer, table };
-  }
-  return { ...layer, fontFamily: swapped, table };
+  return out;
 }
 
 /**
  * Ink typography swap over a layer list: `fontFamily` (and table
  * cell fonts) are exchanged only when present in `fontMap`.
- * Pure: inputs never mutated; unswapped layers keep identity.
+ * Pure: inputs never mutated; outputs are deep plain-data
+ * copies, never reference-identical to inputs.
  */
 export function applyInkVariant(layers: StudioLayer[], fontMap: Record<string, string>): StudioLayer[] {
   return layers.map((layer) => inkLayer(layer, fontMap));
@@ -240,7 +268,7 @@ export function applyInkVariant(layers: StudioLayer[], fontMap: Record<string, s
  * Structural shape `withTemplateVariants` needs. Layers accept
  * template drafts without ids (`Omit<StudioLayer, 'id'>`), which
  * is how StudioTemplateDefinition layers are stored; the layer
- * transforms spread-copy so absence of `id` (and extra fields
+ * transforms clone-and-copy so absence of `id` (and extra fields
  * like `fontSizeScale`) is preserved. Optional colour/font
  * fields are transformed only when present, so minimal
  * `{ id, layers }` templates work too.
@@ -262,7 +290,13 @@ export interface VariantTemplateSource {
 }
 
 function auroraTemplate<T extends VariantTemplateSource>(base: T): T {
-  const next: Record<string, unknown> = { ...(base as unknown as Record<string, unknown>), id: `${base.id}-aurora` };
+  // Deep-clone the whole template (tags/platforms/assetSources/
+  // palette/fontDependencies/docContent…) so no plain-data
+  // structure is shared with the base; transformed fields are
+  // overwritten below (layer transforms clone layers again —
+  // deliberate simplicity over micro-optimising module load).
+  const next = clonePlainData(base) as unknown as Record<string, unknown>;
+  next.id = `${base.id}-aurora`;
   if (base.title) next.title = `${base.title} · Aurora`;
   next.layers = applyAuroraVariant(base.layers as unknown as StudioLayer[]);
   if (typeof base.bg === 'string') next.bg = recolorCss(base.bg);
@@ -280,7 +314,9 @@ function auroraTemplate<T extends VariantTemplateSource>(base: T): T {
 }
 
 function inkTemplate<T extends VariantTemplateSource>(base: T): T {
-  const next: Record<string, unknown> = { ...(base as unknown as Record<string, unknown>), id: `${base.id}-ink` };
+  // Deep-clone first, same independence rationale as aurora.
+  const next = clonePlainData(base) as unknown as Record<string, unknown>;
+  next.id = `${base.id}-ink`;
   if (base.title) next.title = `${base.title} · Ink`;
   next.layers = applyInkVariant(base.layers as unknown as StudioLayer[], DEFAULT_INK_FONT_MAP);
   if (typeof base.headlineFont === 'string') {

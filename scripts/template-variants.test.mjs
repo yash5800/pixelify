@@ -249,6 +249,122 @@ test('withTemplateVariants tolerates minimal templates (id + layers only)', () =
   assert.equal(ink.title, undefined);
 });
 
+test('outputs are independent deep copies: mutating variant nested data never touches base or sibling', () => {
+  const richLayer = () => {
+    const l = layer({
+      grid: { title: 'G', columns: ['A'], rows: [['cell']], variant: 'plain' },
+      form: { title: 'F', fields: [{ kind: 'text', label: 'Name' }], variant: 'card' },
+      sheet: { title: 'S', columns: ['A'], rows: [['1']] },
+      stroke: { brush: 'pen', points: [{ x: 1, y: 2 }] },
+      filters: { brightness: 100, contrast: 100, saturate: 100, blur: 0 },
+      lineSpec: { variant: 'straight', dash: 'solid' },
+      chart: { kind: 'bar', values: [1, 2], labels: ['Q1', 'Q2'], palette: ['#FF0000'] },
+      table: {
+        rows: 1, cols: 1, colWidths: [0.5], rowHeights: [1],
+        borderColor: '#111111', borderWidth: 1, borderPreset: 'all', tableSpacing: 0, cellSpacing: 0, defaultBgColor: '#FFFFFF',
+        cells: { '0:0': { text: 'X', bgColor: '#FF0000', fontFamily: 'Poppins' } },
+      },
+      // no colorReplacements: the finding's shared-shapeSpec case
+      shapeSpec: {
+        source: 'basic', shapeId: 'star', label: 'Star', category: 'basic',
+        viewBox: '0 0 24 24', svgMarkup: '<svg/>', colorMode: 'solid',
+      },
+      studioIcon: {
+        icon: { name: 'star' }, scale: 1,
+        options: {
+          size: 24, fg: '#FF0000', gradient: false, gradientFrom: '#FF0000', gradientTo: '#0000FF',
+          strokeWidth: 2, rotation: 0, opacity: 100, background: 'none', backgroundColor: '#FF0000',
+          padding: 4, brightness: 100, contrast: 100, saturation: 100, grayscale: 0, hue: 0,
+          shadow: false, shadowColor: '#FF0000', shadowBlur: 4,
+        },
+      },
+    });
+    delete l.id;
+    return l;
+  };
+  const base = {
+    id: 'canvix-rich', title: 'Rich', bg: '#FF0000', accent: '#FF0000', ink: '#111111',
+    palette: ['#FF0000'], headlineFont: 'Inter', fontDependencies: ['Inter', 'Poppins'],
+    tags: ['sale'], platforms: ['instagram'],
+    assetSources: [{ path: '/x.svg', creator: 'C', source: 'S', license: 'MIT', licenseUrl: '' }],
+    layers: [richLayer()],
+    additionalPages: [{ background: '#FF0000', layers: [richLayer()] }],
+  };
+  const [aurora, ink] = withTemplateVariants([base]);
+  const baseSnap = JSON.stringify(base);
+  const inkSnap = JSON.stringify(ink);
+
+  // Reference independence up front (incl. Ink's unswapped-for-this-layer palette)
+  assert.notEqual(aurora.layers[0], base.layers[0]);
+  assert.notEqual(aurora.layers[0].grid, base.layers[0].grid);
+  assert.notEqual(aurora.layers[0].shapeSpec, base.layers[0].shapeSpec);
+  assert.notEqual(aurora.tags, base.tags);
+  assert.notEqual(ink.palette, base.palette);
+  assert.notEqual(ink.layers[0].table.cells['0:0'], base.layers[0].table.cells['0:0']);
+
+  // Mutate aurora's nested plain data everywhere
+  const L = aurora.layers[0];
+  L.grid.rows[0][0] = 'MUT';
+  L.form.fields[0].label = 'MUT';
+  L.sheet.rows[0][0] = 'MUT';
+  L.stroke.points[0].x = 999;
+  L.filters.brightness = 1;
+  L.lineSpec.dash = 'dotted';
+  L.chart.values[0] = 999;
+  L.chart.labels[0] = 'MUT';
+  L.table.colWidths[0] = 9;
+  L.table.rowHeights[0] = 9;
+  L.table.cells['0:0'].text = 'MUT';
+  L.shapeSpec.svgMarkup = 'MUT';
+  L.studioIcon.icon.name = 'MUT';
+  aurora.tags[0] = 'MUT';
+  aurora.platforms[0] = 'MUT';
+  aurora.assetSources[0].path = 'MUT';
+  aurora.fontDependencies[0] = 'MUT';
+  aurora.palette[0] = 'MUT';
+  aurora.additionalPages[0].layers[0].grid.rows[0][0] = 'MUT';
+  assert.equal(JSON.stringify(base), baseSnap, 'base unchanged after aurora mutation');
+  assert.equal(JSON.stringify(ink), inkSnap, 'ink sibling unchanged after aurora mutation');
+
+  // Mutate ink's nested plain data; base and (mutated) aurora stay put
+  const auroraSnap = JSON.stringify(aurora);
+  const I = ink.layers[0];
+  I.grid.rows[0][0] = 'MUT2';
+  I.table.colWidths[0] = 7;
+  I.chart.values[0] = 7;
+  I.shapeSpec.label = 'MUT2';
+  ink.tags[0] = 'MUT2';
+  ink.palette[0] = 'MUT2';
+  ink.assetSources[0].creator = 'MUT2';
+  assert.equal(JSON.stringify(base), baseSnap, 'base unchanged after ink mutation');
+  assert.equal(JSON.stringify(aurora), auroraSnap, 'aurora unchanged after ink mutation');
+});
+
+test('Ink unswapped layers/cells are copies, not input references; Blob passes by reference', () => {
+  const blob = new Blob(['x']);
+  const input = [layer({
+    fontFamily: 'Poppins', // unmapped in the map below
+    blob,
+    table: {
+      rows: 1, cols: 1, colWidths: [1], rowHeights: [1],
+      borderColor: '#111111', borderWidth: 1, borderPreset: 'all', tableSpacing: 0, cellSpacing: 0, defaultBgColor: 'transparent',
+      cells: { '0:0': { text: 'A', fontFamily: 'Poppins' } },
+    },
+  })];
+  const [out] = applyInkVariant(input, { Inter: 'Manrope' });
+  assert.notEqual(out, input[0]);
+  assert.notEqual(out.table, input[0].table);
+  assert.notEqual(out.table.cells['0:0'], input[0].table.cells['0:0']);
+  assert.equal(out.fontFamily, 'Poppins');
+  assert.equal(out.blob, blob, 'Blob is uncloneable plain-data-external: passes by reference');
+  out.table.cells['0:0'].text = 'MUT';
+  assert.equal(input[0].table.cells['0:0'].text, 'A');
+
+  const [aOut] = applyAuroraVariant(input);
+  assert.notEqual(aOut, input[0]);
+  assert.equal(aOut.blob, blob);
+});
+
 test('default Ink map only targets fonts present in the Pixelify catalog', () => {
   const catalog = new Set(FONT_FAMILIES.map((f) => f.id));
   for (const [from, to] of Object.entries(DEFAULT_INK_FONT_MAP)) {
