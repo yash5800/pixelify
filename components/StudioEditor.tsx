@@ -47,8 +47,11 @@ import {
   saveLocalProject,
   saveStudioFont,
   saveStudioUpload,
+  saveVersion,
+  trashProject,
   STUDIO_STORAGE_LABEL,
   type LocalProjectSummary,
+  type StudioProjectVersion,
 } from '@/lib/localProjects';
 import {
   adaptColorForBackground,
@@ -401,6 +404,7 @@ export default function StudioEditor() {
   const [currentProjectId, setCurrentProjectId] = useState<string | null>(null);
   const [lastSavedSignature, setLastSavedSignature] = useState<string>('');
   const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
+  const lastAutoVersionAtRef = useRef(Date.now());
   const [lastSaveMessage, setLastSaveMessage] = useState('');
   const [projectBusy, setProjectBusy] = useState(false);
   const [recentElementKeys, setRecentElementKeys] = useState<string[]>([]);
@@ -1130,6 +1134,34 @@ export default function StudioEditor() {
     lastSavedSignature,
     projectBusy,
   ]);
+
+  // Task 17: automatic version snapshots — at most one per 10 minutes of
+  // dirty work, taken after the existing autosave cadence above persists
+  // a change (lastSavedAt advance gates it). Manual snapshots in the
+  // Projects drawer are always kept; oldest autos prune at the cap.
+  async function serializeStateForVersion(state: StudioProjectState, name: string): Promise<string> {
+    const blob = await exportStudioProjectJson({ name, state });
+    return blob.text();
+  }
+
+  useEffect(() => {
+    if (!currentProjectId || !lastSavedAt) return;
+    const now = Date.now();
+    if (now - lastAutoVersionAtRef.current < 10 * 60 * 1000) return;
+    if (lastSavedAt <= lastAutoVersionAtRef.current) return;
+    lastAutoVersionAtRef.current = now;
+    const projectId = currentProjectId;
+    const state = currentProjectState;
+    const name = fileName;
+    void (async () => {
+      try {
+        const stateJson = await serializeStateForVersion(state, name);
+        await saveVersion(projectId, `Auto ${new Date(now).toLocaleString()}`, stateJson, { manual: false });
+      } catch {
+        // Automatic snapshots are best-effort; the project itself is saved.
+      }
+    })();
+  }, [currentProjectId, currentProjectState, fileName, lastSavedAt]);
 
   // Keyboard shortcuts
   useEffect(() => {
@@ -2023,6 +2055,29 @@ export default function StudioEditor() {
     pushToast('info', 'Project deleted from this device');
   };
 
+  const handleTrashProject = async (projectId: string) => {
+    const wasCurrent = currentProjectId === projectId;
+    await trashProject(projectId);
+    setLocalProjects(await listLocalProjects('studio'));
+    if (wasCurrent) {
+      setCurrentProjectId(null);
+      setLastSavedSignature('');
+      setLastSaveMessage('');
+      setLastSavedAt(null);
+      setPages([{ id: uid(), title: '', background: '#ffffff', layers: [] }]);
+      setPageIndex(0);
+      setComments([]);
+      setFileName('Untitled design');
+      setSelectedIds([]);
+      setInlineEditId(null);
+      setTableSelection(null);
+      setHistory({ past: [], future: [] });
+      pushToast('info', 'Project moved to trash — restorable for 30 days');
+      return;
+    }
+    pushToast('info', 'Project moved to trash');
+  };
+
   const handleDeleteUpload = async (uploadId: string) => {
     const target = uploads.find((u) => u.id === uploadId);
     if (target?.url) URL.revokeObjectURL(target.url);
@@ -2080,6 +2135,63 @@ export default function StudioEditor() {
       pushToast('error', err instanceof Error ? err.message : 'Could not open project');
     } finally {
       setProjectBusy(false);
+    }
+  };
+
+  const handleSaveProjectVersion = async (projectId: string, label: string) => {
+    const state =
+      projectId === currentProjectId
+        ? currentProjectState
+        : (await readLocalProject<StudioProjectState>(projectId))?.state;
+    if (!state?.pages?.length) throw new Error('This project could not be read for a snapshot.');
+    const stateJson = await serializeStateForVersion(state, projectId === currentProjectId ? fileName : label);
+    await saveVersion(projectId, label, stateJson, { manual: true });
+  };
+
+  const handleRestoreProjectVersion = async (projectId: string, version: StudioProjectVersion) => {
+    const payload = await readLocalProject<StudioProjectState>(projectId);
+    if (!payload) throw new Error('This project could not be opened.');
+    // Old state is auto-versioned first, so restoring never destroys it.
+    if (payload.state?.pages?.length) {
+      const beforeJson = await serializeStateForVersion(payload.state, payload.name);
+      await saveVersion(projectId, `Before restore ${new Date().toLocaleString()}`, beforeJson, { manual: false });
+    }
+    let restoredState: StudioProjectState;
+    try {
+      const parsed = await parseStudioProjectJson(
+        new File([version.stateJson], 'version.pixelify.json', { type: 'application/json' })
+      );
+      restoredState = parsed.state;
+    } catch {
+      const raw = JSON.parse(version.stateJson) as StudioProjectState & { state?: StudioProjectState };
+      restoredState = raw.state || raw;
+    }
+    if (!restoredState?.pages?.length) throw new Error('This snapshot could not be restored.');
+    // A restored snapshot returns the project to the live list (trashedAt: null).
+    await saveLocalProject<StudioProjectState>({
+      id: projectId,
+      name: payload.name,
+      sourceName: payload.sourceName,
+      updatedAt: Date.now(),
+      hasResult: Boolean(payload.result),
+      signature: computeStudioSignature(payload.name, restoredState),
+      width: restoredState.width,
+      height: restoredState.height,
+      pageCount: restoredState.pages.length,
+      layerCount: restoredState.pages.reduce((total, page) => total + page.layers.length, 0),
+      folderId: payload.folderId,
+      starred: payload.starred,
+      trashedAt: null,
+      source: payload.source,
+      result: payload.result,
+      customBackground: payload.customBackground,
+      state: restoredState,
+    });
+    setLocalProjects(await listLocalProjects('studio'));
+    if (projectId === currentProjectId) {
+      await openProject(projectId);
+    } else {
+      pushToast('success', `Restored “${payload.name}”`, 'The previous design was kept as an automatic version.');
     }
   };
 
@@ -3507,6 +3619,10 @@ export default function StudioEditor() {
                 onOpenProject={(id) => void openProject(id)}
                 onDeleteProject={(id) => void handleDeleteProject(id)}
                 onBulkFillFromCsv={openCsvBulkFill}
+                onProjectsRefresh={async () => setLocalProjects(await listLocalProjects('studio'))}
+                onTrashProject={(id) => handleTrashProject(id)}
+                onSaveProjectVersion={(projectId, label) => handleSaveProjectVersion(projectId, label)}
+                onRestoreProjectVersion={(projectId, version) => handleRestoreProjectVersion(projectId, version)}
               />
             )}
 
