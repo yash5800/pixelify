@@ -48,7 +48,8 @@ export type StarterTemplateId =
   | `resume-${string}`
   | `motion-${string}`
   | `premium-${string}`
-  | `opensource-${number}`;
+  | `opensource-${number}`
+  | `canvix-${string}`;
 
 export type StudioTemplateRatio =
   | '1:1'
@@ -92,6 +93,8 @@ export interface StudioTemplateDefinition {
   fontDependencies?: string[];
   assetSources?: StudioTemplateAssetSource[];
   layers: TemplateLayer[];
+  /** Pages beyond page 1 for multi-page templates (converted Canvix decks). */
+  additionalPages?: TemplateLayer[][];
 }
 
 const text = (

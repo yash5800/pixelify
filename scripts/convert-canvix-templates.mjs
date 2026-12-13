@@ -1,8 +1,13 @@
-// Canvix -> Pixelify template converter (Wave 0 spike scope).
+// Canvix -> Pixelify template converter (Wave 0 spike + Wave 1 full run).
 //
-// Consumes Canvix `TemplateDef` / `PageData` / element union (MIT, © Ashiq
-// Hussain Mir — see docs/audits/canvix-doory-port-wave0.md) and produces
+// Consumes Canvix `TemplateDef` / `PageData` / element union (MIT, © 2026 Ashiq
+// Hussain Mir — see docs/audits/canvix-doory-port-wave0.md and
+// Real_Assests/templates/canvix-source/LICENSE.canvix) and produces
 // Pixelify `StudioLayer` / `StudioTemplateDefinition` shapes.
+// Run as a CLI (`node scripts/convert-canvix-templates.mjs`) it loads the
+// vendored collections in Real_Assests/templates/canvix-source/ and
+// regenerates Real_Assests/templates/convertedCanvixTemplates.ts
+// deterministically (see loadCanvixBaseTemplates / renderConvertedCanvixTemplates).
 //
 // Coordinate rule (spike decision, task-2 brief): Canvix absolute px are
 // normalized against the SOURCE page size (page.width/height, else the
@@ -28,15 +33,34 @@
 // compensatedBox). Group rotation is not compensated at spike scope
 // (children keep page coords; shipped Canvix templates use no groups).
 
-const PIXELIFY_FONT_IDS = new Set([
-  'Plus Jakarta Sans', 'Inter', 'DM Sans', 'Manrope', 'Work Sans', 'Outfit',
-  'Montserrat', 'Poppins', 'Space Grotesk', 'Syne', 'Lexend',
-  'Playfair Display', 'Lora', 'Source Serif 4', 'Cinzel', 'Cormorant Garamond',
-  'Merriweather', 'DM Serif Display',
-  'Bebas Neue', 'Anton', 'Impact', 'Righteous', 'Bungee', 'Russo One', 'Orbitron',
-  'Pacifico', 'Dancing Script', 'Caveat', 'Satisfy',
-  'JetBrains Mono', 'Space Mono', 'Fira Code', 'Courier New',
-]);
+import { readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
+
+// Known-font list is generated from Pixelify's catalog source
+// (FONT_FAMILIES in components/bgremove/DesignAssets.ts) instead of a
+// hardcoded copy: extract the `id:` values from that array literal. This
+// keeps the converter runnable as plain `node scripts/...` (no TS import
+// hooks needed — DesignAssets pulls in React-adjacent modules) while
+// staying in lockstep with the catalog; the test suite cross-checks the
+// extracted ids against a real FONT_FAMILIES import.
+function loadPixelifyFontFamilies() {
+  const sourcePath = resolve(SCRIPT_DIR, '../components/bgremove/DesignAssets.ts');
+  const source = readFileSync(sourcePath, 'utf8');
+  const start = source.indexOf('export const FONT_FAMILIES');
+  const end = start >= 0 ? source.indexOf('\n];', start) : -1;
+  if (start < 0 || end < 0) {
+    throw new Error(`FONT_FAMILIES array not found in ${sourcePath}`);
+  }
+  const ids = [...source.slice(start, end).matchAll(/^\s*\{\s*id:\s*'([^']+)'/gm)].map((m) => m[1]);
+  if (!ids.length) throw new Error(`No FONT_FAMILIES ids extracted from ${sourcePath}`);
+  return ids;
+}
+
+export const PIXELIFY_FONT_FAMILIES = loadPixelifyFontFamilies();
+const PIXELIFY_FONT_IDS = new Set(PIXELIFY_FONT_FAMILIES);
 
 // Deterministic substitutions for families used by the 122 shipped Canvix
 // templates that Pixelify's 33-family catalog does not carry. Rationale:
@@ -77,6 +101,136 @@ export function resolveFontFamily(name) {
 }
 
 export const CANVIX_DEGRADED_TYPES = ['table', 'frame', 'chart', 'embed', 'audio', 'video', 'plugin'];
+
+// Canvix graphic paths (100x100 box) for the `gr()` collection helper,
+// MIT data from Canvix `GRAPHICS` in editor-utils.ts (see THIRD_PARTY.md).
+// Only the path strings are embedded here so the converter can load the
+// vendored collections without vendoring Canvix's editor code.
+const CANVIX_GRAPHICS_PATHS = {
+  "heart": "M50 88 C22 66 4 48 4 28 C4 12 17 2 31 2 C40 2 47 7 50 13 C53 7 60 2 69 2 C83 2 96 12 96 28 C96 48 78 66 50 88 Z",
+  "star": "M50 2 L62 34 L96 35 L69 56 L78 90 L50 70 L22 90 L31 56 L4 35 L38 34 Z",
+  "burst": "M50 0 L58 14 L74 8 L76 26 L92 30 L84 44 L96 54 L82 64 L88 80 L70 78 L64 94 L50 84 L36 94 L30 78 L12 80 L18 64 L4 54 L16 44 L8 30 L24 26 L26 8 L42 14 Z",
+  "blob": "M42 2 C70 -6 98 16 96 46 C94 78 68 100 40 96 C12 92 -4 66 6 40 C14 18 24 8 42 2 Z",
+  "badge": "M50 2 L62 10 L77 6 L82 21 L96 27 L92 42 L99 55 L87 64 L87 79 L72 82 L64 96 L50 91 L36 96 L28 82 L13 79 L13 64 L1 55 L8 42 L4 27 L18 21 L23 6 L38 10 Z",
+  "arrow": "M8 38 L38 38 L38 12 L64 50 L38 88 L38 62 L8 62 Z",
+  "ribbon": "M2 26 L50 2 L98 26 L98 74 L50 98 L2 74 Z M50 24 L18 42 L50 60 L82 42 Z",
+  "speech": "M12 2 H88 C94 2 98 6 98 12 V62 C98 68 94 72 88 72 H44 L24 96 L26 72 H12 C6 72 2 68 2 62 V12 C2 6 6 2 12 2 Z",
+  "sparkle": "M50 0 C54 26 62 34 88 38 L96 50 L88 62 C62 66 54 74 50 100 L46 74 C38 66 26 62 12 62 L4 50 L12 38 C26 34 38 26 42 0 Z",
+  "wave": "M2 60 C20 30 40 30 58 50 C72 66 86 66 98 46 L98 70 H2 Z M2 40 H98 V46 C84 58 70 56 56 40 C38 20 18 20 2 48 Z",
+  "banner": "M2 10 H98 V74 L82 62 L66 74 L50 62 L34 74 L18 62 L2 74 Z",
+  "pentagon": "M50 2 L96 36 L78 94 H22 L4 36 Z",
+  "hexagon": "M25 4 H75 L96 50 L75 96 H25 L4 50 Z",
+  "octagon": "M30 2 H70 L96 30 V70 L70 98 H30 L4 70 V30 Z",
+  "cloud": "M24 76 C10 76 2 66 2 54 C2 42 12 33 24 34 C28 18 42 8 58 8 C76 8 90 20 92 38 C96 44 98 50 96 58 C94 70 84 76 74 76 Z",
+  "moon": "M62 2 C30 8 6 34 6 62 C6 86 26 98 40 98 C20 88 12 64 22 42 C32 22 52 8 78 8 C74 4 68 2 62 2 Z",
+  "bolt": "M56 2 L18 56 H44 L38 98 L82 40 H54 Z",
+  "check-circle": "M50 2 C76 2 98 24 98 50 C98 76 76 98 50 98 C24 98 2 76 2 50 C2 24 24 2 50 2 Z M44 72 L76 40 L68 32 L44 56 L32 44 L24 52 Z",
+  "diamond": "M50 2 L98 50 L50 98 L2 50 Z",
+  "semi-circle": "M2 50 A48 48 0 0 1 98 50 Z",
+  "frame": "M2 2 H98 V98 H2 Z M14 14 V86 H86 V14 Z",
+};
+
+// ── Vendored collection loading ──────────────────────────────────────────
+// The 8 collection files in Real_Assests/templates/canvix-source/ are
+// vendored Canvix data verbatim (MIT). They call the compact builders
+// tx/sh/ln/st/gr from Canvix's helpers.ts, which in turn use factory
+// defaults from types.ts — neither file is vendored. The shims below
+// reimplement only those defaults (Pixelify's own script code, with
+// deterministic counter ids instead of Canvix's random uids — element ids
+// are stripped from template layers during conversion anyway) so the CLI
+// can evaluate the vendored data in plain Node: import lines and the
+// `: TemplateDef[]` annotation are stripped, builders are injected.
+
+export const CANVIX_COLLECTION_FILES = [
+  { file: 'collection-v07.ts', exportName: 'COLLECTION_V07' },
+  { file: 'collection-v08-social.ts', exportName: 'COLLECTION_V08_SOCIAL' },
+  { file: 'collection-v08-decks.ts', exportName: 'COLLECTION_V08_DECKS' },
+  { file: 'collection-v08-print.ts', exportName: 'COLLECTION_V08_PRINT' },
+  { file: 'collection-v08-docs.ts', exportName: 'COLLECTION_V08_DOCS' },
+  { file: 'collection-v08-thumbnails.ts', exportName: 'COLLECTION_V08_THUMBNAILS' },
+  { file: 'collection-v08-logos.ts', exportName: 'COLLECTION_V08_LOGOS' },
+  { file: 'collection-v17-fields.ts', exportName: 'COLLECTION_V17_FIELDS' },
+];
+
+function createCanvixFactories() {
+  let counter = 0;
+  const uid = (type) => {
+    counter += 1;
+    return `${type}-${counter}`;
+  };
+  const baseElement = (type, init = {}) => ({
+    id: uid(type),
+    type,
+    x: init.x ?? 120,
+    y: init.y ?? 120,
+    width: init.width ?? 240,
+    height: init.height ?? 120,
+    rotation: 0,
+    opacity: 1,
+    locked: false,
+    visible: true,
+    shadow: { enabled: false, color: '#000000', blur: 12, offsetX: 0, offsetY: 6 },
+  });
+  const tx = (init = {}) => ({
+    ...baseElement('text', init),
+    type: 'text',
+    text: 'Add a little bit of body text',
+    fontSize: 32,
+    fontFamily: 'Poppins',
+    bold: false, italic: false, underline: false, strike: false, uppercase: false,
+    fill: '#1F2226', align: 'center', lineHeight: 1.25, letterSpacing: 0,
+    ...init,
+  });
+  const sh = (type, init = {}) => ({
+    ...baseElement(type, init),
+    type,
+    fill: '#00C4CC', stroke: 'transparent', strokeWidth: 0,
+    cornerRadius: type === 'rect' ? 24 : 0,
+    pathData: init.pathData,
+    ...(type === 'polygon' ? { sides: Math.min(12, Math.max(3, Math.round(init.sides ?? 6))) } : {}),
+    ...(type === 'star' ? { numPoints: Math.min(16, Math.max(3, Math.round(init.numPoints ?? 5))), innerRatio: init.innerRatio ?? 0.55 } : {}),
+    ...init,
+  });
+  const ln = (init = {}) => ({
+    ...baseElement('line', { width: 280, height: 0, ...init }),
+    type: 'line',
+    stroke: '#1F2226', strokeWidth: 6, dashed: false, arrowStart: false, arrowEnd: false,
+    ...init,
+  });
+  const st = (char, init = {}) => ({
+    ...baseElement('sticker', { width: 160, height: 160, ...init }),
+    type: 'sticker', char, fontSize: 120,
+    ...init,
+  });
+  const GRAPHICS = Object.entries(CANVIX_GRAPHICS_PATHS).map(([id, path]) => ({ id, name: id, path }));
+  const gr = (graphicId, init = {}) => sh('path', {
+    pathData: GRAPHICS.find((g) => g.id === graphicId)?.path ?? GRAPHICS[0].path,
+    ...init,
+  });
+  return { tx, sh, ln, st, gr, GRAPHICS };
+}
+
+export function loadCanvixBaseTemplates(sourceDir) {
+  const dir = sourceDir || resolve(SCRIPT_DIR, '../Real_Assests/templates/canvix-source');
+  const { tx, sh, ln, st, gr, GRAPHICS } = createCanvixFactories();
+  const all = [];
+  for (const { file, exportName } of CANVIX_COLLECTION_FILES) {
+    const source = readFileSync(join(dir, file), 'utf8');
+    const body = source
+      .split('\n')
+      .filter((line) => !/^import\s/.test(line))
+      .join('\n')
+      .replace(`export const ${exportName}: TemplateDef[] =`, `const ${exportName} =`);
+    if (!body.includes(`const ${exportName} =`)) {
+      throw new Error(`Cannot load vendored collection ${file}: export ${exportName} not found`);
+    }
+    const evaluate = new Function('tx', 'sh', 'ln', 'st', 'gr', 'GRAPHICS', `${body}\nreturn ${exportName};`);
+    const defs = evaluate(tx, sh, ln, st, gr, GRAPHICS);
+    if (!Array.isArray(defs)) throw new Error(`Vendored collection ${file} did not evaluate to an array`);
+    all.push(...defs);
+  }
+  return all;
+}
 
 const num = (v, fallback = 0) => (Number.isFinite(Number(v)) ? Number(v) : fallback);
 const fmt = (n) => parseFloat(n.toFixed(3));
@@ -477,23 +631,41 @@ function gcd(a, b) {
   return x || 1;
 }
 
-export function convertCanvixTemplate(def) {
-  const safeDef = def && typeof def === 'object' ? def : {};
-  const width = num(safeDef.width, 1080) || 1080;
-  const height = num(safeDef.height, 1080) || 1080;
-  const pages = Array.isArray(safeDef.pages) ? safeDef.pages : [];
-  const firstPage = pages[0] && typeof pages[0] === 'object' ? pages[0] : { elements: [] };
-  const { layers } = convertCanvixPage(firstPage, { width, height });
-
-  // TemplateLayer = StudioLayer without id, plus fontSizeScale so the editor
-  // recomputes fontSize at the chosen output width (StudioEditor apply path).
-  const templateLayers = layers.map((layer) => {
+// TemplateLayer = StudioLayer without id, plus fontSizeScale so the editor
+// recomputes fontSize at the chosen output width (StudioEditor apply path).
+function toTemplateLayers(layers, width) {
+  return layers.map((layer) => {
     const { id: _id, ...rest } = layer;
     if (rest.kind === 'text' && rest.fontSize) {
       return { ...rest, fontSizeScale: rest.fontSize / width };
     }
     return rest;
   });
+}
+
+// Full conversion with the degraded signal surfaced: `degraded` is the
+// union (first-seen order, across all pages) of placeholder-flagged source
+// kinds. `convertCanvixTemplate` below keeps the spike's plain
+// StudioTemplateDefinition return for existing callers/tests.
+// Multi-page (Task 3 ruling R8): `layers` is page 1; remaining pages go to
+// the optional `additionalPages` (TemplateLayer[][]), absent for
+// single-page templates. Task 5 applies them in the editor.
+export function convertCanvixTemplateDetailed(def) {
+  const safeDef = def && typeof def === 'object' ? def : {};
+  const width = num(safeDef.width, 1080) || 1080;
+  const height = num(safeDef.height, 1080) || 1080;
+  const pages = Array.isArray(safeDef.pages) ? safeDef.pages : [];
+  const firstPage = pages[0] && typeof pages[0] === 'object' ? pages[0] : { elements: [] };
+  const convertedPages = (pages.length ? pages : [firstPage]).map(
+    (page) => convertCanvixPage(page && typeof page === 'object' ? page : { elements: [] }, { width, height }),
+  );
+  const degraded = [];
+  for (const r of convertedPages) {
+    for (const t of r.degraded) if (!degraded.includes(t)) degraded.push(t);
+  }
+  const layers = convertedPages[0].layers;
+  const templateLayers = toTemplateLayers(layers, width);
+  const additionalPages = convertedPages.slice(1).map((r) => toTemplateLayers(r.layers, width));
 
   const textElements = (Array.isArray(firstPage.elements) ? firstPage.elements : [])
     .filter((el) => el && el.type === 'text');
@@ -501,19 +673,24 @@ export function convertCanvixTemplate(def) {
     (best, el) => (!best || num(el.fontSize) > num(best.fontSize) ? el : best),
     null,
   );
+  // Fonts actually used across all pages; emoji stickers render with the
+  // system emoji font, which is never a downloadable font dependency.
   const fontDependencies = [...new Set(
-    layers.filter((l) => l.kind === 'text').map((l) => l.fontFamily).filter(Boolean),
+    convertedPages.flatMap((r) => r.layers)
+      .filter((l) => l.kind === 'text')
+      .map((l) => l.fontFamily)
+      .filter((f) => f && f !== 'Noto Color Emoji'),
   )];
   const palette = [...new Set([
     firstPage.background?.type === 'solid' ? firstPage.background.color : null,
     safeDef.accent || null,
     headlineEl?.fill || null,
     ...textElements.map((el) => el.fill).filter(Boolean),
-    ...layers.map((l) => l.color).filter((c) => c && c !== 'transparent'),
+    ...convertedPages.flatMap((r) => r.layers).map((l) => l.color).filter((c) => c && c !== 'transparent'),
   ].filter(Boolean))].slice(0, 12);
 
   const g = gcd(Math.round(width), Math.round(height));
-  return {
+  const template = {
     id: safeDef.slug ? `canvix-${safeDef.slug}` : 'canvix-template',
     title: safeDef.name || safeDef.slug || 'Canvix template',
     bg: backgroundCss(firstPage.background),
@@ -528,5 +705,59 @@ export function convertCanvixTemplate(def) {
     palette,
     fontDependencies,
     layers: templateLayers,
+    ...(additionalPages.length ? { additionalPages } : {}),
   };
+  return { template, degraded };
+}
+
+export function convertCanvixTemplate(def) {
+  return convertCanvixTemplateDetailed(def).template;
+}
+
+// ── Generated-file rendering + CLI ───────────────────────────────────────
+
+function roundNumbers(_key, value) {
+  return typeof value === 'number' ? parseFloat(value.toFixed(6)) : value;
+}
+
+export function renderConvertedCanvixTemplates(defs) {
+  const detailed = defs.map((d) => convertCanvixTemplateDetailed(d));
+  const templates = detailed.map((r) => r.template);
+  const degradedCounts = {};
+  for (const r of detailed) for (const t of r.degraded) degradedCounts[t] = (degradedCounts[t] || 0) + 1;
+  const multiCount = templates.filter((t) => t.additionalPages?.length).length;
+  const extraPages = templates.reduce((n, t) => n + (t.additionalPages?.length || 0), 0);
+  const degradedSummary = Object.entries(degradedCounts)
+    .map(([kind, count]) => `${kind}=${count}`)
+    .join(', ') || 'none';
+  const header = [
+    '// GENERATED by scripts/convert-canvix-templates.mjs — do not edit by hand.',
+    '// Regenerate: node scripts/convert-canvix-templates.mjs',
+    '// Source: Real_Assests/templates/canvix-source/collection-*.ts — Canvix template',
+    '// data, MIT License, © 2026 Ashiq Hussain Mir (see canvix-source/LICENSE.canvix',
+    '// and THIRD_PARTY.md). Converted Canvix -> Pixelify StudioTemplateDefinition.',
+    `// Templates: ${templates.length}; ${multiCount} carry additionalPages (${extraPages} extra pages).`,
+    `// Degraded (placeholder-flagged) kinds per template, aggregated templates-affected: ${degradedSummary}.`,
+    '// Known flattenings are NOT flagged as degraded: radial gradients -> solid',
+    '// from-color, justify align -> left, negative text curve -> straight, curved',
+    '// rich-text spans -> flat text (see docs/audits/canvix-doory-port-wave0.md §7.2).',
+    '// Manifest (degraded=- means none; additionalPages = pages beyond page 1):',
+    ...detailed.map((r) => `// manifest: ${r.template.id} degraded=${r.degraded.join(',') || '-'} additionalPages=${r.template.additionalPages?.length || 0}`),
+  ].join('\n');
+  const source = `${header}\nimport type { StudioTemplateDefinition } from './studioTemplates';\n\nexport const CONVERTED_CANVIX_TEMPLATES: StudioTemplateDefinition[] = ${JSON.stringify(templates, roundNumbers, 2)};\n`;
+  return { source, templates, detailed, degradedCounts, multiCount, extraPages };
+}
+
+const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+if (isMain) {
+  const defs = loadCanvixBaseTemplates();
+  const { source, templates, detailed, degradedCounts, multiCount, extraPages } = renderConvertedCanvixTemplates(defs);
+  const outPath = resolve(SCRIPT_DIR, '../Real_Assests/templates/convertedCanvixTemplates.ts');
+  writeFileSync(outPath, source);
+  console.log(`converted ${templates.length} Canvix templates -> ${outPath}`);
+  console.log(`multi-page: ${multiCount} templates carry additionalPages (${extraPages} extra pages)`);
+  const degradedLines = detailed.filter((r) => r.degraded.length);
+  console.log(`degraded kinds (templates affected): ${Object.entries(degradedCounts).map(([k, n]) => `${k}=${n}`).join(', ') || 'none'}`);
+  for (const r of degradedLines) console.log(`  degraded ${r.template.id}: ${r.degraded.join(', ')}`);
+  if (!degradedLines.length) console.log('degraded per template: none (all manifest entries "-")');
 }

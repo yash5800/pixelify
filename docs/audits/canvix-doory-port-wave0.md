@@ -626,7 +626,7 @@ the Canvix collection modules.
 ### 7.3 Full-corpus evidence (all 122, not committed as a test)
 
 Running the converter over all 122 `BASE_TEMPLATES`: page-1 conversion
-of every template succeeds with **0 errors and 0 degraded elements**
+of every template succeeds with **0 errors and 0 degraded-flagged elements; flattenings enumerated in §7.2**
 (1,449 layers: text 962, rect 188, circle 104, line 140, element:path
 55 — emoji stickers land in text); converting every page of every
 template also yields 0 degraded. 10 templates are multi-page (2–4

@@ -12,8 +12,14 @@ import { fileURLToPath } from 'node:url';
 import {
   convertCanvixPage,
   convertCanvixTemplate,
+  convertCanvixTemplateDetailed,
+  loadCanvixBaseTemplates,
+  CANVIX_COLLECTION_FILES,
+  PIXELIFY_FONT_FAMILIES,
   resolveFontFamily,
 } from './convert-canvix-templates.mjs';
+import { FONT_FAMILIES } from '../components/bgremove/DesignAssets.ts';
+import { CONVERTED_CANVIX_TEMPLATES } from '../Real_Assests/templates/convertedCanvixTemplates.ts';
 
 const FIXTURES = resolve(dirname(fileURLToPath(import.meta.url)), 'fixtures/canvix-spike');
 const load = (name) => JSON.parse(readFileSync(resolve(FIXTURES, `${name}.json`), 'utf8'));
@@ -257,6 +263,149 @@ test('convertCanvixTemplate: metadata, gradient bg, template layers without ids'
   assert.ok(shapes.fontDependencies.includes('Inter')); // Figtree substituted
   assert.ok(!shapes.fontDependencies.includes('Figtree'));
   assert.equal(shapes.ratio, '1:1');
+});
+
+test('stroke element maps to full-canvas stroke element layer', () => {
+  const stroke = {
+    ...BASE, id: 'k1', type: 'stroke', x: 100, y: 200, width: 0, height: 0,
+    points: [0, 0, 50, 25, 100, 50], stroke: '#123456', strokeWidth: 5,
+  };
+  const { layers, degraded } = convertCanvixPage(pageOf([stroke]), { width: 1080, height: 1080 });
+  assert.deepEqual(degraded, []);
+  assert.equal(layers.length, 1);
+  const l = layers[0];
+  assert.equal(l.kind, 'element');
+  assert.equal(l.elementKind, 'stroke');
+  assert.equal(l.x, 0); assert.equal(l.y, 0); assert.equal(l.w, 1); assert.equal(l.h, 1);
+  assert.equal(l.color, '#123456');
+  assert.equal(l.strokeWidth, 5);
+  assert.equal(l.stroke.points.length, 3);
+  assert.ok(Math.abs(l.stroke.points[0].x - (100 / 1080) * 100) < 1e-9);
+  assert.ok(Math.abs(l.stroke.points[0].y - (200 / 1080) * 100) < 1e-9);
+  assert.ok(Math.abs(l.stroke.points[2].x - (200 / 1080) * 100) < 1e-9);
+  assert.ok(Math.abs(l.stroke.points[2].y - (250 / 1080) * 100) < 1e-9);
+});
+
+test('svg sticker maps to element image data URI layer', () => {
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 2L22 22H2Z"/></svg>';
+  const sticker = { ...BASE, id: 'st1', type: 'sticker', x: 0, y: 0, width: 120, height: 120, svg };
+  const { layers, degraded } = convertCanvixPage(pageOf([sticker]), { width: 1080, height: 1080 });
+  assert.deepEqual(degraded, []);
+  assert.equal(layers.length, 1);
+  assert.equal(layers[0].kind, 'element');
+  assert.equal(layers[0].elementKind, 'image');
+  assert.ok(layers[0].imageDataUrl.startsWith('data:image/svg+xml;charset=utf-8,'));
+  assert.ok(decodeURIComponent(layers[0].imageDataUrl.split(',')[1]).includes('M12 2L22 22H2Z'));
+  assert.ok(Math.abs(layers[0].w - 120 / 1080) < 1e-9);
+});
+
+test('multi-page: layers = page 1, additionalPages = remaining pages, fonts/degraded span all pages', () => {
+  const emoji = {
+    ...BASE, id: 'em1', type: 'sticker', x: 0, y: 0, width: 100, height: 100,
+    char: '🎙️', fontSize: 80,
+  };
+  const table = {
+    ...BASE, id: 'tb1', type: 'table', x: 10, y: 10, width: 300, height: 120,
+    rows: 1, cols: 1, cells: [{ text: 'X' }], colWidths: [300], rowHeight: 120,
+    borderColor: '#000000', borderWidth: 1, headerFill: '#000000', fill: 'transparent',
+    textColor: '#000000', fontSize: 16, fontFamily: 'Inter',
+  };
+  const def = {
+    slug: 'multi-test', name: 'Multi Test', category: 'social',
+    width: 1080, height: 1080, accent: '#111111',
+    pages: [
+      pageOf([textEl({ id: 'a1', text: 'PAGE ONE' })]),
+      pageOf([textEl({ id: 'a2', text: 'PAGE TWO', fontFamily: 'Poppins' }), emoji, table]),
+    ],
+  };
+  const { template, degraded } = convertCanvixTemplateDetailed(def);
+  assert.deepEqual(degraded, ['table']);
+  assert.equal(template.layers.length, 1);
+  assert.equal(template.layers[0].text, 'PAGE ONE');
+  assert.ok(Array.isArray(template.additionalPages));
+  assert.equal(template.additionalPages.length, 1);
+  const page2 = template.additionalPages[0];
+  const p2Text = page2.find((l) => l.text === 'PAGE TWO');
+  assert.ok(p2Text, 'page-2 text layer present in additionalPages');
+  assert.ok(Math.abs(p2Text.fontSizeScale - p2Text.fontSize / 1080) < 1e-9);
+  const emojiLayer = page2.find((l) => l.text === '🎙️');
+  assert.equal(emojiLayer.fontFamily, 'Noto Color Emoji');
+  assert.ok(template.fontDependencies.includes('Inter'));
+  assert.ok(template.fontDependencies.includes('Poppins'));
+  assert.ok(!template.fontDependencies.includes('Noto Color Emoji'), 'emoji font excluded from fontDependencies');
+  // Single-page templates carry no additionalPages.
+  assert.equal(convertCanvixTemplate(textOnly).additionalPages, undefined);
+});
+
+test('known-font list is generated from the Pixelify FONT_FAMILIES catalog', () => {
+  assert.deepEqual(
+    [...PIXELIFY_FONT_FAMILIES].sort(),
+    FONT_FAMILIES.map((f) => f.id).sort(),
+  );
+});
+
+test('corpus: 122 vendored templates convert, unique ids, normalized coords, manifest enumerated', () => {
+  assert.equal(CANVIX_COLLECTION_FILES.length, 8);
+  const defs = loadCanvixBaseTemplates();
+  assert.equal(defs.length, 122);
+  assert.equal(new Set(defs.map((d) => d.slug)).size, 122);
+
+  const detailed = defs.map((d) => convertCanvixTemplateDetailed(d));
+  const templates = detailed.map((r) => r.template);
+  assert.equal(templates.length, 122);
+  assert.equal(new Set(templates.map((t) => t.id)).size, 122);
+  for (const t of templates) assert.ok(t.id.startsWith('canvix-'), t.id);
+  assert.ok(!templates.some((t) => t.fontDependencies.includes('Noto Color Emoji')));
+
+  const assertNormalized = (layers) => {
+    for (const l of layers) {
+      assert.ok(Number.isFinite(l.x) && Number.isFinite(l.y) && Number.isFinite(l.w) && Number.isFinite(l.h), `${l.kind} finite coords`);
+      assert.ok(l.w >= 0 && l.h >= 0, `${l.kind} non-negative size`);
+      // Source px leak would put values in the hundreds; deliberate
+      // decorative bleed legitimately exceeds [0,1] by a little (see probe:
+      // 46/1699 layers), so bounds here catch scale bugs, not bleed.
+      assert.ok(l.x >= -1 && l.x <= 1 && l.y >= -1 && l.y <= 1, `${l.kind} x/y normalized: ${l.x},${l.y}`);
+      assert.ok(l.x + l.w <= 2 && l.y + l.h <= 2, `${l.kind} box normalized`);
+    }
+  };
+  for (const t of templates) {
+    assertNormalized(t.layers);
+    for (const p of t.additionalPages || []) assertNormalized(p);
+  }
+
+  // Generated file: same 122 ids in order, same layer counts per page.
+  assert.equal(CONVERTED_CANVIX_TEMPLATES.length, 122);
+  assert.deepEqual(CONVERTED_CANVIX_TEMPLATES.map((t) => t.id), templates.map((t) => t.id));
+  for (let i = 0; i < templates.length; i++) {
+    const gen = CONVERTED_CANVIX_TEMPLATES[i];
+    assert.equal(gen.layers.length, templates[i].layers.length, gen.id);
+    assert.deepEqual(
+      (gen.additionalPages || []).map((p) => p.length),
+      (templates[i].additionalPages || []).map((p) => p.length),
+      gen.id,
+    );
+  }
+
+  // Manifest header enumerates degraded kinds + additionalPages per template.
+  const generatedSource = readFileSync(
+    resolve(dirname(fileURLToPath(import.meta.url)), '../Real_Assests/templates/convertedCanvixTemplates.ts'),
+    'utf8',
+  );
+  const manifest = [...generatedSource.matchAll(/^\/\/ manifest: (canvix-\S+) degraded=(\S+) additionalPages=(\d+)$/gm)]
+    .map((m) => ({ id: m[1], degraded: m[2], additionalPages: Number(m[3]) }));
+  assert.equal(manifest.length, 122);
+  assert.deepEqual(new Set(manifest.map((m) => m.id)), new Set(templates.map((t) => t.id)));
+  const degradedById = new Map(detailed.map((r) => [r.template.id, r.degraded]));
+  for (const m of manifest) {
+    const expected = degradedById.get(m.id).join(',') || '-';
+    assert.equal(m.degraded, expected, `manifest degraded for ${m.id}`);
+  }
+  const expectedMulti = new Set(defs.filter((d) => d.pages.length > 1).map((d) => `canvix-${d.slug}`));
+  assert.deepEqual(new Set(manifest.filter((m) => m.additionalPages > 0).map((m) => m.id)), expectedMulti);
+  for (const m of manifest) {
+    const def = defs.find((d) => `canvix-${d.slug}` === m.id);
+    assert.equal(m.additionalPages, Math.max(0, def.pages.length - 1), m.id);
+  }
 });
 
 test('converter never throws on empty/minimal pages', () => {
