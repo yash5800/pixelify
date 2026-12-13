@@ -32,13 +32,17 @@ import type { StudioLayer, StudioUploadSummary } from '@/lib/studioTypes';
 import type { StudioFormatPlatform, StudioFormatPreset } from '@/lib/studioFormats';
 import HorizontalPillScroll from './HorizontalPillScroll';
 import {
+  buildTemplatePreviewPage,
   getTemplateAspectRatio,
   getTemplatePages,
+  getTemplatePreviewCacheKey,
+  getTemplatePreviewSize,
   matchesTemplateSearchTag,
   STUDIO_TEMPLATES,
   TEMPLATE_SEARCH_FILTER_OPTIONS,
   type StarterTemplateId,
 } from '@/Real_Assests/templates/studioTemplates';
+import { renderStudioPageThumbnail } from '@/lib/studioRenderer';
 import {
   extractTemplateFields,
   type TemplateField,
@@ -52,21 +56,67 @@ import {
 
 export { STUDIO_TEMPLATES, type StarterTemplateId };
 
+/**
+ * Completed preview thumbnails, keyed by template id + width bucket, plus
+ * the renders currently in flight (Task 22). Module-level so scrolling a
+ * template back into view reuses its render instead of repainting canvas.
+ */
+const templateThumbnailCache = new Map<string, string>();
+const templateThumbnailInflight = new Map<string, Promise<string | null>>();
+
+function loadTemplateThumbnail(
+  template: (typeof STUDIO_TEMPLATES)[number],
+  maxSide: number
+): Promise<string | null> {
+  const key = getTemplatePreviewCacheKey(template.id, maxSide);
+  const cached = templateThumbnailCache.get(key);
+  if (cached) return Promise.resolve(cached);
+  const inflight = templateThumbnailInflight.get(key);
+  if (inflight) return inflight;
+  const promise = (async () => {
+    try {
+      const size = getTemplatePreviewSize(template);
+      const page = buildTemplatePreviewPage(template, size.width);
+      const dataUrl = await renderStudioPageThumbnail(page, 0, 1, size.width, size.height, maxSide);
+      templateThumbnailCache.set(key, dataUrl);
+      return dataUrl;
+    } catch {
+      // Graceful degradation (Task 22): a failed render (e.g. an image layer
+      // that cannot load) falls back to the template bg only — no crash and
+      // no <img> element, so no broken-image icon either.
+      return null;
+    } finally {
+      templateThumbnailInflight.delete(key);
+    }
+  })();
+  templateThumbnailInflight.set(key, promise);
+  return promise;
+}
+
 function TemplateArtwork({
   template,
   className = '',
   style,
   lazy = false,
+  thumbnailMaxSide = 320,
 }: {
   template: (typeof STUDIO_TEMPLATES)[number];
   className?: string;
   style?: CSSProperties;
-  /** Grid cards only: defer layer painting until the card nears the viewport,
+  /** Grid cards only: defer rendering until the card nears the viewport,
    *  so a 551-template library never mounts every preview eagerly. */
   lazy?: boolean;
+  /** Longest thumbnail side in px (width bucket). Grid cards use 320;
+   *  the preview modal passes a larger bucket. */
+  thumbnailMaxSide?: number;
 }) {
   const hostRef = useRef<HTMLSpanElement>(null);
   const [mounted, setMounted] = useState(!lazy);
+  const cacheKey = getTemplatePreviewCacheKey(template.id, thumbnailMaxSide);
+  const [rendered, setRendered] = useState<{ key: string; url: string } | null>(() => {
+    const cached = templateThumbnailCache.get(cacheKey);
+    return cached ? { key: cacheKey, url: cached } : null;
+  });
   useEffect(() => {
     if (!lazy) return;
     const el = hostRef.current;
@@ -86,53 +136,29 @@ function TemplateArtwork({
     io.observe(el);
     return () => io.disconnect();
   }, [lazy]);
+  // Paint with the real renderer once mounted (Task 22): element paths,
+  // table cells, and editor-anchored text all come from
+  // renderStudioPageThumbnail instead of the former CSS approximation.
+  useEffect(() => {
+    if (!mounted) return;
+    let cancelled = false;
+    void loadTemplateThumbnail(template, thumbnailMaxSide).then((url) => {
+      if (cancelled) return;
+      setRendered(url ? { key: cacheKey, url } : null);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [cacheKey, mounted, template, thumbnailMaxSide]);
+  // object-contain: grid containers are a fixed 4:3 for every ratio, so
+  // cover would crop tall/wide artwork; contain shows the full design over
+  // the template bg. In the modal the container already matches the
+  // template aspect, where contain and cover coincide.
+  const thumbnail = rendered?.key === cacheKey ? rendered.url : null;
   return <span ref={hostRef} className={`relative isolate block overflow-hidden ${className}`} style={{ background: template.bg, color: template.ink, ...style }}>
-    {mounted && template.layers.filter((layer) => layer.visible !== false).map((layer, index) => {
-      const scale = (layer as typeof layer & { fontSizeScale?: number }).fontSizeScale;
-      const shared: CSSProperties = { position: 'absolute', left: `${layer.x * 100}%`, top: `${layer.y * 100}%`, width: `${layer.w * 100}%`, height: `${layer.h * 100}%`, opacity: layer.opacity ?? 1, transform: layer.rotation ? `rotate(${layer.rotation}deg)` : undefined };
-      if (layer.kind === 'text') return <span key={`${layer.name}-${index}`} style={{ ...shared, display: 'flex', alignItems: 'center', justifyContent: layer.align === 'center' ? 'center' : layer.align === 'right' ? 'flex-end' : 'flex-start', overflow: 'hidden', whiteSpace: 'pre-wrap', fontFamily: layer.fontFamily || template.headlineFont, fontSize: `${Math.max(4, (scale || (layer.fontSize || 18) / 1080) * 240)}px`, fontWeight: layer.fontWeight || '700', lineHeight: layer.lineHeight || 1, color: layer.gradientFill ? 'transparent' : layer.color, backgroundImage: layer.gradientFill, backgroundClip: layer.gradientFill ? 'text' : undefined, WebkitBackgroundClip: layer.gradientFill ? 'text' : undefined, textAlign: layer.align || 'left', letterSpacing: layer.letterSpacing ? `${layer.letterSpacing * 0.22}px` : undefined }}>{layer.text}</span>;
-      if (layer.kind === 'image' && layer.src) return <img key={`${layer.name}-${index}`} src={layer.src} alt="" loading="lazy" draggable={false} style={{ ...shared, objectFit: layer.objectFit || 'contain', clipPath: layer.imageMask === 'circle' ? 'circle(50%)' : layer.imageMask === 'hexagon' ? 'polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)' : undefined }} />;
-      if (layer.kind === 'circle' || layer.kind === 'rect') return <span key={`${layer.name}-${index}`} style={{ ...shared, background: layer.gradientFill || layer.color, borderRadius: layer.kind === 'circle' ? '50%' : `${Math.min(20, (layer.borderRadius || 0) * 0.2)}px`, boxShadow: layer.glow ? `0 0 12px ${layer.color}` : undefined }} />;
-      if (layer.kind === 'line') return <span key={`${layer.name}-${index}`} style={{ ...shared, height: `${Math.max(1, layer.strokeWidth || 1)}px`, background: layer.color }} />;
-      if (layer.kind === 'element') {
-        if (layer.elementType === 'badge') {
-          return (
-            <span
-              key={`${layer.name}-${index}`}
-              style={{
-                ...shared,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                borderRadius: 999,
-                background: '#09090D',
-                border: `1px solid ${layer.color}`,
-                color: layer.color,
-                fontSize: '6px',
-                fontWeight: 800,
-              }}
-            >
-              {layer.badgeText || layer.name}
-            </span>
-          );
-        }
-        return (
-          <span
-            key={`${layer.name}-${index}`}
-            style={{
-              ...shared,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              borderRadius: '8px',
-              background: `${layer.color}22`,
-              border: `1px dashed ${layer.color}88`,
-            }}
-          />
-        );
-      }
-      return null;
-    })}
+    {thumbnail && (
+      <img src={thumbnail} alt="" draggable={false} className="absolute inset-0 h-full w-full object-contain" />
+    )}
   </span>;
 }
 
@@ -623,6 +649,7 @@ export function TemplatesDrawer({
             <div className="flex max-h-[70vh] w-full items-center justify-center overflow-hidden rounded-[15px] bg-[#090909] p-2">
               <TemplateArtwork
                 template={preview}
+                thumbnailMaxSide={720}
                 className="rounded-lg shadow-lg"
                 style={{
                   aspectRatio: `${previewAspect.w} / ${previewAspect.h}`,
