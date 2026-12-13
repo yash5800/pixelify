@@ -7,6 +7,10 @@ import {
   ChevronDown,
   Eraser,
   FolderOpen,
+  FolderPlus,
+  History,
+  RotateCcw,
+  Star,
   HardDrive,
   Heart,
   Image as ImageIcon,
@@ -27,7 +31,25 @@ import {
 import { DEPTH_TEXT_PRESETS, type DepthTextPreset } from '@/components/bgremove/ElementShelves';
 import SignaturePad, { type SignatureResult } from '@/components/bgremove/SignaturePad';
 import IconScoutLibrary, { type IconScoutAsset } from '@/components/bgremove/IconScoutLibrary';
-import { STUDIO_STORAGE_LABEL, type LocalProjectSummary } from '@/lib/localProjects';
+import {
+  createFolder,
+  deleteFolder,
+  deleteVersion,
+  listFolders,
+  listLocalProjects,
+  listVersions,
+  moveProjectToFolder,
+  purgeExpiredTrash,
+  purgeProject,
+  renameFolder,
+  restoreProject,
+  setProjectStarred,
+  STUDIO_STORAGE_LABEL,
+  trashProject,
+  type LocalProjectSummary,
+  type StudioFolder,
+  type StudioProjectVersion,
+} from '@/lib/localProjects';
 import type { StudioLayer, StudioUploadSummary } from '@/lib/studioTypes';
 import type { StudioFormatPlatform, StudioFormatPreset } from '@/lib/studioFormats';
 import HorizontalPillScroll from './HorizontalPillScroll';
@@ -1148,6 +1170,212 @@ export function UploadsDrawer({
   );
 }
 
+/**
+ * Version history dialog (Task 17): labelled manual snapshots plus
+ * automatic snapshots (oldest autos pruned at the 30/version cap in
+ * lib/localProjects). Restore is handled by the editor: it auto-versions
+ * the current state first, then writes the restored state back through
+ * saveLocalProject, so a restore never destroys the pre-restore design.
+ */
+export function VersionHistoryDialog({
+  project,
+  onClose,
+  onSaveSnapshot,
+  onRestoreVersion,
+}: {
+  project: LocalProjectSummary;
+  onClose: () => void;
+  onSaveSnapshot?: (projectId: string, label: string) => Promise<void>;
+  onRestoreVersion?: (projectId: string, version: StudioProjectVersion) => Promise<void>;
+}) {
+  const [versions, setVersions] = useState<StudioProjectVersion[]>([]);
+  const [label, setLabel] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [confirmRestoreId, setConfirmRestoreId] = useState<string | null>(null);
+  const [notice, setNotice] = useState('');
+
+  const refresh = async () => {
+    setVersions(await listVersions(project.id));
+  };
+  useEffect(() => {
+    void refresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [project.id]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
+
+  const run = async (action: () => Promise<void>, done: string) => {
+    setBusy(true);
+    setNotice('');
+    try {
+      await action();
+      await refresh();
+      setNotice(done);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Version action failed.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-[130] grid place-items-center bg-black/80 p-4"
+      role="presentation"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="version-history-title"
+        className="studio-modal flex max-h-[85vh] w-full max-w-[480px] flex-col rounded-[20px] border border-[#262626] bg-[#141414] p-5 shadow-2xl"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h3 id="version-history-title" className="truncate text-[14px] font-semibold text-white">
+              Version history
+            </h3>
+            <p className="mt-0.5 truncate text-[12px] text-[#999999]">{project.name}</p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close version history"
+            className="grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full border border-[#262626] bg-[#1c1c1c] text-white transition-colors duration-150 hover:border-white/40 motion-reduce:transition-none"
+          >
+            <X size={16} />
+          </button>
+        </div>
+
+        {onSaveSnapshot && (
+          <form
+            className="mt-4 flex gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const clean = label.trim();
+              if (!clean || busy) return;
+              setLabel('');
+              void run(() => onSaveSnapshot(project.id, clean), 'Snapshot saved.');
+            }}
+          >
+            <label className="sr-only" htmlFor="version-snapshot-label">Snapshot label</label>
+            <input
+              id="version-snapshot-label"
+              value={label}
+              onChange={(e) => setLabel(e.target.value)}
+              placeholder="Label this snapshot"
+              disabled={busy}
+              className="h-11 min-w-0 flex-1 rounded-[10px] border border-[#262626] bg-[#090909] px-3 text-[13px] text-white outline-none transition-colors duration-150 placeholder:text-[#666666] focus:border-[#0099ff] motion-reduce:transition-none"
+            />
+            <button
+              type="submit"
+              disabled={busy || !label.trim()}
+              className="inline-flex h-11 shrink-0 cursor-pointer items-center rounded-full bg-white px-4 text-[12px] font-semibold text-black transition duration-150 hover:bg-white/90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
+            >
+              Save snapshot
+            </button>
+          </form>
+        )}
+
+        {notice && (
+          <p className="mt-3 text-[11.5px] leading-relaxed text-[#999999]" role="status">{notice}</p>
+        )}
+
+        <div className="studio-hover-scroll mt-4 min-h-0 flex-1 space-y-2 overflow-y-auto">
+          {versions.length === 0 ? (
+            <p className="rounded-[10px] border border-dashed border-[#262626] bg-[#090909] px-3 py-4 text-center text-[12px] text-[#999999]">
+              No snapshots yet. Save one above, or keep editing — automatic snapshots are kept while you work.
+            </p>
+          ) : (
+            versions.map((version) => (
+              <div key={version.id} className="rounded-[12px] border border-[#262626] bg-[#1c1c1c] p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="min-w-0 truncate text-[12.5px] font-medium text-white">{version.label}</span>
+                  <span
+                    className={`shrink-0 rounded-full px-2 py-0.5 text-[9.5px] font-semibold ${
+                      version.manual ? 'bg-white text-black' : 'bg-[#090909] text-[#999999]'
+                    }`}
+                  >
+                    {version.manual ? 'Manual' : 'Auto'}
+                  </span>
+                </div>
+                <p className="mt-1 text-[11px] text-[#999999]">
+                  {new Date(version.createdAt).toLocaleString()}
+                </p>
+                {confirmRestoreId === version.id ? (
+                  <div className="mt-2.5 text-[11px]">
+                    <p className="leading-relaxed text-[#999999]">
+                      Restore this snapshot? The current design is saved as an automatic version first.
+                    </p>
+                    <div className="mt-2 flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={busy || !onRestoreVersion}
+                        onClick={() => {
+                          setConfirmRestoreId(null);
+                          if (onRestoreVersion) void run(() => onRestoreVersion(project.id, version), 'Restored. The previous design was kept as an automatic version.');
+                        }}
+                        className="inline-flex min-h-[44px] cursor-pointer items-center rounded-full bg-white px-4 text-[11.5px] font-semibold text-black transition duration-150 hover:bg-white/90 active:scale-[0.98] disabled:opacity-40 motion-reduce:transition-none"
+                      >
+                        Restore snapshot
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmRestoreId(null)}
+                        className="inline-flex min-h-[44px] cursor-pointer items-center rounded-full border border-[#262626] bg-[#090909] px-4 text-[11.5px] font-medium text-white transition-colors duration-150 hover:border-white/40 motion-reduce:transition-none"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="mt-2 flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={busy || !onRestoreVersion}
+                      onClick={() => setConfirmRestoreId(version.id)}
+                      aria-label={`Restore ${version.label}`}
+                      className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full border border-[#262626] bg-[#090909] px-3.5 text-[11.5px] font-medium text-white transition-colors duration-150 hover:border-white/40 disabled:opacity-40 motion-reduce:transition-none"
+                    >
+                      <RotateCcw size={13} />
+                      <span>Restore</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void run(() => deleteVersion(version.id), 'Snapshot deleted.')}
+                      aria-label={`Delete ${version.label}`}
+                      className="grid h-11 w-11 cursor-pointer place-items-center rounded-full text-[#999999] transition-colors duration-150 hover:bg-[#ff5577]/20 hover:text-[#ff5577] motion-reduce:transition-none"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={onClose}
+          className="mt-5 inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-full border border-[#262626] bg-[#1c1c1c] px-4 text-[12px] font-medium text-white transition-colors duration-150 hover:border-white/40 motion-reduce:transition-none"
+        >
+          Close
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function ProjectsDrawer({
   projects,
   currentProjectId,
@@ -1158,6 +1386,10 @@ export function ProjectsDrawer({
   onOpenProject,
   onDeleteProject,
   onBulkFillFromCsv,
+  onProjectsRefresh,
+  onTrashProject,
+  onSaveProjectVersion,
+  onRestoreProjectVersion,
 }: {
   projects: LocalProjectSummary[];
   currentProjectId: string | null;
@@ -1168,9 +1400,260 @@ export function ProjectsDrawer({
   onOpenProject: (id: string) => void;
   onDeleteProject: (id: string) => void;
   onBulkFillFromCsv?: (templateId: StarterTemplateId) => void;
+  onProjectsRefresh?: () => void | Promise<void>;
+  onTrashProject?: (id: string) => void | Promise<void>;
+  onSaveProjectVersion?: (projectId: string, label: string) => Promise<void>;
+  onRestoreProjectVersion?: (projectId: string, version: StudioProjectVersion) => Promise<void>;
 }) {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [bulkTemplateId, setBulkTemplateId] = useState('');
+  // Organisation (Task 17): folders / starred / trash live in the v3
+  // stores; the drawer owns fetching them and asks the editor to refresh
+  // its project list after every mutation.
+  const [folders, setFolders] = useState<StudioFolder[]>([]);
+  const [trashed, setTrashed] = useState<LocalProjectSummary[]>([]);
+  const [orgFilter, setOrgFilter] = useState<string>('all');
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [historyProject, setHistoryProject] = useState<LocalProjectSummary | null>(null);
+  const [orgNotice, setOrgNotice] = useState('');
+  const [orgBusy, setOrgBusy] = useState(false);
+  const [creatingFolder, setCreatingFolder] = useState(false);
+  const [newFolderName, setNewFolderName] = useState('');
+  const [renamingFolderId, setRenamingFolderId] = useState<string | null>(null);
+  const [renameFolderName, setRenameFolderName] = useState('');
+  const [confirmDeleteFolderId, setConfirmDeleteFolderId] = useState<string | null>(null);
+  const [bulkMoveFolderId, setBulkMoveFolderId] = useState('');
+
+  const refreshOrg = async () => {
+    // Auto-purge permanent trash past the 30-day retention window on list.
+    await purgeExpiredTrash().catch(() => 0);
+    const [nextFolders, nextTrashed] = await Promise.all([
+      listFolders(),
+      listLocalProjects('studio', { trashedOnly: true }),
+    ]);
+    setFolders(nextFolders);
+    setTrashed(nextTrashed);
+  };
+
+  useEffect(() => {
+    void refreshOrg();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const runOrg = async (action: () => Promise<void>, done: string) => {
+    setOrgBusy(true);
+    setOrgNotice('');
+    try {
+      await action();
+      await refreshOrg();
+      await onProjectsRefresh?.();
+      setSelectedIds([]);
+      setOrgNotice(done);
+    } catch (error) {
+      setOrgNotice(error instanceof Error ? error.message : 'Could not update projects.');
+    } finally {
+      setOrgBusy(false);
+    }
+  };
+
+  const inTrashView = orgFilter === 'trash';
+  const folderCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const project of projects) {
+      if (project.folderId) counts.set(project.folderId, (counts.get(project.folderId) || 0) + 1);
+    }
+    return counts;
+  }, [projects]);
+  const starredCount = projects.filter((p) => p.starred).length;
+  const unfiledCount = projects.filter((p) => !p.folderId).length;
+  const visibleProjects = projects.filter((project) => {
+    if (orgFilter === 'all') return true;
+    if (orgFilter === 'starred') return Boolean(project.starred);
+    if (orgFilter === 'unfiled') return !project.folderId;
+    if (orgFilter === 'trash') return false;
+    return project.folderId === orgFilter;
+  });
+  const visibleSet = inTrashView ? trashed : visibleProjects;
+  const activeFolder = folders.find((f) => f.id === orgFilter) || null;
+
+  const toggleSelected = (id: string) => {
+    setSelectedIds((cur) => (cur.includes(id) ? cur.filter((v) => v !== id) : [...cur, id]));
+  };
+  const orgDisabled = projectBusy || orgBusy;
+
+  const trashOne = (id: string) =>
+    runOrg(
+      async () => {
+        if (onTrashProject) await onTrashProject(id);
+        else await trashProject(id);
+      },
+      'Moved to trash. Restorable for 30 days.'
+    );
+
+  const folderNameFor = (id?: string | null) => folders.find((f) => f.id === id)?.name || null;
+
+  const renderProjectRow = (project: LocalProjectSummary, trashedView: boolean) => {
+    const isCurrent = project.id === currentProjectId && !trashedView;
+    const isConfirming = confirmDeleteId === project.id;
+    const isSelected = selectedIds.includes(project.id);
+    const folderName = folderNameFor(project.folderId);
+    return (
+      <div
+        key={project.id}
+        className={`group rounded-[12px] border p-2 transition-colors duration-150 motion-reduce:transition-none ${
+          isCurrent
+            ? 'border-[#0099ff]/60 bg-[#0099ff]/10'
+            : 'border-[#262626] bg-[#1c1c1c] hover:border-[#3a3a3a]'
+        }`}
+      >
+        <div className="flex items-center gap-0.5">
+          <label
+            className="grid h-11 w-11 shrink-0 cursor-pointer place-items-center"
+            aria-label={`Select ${project.name} for bulk actions`}
+          >
+            <input
+              type="checkbox"
+              checked={isSelected}
+              disabled={orgDisabled}
+              onChange={() => toggleSelected(project.id)}
+              className="h-4 w-4 cursor-pointer accent-[#0099ff]"
+            />
+          </label>
+          <button
+            type="button"
+            disabled={projectBusy || trashedView}
+            onClick={() => onOpenProject(project.id)}
+            className="min-w-0 flex-1 cursor-pointer text-left disabled:opacity-50"
+          >
+            <div className="flex items-center gap-1.5">
+              <span className="truncate text-[12px] font-semibold text-white">{project.name}</span>
+              {isCurrent && (
+                <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[#0099ff]/20 px-1.5 py-0.5 text-[9px] font-semibold text-[#66c2ff]">
+                  <Check size={9} /> Open
+                </span>
+              )}
+            </div>
+            <p className="mt-1 truncate text-[10px] text-[#888888]">
+              {project.width && project.height ? `${project.width}×${project.height} · ` : ''}
+              {project.pageCount ? `${project.pageCount}p · ` : ''}
+              {trashedView && project.trashedAt
+                ? `Trashed ${new Date(project.trashedAt).toLocaleDateString()} · `
+                : ''}
+              {folderName ? `${folderName} · ` : ''}
+              {new Date(project.updatedAt).toLocaleDateString()}
+            </p>
+          </button>
+          {!trashedView && (
+            <button
+              type="button"
+              disabled={orgDisabled}
+              onClick={() => void runOrg(() => setProjectStarred(project.id, !project.starred), project.starred ? 'Removed from starred.' : 'Starred.')}
+              aria-pressed={Boolean(project.starred)}
+              aria-label={project.starred ? `Unstar ${project.name}` : `Star ${project.name}`}
+              title={project.starred ? 'Unstar' : 'Star'}
+              className={`grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full transition-colors duration-150 motion-reduce:transition-none ${
+                project.starred ? 'text-white' : 'text-[#888888] hover:text-white'
+              }`}
+            >
+              <Star size={16} fill={project.starred ? 'currentColor' : 'none'} />
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={orgDisabled}
+            onClick={() => setHistoryProject(project)}
+            aria-label={`Version history for ${project.name}`}
+            title="Version history"
+            className="grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full text-[#888888] transition-colors duration-150 hover:text-white motion-reduce:transition-none"
+          >
+            <History size={16} />
+          </button>
+          {trashedView ? (
+            <>
+              <button
+                type="button"
+                disabled={orgDisabled}
+                onClick={() => void runOrg(() => restoreProject(project.id), 'Restored to projects.')}
+                aria-label={`Restore ${project.name}`}
+                title="Restore"
+                className="grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full text-[#888888] transition-colors duration-150 hover:text-white motion-reduce:transition-none"
+              >
+                <RotateCcw size={16} />
+              </button>
+              <button
+                type="button"
+                disabled={orgDisabled}
+                onClick={() => setConfirmDeleteId(isConfirming ? null : project.id)}
+                aria-label={`Delete ${project.name} forever`}
+                title="Delete forever"
+                className="grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full text-[#888888] transition-colors duration-150 hover:bg-[#ff5577]/20 hover:text-[#ff5577] motion-reduce:transition-none"
+              >
+                <Trash2 size={16} />
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              disabled={orgDisabled}
+              onClick={() => setConfirmDeleteId(isConfirming ? null : project.id)}
+              aria-label={`Move ${project.name} to trash`}
+              title="Move to trash"
+              className="grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full text-[#888888] transition-colors duration-150 hover:bg-[#ff5577]/20 hover:text-[#ff5577] motion-reduce:transition-none"
+            >
+              <Trash2 size={16} />
+            </button>
+          )}
+        </div>
+
+        {isConfirming && trashedView && (
+          <div className="mt-2.5 rounded-[10px] border border-[#ff5577]/40 bg-[#ff5577]/10 p-2.5 text-[11px]">
+            <p className="font-medium text-[#ff9bb0]">Delete “{project.name}” permanently from this device?</p>
+            <div className="mt-2 flex items-center justify-end gap-2">
+              <button type="button" onClick={() => setConfirmDeleteId(null)} className="inline-flex min-h-[44px] cursor-pointer items-center rounded-full border border-[#262626] bg-[#141414] px-3.5 text-[10.5px] font-medium text-[#cccccc] hover:text-white">
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={orgDisabled}
+                onClick={() => {
+                  setConfirmDeleteId(null);
+                  void runOrg(() => purgeProject(project.id), 'Deleted forever.');
+                }}
+                className="inline-flex min-h-[44px] cursor-pointer items-center rounded-full bg-[#ff5577] px-4 text-[10.5px] font-semibold text-white hover:bg-[#ff4066] disabled:opacity-40"
+              >
+                Delete forever
+              </button>
+            </div>
+          </div>
+        )}
+        {isConfirming && !trashedView && (
+          <div className="mt-2.5 rounded-[10px] border border-[#262626] bg-[#090909] p-2.5 text-[11px]">
+            <p className="leading-relaxed text-[#999999]">
+              {isCurrent
+                ? 'This project is currently open. Moving it to trash clears it from Projects and resets your canvas; you can restore it from Trash for 30 days.'
+                : 'Move this project to trash? You can restore it from Trash for 30 days.'}
+            </p>
+            <div className="mt-2 flex items-center justify-end gap-2">
+              <button type="button" onClick={() => setConfirmDeleteId(null)} className="inline-flex min-h-[44px] cursor-pointer items-center rounded-full border border-[#262626] bg-[#141414] px-3.5 text-[10.5px] font-medium text-[#cccccc] hover:text-white">
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={orgDisabled}
+                onClick={() => {
+                  setConfirmDeleteId(null);
+                  void trashOne(project.id);
+                }}
+                className="inline-flex min-h-[44px] cursor-pointer items-center rounded-full border border-[#262626] bg-[#1c1c1c] px-4 text-[10.5px] font-semibold text-white hover:border-white/40 disabled:opacity-40"
+              >
+                Move to trash
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  };
   const smartTemplates = useMemo(
     () =>
       STUDIO_TEMPLATES.filter(
@@ -1250,96 +1733,295 @@ export function ProjectsDrawer({
       </div>
 
       <div className="studio-hover-scroll min-h-0 flex-1 space-y-2 overflow-y-auto p-4">
-        {projects.length === 0 ? (
+        <div className="flex items-center gap-1.5">
+          <div className="flex min-w-0 flex-1 flex-wrap gap-1.5" role="group" aria-label="Filter projects">
+            {[
+              { id: 'all', label: `All · ${projects.length}` },
+              { id: 'starred', label: `Starred · ${starredCount}` },
+              ...folders.map((f) => ({ id: f.id, label: `${f.name} · ${folderCounts.get(f.id) || 0}` })),
+              { id: 'unfiled', label: `Unfiled · ${unfiledCount}` },
+              { id: 'trash', label: `Trash · ${trashed.length}` },
+            ].map((chip) => (
+              <button
+                key={chip.id}
+                type="button"
+                onClick={() => {
+                  setOrgFilter(chip.id);
+                  setSelectedIds([]);
+                  setConfirmDeleteId(null);
+                }}
+                aria-pressed={orgFilter === chip.id}
+                className={`inline-flex min-h-[44px] shrink-0 cursor-pointer items-center rounded-full px-3.5 text-[12px] font-medium transition-colors duration-150 motion-reduce:transition-none ${
+                  orgFilter === chip.id
+                    ? 'bg-white font-semibold text-black'
+                    : 'bg-[#1c1c1c] text-[#999999] hover:text-white'
+                }`}
+              >
+                {chip.label}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            disabled={orgDisabled}
+            onClick={() => setCreatingFolder((v) => !v)}
+            aria-label="Create folder"
+            title="New folder"
+            className="grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full border border-[#262626] bg-[#1c1c1c] text-white transition-colors duration-150 hover:border-white/40 disabled:opacity-40 motion-reduce:transition-none"
+          >
+            <FolderPlus size={16} />
+          </button>
+        </div>
+
+        {creatingFolder && (
+          <form
+            className="flex gap-2 rounded-[12px] border border-[#262626] bg-[#141414] p-2.5"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const clean = newFolderName.trim();
+              if (!clean || orgDisabled) return;
+              setCreatingFolder(false);
+              setNewFolderName('');
+              void runOrg(async () => {
+                const folder = await createFolder(clean);
+                setOrgFilter(folder.id);
+              }, 'Folder created.');
+            }}
+          >
+            <label className="sr-only" htmlFor="new-folder-name">Folder name</label>
+            <input
+              id="new-folder-name"
+              autoFocus
+              value={newFolderName}
+              onChange={(e) => setNewFolderName(e.target.value)}
+              placeholder="Folder name"
+              disabled={orgDisabled}
+              className="h-11 min-w-0 flex-1 rounded-[10px] border border-[#262626] bg-[#090909] px-3 text-[12.5px] text-white outline-none transition-colors duration-150 placeholder:text-[#666666] focus:border-[#0099ff] motion-reduce:transition-none"
+            />
+            <button type="submit" disabled={orgDisabled || !newFolderName.trim()} className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center rounded-full bg-white px-4 text-[11.5px] font-semibold text-black transition duration-150 hover:bg-white/90 active:scale-[0.98] disabled:opacity-40 motion-reduce:transition-none">
+              Create
+            </button>
+            <button type="button" onClick={() => setCreatingFolder(false)} className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center rounded-full border border-[#262626] bg-[#1c1c1c] px-3.5 text-[11.5px] font-medium text-white transition-colors duration-150 hover:border-white/40 motion-reduce:transition-none">
+              Cancel
+            </button>
+          </form>
+        )}
+
+        {activeFolder && (
+          <div className="rounded-[12px] border border-[#262626] bg-[#141414] p-2.5">
+            {renamingFolderId === activeFolder.id ? (
+              <form
+                className="flex gap-2"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const clean = renameFolderName.trim();
+                  if (!clean || orgDisabled) return;
+                  setRenamingFolderId(null);
+                  void runOrg(() => renameFolder(activeFolder.id, clean), 'Folder renamed.');
+                }}
+              >
+                <label className="sr-only" htmlFor="rename-folder-name">Folder name</label>
+                <input
+                  id="rename-folder-name"
+                  autoFocus
+                  value={renameFolderName}
+                  onChange={(e) => setRenameFolderName(e.target.value)}
+                  disabled={orgDisabled}
+                  className="h-11 min-w-0 flex-1 rounded-[10px] border border-[#262626] bg-[#090909] px-3 text-[12.5px] text-white outline-none transition-colors duration-150 focus:border-[#0099ff] motion-reduce:transition-none"
+                />
+                <button type="submit" disabled={orgDisabled || !renameFolderName.trim()} className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center rounded-full bg-white px-4 text-[11.5px] font-semibold text-black transition duration-150 hover:bg-white/90 active:scale-[0.98] disabled:opacity-40 motion-reduce:transition-none">
+                  Rename
+                </button>
+                <button type="button" onClick={() => setRenamingFolderId(null)} className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center rounded-full border border-[#262626] bg-[#1c1c1c] px-3.5 text-[11.5px] font-medium text-white transition-colors duration-150 hover:border-white/40 motion-reduce:transition-none">
+                  Cancel
+                </button>
+              </form>
+            ) : confirmDeleteFolderId === activeFolder.id ? (
+              <div className="text-[11px]">
+                <p className="leading-relaxed text-[#999999]">
+                  Delete folder “{activeFolder.name}”? Its projects stay saved and become unfiled — they are not deleted.
+                </p>
+                <div className="mt-2 flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={orgDisabled}
+                    onClick={() => {
+                      const folderId = activeFolder.id;
+                      setConfirmDeleteFolderId(null);
+                      setOrgFilter('all');
+                      void runOrg(() => deleteFolder(folderId), 'Folder deleted. Projects kept, now unfiled.');
+                    }}
+                    className="inline-flex min-h-[44px] cursor-pointer items-center rounded-full bg-[#ff5577] px-4 text-[11px] font-semibold text-white hover:bg-[#ff4066] disabled:opacity-40"
+                  >
+                    Delete folder
+                  </button>
+                  <button type="button" onClick={() => setConfirmDeleteFolderId(null)} className="inline-flex min-h-[44px] cursor-pointer items-center rounded-full border border-[#262626] bg-[#1c1c1c] px-3.5 text-[11px] font-medium text-white transition-colors duration-150 hover:border-white/40 motion-reduce:transition-none">
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2">
+                <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-white">{activeFolder.name}</span>
+                <button
+                  type="button"
+                  disabled={orgDisabled}
+                  onClick={() => {
+                    setRenameFolderName(activeFolder.name);
+                    setRenamingFolderId(activeFolder.id);
+                  }}
+                  className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center rounded-full border border-[#262626] bg-[#1c1c1c] px-3.5 text-[11.5px] font-medium text-white transition-colors duration-150 hover:border-white/40 disabled:opacity-40 motion-reduce:transition-none"
+                >
+                  Rename
+                </button>
+                <button
+                  type="button"
+                  disabled={orgDisabled}
+                  onClick={() => setConfirmDeleteFolderId(activeFolder.id)}
+                  className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center rounded-full border border-[#262626] bg-[#1c1c1c] px-3.5 text-[11.5px] font-medium text-[#ff9bb0] transition-colors duration-150 hover:border-[#ff5577]/50 disabled:opacity-40 motion-reduce:transition-none"
+                >
+                  Delete folder
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {orgNotice && (
+          <p className="text-[11.5px] leading-relaxed text-[#999999]" role="status">{orgNotice}</p>
+        )}
+
+        {selectedIds.length > 0 && (
+          <div className="rounded-[12px] border border-[#262626] bg-[#141414] p-2.5">
+            <p className="text-[11.5px] font-medium text-white" aria-live="polite">
+              {selectedIds.length} selected
+            </p>
+            {inTrashView ? (
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={orgDisabled}
+                  onClick={() => void runOrg(async () => {
+                    for (const id of selectedIds) await restoreProject(id);
+                  }, 'Restored selected projects.')}
+                  className="inline-flex min-h-[44px] cursor-pointer items-center rounded-full bg-white px-4 text-[11.5px] font-semibold text-black transition duration-150 hover:bg-white/90 active:scale-[0.98] disabled:opacity-40 motion-reduce:transition-none"
+                >
+                  Restore selected
+                </button>
+                <button
+                  type="button"
+                  disabled={orgDisabled}
+                  onClick={() => void runOrg(async () => {
+                    for (const id of selectedIds) await purgeProject(id);
+                  }, 'Deleted selected projects forever.')}
+                  className="inline-flex min-h-[44px] cursor-pointer items-center rounded-full bg-[#ff5577] px-4 text-[11.5px] font-semibold text-white hover:bg-[#ff4066] disabled:opacity-40"
+                >
+                  Delete forever
+                </button>
+                <button type="button" onClick={() => setSelectedIds([])} className="inline-flex min-h-[44px] cursor-pointer items-center rounded-full border border-[#262626] bg-[#1c1c1c] px-3.5 text-[11.5px] font-medium text-white transition-colors duration-150 hover:border-white/40 motion-reduce:transition-none">
+                  Clear
+                </button>
+              </div>
+            ) : (
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <label className="sr-only" htmlFor="bulk-move-folder">Move selected to folder</label>
+                <select
+                  id="bulk-move-folder"
+                  value={bulkMoveFolderId}
+                  onChange={(e) => setBulkMoveFolderId(e.target.value)}
+                  disabled={orgDisabled}
+                  className="h-11 cursor-pointer rounded-[10px] border border-[#262626] bg-[#090909] px-2.5 text-[12px] text-white outline-none transition-colors duration-150 [color-scheme:dark] focus:border-[#0099ff] disabled:opacity-50 motion-reduce:transition-none"
+                >
+                  <option value="">Move to…</option>
+                  <option value="__unfiled">Unfiled</option>
+                  {folders.map((folder) => (
+                    <option key={folder.id} value={folder.id}>{folder.name}</option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  disabled={orgDisabled || !bulkMoveFolderId}
+                  onClick={() => {
+                    const target = bulkMoveFolderId === '__unfiled' ? null : bulkMoveFolderId;
+                    const name = target ? folders.find((f) => f.id === target)?.name || 'folder' : 'Unfiled';
+                    void runOrg(async () => {
+                      for (const id of selectedIds) await moveProjectToFolder(id, target);
+                    }, `Moved selected to ${name}.`);
+                  }}
+                  className="inline-flex min-h-[44px] cursor-pointer items-center rounded-full bg-white px-4 text-[11.5px] font-semibold text-black transition duration-150 hover:bg-white/90 active:scale-[0.98] disabled:opacity-40 motion-reduce:transition-none"
+                >
+                  Move
+                </button>
+                <button
+                  type="button"
+                  disabled={orgDisabled}
+                  onClick={() => void runOrg(async () => {
+                    for (const id of selectedIds) await setProjectStarred(id, true);
+                  }, 'Starred selected projects.')}
+                  className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full border border-[#262626] bg-[#090909] px-3.5 text-[11.5px] font-medium text-white transition-colors duration-150 hover:border-white/40 disabled:opacity-40 motion-reduce:transition-none"
+                >
+                  <Star size={13} /> Star
+                </button>
+                <button
+                  type="button"
+                  disabled={orgDisabled}
+                  onClick={() => void runOrg(async () => {
+                    for (const id of selectedIds) {
+                      if (onTrashProject) await onTrashProject(id);
+                      else await trashProject(id);
+                    }
+                  }, 'Moved selected to trash. Restorable for 30 days.')}
+                  className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full border border-[#262626] bg-[#090909] px-3.5 text-[11.5px] font-medium text-[#ff9bb0] transition-colors duration-150 hover:border-[#ff5577]/50 disabled:opacity-40 motion-reduce:transition-none"
+                >
+                  <Trash2 size={13} /> Trash
+                </button>
+                <button type="button" onClick={() => setSelectedIds([])} className="inline-flex min-h-[44px] cursor-pointer items-center rounded-full border border-[#262626] bg-[#1c1c1c] px-3.5 text-[11.5px] font-medium text-white transition-colors duration-150 hover:border-white/40 motion-reduce:transition-none">
+                  Clear
+                </button>
+              </div>
+            )}
+            <p className="mt-2 text-[10.5px] text-[#777777]">
+              Selection applies to the currently visible set ({visibleSet.length} shown).
+            </p>
+          </div>
+        )}
+
+        {inTrashView ? (
+          trashed.length === 0 ? (
+            <div className="rounded-[14px] border border-dashed border-[#262626] bg-[#141414] p-6 text-center">
+              <Trash2 size={22} className="mx-auto mb-2 text-[#555555]" />
+              <p className="text-[12px] font-medium text-white">Trash is empty</p>
+              <p className="mt-1 text-[11px] text-[#777777]">
+                Trashed projects stay restorable for 30 days, then are deleted automatically.
+              </p>
+            </div>
+          ) : (
+            trashed.map((project) => renderProjectRow(project, true))
+          )
+        ) : visibleProjects.length === 0 ? (
           <div className="rounded-[14px] border border-dashed border-[#262626] bg-[#141414] p-6 text-center">
             <FolderOpen size={22} className="mx-auto mb-2 text-[#555555]" />
-            <p className="text-[12px] font-medium text-white">No saved projects yet</p>
+            <p className="text-[12px] font-medium text-white">
+              {projects.length === 0 ? 'No saved projects yet' : 'No projects in this view'}
+            </p>
             <p className="mt-1 text-[11px] text-[#777777]">
-              Save your design to keep all pages, layers, comments, and custom assets locally.
+              {projects.length === 0
+                ? 'Save your design to keep all pages, layers, comments, and custom assets locally.'
+                : 'Try another folder, or star a project to find it under Starred.'}
             </p>
           </div>
         ) : (
-          projects.map((project) => {
-            const isCurrent = project.id === currentProjectId;
-            const isConfirming = confirmDeleteId === project.id;
-            return (
-              <div
-                key={project.id}
-                className={`group rounded-[12px] border p-2.5 transition ${
-                  isCurrent
-                    ? 'border-[#0099ff]/60 bg-[#0099ff]/10'
-                    : 'border-[#262626] bg-[#1c1c1c] hover:border-[#3a3a3a]'
-                }`}
-              >
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={projectBusy}
-                    onClick={() => onOpenProject(project.id)}
-                    className="min-w-0 flex-1 cursor-pointer text-left disabled:opacity-50"
-                  >
-                    <div className="flex items-center gap-1.5">
-                      <span className="truncate text-[12px] font-semibold text-white">
-                        {project.name}
-                      </span>
-                      {isCurrent && (
-                        <span className="inline-flex items-center gap-0.5 rounded-full bg-[#0099ff]/20 px-1.5 py-0.5 text-[9px] font-semibold text-[#66c2ff]">
-                          <Check size={9} /> Open
-                        </span>
-                      )}
-                    </div>
-                    <p className="mt-1 truncate text-[10px] text-[#888888]">
-                      {project.width && project.height ? `${project.width}×${project.height} · ` : ''}
-                      {project.pageCount ? `${project.pageCount}p · ` : ''}
-                      {new Date(project.updatedAt).toLocaleDateString()}
-                    </p>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={projectBusy}
-                    onClick={() => setConfirmDeleteId(isConfirming ? null : project.id)}
-                    aria-label={`Delete project ${project.name}`}
-                    title="Delete project"
-                    className="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-[8px] text-[#888888] transition hover:bg-[#ff5577]/20 hover:text-[#ff5577]"
-                  >
-                    <Trash2 size={13} />
-                  </button>
-                </div>
-
-                {isConfirming && (
-                  <div className="mt-2.5 rounded-[10px] border border-[#ff5577]/40 bg-[#ff5577]/10 p-2.5 text-[11px]">
-                    <p className="font-medium text-[#ff9bb0]">
-                      {isCurrent
-                        ? 'This project is currently open. Deleting it will permanently remove it and clear your canvas.'
-                        : 'Delete this project permanently from this device?'}
-                    </p>
-                    <div className="mt-2 flex items-center justify-end gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setConfirmDeleteId(null)}
-                        className="cursor-pointer rounded-full border border-[#262626] bg-[#141414] px-2.5 py-1 text-[10.5px] font-medium text-[#cccccc] hover:text-white"
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        type="button"
-                        disabled={projectBusy}
-                        onClick={() => {
-                          setConfirmDeleteId(null);
-                          onDeleteProject(project.id);
-                        }}
-                        className="cursor-pointer rounded-full bg-[#ff5577] px-3 py-1 text-[10.5px] font-semibold text-white hover:bg-[#ff4066]"
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            );
-          })
+          visibleProjects.map((project) => renderProjectRow(project, false))
         )}
       </div>
+      {historyProject && (
+        <VersionHistoryDialog
+          project={historyProject}
+          onClose={() => setHistoryProject(null)}
+          onSaveSnapshot={onSaveProjectVersion}
+          onRestoreVersion={onRestoreProjectVersion}
+        />
+      )}
     </div>
   );
 }
