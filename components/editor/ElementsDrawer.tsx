@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  AudioLines,
   BadgePercent,
   BarChart3,
   Box,
@@ -12,12 +13,15 @@ import {
   Grid3x3,
   Image as ImageIcon,
   LayoutGrid,
+  Package,
+  Pause,
   PenLine,
   Play,
   Search,
   Shapes,
   Smile,
   Sparkles,
+  Sticker,
   Table2,
   Type,
   X,
@@ -46,6 +50,9 @@ export type ElementCategoryId =
   | 'animation'
   | 'photos'
   | 'icons'
+  | 'stickers'
+  | 'audio'
+  | 'packs'
   | 'charts'
   | 'forms'
   | 'sheets'
@@ -70,6 +77,9 @@ const BROWSE_CATEGORIES: CategoryTile[] = [
   { id: 'animation', label: 'Animations', gradient: 'from-[#22c55e] to-[#16a34a]', Icon: Play },
   { id: 'photos', label: 'Photos', gradient: 'from-[#0099ff] to-[#6a4cf5]', Icon: ImageIcon },
   { id: 'icons', label: 'Icons', gradient: 'from-[#6366f1] to-[#ec4899]', Icon: Smile },
+  { id: 'stickers', label: 'Stickers', gradient: 'from-[#6a4cf5] to-[#0099ff]', Icon: Sticker },
+  { id: 'packs', label: 'Asset Packs', gradient: 'from-[#f59e0b] to-[#0099ff]', Icon: Package },
+  { id: 'audio', label: 'Audio', gradient: 'from-[#22c55e] to-[#0099ff]', Icon: AudioLines },
   { id: 'charts', label: 'Charts', gradient: 'from-[#6a4cf5] to-[#0099ff]', Icon: BarChart3 },
   { id: 'forms', label: 'Forms', gradient: 'from-[#10b981] to-[#059669]', Icon: ClipboardList },
   { id: 'sheets', label: 'Sheets', gradient: 'from-[#38bdf8] to-[#0284c7]', Icon: Grid3x3 },
@@ -214,6 +224,128 @@ export default function ElementsDrawer({
       .filter((p) => (groupFilter === 'All' ? true : (p.group || 'General') === groupFilter))
       .filter((p) => (needle ? p.name.toLowerCase().includes(needle) : true));
   }, [categoryPresets, groupFilter, query]);
+
+  // --- Task 18 asset packs (Canvix MIT/ISC/CC0 + Doory CC0) ---
+  // Data module is code-split: loaded only when a pack category opens.
+  type PackDataModule = typeof import('@/Real_Assests/packs/drawerData');
+  const [packData, setPackData] = useState<PackDataModule | null>(null);
+  const [packFilter, setPackFilter] = useState('all');
+  const [packLimit, setPackLimit] = useState(96);
+  const [playingAudioId, setPlayingAudioId] = useState<string | null>(null);
+  const audioPreviewRef = useRef<HTMLAudioElement | null>(null);
+
+  const isPackCategory = activeCategory === 'stickers' || activeCategory === 'audio' || activeCategory === 'packs';
+
+  useEffect(() => {
+    if (!isPackCategory || packData) return;
+    let cancelled = false;
+    void import('@/Real_Assests/packs/drawerData')
+      .then((mod) => { if (!cancelled) setPackData(mod); })
+      .catch(() => { if (!cancelled) setPackData(null); });
+    return () => { cancelled = true; };
+  }, [isPackCategory, packData]);
+
+  useEffect(() => { setPackLimit(96); }, [packFilter, query, activeCategory]);
+
+  const stopAudioPreview = useCallback(() => {
+    audioPreviewRef.current?.pause();
+    audioPreviewRef.current = null;
+    setPlayingAudioId(null);
+  }, []);
+
+  useEffect(() => {
+    if (activeCategory !== 'audio') stopAudioPreview();
+  }, [activeCategory, stopAudioPreview]);
+
+  useEffect(() => () => { audioPreviewRef.current?.pause(); }, []);
+
+  const toggleAudioPreview = (id: string, url: string) => {
+    if (playingAudioId === id) { stopAudioPreview(); return; }
+    stopAudioPreview();
+    const audio = new Audio(url);
+    audioPreviewRef.current = audio;
+    setPlayingAudioId(id);
+    audio.addEventListener('ended', () => setPlayingAudioId((cur) => (cur === id ? null : cur)));
+    void audio.play().catch(() => stopAudioPreview());
+  };
+
+  const packSvgItems = useMemo(() => {
+    if (!packData) return [];
+    const needle = query.trim().toLowerCase();
+    return packData.PACK_SVG_ITEMS.filter(
+      (item) =>
+        (activeCategory === 'stickers' ? item.pack === 'canvix-stickers' : item.pack !== 'canvix-stickers') &&
+        (packFilter === 'all' || item.pack === packFilter) &&
+        (!needle || `${item.label} ${item.category}`.toLowerCase().includes(needle))
+    );
+  }, [packData, query, activeCategory, packFilter]);
+
+  const packPhotoItems = useMemo(() => {
+    if (!packData || activeCategory !== 'packs') return [];
+    const needle = query.trim().toLowerCase();
+    return packData.PACK_PHOTO_ITEMS.filter(
+      (item) =>
+        (packFilter === 'all' || item.pack === packFilter) &&
+        (!needle || item.label.toLowerCase().includes(needle))
+    );
+  }, [packData, query, activeCategory, packFilter]);
+
+  const packAudioItems = useMemo(() => {
+    if (!packData) return [];
+    const needle = query.trim().toLowerCase();
+    return packData.PACK_AUDIO_ITEMS.filter(
+      (item) => !needle || `${item.label} ${item.category} ${item.kind}`.toLowerCase().includes(needle)
+    );
+  }, [packData, query]);
+
+  const addPackSvg = (item: PackDataModule['PACK_SVG_ITEMS'][number]) => {
+    onAddVectorShape({
+      source: 'illustration',
+      shapeId: item.id,
+      label: item.label,
+      category: item.category,
+      viewBox: item.viewBox,
+      svgMarkup: item.svgMarkup,
+      colorMode: item.colorMode,
+    });
+  };
+
+  const addPackAudio = (item: PackDataModule['PACK_AUDIO_ITEMS'][number]) => {
+    // Canvas audio is a visual motif (Task 1 audit: AudioSpec{motif,caption});
+    // the Play button above is the real-track preview. Track mux into
+    // export is out of scope here; caption carries the track title.
+    onAddPreset({
+      key: `pack-audio-${item.id}`,
+      name: item.label,
+      type: 'sticker',
+      category: 'stickers',
+      kind: 'audio',
+      audio: { motif: 'waveform', caption: item.label },
+      defaultColor: '#0099ff',
+      defaultSize: 240,
+    });
+  };
+
+  const renderPackSvgTile = (item: PackDataModule['PACK_SVG_ITEMS'][number]) => (
+    <button
+      key={item.id}
+      type="button"
+      onClick={() => addPackSvg(item)}
+      title={`Add ${item.label} · ${item.category}`}
+      className="group flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[12px] border border-[#262626] bg-[#1c1c1c] p-2 text-center transition-[border-color,background-color,transform] duration-150 hover:border-[#0099ff]/60 hover:bg-[#242424] active:scale-[0.97]"
+    >
+      <span
+        className="flex h-11 w-full items-center justify-center overflow-hidden rounded-[8px] bg-[#141414] p-1.5 text-[#cccccc] [&>svg]:h-full [&>svg]:w-full"
+        dangerouslySetInnerHTML={{ __html: item.svgMarkup }}
+      />
+      <span className="w-full truncate text-[10px] font-medium text-[#999999] group-hover:text-white">{item.label}</span>
+    </button>
+  );
+
+  const formatDuration = (ms: number) => {
+    const total = Math.round(ms / 1000);
+    return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+  };
 
   const renderPresetTile = (preset: ElementPreset, compact = false) => {
     const art = elementArtwork(preset);
@@ -465,6 +597,150 @@ export default function ElementsDrawer({
               </button>
             ))}
           </div>
+        ) : activeCategory === 'stickers' ? (
+          !packData ? (
+            <p className="rounded-[12px] border border-dashed border-[#262626] p-6 text-center text-[11.5px] text-[#777777]">Loading sticker packs…</p>
+          ) : packSvgItems.length === 0 ? (
+            <p className="rounded-[12px] border border-dashed border-[#262626] p-6 text-center text-[11.5px] text-[#777777]">No stickers match “{query}”.</p>
+          ) : (
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between text-[11px] font-medium text-[#999999]">
+                <span>Canvix stickers · MIT</span>
+                <span>{packSvgItems.length}</span>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {packSvgItems.slice(0, packLimit).map(renderPackSvgTile)}
+              </div>
+              {packSvgItems.length > packLimit && (
+                <button
+                  type="button"
+                  onClick={() => setPackLimit((n) => n + 96)}
+                  className="w-full cursor-pointer rounded-[10px] border border-[#262626] bg-[#1c1c1c] py-2 text-[11.5px] font-medium text-[#cccccc] transition hover:border-[#0099ff]/60 hover:text-white"
+                >
+                  Show more
+                </button>
+              )}
+            </div>
+          )
+        ) : activeCategory === 'packs' ? (
+          !packData ? (
+            <p className="rounded-[12px] border border-dashed border-[#262626] p-6 text-center text-[11.5px] text-[#777777]">Loading asset packs…</p>
+          ) : (
+            <div className="space-y-2.5">
+              <HorizontalPillScroll
+                ariaLabel="Asset pack filters"
+                arrowVariant="plain"
+                stripClassName="flex gap-1.5 overflow-x-auto py-0.5 scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              >
+                {[
+                  { id: 'all', label: 'All packs' },
+                  { id: 'canvix-illustrations', label: 'Canvix Illustrations · MIT' },
+                  { id: 'canvix-lucide-icons', label: 'Lucide Icons · ISC' },
+                  { id: 'doory-shapes', label: 'Doory Shapes · CC0' },
+                  { id: 'doory-graphics', label: 'Doory Graphics · CC0' },
+                  { id: 'doory-photos', label: 'Doory Photos · CC0' },
+                ].map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setPackFilter(f.id)}
+                    aria-pressed={packFilter === f.id}
+                    className={`studio-no-focus-ring inline-flex h-7 shrink-0 cursor-pointer items-center rounded-full px-3 text-[12px] font-medium tracking-[-0.01em] whitespace-nowrap transition-colors active:scale-[0.98] ${
+                      packFilter === f.id ? 'bg-white font-semibold text-[#0a0a0a]' : 'bg-[#1c1c1c] text-[#999999] hover:bg-[#262626] hover:text-white'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </HorizontalPillScroll>
+              <div className="flex items-center justify-between text-[11px] font-medium text-[#999999]">
+                <span>MIT / ISC / CC0 packs — see THIRD_PARTY.md</span>
+                <span>{packSvgItems.length + packPhotoItems.length}</span>
+              </div>
+              {packSvgItems.length === 0 && packPhotoItems.length === 0 ? (
+                <p className="rounded-[12px] border border-dashed border-[#262626] p-6 text-center text-[11.5px] text-[#777777]">No pack assets match “{query}”.</p>
+              ) : (
+                <>
+                  <div className="grid grid-cols-3 gap-2">
+                    {packSvgItems.slice(0, packLimit).map(renderPackSvgTile)}
+                    {packPhotoItems.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => onAddPixabotsAsset({ id: item.id, kind: 'png', url: item.url, label: item.label, width: item.width, height: item.height })}
+                        title={`Add ${item.label} · Photo · ${item.credit}`}
+                        className="group flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[12px] border border-[#262626] bg-[#1c1c1c] p-2 text-center transition-[border-color,background-color,transform] duration-150 hover:border-[#0099ff]/60 hover:bg-[#242424] active:scale-[0.97]"
+                      >
+                        <span className="flex h-11 w-full items-center justify-center overflow-hidden rounded-[8px] bg-[#141414]">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={item.url} alt={item.label} loading="lazy" decoding="async" draggable={false} className="h-full w-full object-cover" />
+                        </span>
+                        <span className="w-full truncate text-[10px] font-medium text-[#999999] group-hover:text-white">{item.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                  {packSvgItems.length > packLimit && (
+                    <button
+                      type="button"
+                      onClick={() => setPackLimit((n) => n + 96)}
+                      className="w-full cursor-pointer rounded-[10px] border border-[#262626] bg-[#1c1c1c] py-2 text-[11.5px] font-medium text-[#cccccc] transition hover:border-[#0099ff]/60 hover:text-white"
+                    >
+                      Show more
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          )
+        ) : activeCategory === 'audio' ? (
+          !packData ? (
+            <p className="rounded-[12px] border border-dashed border-[#262626] p-6 text-center text-[11.5px] text-[#777777]">Loading audio library…</p>
+          ) : packAudioItems.length === 0 ? (
+            <p className="rounded-[12px] border border-dashed border-[#262626] p-6 text-center text-[11.5px] text-[#777777]">No audio tracks match “{query}”.</p>
+          ) : (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-[11px] font-medium text-[#999999]">
+                <span>CC0 audio — ▶ previews, click adds a waveform</span>
+                <span>{packAudioItems.length}</span>
+              </div>
+              {packAudioItems.map((item) => {
+                const playing = playingAudioId === item.id;
+                const bars = item.peaks.filter((_, i) => i % 3 === 0);
+                return (
+                  <div
+                    key={item.id}
+                    className={`flex items-center gap-2.5 rounded-[12px] border border-[#262626] bg-[#1c1c1c] p-2 transition hover:border-[#0099ff]/60 ${playing ? 'border-[#0099ff]/60 bg-[#242424]' : ''}`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => toggleAudioPreview(item.id, item.url)}
+                      aria-label={playing ? `Stop preview ${item.label}` : `Play preview ${item.label}`}
+                      aria-pressed={playing}
+                      className="studio-no-focus-ring grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full bg-[#0099ff] text-white transition hover:bg-[#33adff] active:scale-[0.97]"
+                    >
+                      {playing ? <Pause size={15} /> : <Play size={15} />}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => addPackAudio(item)}
+                      title={`Add ${item.label} waveform`}
+                      className="group flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-left"
+                    >
+                      <span className="flex h-6 min-w-0 flex-1 items-end gap-[2px] overflow-hidden" aria-hidden="true">
+                        {bars.map((v, i) => (
+                          <span key={i} className="w-[3px] shrink-0 rounded-sm bg-[#0099ff]" style={{ height: `${Math.max(8, v)}%` }} />
+                        ))}
+                      </span>
+                      <span className="max-w-[42%] shrink-0 text-right">
+                        <span className="block truncate text-[10.5px] font-medium text-[#cccccc] group-hover:text-white">{item.label}</span>
+                        <span className="block text-[9.5px] text-[#777777]">{formatDuration(item.durationMs)}{item.bpm ? ` · ${item.bpm} BPM` : ''}</span>
+                      </span>
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )
         ) : activeCategory ? (
           <div className="space-y-3">
             {groups.length > 2 && (

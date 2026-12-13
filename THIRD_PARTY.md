@@ -32,6 +32,50 @@ repository that carry the material.
 - **No trademark rights** in the name "Canvix" are granted by the MIT
   license; converted templates use `canvix-<slug>` ids purely as provenance
   identifiers.
+- **Asset packs (Task 18)** — files under `Real_Assests/packs/` ingested by
+  `scripts/ingest-asset-packs.mjs`; per-file licence/bytes/sha256 in
+  `Real_Assests/packs/manifest.json`:
+  - `canvix-stickers/` (126 SVG stickers) and `canvix-illustrations/`
+    (48 SVG illustrations) — Canvix MIT data above (© 2026 Ashiq Hussain
+    Mir) from `src/lib/stickers/*.ts` and `src/lib/assets/illustrations.ts`.
+  - `canvix-sfx/` (16 synthesized `.wav` effects) — CC0-1.0, original
+    Canvix-project synthesis with no samples or third-party recordings
+    (source licence manifest: Canvix `docs/SOUND.md`).
+  - Canvix bundled photos (`public/photos/`, 42 files) are **not**
+    ingested: the source carries no per-file licence manifest.
+  - Canvix logo/brand/OG assets are not ingested (trademark assets).
+
+## Lucide Icons — ISC License
+
+- **Work:** the 562 stroke icons in `Real_Assests/packs/canvix-lucide-icons/`,
+  flattened to SVG files in a 100×100 viewBox from the Canvix offline icon
+  pack (`src/lib/assets/icon-pack.ts`), itself extracted from the
+  ISC-licensed lucide set.
+- **Copyright:** Lucide Icons and Contributors.
+- **License:** ISC License (spdx `ISC`) — permission to use, copy, modify
+  and redistribute with the copyright and permission notice retained.
+  Pixelify's existing icon sync ships no lucide pack, so this set is not
+  a duplicate of `scripts/sync-icon-packs.mjs` output.
+
+## Doory CC0 corpora — CC0-1.0 (outputs only)
+
+- **Work:** `Real_Assests/packs/doory-shapes/` (168 generated SVG shapes),
+  `doory-graphics/` (404 generated SVG graphics: backgrounds/patterns,
+  frames/badges, dividers/borders, speech bubbles, social glyphs, sale
+  badges, charts, doodles), `doory-audio-library/` (112 synthesized
+  Opus-in-Ogg tracks: 24 music + 88 SFX), and `doory-photos/` (5 StockSnap
+  photos credited per file in the pack manifest).
+- **Licence:** CC0-1.0 (public-domain dedication; no attribution required;
+  per-file credit retained in the manifest as a courtesy).
+- **Provenance:** the shapes/graphics are the *outputs* of Doory's
+  generators and the audio is the set listed in Doory's
+  `backend/data/audio_library.json` (sha256-verified at ingest). Only
+  outputs were taken; Doory's Attribution Assurance License (AAL)
+  **code, generator code, starter templates and thumbnails were not
+  copied** and no AAL credit is shipped. Doory SSO brand-logo SVGs,
+  mascots and app icons were likewise excluded. URL-indexed packs
+  (Open Doodles, Open Peeps) ship no files in the source repo and were
+  excluded rather than fetched.
 
 ## Google Fonts — OFL / Apache-2.0 (per family)
 
