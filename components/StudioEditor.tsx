@@ -2502,6 +2502,78 @@ export default function StudioEditor() {
     }
   };
 
+  // Multi-page ZIP (Task 13): renders every visible page at its RESOLVED
+  // per-page size (Task 10) and packs the blobs with structured names
+  // (`<title>_<platform>_<preset>_<W>x<H>_pNN.ext`), so mixed-size decks
+  // keep each page's own dimensions in its entry name. PDF is a single
+  // multi-page blob, so its ZIP holds one simply-named .pdf entry.
+  // exportFilenames/fflate loads on demand, like the animation exporter.
+  const handleExportAllPagesZip = async (format: 'png' | 'svg' | 'pdf', quality = 0.94) => {
+    if (!activePage) return;
+    const visible = pages
+      .map((page, index) => ({ page, index }))
+      .filter(({ page }) => !page.hidden);
+    if (!visible.length) {
+      pushToast('warning', 'No visible pages to export');
+      return;
+    }
+    setNotice(format === 'pdf' ? 'Preparing PDF…' : 'Preparing all pages (.zip)…');
+    try {
+      const { simpleExportStem, structuredExportName, uniqueExportNames, zipExportFiles } =
+        await import('@/lib/exportFilenames');
+      let files: { name: string; blob: Blob }[];
+      if (format === 'pdf') {
+        const blob = await renderStudioPagesToPdfBlob(pages, width, height, (complete, total) =>
+          setNotice(`Rendering PDF page ${complete} of ${total}…`)
+        );
+        files = [{ name: `${simpleExportStem(fileName || 'pixelify-design')}.pdf`, blob }];
+      } else {
+        const rendered: { name: string; blob: Blob }[] = [];
+        for (let v = 0; v < visible.length; v += 1) {
+          const { page, index } = visible[v];
+          const size = resolvePageSize(page, { width, height });
+          setNotice(`Preparing ZIP page ${v + 1} of ${visible.length}…`);
+          const blob =
+            format === 'svg'
+              ? await renderStudioPageToSvgBlob(page, index, pages.length, size.width, size.height)
+              : await renderStudioPageToBlob(page, index, pages.length, size.width, size.height, 'png', quality);
+          const matchedFormat = findMatchingStudioFormat(size.width, size.height, formatId);
+          rendered.push({
+            name: structuredExportName({
+              title: page.title?.trim() || fileName,
+              platform: matchedFormat?.platform,
+              preset: matchedFormat?.id,
+              width: size.width,
+              height: size.height,
+              pageIndex: v,
+              totalPages: visible.length,
+              ext: format === 'svg' ? 'svg' : exportExtensionForBlobType(blob.type, 'png'),
+            }),
+            blob,
+          });
+        }
+        const uniqueNames = uniqueExportNames(rendered.map((entry) => entry.name));
+        files = rendered.map((entry, i) => ({ name: uniqueNames[i], blob: entry.blob }));
+      }
+      const zipBlob = await zipExportFiles(files);
+      const url = URL.createObjectURL(zipBlob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${simpleExportStem(fileName || 'pixelify-design')}.zip`;
+      a.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      pushToast(
+        'success',
+        'Exported ZIP',
+        `${visible.length} ${visible.length === 1 ? 'page' : 'pages'} · ${formatBytes(zipBlob.size)}`
+      );
+    } catch (err) {
+      pushToast('error', 'ZIP export failed', err instanceof Error ? err.message : undefined);
+    } finally {
+      setNotice('');
+    }
+  };
+
   const handleExportDoc = async (format: 'docx' | 'pdf' | 'md' | 'html') => {
     const title = fileName.trim() || 'Untitled document';
     const labelMap: Record<typeof format, string> = {
@@ -3094,6 +3166,7 @@ export default function StudioEditor() {
         onSave={(asCopy) => void handleSaveProject(Boolean(asCopy))}
         docMode={docMode}
         onExport={(fmt, quality) => void handleExport(fmt, quality)}
+        onExportAllPagesZip={(fmt, quality) => void handleExportAllPagesZip(fmt, quality)}
         onExportDoc={(fmt) => void handleExportDoc(fmt)}
         onExportProjectJson={() => void handleExportProjectJson()}
         onImportProjectJson={() => projectImportRef.current?.click()}

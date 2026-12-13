@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import {
+  Archive,
   Check,
   ChevronDown,
   CloudCheck,
@@ -51,6 +52,8 @@ interface EditorTopBarProps {
   docMode?: 'auto' | null;
   onSave: (asCopy?: boolean) => void;
   onExport: (format: 'png' | 'jpeg' | 'webp' | 'svg' | 'pdf' | 'gif' | 'mp4', quality: number) => void;
+  /** Multi-page ZIP export (Task 13); omitted hides the ZIP section. */
+  onExportAllPagesZip?: (format: 'png' | 'svg' | 'pdf', quality: number) => void;
   onExportDoc?: (format: 'docx' | 'pdf' | 'md' | 'html') => void;
   onExportProjectJson: () => void;
   onImportProjectJson: () => void;
@@ -124,6 +127,7 @@ export default function EditorTopBar({
   docMode,
   onSave,
   onExport,
+  onExportAllPagesZip,
   onExportDoc,
   onExportProjectJson,
   onImportProjectJson,
@@ -583,7 +587,7 @@ export default function EditorTopBar({
           </button>
 
           {exportMenuOpen && (
-            <div className="studio-popover origin-top-right absolute right-0 top-[calc(100%+8px)] z-50 w-56 rounded-[15px] border border-[#262626] bg-[#141414] p-1.5 shadow-[0_24px_60px_rgba(0,0,0,0.75)]">
+            <div className="studio-popover origin-top-right absolute right-0 top-[calc(100%+8px)] z-50 max-h-[calc(100dvh-72px)] w-56 overflow-y-auto rounded-[15px] border border-[#262626] bg-[#141414] p-1.5 shadow-[0_24px_60px_rgba(0,0,0,0.75)]">
               <div className="px-3 py-1.5 text-[10px] font-medium uppercase tracking-wider text-[#666666]">
                 {docMode === 'auto' ? 'Export Document' : `Export (${width}×${height})`}
               </div>
@@ -631,6 +635,27 @@ export default function EditorTopBar({
                       <Download size={12} className="text-[#0099ff]" />
                     </button>
                     ))}
+                  {onExportAllPagesZip && (
+                    <div className="mt-1.5 border-t border-[#262626] px-1 pb-1 pt-2">
+                      <div className="px-2 pb-1 text-[10px] font-medium uppercase tracking-wider text-[#999999]">
+                        Download all pages (.zip)
+                      </div>
+                      {(['png', 'svg', 'pdf'] as const).map((fmt) => (
+                        <button
+                          key={fmt}
+                          type="button"
+                          onClick={() => {
+                            setExportMenuOpen(false);
+                            onExportAllPagesZip(fmt, exportQualityValue);
+                          }}
+                          className="flex min-h-[44px] w-full items-center justify-between rounded-[10px] px-3 py-2 text-left text-[12px] text-white transition-colors duration-150 ease-out hover:bg-[#1c1c1c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0099ff]"
+                        >
+                          <span>All pages · {fmt.toUpperCase()} (.zip)</span>
+                          <Archive size={12} className="text-[#0099ff]" aria-hidden="true" />
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   <div className="mt-1.5 border-t border-[#262626] px-3 pb-1.5 pt-2.5">
                     <div className="mb-1.5 text-[10px] font-medium uppercase tracking-wider text-[#666666]">
                       Quality · JPEG/WebP
