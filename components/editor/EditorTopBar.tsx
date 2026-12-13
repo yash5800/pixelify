@@ -13,6 +13,7 @@ import {
   FolderOpen,
   HelpCircle,
   Home,
+  LayoutTemplate,
   Maximize2,
   MessageSquare,
   Pencil,
@@ -53,6 +54,7 @@ interface EditorTopBarProps {
   onExportDoc?: (format: 'docx' | 'pdf' | 'md' | 'html') => void;
   onExportProjectJson: () => void;
   onImportProjectJson: () => void;
+  onSaveAsTemplate?: () => void;
   onOpenShortcuts: () => void;
   commentsOpen: boolean;
   onToggleComments: () => void;
@@ -115,6 +117,7 @@ export default function EditorTopBar({
   onExportDoc,
   onExportProjectJson,
   onImportProjectJson,
+  onSaveAsTemplate,
   onOpenShortcuts,
   commentsOpen,
   onToggleComments,
@@ -228,6 +231,19 @@ export default function EditorTopBar({
                 >
                   <FolderOpen size={14} className="text-[#999999]" />
                   <span>Save as new copy</span>
+                </button>
+              )}
+              {onSaveAsTemplate && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFileMenuOpen(false);
+                    onSaveAsTemplate();
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-[10px] px-3 py-2 text-left text-[12px] text-[#cccccc] transition-colors hover:bg-[#1c1c1c] hover:text-white active:scale-[0.98]"
+                >
+                  <LayoutTemplate size={14} className="text-[#0099ff]" />
+                  <span>Save as template</span>
                 </button>
               )}
               <button

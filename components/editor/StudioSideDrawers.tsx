@@ -43,6 +43,12 @@ import {
   extractTemplateFields,
   type TemplateField,
 } from '@/lib/templateFields';
+import {
+  BULK_CSV_ROW_CAP,
+  parseBulkCsv,
+  type BulkFillProgress,
+  type BulkFillResult,
+} from '@/lib/csvBulkFill';
 
 export { STUDIO_TEMPLATES, type StarterTemplateId };
 
@@ -160,12 +166,14 @@ export function TemplatesDrawer({
   docMode,
   onQueryChange,
   onApplyTemplate,
+  onBulkFillTemplate,
 }: {
   query: string;
   activeFormat?: StudioFormatPreset | null;
   docMode?: 'auto' | null;
   onQueryChange: (q: string) => void;
   onApplyTemplate: (templateId: StarterTemplateId) => void;
+  onBulkFillTemplate?: (templateId: StarterTemplateId) => void;
 }) {
   const hasContext = Boolean(activeFormat || docMode === 'auto');
   const [filterId, setFilterId] = useState<string>(hasContext ? 'for-format' : 'All');
@@ -264,6 +272,9 @@ export function TemplatesDrawer({
 
   const preview = previewId ? STUDIO_TEMPLATES.find((t) => t.id === previewId) : null;
   const previewAspect = preview ? getTemplateAspectRatio(preview.ratio) : null;
+  const previewSmartFields = preview
+    ? extractTemplateFields(getTemplatePages(preview).flatMap((page) => page.layers), preview.fields)
+    : [];
   const toggleFavorite = (id: string) => {
     const next = favorites.includes(id) ? favorites.filter((v) => v !== id) : [id, ...favorites];
     setFavorites(next);
@@ -569,17 +580,25 @@ export function TemplatesDrawer({
                     Simplified elements: {preview.degraded.join(', ')} arrive as editable placeholders.
                   </p>
                 ) : null}
-                {(() => {
-                  const smartFields = extractTemplateFields(
-                    getTemplatePages(preview).flatMap((page) => page.layers),
-                    preview.fields
-                  );
-                  return smartFields.length ? (
-                    <p className="mt-0.5 text-[11px] leading-relaxed text-[#999999]">
-                      Fillable template — fields: {smartFields.map((f) => f.label).join(', ')}. Applying opens a fill form first.
-                    </p>
-                  ) : null;
-                })()}
+                {previewSmartFields.length > 0 && (
+                  <p className="mt-0.5 text-[11px] leading-relaxed text-[#999999]">
+                    Fillable template — fields: {previewSmartFields.map((f) => f.label).join(', ')}. Applying opens a fill form first.
+                  </p>
+                )}
+                {previewSmartFields.length > 0 && onBulkFillTemplate && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const templateId = preview.id;
+                      setPreviewId(null);
+                      onBulkFillTemplate(templateId);
+                    }}
+                    className="mt-2.5 inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full border border-[#262626] bg-[#1c1c1c] px-4 text-[12px] font-medium text-white transition-colors duration-150 hover:border-white/40"
+                  >
+                    <Upload size={13} />
+                    <span>Bulk fill from CSV</span>
+                  </button>
+                )}
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 <button
@@ -714,6 +733,313 @@ export function TemplateFillDialog({
   );
 }
 
+/** Controls handed to the caller's bulk-fill runner (Task 7). */
+export interface BulkFillRunControls {
+  onProgress: (progress: BulkFillProgress) => void;
+  shouldCancel: () => boolean;
+}
+
+/**
+ * CSV bulk-fill dialog (Task 7): pick a CSV whose headers provide
+ * every field key, preview valid rows + per-row errors (hard header
+ * errors block the run), then create one project per row — max
+ * BULK_CSV_ROW_CAP (100), saved sequentially. Cancelling mid-run
+ * keeps the projects already created; the summary says so.
+ */
+export function BulkFillDialog({
+  template,
+  fields,
+  onClose,
+  onRunBulkFill,
+}: {
+  template: (typeof STUDIO_TEMPLATES)[number];
+  fields: TemplateField[];
+  onClose: () => void;
+  onRunBulkFill: (
+    rows: Record<string, string>[],
+    controls: BulkFillRunControls
+  ) => Promise<BulkFillResult>;
+}) {
+  const [fileName, setFileName] = useState('');
+  const [parsed, setParsed] = useState<ReturnType<typeof parseBulkCsv> | null>(null);
+  const [hardError, setHardError] = useState<string | null>(null);
+  const [running, setRunning] = useState(false);
+  const [progress, setProgress] = useState<BulkFillProgress | null>(null);
+  const [result, setResult] = useState<BulkFillResult | null>(null);
+  const cancelRef = useRef(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const requestCancelOrClose = () => {
+    if (running) cancelRef.current = true;
+    else onClose();
+  };
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') requestCancelOrClose();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+    // requestCancelOrClose reads current running/close state via refs below
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [running, onClose]);
+
+  const handleFile = async (file: File) => {
+    setFileName(file.name);
+    setHardError(null);
+    setResult(null);
+    setProgress(null);
+    setParsed(null);
+    try {
+      const text = await file.text();
+      setParsed(parseBulkCsv(text, fields));
+    } catch (error) {
+      setHardError(error instanceof Error ? error.message : 'Could not read that CSV file.');
+    }
+  };
+
+  const handleStart = async () => {
+    if (!parsed || parsed.rows.length === 0 || running) return;
+    cancelRef.current = false;
+    setRunning(true);
+    setResult(null);
+    setProgress(null);
+    try {
+      const outcome = await onRunBulkFill(parsed.rows, {
+        onProgress: (next) => setProgress(next),
+        shouldCancel: () => cancelRef.current,
+      });
+      setResult(outcome);
+    } catch (error) {
+      setHardError(error instanceof Error ? error.message : 'Bulk fill could not finish.');
+    } finally {
+      setRunning(false);
+    }
+  };
+
+  const progressPct = progress && progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : 0;
+
+  return (
+    <div
+      className="fixed inset-0 z-[130] grid place-items-center bg-black/80 p-4"
+      role="presentation"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) requestCancelOrClose();
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="bulk-fill-title"
+        className="studio-modal flex max-h-[85vh] w-full max-w-[480px] flex-col rounded-[20px] border border-[#262626] bg-[#141414] p-5 shadow-2xl"
+      >
+        <h3 id="bulk-fill-title" className="truncate text-[14px] font-semibold text-white">
+          Bulk fill from CSV — {template.title}
+        </h3>
+        <p className="mt-1 text-[12px] leading-relaxed text-[#999999]">
+          Creates one project per row (up to {BULK_CSV_ROW_CAP}). Projects already created stay saved if you cancel.
+        </p>
+
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".csv,text/csv"
+          className="hidden"
+          aria-label="Choose a CSV file"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (file) void handleFile(file);
+            event.target.value = '';
+          }}
+        />
+        <button
+          type="button"
+          disabled={running}
+          onClick={() => fileInputRef.current?.click()}
+          className="mt-4 inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-[#262626] bg-[#1c1c1c] px-4 text-[12px] font-medium text-white transition-colors duration-150 hover:border-white/40 disabled:opacity-50"
+        >
+          <Upload size={14} />
+          <span className="max-w-full truncate">{fileName || 'Choose CSV file'}</span>
+        </button>
+        <p className="mt-2 text-[11px] leading-relaxed text-[#999999]">
+          Headers needed: <span className="text-[#cccccc]">{fields.map((f) => f.key).join(', ')}</span>
+        </p>
+
+        {hardError && (
+          <p className="mt-3 rounded-[10px] border border-[#ff5577]/40 bg-[#ff5577]/10 px-3 py-2.5 text-[11.5px] leading-relaxed text-[#ff9bb0]" role="alert">
+            {hardError}
+          </p>
+        )}
+
+        {parsed && (
+          <div className="mt-3 min-h-0">
+            <p className="text-[12px] leading-relaxed text-white">
+              {parsed.rows.length} valid row{parsed.rows.length === 1 ? '' : 's'} ready
+              {parsed.truncated ? ` — truncated at the ${BULK_CSV_ROW_CAP}-row cap; extra rows are skipped` : ''}
+              {parsed.errors.length ? ` · ${parsed.errors.length} row${parsed.errors.length === 1 ? '' : 's'} skipped` : ''}
+            </p>
+            {parsed.errors.length > 0 && (
+              <ul className="mt-2 max-h-36 space-y-1 overflow-y-auto rounded-[10px] border border-[#262626] bg-[#090909] p-2.5 text-[11px] leading-relaxed text-[#999999]">
+                {parsed.errors.map((error) => (
+                  <li key={`${error.row}-${error.message}`}>
+                    <span className="font-medium text-[#cccccc]">Row {error.row}:</span> {error.message}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+
+        {running && (
+          <div className="mt-4">
+            <p className="text-[12px] text-[#999999]" aria-live="polite">
+              Creating projects… {progress ? `${progress.done} of ${progress.total}` : ''}
+            </p>
+            <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-[#090909]">
+              <span
+                className="block h-full rounded-full bg-white transition-[width] duration-150"
+                style={{ width: `${progressPct}%` }}
+              />
+            </span>
+          </div>
+        )}
+
+        {result && !running && (
+          <div className="mt-4 rounded-[10px] border border-[#262626] bg-[#090909] p-3 text-[12px] leading-relaxed text-[#999999]" aria-live="polite">
+            <p className="text-white">
+              Created {result.created} project{result.created === 1 ? '' : 's'}
+              {result.failed.length ? ` · ${result.failed.length} failed` : ''}
+              {result.cancelled ? ' · cancelled' : ''}
+            </p>
+            {result.cancelled && (
+              <p className="mt-1">Cancelled — the {result.created} already-created project{result.created === 1 ? '' : 's'} remain in Projects.</p>
+            )}
+            {result.failed.length > 0 && (
+              <ul className="mt-1.5 space-y-1">
+                {result.failed.map((failure) => (
+                  <li key={`${failure.row}-${failure.message}`}>
+                    <span className="font-medium text-[#cccccc]">Row {failure.row}:</span> {failure.message}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+
+        <div className="mt-5 flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={requestCancelOrClose}
+            className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center rounded-full border border-[#262626] bg-[#1c1c1c] px-4 text-[12px] font-medium text-white transition-colors duration-150 hover:border-white/40"
+          >
+            {running ? 'Cancel bulk fill' : 'Close'}
+          </button>
+          {result && !running ? (
+            <button
+              type="button"
+              onClick={onClose}
+              className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center rounded-full bg-white px-5 text-[12px] font-semibold text-black transition duration-150 hover:bg-white/90 active:scale-[0.98]"
+            >
+              Done
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={!parsed || parsed.rows.length === 0 || running}
+              onClick={() => void handleStart()}
+              className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center rounded-full bg-white px-5 text-[12px] font-semibold text-black transition duration-150 hover:bg-white/90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              {running ? 'Creating…' : 'Create projects'}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Save-as-template name dialog (Task 7): the File menu entry hands
+ * the trimmed name to the caller, which stores a page snapshot via
+ * saveAsUserTemplate in lib/localProjects.
+ */
+export function SaveAsTemplateDialog({
+  initialName,
+  onCancel,
+  onSave,
+}: {
+  initialName: string;
+  onCancel: () => void;
+  onSave: (name: string) => void;
+}) {
+  const [name, setName] = useState(initialName.trim());
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCancel();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [onCancel]);
+
+  return (
+    <div
+      className="fixed inset-0 z-[130] grid place-items-center bg-black/80 p-4"
+      role="presentation"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onCancel();
+      }}
+    >
+      <form
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="save-as-template-title"
+        className="studio-modal flex w-full max-w-[440px] flex-col rounded-[20px] border border-[#262626] bg-[#141414] p-5 shadow-2xl"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const trimmed = name.trim();
+          if (trimmed) onSave(trimmed);
+        }}
+      >
+        <h3 id="save-as-template-title" className="text-[14px] font-semibold text-white">
+          Save as template
+        </h3>
+        <p className="mt-1 text-[12px] leading-relaxed text-[#999999]">
+          Stores a snapshot of the current pages on this device, ready to reuse as a template.
+        </p>
+        <label className="mt-4 block" htmlFor="save-as-template-name">
+          <span className="block text-[12px] font-medium text-white">Template name</span>
+          <input
+            id="save-as-template-name"
+            type="text"
+            autoFocus
+            value={name}
+            placeholder="My template"
+            onChange={(e) => setName(e.target.value)}
+            className="mt-1.5 h-11 w-full rounded-[10px] border border-[#262626] bg-[#090909] px-3 text-[13px] text-white outline-none transition-colors duration-150 placeholder:text-[#666666] focus:border-[#0099ff]"
+          />
+        </label>
+        <div className="mt-5 flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center rounded-full border border-[#262626] bg-[#1c1c1c] px-4 text-[12px] font-medium text-white transition-colors duration-150 hover:border-white/40"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={!name.trim()}
+            className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center rounded-full bg-white px-5 text-[12px] font-semibold text-black transition duration-150 hover:bg-white/90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Save template
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
 export function UploadsDrawer({
   uploads,
   onTriggerUpload,
@@ -804,6 +1130,7 @@ export function ProjectsDrawer({
   onSave,
   onOpenProject,
   onDeleteProject,
+  onBulkFillFromCsv,
 }: {
   projects: LocalProjectSummary[];
   currentProjectId: string | null;
@@ -813,8 +1140,18 @@ export function ProjectsDrawer({
   onSave: (asCopy?: boolean) => void;
   onOpenProject: (id: string) => void;
   onDeleteProject: (id: string) => void;
+  onBulkFillFromCsv?: (templateId: StarterTemplateId) => void;
 }) {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [bulkTemplateId, setBulkTemplateId] = useState('');
+  const smartTemplates = useMemo(
+    () =>
+      STUDIO_TEMPLATES.filter(
+        (t) => extractTemplateFields(getTemplatePages(t).flatMap((page) => page.layers), t.fields).length > 0
+      ),
+    []
+  );
+  const selectedBulkTemplateId = (bulkTemplateId || smartTemplates[0]?.id || '') as StarterTemplateId | '';
 
   return (
     <div className="flex h-full flex-col">
@@ -851,6 +1188,38 @@ export function ProjectsDrawer({
             )}
           </div>
         </div>
+        {onBulkFillFromCsv && smartTemplates.length > 0 && (
+          <div className="mt-4 border-t border-[#262626] pt-4">
+            <label htmlFor="bulk-fill-template" className="block text-[12px] font-semibold text-white">
+              Bulk fill from CSV
+            </label>
+            <p className="mt-1 text-[11px] leading-relaxed text-[#999999]">
+              Create one project per row (up to {BULK_CSV_ROW_CAP}) from a fillable template.
+            </p>
+            <select
+              id="bulk-fill-template"
+              value={selectedBulkTemplateId}
+              onChange={(e) => setBulkTemplateId(e.target.value)}
+              disabled={projectBusy}
+              className="mt-2.5 h-11 w-full cursor-pointer rounded-[10px] border border-[#262626] bg-[#090909] px-3 text-[12.5px] text-white outline-none transition-colors duration-150 [color-scheme:dark] focus:border-[#0099ff] disabled:opacity-50"
+            >
+              {smartTemplates.map((template) => (
+                <option key={template.id} value={template.id}>
+                  {template.title}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              disabled={projectBusy || !selectedBulkTemplateId}
+              onClick={() => selectedBulkTemplateId && onBulkFillFromCsv(selectedBulkTemplateId)}
+              className="mt-2 inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-[#262626] bg-[#1c1c1c] px-4 text-[12px] font-medium text-white transition-colors duration-150 hover:border-white/40 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Upload size={13} />
+              <span>Bulk fill from CSV</span>
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="studio-hover-scroll min-h-0 flex-1 space-y-2 overflow-y-auto p-4">

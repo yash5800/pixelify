@@ -2,7 +2,14 @@
  * Image bytes and font binaries live in IndexedDB on this browser; only small
  * metadata and layer state are read while pickers are open. */
 
-import type { StudioCustomFontRecord, StudioUploadSummary } from './studioTypes';
+import type {
+  StudioCustomFontRecord,
+  StudioDocContent,
+  StudioLayer,
+  StudioPage,
+  StudioProjectState,
+  StudioUploadSummary,
+} from './studioTypes';
 
 const DB_NAME = 'pixelify-local-projects';
 const DB_VERSION = 2;
@@ -41,7 +48,22 @@ export interface SaveProjectReceipt {
   storageLocation: string;
 }
 
-export type LocalProjectKind = 'studio' | 'cutout';
+export type LocalProjectKind = 'studio' | 'cutout' | 'user-template';
+
+/**
+ * Kind filter over a stored record's `state.editorType` discriminator.
+ * 'user-template' is a stored field value only (Task 7, ruling R4) —
+ * no new object store and no DB version bump. Legacy cutout records
+ * without a studio editorType still match 'cutout'; user templates
+ * never leak into studio/cutout lists.
+ */
+export function matchesLocalProjectKind(state: unknown, kind?: LocalProjectKind): boolean {
+  if (!kind) return true;
+  const editorType = (state as { editorType?: string } | null)?.editorType;
+  if (kind === 'user-template') return editorType === 'user-template';
+  if (kind === 'studio') return editorType === 'studio';
+  return editorType !== 'studio' && editorType !== 'user-template';
+}
 
 interface ProjectRecord extends LocalProjectSummary {
   state: unknown;
@@ -97,11 +119,7 @@ export async function listLocalProjects(kind?: LocalProjectKind): Promise<LocalP
     });
     await transactionDone(tx);
     return records
-      .filter((record) => {
-        if (!kind) return true;
-        const editorType = (record.state as { editorType?: string } | null)?.editorType;
-        return kind === 'studio' ? editorType === 'studio' : editorType !== 'studio';
-      })
+      .filter((record) => matchesLocalProjectKind(record.state, kind))
       .map(({ id, name, sourceName, updatedAt, hasResult, signature, width, height, pageCount, layerCount }) => ({
         id,
         name,
@@ -224,6 +242,114 @@ export async function deleteLocalProject(id: string): Promise<void> {
   } finally {
     db.close();
   }
+}
+
+// ---------------------------------------------------------------------------
+// User Templates (save-as-template, Task 7 — ruling R4: stored in the existing
+// projects store under editorType 'user-template'; no DB version bump, no new
+// asset pipeline. Page snapshots only: embedded layer Blobs are dropped and
+// assets stay referenced by uploadId / durable src, exactly as today.)
+// ---------------------------------------------------------------------------
+
+export interface UserTemplateSnapshot {
+  editorType: 'user-template';
+  name: string;
+  pages: StudioPage[];
+  width: number;
+  height: number;
+  docMode?: 'auto' | null;
+  docContent?: StudioDocContent;
+  createdAt: number;
+}
+
+export type UserTemplateSourceState = Pick<
+  StudioProjectState,
+  'pages' | 'width' | 'height' | 'docMode' | 'docContent'
+>;
+
+function cloneTemplateValue<T>(value: T): T {
+  if (typeof structuredClone === 'function') {
+    try {
+      return structuredClone(value);
+    } catch {
+      // fall through to JSON clone (snapshot layers are plain data by now)
+    }
+  }
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
+function snapshotTemplateLayer(layer: StudioLayer): StudioLayer {
+  const { blob: _droppedBlob, ...rest } = layer;
+  const copy = cloneTemplateValue(rest) as StudioLayer;
+  if (typeof copy.src === 'string' && copy.src.startsWith('blob:')) copy.src = undefined;
+  if (typeof copy.originalSrc === 'string' && copy.originalSrc.startsWith('blob:')) copy.originalSrc = undefined;
+  return copy;
+}
+
+/**
+ * Builds the stored user-template snapshot from a project state:
+ * deep-cloned pages with embedded `blob` bytes removed (assets are
+ * referenced by `uploadId` / durable `src` as today) and dead
+ * `blob:` object URLs stripped. The input state is never mutated.
+ */
+export function buildUserTemplateSnapshot(
+  name: string,
+  state: UserTemplateSourceState,
+  createdAt: number = Date.now()
+): UserTemplateSnapshot {
+  if (!state?.pages?.length) {
+    throw new Error('Save-as-template needs at least one page.');
+  }
+  return {
+    editorType: 'user-template',
+    name: name.trim() || 'Untitled template',
+    pages: state.pages.map((page) => ({
+      ...cloneTemplateValue(page),
+      layers: page.layers.map((layer) => snapshotTemplateLayer(layer)),
+    })),
+    width: state.width,
+    height: state.height,
+    ...(state.docMode !== undefined ? { docMode: state.docMode } : {}),
+    ...(state.docContent !== undefined ? { docContent: cloneTemplateValue(state.docContent) } : {}),
+    createdAt,
+  };
+}
+
+function newUserTemplateId(): string {
+  return typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+export async function saveAsUserTemplate(
+  name: string,
+  state: UserTemplateSourceState
+): Promise<SaveProjectReceipt> {
+  const snapshot = buildUserTemplateSnapshot(name, state);
+  const firstImage = state.pages
+    .flatMap((page) => page.layers)
+    .find((layer) => layer.kind === 'image' && layer.blob);
+  const layerCount = state.pages.reduce((total, page) => total + page.layers.length, 0);
+  return saveLocalProject<UserTemplateSnapshot>({
+    id: `user-template-${newUserTemplateId()}`,
+    name: snapshot.name,
+    sourceName: snapshot.name,
+    updatedAt: snapshot.createdAt,
+    hasResult: false,
+    width: snapshot.width,
+    height: snapshot.height,
+    pageCount: snapshot.pages.length,
+    layerCount,
+    // saveLocalProject requires a source Blob; previews are not rendered
+    // for templates (the snapshot pages are the payload), so reuse the
+    // first image layer's blob when present, else an empty PNG blob.
+    source: firstImage?.blob ?? new Blob([], { type: 'image/png' }),
+    state: snapshot,
+  });
+}
+
+export async function listUserTemplates(): Promise<LocalProjectSummary[]> {
+  return listLocalProjects('user-template');
 }
 
 // ---------------------------------------------------------------------------

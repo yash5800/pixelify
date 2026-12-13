@@ -37,6 +37,7 @@ import {
   listStudioFonts,
   listStudioUploads,
   readLocalProject,
+  saveAsUserTemplate,
   saveLocalProject,
   saveStudioFont,
   saveStudioUpload,
@@ -116,15 +117,18 @@ import TextDrawer from './editor/TextDrawer';
 import YourKitDrawer from './editor/YourKitDrawer';
 import {
   AppsDrawer,
+  BulkFillDialog,
   ProjectsDrawer,
+  SaveAsTemplateDialog,
   STUDIO_TEMPLATES,
   TemplateFillDialog,
   TemplatesDrawer,
   UploadsDrawer,
   type StarterTemplateId,
 } from './editor/StudioSideDrawers';
-import { getTemplatePages, type StudioTemplateDefinition } from '@/Real_Assests/templates/studioTemplates';
+import { getTemplateAspectRatio, getTemplatePages, type StudioTemplateDefinition } from '@/Real_Assests/templates/studioTemplates';
 import { extractTemplateFields, fillTemplateFields, type TemplateField } from '@/lib/templateFields';
+import { bulkFillProjects, type BulkFillProgress, type BulkFillResult } from '@/lib/csvBulkFill';
 import ContextualToolbar from './editor/ContextualToolbar';
 import DrawToolsToolbar, {
   type ActiveDrawTool,
@@ -184,6 +188,34 @@ function buildStarterPage(template: string | null, width: number): StudioPage {
   return page;
 }
 
+type TemplateDraftLayer = Omit<StudioLayer, 'id'> & { fontSizeScale?: number };
+
+/**
+ * Maps template draft pages to StudioPages (fresh ids, fontSizeScale
+ * resolved against `width`). Shared by starter-page building (Task 6
+ * fill path) and CSV bulk fill (Task 7), whose filled draft pages
+ * arrive from lib/csvBulkFill.
+ */
+function templateDraftPagesToStudioPages(
+  draftPages: readonly { background: string; layers: readonly TemplateDraftLayer[] }[],
+  width: number,
+  title?: string
+): StudioPage[] {
+  return draftPages.map((draftPage) => ({
+    id: uid(),
+    title,
+    background: draftPage.background,
+    layers: draftPage.layers.map((templateLayer) => {
+      const { fontSizeScale, ...layer } = templateLayer;
+      return {
+        ...layer,
+        id: uid(),
+        ...(fontSizeScale ? { fontSize: Math.max(14, Math.round(width * fontSizeScale)) } : {}),
+      };
+    }),
+  }));
+}
+
 /**
  * Builds one StudioPage per template page (R10): page 1 uses the template
  * bg, converted multi-page templates contribute one page per additional
@@ -197,21 +229,31 @@ function buildStarterPages(
 ): StudioPage[] {
   const match = STUDIO_TEMPLATES.find((t) => t.id === template);
   if (!match) return [buildStarterPage(template, width)];
-  return getTemplatePages(match).map((tplPage) => ({
-    id: uid(),
-    title: match.title,
+  // Smart templates: fill a deep copy of the page layers first; the
+  // stored template definition is never written back (Task 6).
+  const draftPages = getTemplatePages(match).map((tplPage) => ({
     background: tplPage.background,
-    // Smart templates: fill a deep copy of the page layers first; the
-    // stored template definition is never written back (Task 6).
-    layers: (filledValues ? fillTemplateFields(tplPage.layers, filledValues) : tplPage.layers).map((templateLayer) => {
-      const { fontSizeScale, ...layer } = templateLayer;
-      return {
-        ...layer,
-        id: uid(),
-        ...(fontSizeScale ? { fontSize: Math.max(14, Math.round(width * fontSizeScale)) } : {}),
-      };
-    }),
+    layers: filledValues ? fillTemplateFields(tplPage.layers, filledValues) : tplPage.layers,
   }));
+  return templateDraftPagesToStudioPages(draftPages, width, match.title);
+}
+
+/**
+ * Concrete project size for CSV bulk-filled projects (Task 7):
+ * template ratios that already carry pixel dimensions (e.g. 877:620
+ * certificates, A4) are used as-is; bare aspect ratios (9:16, 7:4…)
+ * scale so the longest side is 1080px. Always within canvas caps.
+ */
+function resolveBulkFillTemplateSize(template: StudioTemplateDefinition): { width: number; height: number } {
+  const { w, h } = getTemplateAspectRatio(template.ratio);
+  if (w >= 64 && h >= 64) {
+    return { width: Math.min(w, MAX_SIDE), height: Math.min(h, MAX_SIDE) };
+  }
+  const scale = 1080 / Math.max(w, h);
+  return {
+    width: Math.max(64, Math.round(w * scale)),
+    height: Math.max(64, Math.round(h * scale)),
+  };
 }
 
 /** Smart fields across every page of a template (declared metadata enriched). */
@@ -321,6 +363,13 @@ export default function StudioEditor() {
     strategy: 'replace' | 'new-page';
     fields: TemplateField[];
   } | null>(null);
+  // CSV bulk fill (Task 7): set when the user starts a bulk fill for a
+  // smart template; the dialog collects the CSV and runs the fill.
+  const [pendingBulkFillTemplate, setPendingBulkFillTemplate] = useState<{
+    tplId: StarterTemplateId;
+    fields: TemplateField[];
+  } | null>(null);
+  const [saveAsTemplateOpen, setSaveAsTemplateOpen] = useState(false);
   const [userKit, setUserKit] = useState<UserKit>(DEFAULT_USER_KIT);
   const [kitLiveSync, setKitLiveSync] = useState(true);
   const [kitSavedLabel, setKitSavedLabel] = useState<string | null>(null);
@@ -2582,6 +2631,104 @@ export default function StudioEditor() {
     );
   };
 
+  const openCsvBulkFill = (tplId: StarterTemplateId) => {
+    const tpl = STUDIO_TEMPLATES.find((t) => t.id === tplId);
+    if (!tpl || tpl.docContent) return;
+    const fields = getTemplateSmartFields(tpl);
+    if (!fields.length) {
+      pushToast('warning', 'Not a fillable template', 'Bulk fill needs a template with {{fields}}.');
+      return;
+    }
+    setPendingBulkFillTemplate({ tplId, fields });
+  };
+
+  // CSV bulk fill runner (Task 7): lib/csvBulkFill fills each row
+  // sequentially; here each filled project becomes a stored
+  // saveLocalProject project (small preview render, falling back to
+  // an empty blob so a render issue never blocks creation). Cancel
+  // keeps already-created projects — surfaced in the toast + dialog.
+  const runCsvBulkFill = async (
+    tpl: StudioTemplateDefinition,
+    rows: Record<string, string>[],
+    controls: { onProgress: (progress: BulkFillProgress) => void; shouldCancel: () => boolean }
+  ): Promise<BulkFillResult> => {
+    const { width: targetWidth, height: targetHeight } = resolveBulkFillTemplateSize(tpl);
+    const result = await bulkFillProjects(
+      tpl,
+      rows,
+      async (project) => {
+        const pages = templateDraftPagesToStudioPages(project.pages, targetWidth, tpl.title);
+        let preview: Blob;
+        try {
+          const scale = Math.min(1, 480 / Math.max(targetWidth, targetHeight));
+          preview = await renderStudioPageToBlob(
+            pages[0],
+            0,
+            pages.length,
+            Math.max(1, Math.round(targetWidth * scale)),
+            Math.max(1, Math.round(targetHeight * scale)),
+            'png'
+          );
+        } catch {
+          preview = new Blob([], { type: 'image/png' });
+        }
+        await saveLocalProject<StudioProjectState>({
+          id: uid(),
+          name: project.name,
+          sourceName: `${project.name}.png`,
+          updatedAt: Date.now(),
+          hasResult: true,
+          width: targetWidth,
+          height: targetHeight,
+          pageCount: pages.length,
+          layerCount: pages.reduce((total, page) => total + page.layers.length, 0),
+          source: preview,
+          result: preview,
+          state: {
+            editorType: 'studio',
+            pages,
+            pageIndex: 0,
+            width: targetWidth,
+            height: targetHeight,
+            comments: [],
+          },
+        });
+      },
+      controls.onProgress,
+      controls.shouldCancel
+    );
+    setLocalProjects(await listLocalProjects('studio'));
+    if (result.cancelled) {
+      pushToast(
+        'warning',
+        'Bulk fill cancelled',
+        `${result.created} created project(s) remain in Projects.`
+      );
+    } else if (result.failed.length) {
+      pushToast(
+        'warning',
+        'Bulk fill finished with errors',
+        `${result.created} created; ${result.failed.length} row(s) failed.`
+      );
+    } else {
+      pushToast('success', 'Bulk fill complete', `${result.created} project(s) created from “${tpl.title}”.`);
+    }
+    return result;
+  };
+
+  const handleSaveAsUserTemplate = async (name: string) => {
+    try {
+      const receipt = await saveAsUserTemplate(name, currentProjectState);
+      pushToast('success', `Saved “${receipt.name}” as a template`, `Location: ${receipt.storageLocation}`);
+    } catch (error) {
+      pushToast(
+        'error',
+        'Could not save template',
+        error instanceof Error ? error.message : 'Save-as-template failed.'
+      );
+    }
+  };
+
   const applyTemplateWithStrategy = (
     tplId: StarterTemplateId,
     strategy: 'replace' | 'new-page',
@@ -2777,6 +2924,7 @@ export default function StudioEditor() {
         onExportDoc={(fmt) => void handleExportDoc(fmt)}
         onExportProjectJson={() => void handleExportProjectJson()}
         onImportProjectJson={() => projectImportRef.current?.click()}
+        onSaveAsTemplate={() => setSaveAsTemplateOpen(true)}
         onOpenShortcuts={() => setShortcutsOpen(true)}
         commentsOpen={commentsOpen}
         onToggleComments={() => setCommentsOpen((v) => !v)}
@@ -2876,6 +3024,7 @@ export default function StudioEditor() {
                   }
                   applyTemplateWithStrategy(tplId, 'replace');
                 }}
+                onBulkFillTemplate={openCsvBulkFill}
               />
             )}
 
@@ -3073,6 +3222,7 @@ export default function StudioEditor() {
                 onSave={(asCopy) => void handleSaveProject(asCopy)}
                 onOpenProject={(id) => void openProject(id)}
                 onDeleteProject={(id) => void handleDeleteProject(id)}
+                onBulkFillFromCsv={openCsvBulkFill}
               />
             )}
 
@@ -3794,6 +3944,30 @@ export default function StudioEditor() {
           />
         );
       })()}
+
+      {pendingBulkFillTemplate && (() => {
+        const bulkTpl = STUDIO_TEMPLATES.find((t) => t.id === pendingBulkFillTemplate.tplId);
+        if (!bulkTpl) return null;
+        return (
+          <BulkFillDialog
+            template={bulkTpl}
+            fields={pendingBulkFillTemplate.fields}
+            onClose={() => setPendingBulkFillTemplate(null)}
+            onRunBulkFill={(rows, controls) => runCsvBulkFill(bulkTpl, rows, controls)}
+          />
+        );
+      })()}
+
+      {saveAsTemplateOpen && (
+        <SaveAsTemplateDialog
+          initialName={fileName}
+          onCancel={() => setSaveAsTemplateOpen(false)}
+          onSave={(name) => {
+            setSaveAsTemplateOpen(false);
+            void handleSaveAsUserTemplate(name);
+          }}
+        />
+      )}
 
       {/* SHARE & PRESENT */}
       <ShareDialog
