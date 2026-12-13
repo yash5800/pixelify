@@ -622,6 +622,30 @@ export function resetSlotLayer(layer: StudioLayer): StudioLayer {
   return copy;
 }
 
+/**
+ * Shape an EMPTY slot frame renders with (Task 11 review fix). Occupied
+ * slots clip by `imageMask`; empty frames must follow the same mask or a
+ * circle slot (borderRadius 0) renders as a square. `minSidePx` and
+ * `borderRadiusPx` are in the caller's pixel space: rounded-mask radius is
+ * 0.12*minSidePx (matching the occupied clip), otherwise the caller's
+ * borderRadius value passes through unchanged (rect slots byte-identical).
+ */
+export type SlotFrameShape =
+  | { kind: 'ellipse' }
+  | { kind: 'hexagon' }
+  | { kind: 'rect'; radiusPx: number };
+
+export function getSlotFrameShape(
+  layer: Pick<StudioLayer, 'imageMask' | 'borderRadius'>,
+  minSidePx: number,
+  borderRadiusPx: number
+): SlotFrameShape {
+  if (layer.imageMask === 'circle') return { kind: 'ellipse' };
+  if (layer.imageMask === 'hexagon') return { kind: 'hexagon' };
+  if (layer.imageMask === 'rounded') return { kind: 'rect', radiusPx: minSidePx * 0.12 };
+  return { kind: 'rect', radiusPx: borderRadiusPx };
+}
+
 // ---------------------------------------------------------------------------
 // Real Interactive Table Helpers
 // ---------------------------------------------------------------------------

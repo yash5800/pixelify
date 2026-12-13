@@ -14,6 +14,7 @@ import { computeLayerMotionTransform } from './studioAnimationMath';
 import { resolvePageSize } from './studioPageSize';
 import {
   cellKey,
+  getSlotFrameShape,
   getSlotImageSrc,
   isSlotLayer,
   resolveDynamicText,
@@ -605,15 +606,31 @@ async function drawStudioLayer(
       }
     } else if (isSlotLayer(layer)) {
       // Empty slot (no occupant, no loadable placeholder): export the bare
-      // frame instead of nothing — exports must never crash on a slot.
-      const radius = Math.min(w / 2, h / 2, (layer.borderRadius || 0) * scale);
+      // frame instead of nothing — exports must never crash on a slot. The
+      // frame shape follows imageMask (circle slots must not render square).
+      const shape = getSlotFrameShape(
+        layer,
+        Math.min(w, h),
+        Math.min(w / 2, h / 2, (layer.borderRadius || 0) * scale)
+      );
+      const traceSlotFrame = () => {
+        if (shape.kind === 'ellipse') {
+          ctx.beginPath(); ctx.ellipse(0, 0, w / 2, h / 2, 0, 0, Math.PI * 2);
+        } else if (shape.kind === 'hexagon') {
+          ctx.beginPath();
+          [[-w * .25, -h / 2], [w * .25, -h / 2], [w / 2, 0], [w * .25, h / 2], [-w * .25, h / 2], [-w / 2, 0]].forEach(([px, py], index) => index ? ctx.lineTo(px, py) : ctx.moveTo(px, py));
+          ctx.closePath();
+        } else {
+          drawRoundRect(ctx, -w / 2, -h / 2, w, h, shape.radiusPx);
+        }
+      };
       ctx.fillStyle = layer.color || '#1c1c1c';
-      drawRoundRect(ctx, -w / 2, -h / 2, w, h, radius);
+      traceSlotFrame();
       ctx.fill();
       ctx.setLineDash([7 * scale, 5 * scale]);
       ctx.lineWidth = Math.max(1, (layer.strokeWidth || 2) * scale);
       ctx.strokeStyle = layer.strokeColor || '#262626';
-      drawRoundRect(ctx, -w / 2, -h / 2, w, h, radius);
+      traceSlotFrame();
       ctx.stroke();
       ctx.setLineDash([]);
     }
@@ -953,7 +970,16 @@ export async function renderStudioPageToSvgBlob(page: StudioPage, pageIndex: num
       // Slot layers embed the occupant src, else the placeholder; an empty
       // slot (or unloadable placeholder) exports the bare dashed frame.
       const effectiveSrc = getSlotImageSrc(layer);
-      const slotFrameNode = `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${layer.borderRadius || 0}" fill="${xml(layer.color || '#1c1c1c')}" stroke="${xml(layer.strokeColor || '#262626')}" stroke-width="${layer.strokeWidth || 2}" stroke-dasharray="7 5" opacity="${opacity}"${transform}/>`;
+      // Empty frame shape follows imageMask (circle slots must not render
+      // as square rects); rect slots keep the exact previous node output.
+      const frameShape = getSlotFrameShape(layer, Math.min(w, h), layer.borderRadius || 0);
+      const frameAttrs = `fill="${xml(layer.color || '#1c1c1c')}" stroke="${xml(layer.strokeColor || '#262626')}" stroke-width="${layer.strokeWidth || 2}" stroke-dasharray="7 5" opacity="${opacity}"${transform}`;
+      const slotFrameNode =
+        frameShape.kind === 'ellipse'
+          ? `<ellipse cx="${x + w / 2}" cy="${y + h / 2}" rx="${w / 2}" ry="${h / 2}" ${frameAttrs}/>`
+          : frameShape.kind === 'hexagon'
+            ? `<polygon points="${x + w * .25},${y} ${x + w * .75},${y} ${x + w},${y + h / 2} ${x + w * .75},${y + h} ${x + w * .25},${y + h} ${x},${y + h / 2}" ${frameAttrs}/>`
+            : `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${frameShape.radiusPx}" ${frameAttrs}/>`;
       if (!effectiveSrc) {
         nodes.push(slotFrameNode);
       } else {

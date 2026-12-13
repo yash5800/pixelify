@@ -1370,7 +1370,19 @@ export default function StageCanvas({
                                 className="grid h-full w-full place-items-center"
                                 style={{
                                   background: layer.color || '#1c1c1c',
-                                  borderRadius: `${(layer.borderRadius || 0) * visualScale * zoom}px`,
+                                  // Empty frame follows imageMask like the
+                                  // occupied clip above: circle slots must not
+                                  // render square (borderRadius 0).
+                                  borderRadius:
+                                    layer.imageMask === 'circle'
+                                      ? '50%'
+                                      : layer.imageMask === 'rounded'
+                                        ? '16%'
+                                        : `${(layer.borderRadius || 0) * visualScale * zoom}px`,
+                                  clipPath:
+                                    layer.imageMask === 'hexagon'
+                                      ? 'polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%)'
+                                      : undefined,
                                   border: `1.5px dashed ${layer.strokeColor || '#262626'}`,
                                 }}
                               >

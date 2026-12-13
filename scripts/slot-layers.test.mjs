@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   getGroupBounds,
+  getSlotFrameShape,
   getSlotImageSrc,
   isSlotLayer,
   resetSlotLayer,
@@ -83,6 +84,38 @@ test('slot with no src keeps its dims for hit-testing/bounds helpers', () => {
   assert.ok(bounds);
   assert.ok(Math.abs(bounds.x - 0.3) < 1e-9 && Math.abs(bounds.y - 0.3) < 1e-9);
   assert.ok(Math.abs(bounds.w - 0.4) < 1e-9 && Math.abs(bounds.h - 0.4) < 1e-9);
+});
+
+test('getSlotFrameShape: empty frame shape derives from imageMask (review fix)', () => {
+  // Circle slots insert with borderRadius 0 + imageMask 'circle' — the empty
+  // frame must be an ellipse, not a square rect.
+  assert.deepEqual(
+    getSlotFrameShape({ imageMask: 'circle', borderRadius: 0 }, 400, 0),
+    { kind: 'ellipse' }
+  );
+  assert.deepEqual(
+    getSlotFrameShape({ imageMask: 'hexagon', borderRadius: 0 }, 400, 0),
+    { kind: 'hexagon' }
+  );
+  // Rounded mask matches the occupied clip radius (0.12 * min side) and
+  // ignores the layer borderRadius passthrough.
+  const rounded = getSlotFrameShape({ imageMask: 'rounded', borderRadius: 28 }, 100, 28);
+  assert.equal(rounded.kind, 'rect');
+  assert.ok(Math.abs(rounded.radiusPx - 12) < 1e-9, `rounded radius ${rounded.radiusPx}`);
+  // Rect/plain slots keep the caller borderRadius passthrough byte-identical
+  // (square 0, pill clamping stays the caller's job).
+  assert.deepEqual(
+    getSlotFrameShape({ imageMask: 'none', borderRadius: 0 }, 400, 0),
+    { kind: 'rect', radiusPx: 0 }
+  );
+  assert.deepEqual(
+    getSlotFrameShape({ borderRadius: 999 }, 400, 199.5),
+    { kind: 'rect', radiusPx: 199.5 }
+  );
+  assert.deepEqual(
+    getSlotFrameShape({}, 400, 28),
+    { kind: 'rect', radiusPx: 28 }
+  );
 });
 
 test('getSlotImageSrc: occupant wins, placeholder is the fallback', () => {
