@@ -647,9 +647,14 @@ function toTemplateLayers(layers, width) {
 // union (first-seen order, across all pages) of placeholder-flagged source
 // kinds. `convertCanvixTemplate` below keeps the spike's plain
 // StudioTemplateDefinition return for existing callers/tests.
-// Multi-page (Task 3 ruling R8): `layers` is page 1; remaining pages go to
-// the optional `additionalPages` (TemplateLayer[][]), absent for
-// single-page templates. Task 5 applies them in the editor.
+// Multi-page (rulings R8+R10): `layers` is page 1 (its background is the
+// template `bg`); remaining pages go to the optional `additionalPages`,
+// each entry carrying that page's layers AND its source background as a
+// CSS string (same encoding as `bg`) — 7 of the 10 multi-page decks in
+// the corpus have differing later-page backgrounds. Absent for
+// single-page templates. Per-page size overrides are not carried:
+// verified absent in the converted corpus (no page declares
+// width/height overrides). Task 5 applies layers + background per page.
 export function convertCanvixTemplateDetailed(def) {
   const safeDef = def && typeof def === 'object' ? def : {};
   const width = num(safeDef.width, 1080) || 1080;
@@ -665,7 +670,10 @@ export function convertCanvixTemplateDetailed(def) {
   }
   const layers = convertedPages[0].layers;
   const templateLayers = toTemplateLayers(layers, width);
-  const additionalPages = convertedPages.slice(1).map((r) => toTemplateLayers(r.layers, width));
+  const additionalPages = convertedPages.slice(1).map((r, i) => ({
+    layers: toTemplateLayers(r.layers, width),
+    background: backgroundCss(pages[i + 1]?.background),
+  }));
 
   const textElements = (Array.isArray(firstPage.elements) ? firstPage.elements : [])
     .filter((el) => el && el.type === 'text');
@@ -741,6 +749,10 @@ export function renderConvertedCanvixTemplates(defs) {
     '// Known flattenings are NOT flagged as degraded: radial gradients -> solid',
     '// from-color, justify align -> left, negative text curve -> straight, curved',
     '// rich-text spans -> flat text (see docs/audits/canvix-doory-port-wave0.md §7.2).',
+    '// Multi-page: additionalPages entries carry layers + per-page background',
+    '// (CSS string, same encoding as bg); page 1 uses the template bg.',
+    '// Per-page size overrides are not carried — verified absent in the',
+    '// converted corpus (0 pages declare width/height overrides).',
     '// Manifest (degraded=- means none; additionalPages = pages beyond page 1):',
     ...detailed.map((r) => `// manifest: ${r.template.id} degraded=${r.degraded.join(',') || '-'} additionalPages=${r.template.additionalPages?.length || 0}`),
   ].join('\n');

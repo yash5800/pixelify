@@ -38,8 +38,10 @@ repository that carry the material.
 Font families referenced by Pixelify's template catalog
 (`FONT_FAMILIES` in `components/bgremove/DesignAssets.ts`, 33 families) and
 by converted Canvix templates are loaded at runtime from Google Fonts
-(`fonts.googleapis.com`, see `app/layout.tsx`). The font files themselves
-are not vendored in this repository.
+(`fonts.googleapis.com`): the bulk load is the `@import` in
+`styles/index.css`, and `app/layout.tsx` adds preconnect hints plus an
+Abril Fatface stylesheet link. The font files themselves are not
+vendored in this repository.
 
 Each family keeps its own license from Google Fonts: most are under the
 SIL Open Font License 1.1 (OFL), some under the Apache License 2.0. Font

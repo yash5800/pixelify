@@ -14,6 +14,7 @@ import {
   convertCanvixTemplate,
   convertCanvixTemplateDetailed,
   loadCanvixBaseTemplates,
+  renderConvertedCanvixTemplates,
   CANVIX_COLLECTION_FILES,
   PIXELIFY_FONT_FAMILIES,
   resolveFontFamily,
@@ -315,7 +316,10 @@ test('multi-page: layers = page 1, additionalPages = remaining pages, fonts/degr
     width: 1080, height: 1080, accent: '#111111',
     pages: [
       pageOf([textEl({ id: 'a1', text: 'PAGE ONE' })]),
-      pageOf([textEl({ id: 'a2', text: 'PAGE TWO', fontFamily: 'Poppins' }), emoji, table]),
+      pageOf(
+        [textEl({ id: 'a2', text: 'PAGE TWO', fontFamily: 'Poppins' }), emoji, table],
+        { background: { type: 'solid', color: '#123456' } },
+      ),
     ],
   };
   const { template, degraded } = convertCanvixTemplateDetailed(def);
@@ -324,7 +328,10 @@ test('multi-page: layers = page 1, additionalPages = remaining pages, fonts/degr
   assert.equal(template.layers[0].text, 'PAGE ONE');
   assert.ok(Array.isArray(template.additionalPages));
   assert.equal(template.additionalPages.length, 1);
-  const page2 = template.additionalPages[0];
+  // R10: each additional page carries its source background (CSS string,
+  // same encoding as template `bg`); page 1's bg is the template `bg`.
+  assert.equal(template.additionalPages[0].background, '#123456');
+  const page2 = template.additionalPages[0].layers;
   const p2Text = page2.find((l) => l.text === 'PAGE TWO');
   assert.ok(p2Text, 'page-2 text layer present in additionalPages');
   assert.ok(Math.abs(p2Text.fontSizeScale - p2Text.fontSize / 1080) < 1e-9);
@@ -361,16 +368,20 @@ test('corpus: 122 vendored templates convert, unique ids, normalized coords, man
     for (const l of layers) {
       assert.ok(Number.isFinite(l.x) && Number.isFinite(l.y) && Number.isFinite(l.w) && Number.isFinite(l.h), `${l.kind} finite coords`);
       assert.ok(l.w >= 0 && l.h >= 0, `${l.kind} non-negative size`);
-      // Source px leak would put values in the hundreds; deliberate
-      // decorative bleed legitimately exceeds [0,1] by a little (see probe:
-      // 46/1699 layers), so bounds here catch scale bugs, not bleed.
-      assert.ok(l.x >= -1 && l.x <= 1 && l.y >= -1 && l.y <= 1, `${l.kind} x/y normalized: ${l.x},${l.y}`);
-      assert.ok(l.x + l.w <= 2 && l.y + l.h <= 2, `${l.kind} box normalized`);
+      // Envelope derived from the measured corpus (all 1699 layers):
+      // min x -0.248, min y -0.556, max x 0.947, max y 0.993, max x+w 1.213,
+      // max y+h 1.364. Bounds below add a small margin over that envelope
+      // while staying tight enough to catch axis-swap / scale leaks (a
+      // px leak puts values in the hundreds; swapped axes push x or x+w
+      // past these limits). Exact scale is pinned by the fixture asserts
+      // above (e.g. x = 90/1080), which an envelope alone cannot prove.
+      assert.ok(l.x >= -0.6 && l.x <= 1 && l.y >= -0.6 && l.y <= 1, `${l.kind} x/y normalized: ${l.x},${l.y}`);
+      assert.ok(l.x + l.w <= 1.4 && l.y + l.h <= 1.4, `${l.kind} box normalized`);
     }
   };
   for (const t of templates) {
     assertNormalized(t.layers);
-    for (const p of t.additionalPages || []) assertNormalized(p);
+    for (const p of t.additionalPages || []) assertNormalized(p.layers);
   }
 
   // Generated file: same 122 ids in order, same layer counts per page.
@@ -380,9 +391,14 @@ test('corpus: 122 vendored templates convert, unique ids, normalized coords, man
     const gen = CONVERTED_CANVIX_TEMPLATES[i];
     assert.equal(gen.layers.length, templates[i].layers.length, gen.id);
     assert.deepEqual(
-      (gen.additionalPages || []).map((p) => p.length),
-      (templates[i].additionalPages || []).map((p) => p.length),
+      (gen.additionalPages || []).map((p) => p.layers.length),
+      (templates[i].additionalPages || []).map((p) => p.layers.length),
       gen.id,
+    );
+    assert.deepEqual(
+      (gen.additionalPages || []).map((p) => p.background),
+      (templates[i].additionalPages || []).map((p) => p.background),
+      `${gen.id} additional-page backgrounds`,
     );
   }
 
@@ -406,6 +422,15 @@ test('corpus: 122 vendored templates convert, unique ids, normalized coords, man
     const def = defs.find((d) => `canvix-${d.slug}` === m.id);
     assert.equal(m.additionalPages, Math.max(0, def.pages.length - 1), m.id);
   }
+});
+
+test('generated file parity: fresh render equals committed convertedCanvixTemplates.ts', () => {
+  const { source } = renderConvertedCanvixTemplates(loadCanvixBaseTemplates());
+  const committed = readFileSync(
+    resolve(dirname(fileURLToPath(import.meta.url)), '../Real_Assests/templates/convertedCanvixTemplates.ts'),
+    'utf8',
+  );
+  assert.equal(source, committed);
 });
 
 test('converter never throws on empty/minimal pages', () => {

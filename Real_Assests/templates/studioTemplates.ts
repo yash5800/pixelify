@@ -74,6 +74,18 @@ export interface StudioTemplateAssetSource {
   licenseUrl: string;
 }
 
+/**
+ * A page beyond page 1 of a multi-page template. Carries the page's layers
+ * plus its source background as a CSS string (same encoding as the
+ * template's page-1 `bg`); page 1 itself uses the template `bg`.
+ * Per-page size overrides are not carried: the converted corpus has none
+ * (verified — no source page declares width/height overrides).
+ */
+export interface StudioTemplateAdditionalPage {
+  layers: TemplateLayer[];
+  background?: string;
+}
+
 export interface StudioTemplateDefinition {
   id: StarterTemplateId;
   title: string;
@@ -93,8 +105,8 @@ export interface StudioTemplateDefinition {
   fontDependencies?: string[];
   assetSources?: StudioTemplateAssetSource[];
   layers: TemplateLayer[];
-  /** Pages beyond page 1 for multi-page templates (converted Canvix decks). */
-  additionalPages?: TemplateLayer[][];
+  /** Pages beyond page 1 (multi-page templates, e.g. converted Canvix decks). Absent for single-page templates. */
+  additionalPages?: StudioTemplateAdditionalPage[];
 }
 
 const text = (
