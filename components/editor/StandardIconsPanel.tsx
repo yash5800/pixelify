@@ -7,10 +7,10 @@ import {
   ChevronDown,
   Download,
   Layers,
+  LayoutGrid,
   LoaderCircle,
   Plus,
   Search,
-  Sparkles,
 } from 'lucide-react';
 import {
   ICON_CATEGORIES,
@@ -668,7 +668,7 @@ export default function StandardIconsPanel({
           </div>
         ) : filtered.length === 0 ? (
           <div className="rounded-[10px] border border-dashed border-[#2a2a2a] px-4 py-8 text-center text-[11px] text-[#777777]">
-            <Sparkles size={16} className="mx-auto mb-2 text-[#555555]" />
+            <LayoutGrid size={16} className="mx-auto mb-2 text-[#555555]" />
             No icons match “{needle}”.
           </div>
         ) : (

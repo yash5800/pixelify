@@ -8,7 +8,6 @@ import {
   Maximize2,
   RectangleHorizontal,
   RectangleVertical,
-  Sparkles,
   Square,
   X,
 } from 'lucide-react';
@@ -112,7 +111,7 @@ export default function CropPanel({
           onClick={onSmartCrop}
           className="flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-[11px] bg-[#0099ff] text-[12.5px] font-semibold text-black shadow-sm transition hover:bg-[#33adff] active:scale-[0.98]"
         >
-          <Sparkles size={14} />
+          <Crop size={14} />
           <span>Smart Crop</span>
         </button>
 

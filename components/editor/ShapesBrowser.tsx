@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Shuffle, Sparkles } from 'lucide-react';
+import { Shapes, Shuffle } from 'lucide-react';
 import type { ElementPreset } from '@/components/bgremove/DesignAssets';
 import { elementArtwork } from '@/components/bgremove/elementArtwork';
 import {
@@ -374,7 +374,7 @@ export default function ShapesBrowser({
             </div>
           ) : visibleCatalog.length === 0 && filteredBasic.length === 0 ? (
             <div className="rounded-[12px] border border-dashed border-[#262626] px-4 py-8 text-center text-[11.5px] text-[#777777]">
-              <Sparkles size={16} className="mx-auto mb-2 text-[#555555]" />
+              <Shapes size={16} className="mx-auto mb-2 text-[#555555]" />
               No shapes match “{query}”.
             </div>
           ) : visibleCatalog.length > 0 ? (

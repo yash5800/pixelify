@@ -84,7 +84,7 @@ function compose(brief: Brief, i: number): LayerDraft[] {
   }
   if (d === 'brutalist') {
     const words = headline.split('\n');
-    const offset = i % 2 ? 0.02 : -0.015;
+    const offset = i % 2 ? 0.02 : 0.01;
     const type = words.map((word, n) => addText(`Headline ${n + 1}`, word, 0.02 + (n % 2 ? 0.08 : 0) + offset, 0.17 + n * 0.2, 0.98, 0.23, display, 0.12, n % 2 ? s : a, { fontWeight: '900', lineHeight: 0.8, rotation: n === 1 && i % 2 ? -4 : 0, textShadow: `3px 4px 0 ${ink}` }));
     const stickers = [rect('Red slash', 0.76, 0.11, 0.035, 0.72, a, { rotation: 17 }), circle('Signal dot', 0.78, 0.74, 0.13, 0.13, s), rect('Sticker strip', 0.06, 0.74, 0.3, 0.07, s, { rotation: -4 })];
     if (i % 4 === 1) return [tag, rect('Electric panel', 0, 0.19, 0.7, 0.49, a, { rotation: -3 }), addText('Headline', headline, 0.07, 0.26, 0.82, 0.37, display, 0.09, ink, { rotation: -3, lineHeight: 0.8, textShadow: `4px 4px 0 ${s}` }), rect('Blue tape', 0.64, 0.13, 0.25, 0.06, s, { rotation: 11 }), desc, foot];
@@ -107,13 +107,13 @@ function compose(brief: Brief, i: number): LayerDraft[] {
     const badge = addText('System badge', '✦  SIGNAL / 01', 0.59, 0.65, 0.33, 0.06, body, 0.012, ink, { align: 'center', bgPill: s, letterSpacing: 0.5 });
     if (i % 4 === 1) return [tag, rect('Screen field', 0.08, 0.2, 0.84, 0.49, ink, { borderRadius: 28, strokeColor: s, strokeWidth: 2, glow: true }), addText('Headline', headline, 0.12, 0.27, 0.76, 0.27, display, 0.063, a, { align: 'center', depth: 14, depthColor: s }), line('Scan line', 0.15, 0.61, 0.7, 0.006, s), badge, desc, foot];
     if (i % 4 === 2) return [tag, circle('Planet ring', 0.14, 0.19, 0.68, 0.42, 'transparent', { strokeColor: a, strokeWidth: 6, rotation: -18 }), circle('Planet', 0.58, 0.2, 0.24, 0.24, s, { glow: true }), addText('Headline', headline, 0.08, 0.43, 0.84, 0.25, display, 0.078, ink, { align: 'center', textShadow: `0 0 12px ${a}` }), badge, desc, foot];
-    if (i % 4 === 3) return [photo ? { ...photo, x: 0.27, y: 0.2, w: 0.46, h: 0.46, opacity: 0.85, imageMask: 'circle' } : circle('Portal', 0.27, 0.2, 0.46, 0.46, s, { glow: true }), tag, rect('Corner bracket one', 0.1, 0.18, 0.16, 0.018, s), rect('Corner bracket two', 0.1, 0.18, 0.018, 0.14, s), addText('Headline', headline, 0.08, 0.56, 0.84, 0.19, display, 0.052, a, { align: 'center', depth: 9, depthColor: s }), badge, desc, foot];
+    if (i % 4 === 3) return [photo ? { ...photo, x: 0.27, y: 0.2, w: 0.46, h: 0.46, opacity: 0.85, imageMask: 'circle' } : circle('Portal', 0.27, 0.2, 0.46, 0.46, s, { glow: true }), tag, rect('Corner bracket one', 0.1, 0.18, 0.16, 0.018, s), rect('Corner bracket two', 0.1, 0.18, 0.018, 0.14, s), addText('Headline', headline, 0.08, 0.56, 0.84, 0.19, display, 0.048, a, { align: 'center', depth: 9, depthColor: s, lineHeight: 1.16 }), { ...badge, x: 0.68, w: 0.24 }, desc, foot];
     return [photo ? { ...photo, x: 0.18, y: 0.22, w: 0.64, h: 0.52, opacity: 0.55, imageMask: 'circle' } : rect('Glow field', 0.18, 0.22, 0.64, 0.52, ink), tag, ...halo, head, badge, desc, foot];
   }
   const circles = [circle('Primary disc', 0.57, 0.18, 0.31, 0.31, a), circle('Secondary disc', 0.67, 0.29, 0.21, 0.21, s), circle('Small counterform', 0.75, 0.39, 0.08, 0.08, bg)];
   const blocks = [rect('Color field', 0.08, 0.61, 0.34, 0.12, s), rect('Counter block', 0.42, 0.61, 0.34, 0.12, ink), line('Baseline', 0.08, 0.76, 0.84, 0.003, a, { strokeWidth: 2 })];
   const head = addText('Headline', headline, 0.08, 0.3, 0.72, 0.3, display, 0.065, ink, { fontWeight: '800', lineHeight: 0.92 });
-  if (i % 4 === 1) return [tag, rect('Upper panel', 0.08, 0.2, 0.84, 0.19, a), circle('Counter disc', 0.62, 0.25, 0.27, 0.27, s), rect('Lower panel', 0.08, 0.48, 0.36, 0.2, ink), addText('Headline', headline, 0.08, 0.5, 0.56, 0.22, display, 0.051, bg, { fontWeight: '800' }), line('Divider', 0.08, 0.74, 0.84, 0.003, a), desc, foot];
+  if (i % 4 === 1) return [tag, rect('Upper panel', 0.08, 0.2, 0.84, 0.19, a), circle('Counter disc', 0.62, 0.25, 0.27, 0.27, s), rect('Lower panel', 0.08, 0.48, 0.36, 0.2, ink), addText('Headline', headline, 0.11, 0.46, 0.56, 0.24, display, 0.036, bg, { fontWeight: '800', lineHeight: 0.92 }), line('Divider', 0.08, 0.74, 0.84, 0.003, a), desc, foot];
   if (i % 4 === 2) return [tag, circle('Large disc', 0.08, 0.2, 0.52, 0.52, a), circle('Inner disc', 0.2, 0.32, 0.28, 0.28, bg), rect('Square counterform', 0.59, 0.27, 0.28, 0.28, s, { rotation: 45 }), addText('Headline', headline, 0.14, 0.4, 0.4, 0.18, display, 0.036, ink, { align: 'center' }), desc, foot];
   if (i % 4 === 3) return [tag, rect('Split field', 0.08, 0.2, 0.84, 0.36, s), circle('Accent sun', 0.62, 0.18, 0.3, 0.3, a), addText('Headline', headline, 0.1, 0.57, 0.78, 0.2, display, 0.057, ink, { fontWeight: '800', align: 'right' }), line('Rule', 0.08, 0.8, 0.84, 0.003, a), desc, foot];
   return [tag, ...circles, head, ...blocks, desc, foot];

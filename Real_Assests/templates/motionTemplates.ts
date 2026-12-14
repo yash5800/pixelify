@@ -251,10 +251,11 @@ export const MOTION_TEMPLATES: StudioTemplateDefinition[] = [
         strokeWidth: 1.75,
         speed: 1.25,
       }),
-      t('Main readout', '99.4% UPTIME', 0.08, 0.25, 0.48, 0.14, 'Space Grotesk', 0.072, '#FFFFFF', '800', {
+      t('Main readout', '99.4% UPTIME', 0.08, 0.185, 0.48, 0.27, 'Space Grotesk', 0.072, '#FFFFFF', '800', {
         animation: 'fade',
+        lineHeight: 1.0,
       }),
-      t('Sub readout', 'LATENCY 14MS · STREAM ACTIVE · SYNC OK', 0.08, 0.41, 0.48, 0.06, 'Space Mono', 0.019, '#67E8F9', '500', {
+      t('Sub readout', 'LATENCY 14MS · STREAM ACTIVE · SYNC OK', 0.08, 0.43, 0.48, 0.06, 'Space Mono', 0.019, '#67E8F9', '500', {
         animation: 'slide',
       }),
       {
@@ -298,10 +299,11 @@ export const MOTION_TEMPLATES: StudioTemplateDefinition[] = [
         letterSpacing: 1.5,
         animation: 'fade',
       }),
-      t('KPI Headline', '+148% YoY', 0.06, 0.18, 0.44, 0.18, 'Plus Jakarta Sans', 0.09, '#FFFFFF', '900', {
+      t('KPI Headline', '+148% YoY', 0.06, 0.108, 0.44, 0.34, 'Plus Jakarta Sans', 0.09, '#FFFFFF', '900', {
         animation: 'slide',
+        lineHeight: 1.0,
       }),
-      t('KPI Desc', 'Automated retention + self-serve team upgrades drove record quarterly expansion.', 0.06, 0.39, 0.42, 0.16, 'Inter', 0.022, '#94A3B8', '500', {
+      t('KPI Desc', 'Automated retention + self-serve team upgrades drove record quarterly expansion.', 0.06, 0.415, 0.42, 0.16, 'Inter', 0.022, '#94A3B8', '500', {
         lineHeight: 1.4,
         animation: 'fade',
       }),
@@ -662,7 +664,7 @@ export const MOTION_TEMPLATES: StudioTemplateDefinition[] = [
         strokeWidth: 2,
         speed: 1,
       }),
-      t('Title', 'Pixelify Studio v4.2 Shipped', 0.16, 0.12, 0.72, 0.11, 'Plus Jakarta Sans', 0.056, '#FFFFFF', '900', {
+      t('Title', 'Pixelify Studio v4.2 Shipped', 0.16, 0.0625, 0.72, 0.225, 'Plus Jakarta Sans', 0.056, '#FFFFFF', '900', {
         animation: 'slide',
       }),
       r('Card 1', 0.07, 0.32, 0.27, 0.52, '#18181B', { borderRadius: 16, strokeColor: '#27272A', strokeWidth: 2, animation: 'fade' }),

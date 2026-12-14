@@ -7,7 +7,6 @@ import {
   Hash,
   Plus,
   Search,
-  Sparkles,
   Trash2,
   Type,
   Upload,
@@ -153,7 +152,7 @@ export default function TextDrawer({
                 : 'border-[#262626] bg-[#1c1c1c] text-white hover:border-[#3a3a3a] hover:bg-[#242424]'
             }`}
           >
-            <Sparkles size={13} className="text-[#0099ff]" />
+            <Type size={13} className="text-[#0099ff]" />
             <span>Quick Text &amp; Badges</span>
           </button>
         </div>

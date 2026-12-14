@@ -7,7 +7,6 @@ import {
   Pencil,
   Plus,
   RotateCcw,
-  Sparkles,
   Type,
   UserRound,
   X,
@@ -233,7 +232,7 @@ export default function YourKitDrawer({
         <section aria-label="Your Kit preview">
           {!hasChoices ? (
             <div className="rounded-[14px] border border-dashed border-[#262626] bg-[#090909] p-4 text-center">
-              <Sparkles size={16} className="mx-auto text-[#0099ff]" />
+              <Palette size={16} className="mx-auto text-[#0099ff]" />
               <p className="mt-2 text-[13px] font-medium text-white">
                 Make this space yours
               </p>

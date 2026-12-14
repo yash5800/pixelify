@@ -747,6 +747,19 @@ export function resolveStudioDimensionsFromSearch(search: URLSearchParams): {
   };
 }
 
+/** Drawer tabs a `?tab=` deep-link may open on editor mount (final-fix2
+ *  Item 2): the /create sidebar Templates / Brand Kit / Apps & AI entries.
+ *  Values match the ToolTab ids in lib/studioTypes.ts. */
+export type StudioDeepLinkTab = 'templates' | 'brand' | 'apps';
+
+/** Pure `?tab=` parser (mirrors resolveStudioDimensionsFromSearch): only
+ *  the three deep-linkable drawers resolve; unknown/absent values return
+ *  null so the editor keeps its default Elements drawer. */
+export function resolveStudioTabFromSearch(search: URLSearchParams): StudioDeepLinkTab | null {
+  const tab = search.get('tab');
+  return tab === 'templates' || tab === 'brand' || tab === 'apps' ? tab : null;
+}
+
 // Task 8 taxonomy (curated grouped presets, ids disjoint from the 43 above)
 // lives in lib/sizePresetTaxonomy.ts as a data-only module: the Task 9 picker
 // must lazy-`import()` it rather than importing it here through a value

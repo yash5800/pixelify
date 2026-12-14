@@ -22,7 +22,6 @@ import {
   RotateCcw,
   Scissors,
   SlidersHorizontal,
-  Sparkles,
   Strikethrough,
   Trash2,
   Underline,
@@ -840,7 +839,7 @@ export default function ContextualToolbar({
               : 'text-[#cccccc] hover:bg-[#1c1c1c]'
           }`}
         >
-          <Sparkles size={12} />
+          <Layers size={12} />
           <span>Effects</span>
         </button>
       )}
@@ -1060,7 +1059,7 @@ export default function ContextualToolbar({
               onClick={() => setPopover('effects')}
               className="flex w-full cursor-pointer items-center justify-between rounded-[9px] px-2.5 py-1.5 text-left hover:bg-[#1c1c1c]"
             >
-              <span className="flex items-center gap-2"><Sparkles size={13} className="text-[#0099ff]" /> Effects &amp; Depth</span>
+              <span className="flex items-center gap-2"><Layers size={13} className="text-[#0099ff]" /> Effects &amp; Depth</span>
               <ChevronRight size={13} className="text-[#666]" />
             </button>
           )}

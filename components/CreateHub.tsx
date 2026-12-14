@@ -1,16 +1,18 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import {
-  ArrowRight, Camera, Check, ChevronDown, ChevronRight, CircleHelp, FileImage, FileText, Image as ImageIcon,
-  LayoutTemplate, MonitorPlay, Palette, Plus, Printer, Search, Shapes, Sparkles, Upload, X,
+  ArrowRight, Camera, Check, ChevronDown, ChevronRight, CircleHelp, Cpu, FileImage, FileText, FolderOpen, Image as ImageIcon,
+  LayoutGrid, LayoutTemplate, MonitorPlay, Play, Plus, Printer, Ruler, Search, Shapes, Smartphone, Upload, X,
 } from 'lucide-react';
 import { stageHandoff } from '@/lib/workspaceHandoff';
 import { ICON_TOTAL } from '@/data/icons';
 import {
   buildStudioEditorUrlParams,
   filterPresetGroups,
+  findMatchingStudioFormat,
+  findStudioFormatById,
   loadSizePresetGroups,
   MAX_STUDIO_PIXELS,
   MAX_STUDIO_SIDE,
@@ -18,14 +20,32 @@ import {
   STUDIO_FORMAT_PRESETS,
   STUDIO_PLATFORM_LABELS,
   type SizePresetGroup,
-  type StudioFormatCategory,
-  type StudioFormatPlatform,
   type StudioFormatPreset,
 } from '@/lib/studioFormats';
+import {
+  capGroupedRenderCounts,
+  capRenderWindow,
+  CREATE_NAV_ITEMS,
+  CREATE_QUICK_ACTIONS,
+  DASHBOARD_PROJECT_RAIL_CAP,
+  DASHBOARD_TEMPLATE_RAIL_CAP,
+  DASHBOARD_TAXONOMY_SEARCH_CAP,
+  dashboardHasAnyResults,
+  filterDashboardTemplates,
+  nextAllSizesToggleState,
+  resolveAllSizesVisible,
+  TEMPLATE_CATEGORY_PILLS,
+  type CreateNavItem,
+  type DashboardCategoryId,
+} from '@/lib/createDashboard';
+import { listLocalProjects, readLocalProject, type LocalProjectSummary } from '@/lib/localProjects';
 import { PREMIUM_PILOT_TEMPLATES } from '@/Real_Assests/templates/premiumPilot';
+import type { StudioFormatPlatform } from '@/lib/studioFormats';
 
-type CategoryId = 'for-you' | StudioFormatCategory;
+type CategoryId = DashboardCategoryId;
 type Ratio = string;
+type StudioTemplatesModule = typeof import('@/Real_Assests/templates/studioTemplates');
+type StudioTemplateItem = StudioTemplatesModule['STUDIO_TEMPLATES'][number];
 
 const SOCIAL_PLATFORMS: ('all' | StudioFormatPlatform)[] = [
   'all',
@@ -44,17 +64,147 @@ const STARTERS = [
   { id: 'creator-cover', title: 'Creator cover', width: 1920, height: 1080, formatId: 'presentation-16-9', ratio: '16:9', label: 'THE CREATOR EDITION', headline: 'Make it memorable', color: '#0e1726', ink: '#ffffff', accent: '#0099ff' },
 ];
 
-const CATEGORIES: { id: CategoryId; label: string; icon: typeof Sparkles }[] = [
-  { id: 'for-you', label: 'For you', icon: Sparkles },
-  { id: 'social', label: 'Social media', icon: Palette },
-  { id: 'presentation', label: 'Presentations', icon: MonitorPlay },
-  { id: 'docs-resume', label: 'Resume & Docs', icon: FileText },
-  { id: 'photo', label: 'Photo editor', icon: Camera },
-  { id: 'print', label: 'Printables', icon: Printer },
-];
+const FOCUS_RING =
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0099ff] focus-visible:ring-offset-2 focus-visible:ring-offset-[#090909]';
+
+const QUICK_ACTION_ICONS: Record<string, typeof Camera> = {
+  'quick-instagram-post': Camera,
+  'quick-instagram-story': Smartphone,
+  'quick-youtube-thumbnail': Play,
+  'quick-presentation': MonitorPlay,
+  'quick-flyer': Printer,
+  'quick-resume': FileText,
+  'quick-custom-size': Ruler,
+};
 
 const MAX_SIDE = MAX_STUDIO_SIDE;
 const MAX_PIXELS = MAX_STUDIO_PIXELS;
+
+/**
+ * Lane G real-template thumbnails (pattern from
+ * components/editor/StudioSideDrawers.tsx TemplateArtwork): the real
+ * renderer paints buildTemplatePreviewPage output, cached per
+ * template+width-bucket, deferred until the card nears the viewport so
+ * the 551-template library never mounts every preview eagerly. The
+ * templates module itself is dynamic-imported by CreateHub after mount.
+ */
+const templateThumbnailCache = new Map<string, string>();
+const templateThumbnailInflight = new Map<string, Promise<string | null>>();
+
+function loadTemplateThumbnail(
+  mod: StudioTemplatesModule,
+  template: StudioTemplateItem,
+  maxSide: number
+): Promise<string | null> {
+  const key = mod.getTemplatePreviewCacheKey(template.id, maxSide);
+  const cached = templateThumbnailCache.get(key);
+  if (cached) return Promise.resolve(cached);
+  const inflight = templateThumbnailInflight.get(key);
+  if (inflight) return inflight;
+  const promise = (async () => {
+    try {
+      const size = mod.getTemplatePreviewSize(template);
+      const page = mod.buildTemplatePreviewPage(template, size.width);
+      const { renderStudioPageThumbnail } = await import('@/lib/studioRenderer');
+      const dataUrl = await renderStudioPageThumbnail(page, 0, 1, size.width, size.height, maxSide);
+      templateThumbnailCache.set(key, dataUrl);
+      return dataUrl;
+    } catch {
+      // Graceful degradation: a failed render falls back to the template
+      // bg only — no crash and no broken-image icon.
+      return null;
+    } finally {
+      templateThumbnailInflight.delete(key);
+    }
+  })();
+  templateThumbnailInflight.set(key, promise);
+  return promise;
+}
+
+function TemplateArtwork({
+  mod,
+  template,
+  className = '',
+  thumbnailMaxSide = 320,
+}: {
+  mod: StudioTemplatesModule | null;
+  template: StudioTemplateItem;
+  className?: string;
+  thumbnailMaxSide?: number;
+}) {
+  const hostRef = useRef<HTMLSpanElement>(null);
+  const [mounted, setMounted] = useState(false);
+  const cacheKey = mod ? mod.getTemplatePreviewCacheKey(template.id, thumbnailMaxSide) : `${template.id}@${thumbnailMaxSide}`;
+  const [rendered, setRendered] = useState<{ key: string; url: string } | null>(() => {
+    const cached = templateThumbnailCache.get(cacheKey);
+    return cached ? { key: cacheKey, url: cached } : null;
+  });
+  useEffect(() => {
+    const el = hostRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setMounted(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setMounted(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: '320px' }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  useEffect(() => {
+    if (!mounted || !mod) return;
+    let cancelled = false;
+    void loadTemplateThumbnail(mod, template, thumbnailMaxSide).then((url) => {
+      if (cancelled) return;
+      setRendered(url ? { key: cacheKey, url } : null);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [cacheKey, mod, mounted, template, thumbnailMaxSide]);
+  const thumbnail = rendered?.key === cacheKey ? rendered.url : null;
+  return (
+    <span ref={hostRef} className={`relative isolate block overflow-hidden ${className}`} style={{ background: template.bg, color: template.ink } as CSSProperties}>
+      {thumbnail && <img src={thumbnail} alt="" draggable={false} className="absolute inset-0 h-full w-full object-contain" />}
+    </span>
+  );
+}
+
+/** Project card thumbnail from the stored result/source blob (object URL,
+ *  revoked on unmount); plain surface fallback while loading/on failure. */
+function ProjectArtwork({ project }: { project: LocalProjectSummary }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    let objectUrl: string | null = null;
+    void (async () => {
+      try {
+        const payload = await readLocalProject(project.id);
+        const blob = payload?.result || payload?.source;
+        if (!blob || cancelled) return;
+        objectUrl = URL.createObjectURL(blob);
+        if (!cancelled) setUrl(objectUrl);
+      } catch {
+        // Keep the plain surface fallback.
+      }
+    })();
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [project.id]);
+  return (
+    <span className="relative block aspect-[4/3] w-full overflow-hidden rounded-[15px] border border-[#262626] bg-[#1c1c1c]">
+      {url && <img src={url} alt="" draggable={false} className="absolute inset-0 h-full w-full object-contain" />}
+    </span>
+  );
+}
 
 export default function CreateHub() {
   const pathname = usePathname() || '/create/';
@@ -76,10 +226,57 @@ export default function CreateHub() {
   const [taxonomyLoading, setTaxonomyLoading] = useState(false);
   const [taxonomyError, setTaxonomyError] = useState('');
   const [allSizesOpen, setAllSizesOpen] = useState(false);
+  // Collapse override for the force-open state (search/category): the
+  // All-sizes toggle collapses the section even while forced visible;
+  // a fresh search or category resets it (final-fix2 Item 4).
+  const [sizesCollapsed, setSizesCollapsed] = useState(false);
   const [openTaxonomySlugs, setOpenTaxonomySlugs] = useState<ReadonlySet<string>>(new Set());
   const taxonomyLoadingRef = useRef(false);
+  // Lane G template library: the 551-template module is dynamic-imported
+  // after mount (never in the first-paint chunk); thumbnails then lazy-mount
+  // per card via IntersectionObserver + the shared cache above.
+  const [templateMod, setTemplateMod] = useState<StudioTemplatesModule | null>(null);
+  const [templateLoadFailed, setTemplateLoadFailed] = useState(false);
+  // Your projects rail: summaries from the existing local-projects API.
+  const [projects, setProjects] = useState<LocalProjectSummary[] | null>(null);
   const locale = pathname.split('/').filter(Boolean)[0];
   const prefix = locale && /^[a-z]{2}$/.test(locale) && locale !== 'create' ? `/${locale}` : '';
+
+  // Locale-prefix a route; for `?tab=` deep-links the trailing slash goes
+  // before the query (`/editor/?tab=brand`), never after the param value.
+  const routeHref = (href: string) => {
+    if (href === '/') return `${prefix}/`;
+    const queryAt = href.indexOf('?');
+    return queryAt >= 0 ? `${prefix}${href.slice(0, queryAt)}/${href.slice(queryAt)}` : `${prefix}${href}/`;
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    import('@/Real_Assests/templates/studioTemplates')
+      .then((mod) => {
+        if (!cancelled) setTemplateMod(mod);
+      })
+      .catch(() => {
+        if (!cancelled) setTemplateLoadFailed(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    listLocalProjects('studio')
+      .then((items) => {
+        if (!cancelled) setProjects(items);
+      })
+      .catch(() => {
+        if (!cancelled) setProjects([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase();
@@ -102,6 +299,19 @@ export default function CreateHub() {
     const needle = query.trim().toLocaleLowerCase();
     return PREMIUM_PILOT_TEMPLATES.filter((item) => !needle || [item.title, item.headline, item.category, ...(item.tags || [])].filter(Boolean).join(' ').toLocaleLowerCase().includes(needle));
   }, [query]);
+  const filteredTemplates = useMemo(
+    () => (templateMod ? filterDashboardTemplates(templateMod.STUDIO_TEMPLATES, query, category) : []),
+    [templateMod, query, category]
+  );
+  const visibleTemplates = useMemo(
+    () => capRenderWindow(filteredTemplates, DASHBOARD_TEMPLATE_RAIL_CAP),
+    [filteredTemplates]
+  );
+  const filteredProjects = useMemo(() => {
+    const needle = query.trim().toLocaleLowerCase();
+    const items = (projects || []).filter((project) => !needle || project.name.toLocaleLowerCase().includes(needle));
+    return capRenderWindow(items, DASHBOARD_PROJECT_RAIL_CAP);
+  }, [projects, query]);
 
   async function ensureTaxonomy() {
     if (taxonomyGroups || taxonomyLoadingRef.current) return;
@@ -142,11 +352,36 @@ export default function CreateHub() {
     [searching, query, taxonomyGroups, taxonomyForCategory]
   );
   const taxonomyVisibleGroups = searching ? taxonomySearchGroups : taxonomyForCategory;
-  const taxonomyHasResults = taxonomyVisibleGroups.some((g) => g.presets.length > 0);
   const taxonomyPresetTotal = useMemo(
     () => taxonomyVisibleGroups.reduce((sum, g) => sum + g.presets.length, 0),
     [taxonomyVisibleGroups]
   );
+  const forcedSizesOpen = searching || category !== 'for-you';
+  // A new search session / category reopens the forced section (the
+  // collapse override only lasts for the current search/category).
+  useEffect(() => {
+    setSizesCollapsed(false);
+  }, [searching, category]);
+  const sizesVisible = resolveAllSizesVisible({ manualOpen: allSizesOpen, forcedOpen: forcedSizesOpen, collapsed: sizesCollapsed });
+  const quickSizeItems = searching || category !== 'for-you' ? filtered : STUDIO_FORMAT_PRESETS;
+  // Broad searches can match most of the taxonomy (~282 presets) and groups
+  // render expanded while searching — cap the total mounted cards.
+  const taxonomyRenderCounts = useMemo(
+    () => (searching ? capGroupedRenderCounts(taxonomyVisibleGroups, DASHBOARD_TAXONOMY_SEARCH_CAP) : []),
+    [searching, taxonomyVisibleGroups]
+  );
+  const taxonomyRenderGroups = useMemo(
+    () =>
+      (searching
+        ? taxonomyVisibleGroups.map((group, index) => ({
+            ...group,
+            presets: group.presets.slice(0, taxonomyRenderCounts[index] ?? 0),
+          }))
+        : taxonomyVisibleGroups
+      ).filter((group) => group.presets.length > 0),
+    [searching, taxonomyRenderCounts, taxonomyVisibleGroups]
+  );
+  const taxonomyTruncated = searching && taxonomyPresetTotal > DASHBOARD_TAXONOMY_SEARCH_CAP;
 
   function toggleTaxonomyGroup(slug: string) {
     setOpenTaxonomySlugs((prev) => {
@@ -200,6 +435,33 @@ export default function CreateHub() {
     return openCanvasDimensions(1080, 1080, 'instagram-post', template);
   }
 
+  /**
+   * Real-template apply reuses the existing `?template=` deep-link: the
+   * editor resolves dims from width/height params and the template id.
+   * Smart templates ({{markers}}) are intercepted there — starter pages
+   * are deferred blank and the Task 6 fill dialog opens on load; cancelling
+   * discards them, so raw markers never reach a savable design.
+   */
+  function openStudioTemplate(template: StudioTemplateItem) {
+    if (!templateMod) return;
+    const size = templateMod.getTemplatePreviewSize(template);
+    const matched = findMatchingStudioFormat(size.width, size.height);
+    const params = buildStudioEditorUrlParams({
+      width: size.width,
+      height: size.height,
+      formatId: matched?.id || null,
+      docMode: template.docContent ? 'auto' : matched?.docMode || null,
+      template: template.id,
+    });
+    setOpening(true);
+    router.push(`${prefix}/editor/?${params.toString()}`);
+  }
+
+  function openProjectCard(project: LocalProjectSummary) {
+    setOpening(true);
+    router.push(`${prefix}/editor/?project=${encodeURIComponent(project.id)}`);
+  }
+
   async function openImage(file: File) {
     setUploading(true);
     try {
@@ -226,9 +488,39 @@ export default function CreateHub() {
     router.push(`${prefix}/editor/?width=${w}&height=${h}`);
   }
 
-  function close() {
-    router.push(prefix ? `/${prefix.slice(1)}/` : '/');
+  function openQuickAction(actionId: string) {
+    const action = CREATE_QUICK_ACTIONS.find((item) => item.id === actionId);
+    if (!action) return;
+    if (action.customSize) {
+      setCustomSizeOpen(true);
+      return;
+    }
+    const preset = findStudioFormatById(action.presetId);
+    if (preset) openPreset(preset);
   }
+
+  const NavLink = ({ item, className = '' }: { item: CreateNavItem; className?: string }) => {
+    const active = item.id === 'create';
+    const classes = `flex min-h-[44px] items-center gap-3 rounded-[12px] px-3 text-left text-[13px] transition-colors duration-150 motion-reduce:transition-none active:scale-[0.97] motion-reduce:active:scale-100 ${FOCUS_RING} ${
+      active
+        ? 'bg-[#1c1c1c] font-medium text-white'
+        : 'text-[#999999] hover:bg-[#1c1c1c] hover:text-white'
+    } ${className}`;
+    if (item.anchor) {
+      return (
+        <a href={item.href} aria-current={active ? 'page' : undefined} className={classes}>
+          <span className="flex-1">{item.label}</span>
+          {active ? <Check size={14} className="text-[#0099ff]" /> : null}
+        </a>
+      );
+    }
+    return (
+      <a href={routeHref(item.href)} aria-current={active ? 'page' : undefined} className={classes}>
+        <span className="flex-1">{item.label}</span>
+        {active ? <Check size={14} className="text-[#0099ff]" /> : null}
+      </a>
+    );
+  };
 
   const Section = ({ title, items }: { title: string; items: StudioFormatPreset[] }) => items.length ? (
     <section className="mb-9" aria-label={title}>
@@ -242,11 +534,11 @@ export default function CreateHub() {
             key={item.id}
             type="button"
             onClick={() => (item.id === 'photo-edit' ? fileRef.current?.click() : openPreset(item))}
-            className="group min-w-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0099ff] focus-visible:ring-offset-2 focus-visible:ring-offset-[#090909] active:scale-[0.98]"
+            className={`group min-w-0 text-left motion-reduce:active:scale-100 active:scale-[0.98] ${FOCUS_RING}`}
           >
-            <span className="relative flex h-[132px] items-center justify-center overflow-hidden rounded-[15px] border border-[#262626] bg-[#141414] transition-[border-color,background-color,box-shadow] duration-150 group-hover:border-[#3a3a3a] group-hover:bg-[#1c1c1c] group-hover:shadow-[0_12px_36px_rgba(0,0,0,0.45)] sm:h-[154px]">
+            <span className="relative flex h-[132px] items-center justify-center overflow-hidden rounded-[15px] border border-[#262626] bg-[#141414] transition-[border-color,background-color,box-shadow] duration-150 group-hover:border-[#3a3a3a] group-hover:bg-[#1c1c1c] group-hover:shadow-[0_12px_36px_rgba(0,0,0,0.45)] motion-reduce:transition-none sm:h-[154px]">
               <span
-                className="relative grid h-[76px] w-[76px] place-items-center rounded-[17px] border border-white/15 text-white shadow-[0_8px_24px_rgba(0,0,0,.45)] transition-transform duration-150 group-hover:scale-105"
+                className="relative grid h-[76px] w-[76px] place-items-center rounded-[17px] border border-white/15 text-white shadow-[0_8px_24px_rgba(0,0,0,.45)] transition-transform duration-150 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
                 style={{ background: `linear-gradient(145deg, ${item.colors[0]}, ${item.colors[1]})` }}
               >
                 {item.platform === 'youtube' && item.id === 'youtube-thumbnail' ? (
@@ -261,7 +553,7 @@ export default function CreateHub() {
                 {STUDIO_PLATFORM_LABELS[item.platform]}
               </span>
               {item.docMode === 'auto' ? (
-                <span className="absolute bottom-2.5 right-2.5 rounded-full border border-[#0099ff]/40 bg-[#0099ff]/15 px-2 py-0.5 text-[9px] font-semibold text-[#66c2ff]">
+                <span className="absolute bottom-2.5 right-2.5 rounded-full border border-[#262626] bg-[#090909]/85 px-2 py-0.5 text-[9px] font-semibold text-[#999999]">
                   AUTO SIZE
                 </span>
               ) : item.safeZone ? (
@@ -278,19 +570,6 @@ export default function CreateHub() {
             <span className="mt-0.5 block truncate text-[11px] text-[#999999]">{item.description}</span>
           </button>
         ))}
-      </div>
-    </section>
-  ) : null;
-
-  const PilotSection = ({ title }: { title: string }) => filteredPilot.length ? (
-    <section className="mb-9" aria-label={title}>
-      <div className="mb-3 flex items-end justify-between"><div><h2 className="text-[17px] font-semibold tracking-[-.02em] text-white">{title}</h2><p className="mt-1 text-[11px] text-[#999]">20 original, fully editable compositions</p></div><LayoutTemplate size={17} className="text-[#0099ff]" /></div>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
-        {filteredPilot.map((item) => <button key={item.id} type="button" onClick={() => openTemplateRatio(item.ratio || '1:1', item.id)} className="group min-w-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0099ff]">
-          <span className="flex aspect-[4/3] flex-col justify-between overflow-hidden rounded-[14px] border border-[#262626] p-3 transition group-hover:border-[#0099ff]/60" style={{ background: item.bg, color: item.ink }}>
-            <span className="text-[8px] font-bold tracking-[.13em]" style={{ color: item.accent }}>{item.eyebrow}</span><span className="whitespace-pre-line text-[clamp(17px,2vw,26px)] font-bold leading-[.92]" style={{ fontFamily: item.headlineFont }}>{item.headline}</span><span className="flex justify-between text-[8px] opacity-70"><span>{item.category}</span><span>{item.ratio}</span></span>
-          </span><span className="mt-2 block truncate text-[12px] font-medium text-white">{item.title}</span><span className="mt-0.5 block truncate text-[10px] text-[#888]">{item.tags?.join(' · ')}</span>
-        </button>)}
       </div>
     </section>
   ) : null;
@@ -334,7 +613,7 @@ export default function CreateHub() {
                 key={item.id}
                 type="button"
                 onClick={() => openPreset(item)}
-                className="group min-w-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0099ff] focus-visible:ring-offset-2 focus-visible:ring-offset-[#090909] active:scale-[0.98] motion-reduce:active:scale-100"
+                className={`group min-w-0 text-left motion-reduce:active:scale-100 active:scale-[0.98] ${FOCUS_RING}`}
               >
                 <span className="relative flex h-[132px] items-center justify-center overflow-hidden rounded-[15px] border border-[#262626] bg-[#141414] transition-[border-color,background-color,box-shadow] duration-150 group-hover:border-[#3a3a3a] group-hover:bg-[#1c1c1c] group-hover:shadow-[0_12px_36px_rgba(0,0,0,0.45)] motion-reduce:transition-none sm:h-[154px]">
                   <span
@@ -347,7 +626,7 @@ export default function CreateHub() {
                     {group.label}
                   </span>
                   {item.docMode === 'auto' ? (
-                    <span className="absolute bottom-2.5 right-2.5 rounded-full border border-[#0099ff]/40 bg-[#0099ff]/15 px-2 py-0.5 text-[9px] font-semibold text-[#66c2ff]">
+                    <span className="absolute bottom-2.5 right-2.5 rounded-full border border-[#262626] bg-[#090909]/85 px-2 py-0.5 text-[9px] font-semibold text-[#999999]">
                       AUTO SIZE
                     </span>
                   ) : item.safeZone ? (
@@ -370,412 +649,584 @@ export default function CreateHub() {
     );
   };
 
+  const mainNavItems = CREATE_NAV_ITEMS.filter((item) => item.section === 'main');
+  const aiToolItems = CREATE_NAV_ITEMS.filter((item) => item.section === 'ai-tools');
+  const showNoResults =
+    searching &&
+    templateMod !== null &&
+    taxonomyGroups !== null &&
+    !dashboardHasAnyResults({
+      templates: filteredTemplates.length,
+      quickPresets: filtered.length,
+      taxonomyPresets: taxonomyPresetTotal,
+      pilotTemplates: filteredPilot.length,
+      projects: filteredProjects.length,
+    });
+
   return (
-    <main className="ai-studio fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-0 backdrop-blur-md sm:p-4 lg:p-7" aria-label="Create a design">
-      <div className="relative flex h-full max-h-[920px] w-full max-w-[1480px] overflow-hidden border border-[#262626] bg-[#090909] text-white shadow-[0_24px_90px_rgba(0,0,0,.85)] sm:rounded-[22px]">
-        <aside className="hidden w-[258px] shrink-0 flex-col border-r border-[#262626] bg-[#141414] p-5 sm:flex lg:w-[306px] lg:p-8">
-          <div className="mb-7 flex items-center justify-between">
-            <div>
-              <h1 className="text-[28px] font-semibold leading-tight tracking-[-.045em] text-white">
-                Create a<br />design
-              </h1>
-              <p className="mt-1 text-[11px] text-[#999999]">Pixelify Studio</p>
-            </div>
-            <button
-              onClick={close}
-              type="button"
-              className="grid h-9 w-9 place-items-center rounded-full border border-[#262626] bg-[#1c1c1c] text-[#999999] transition-colors hover:bg-[#262626] hover:text-white"
-              aria-label="Close create dialog"
-            >
-              <X size={18} />
-            </button>
-          </div>
-          <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto" aria-label="Design categories">
-            {CATEGORIES.map(({ id, label, icon: Icon }) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setCategory(id)}
-                aria-current={category === id ? 'page' : undefined}
-                className={`flex min-h-[43px] w-full items-center gap-3 rounded-[12px] px-3 text-left text-[13px] transition ${
-                  category === id
-                    ? 'border border-[#0099ff]/40 bg-[#0099ff]/12 font-medium text-white'
-                    : 'text-[#999999] hover:bg-[#1c1c1c] hover:text-white'
-                }`}
-              >
-                <Icon size={17} className={category === id ? 'text-[#0099ff]' : ''} />
-                <span className="flex-1">{label}</span>
-                {category === id && <Check size={14} className="text-[#0099ff]" />}
-              </button>
-            ))}
-            <div className="my-3 border-t border-[#262626]" />
-            <button
-              type="button"
-              onClick={() => setCustomSizeOpen(true)}
-              className="flex min-h-[43px] w-full items-center gap-3 rounded-[12px] px-3 text-left text-[13px] text-[#999999] transition hover:bg-[#1c1c1c] hover:text-white"
-            >
-              <Plus size={17} className="text-[#0099ff]" /> Custom size
-            </button>
-            <button
-              type="button"
-              onClick={() => fileRef.current?.click()}
-              disabled={uploading}
-              className="flex min-h-[43px] w-full items-center gap-3 rounded-[12px] px-3 text-left text-[13px] text-[#999999] transition hover:bg-[#1c1c1c] hover:text-white disabled:opacity-60"
-            >
-              <Upload size={17} className="text-[#0099ff]" /> {uploading ? 'Opening image…' : 'Upload an image'}
-            </button>
-            <button
-              type="button"
-              onClick={openIconStudio}
-              className="flex min-h-[43px] w-full items-center gap-3 rounded-[12px] px-3 text-left text-[13px] text-[#999999] transition hover:bg-[#1c1c1c] hover:text-white"
-            >
-              <Shapes size={17} className="text-[#0099ff]" /> Photos &amp; Icons
-            </button>
-            <p className="px-3 pt-5 text-[10px] leading-4 text-[#666666]">
-              Still-image canvases run locally on-device with full layers, smart elements, and AI tools.
-            </p>
+    <div className="ai-studio min-h-screen bg-[#090909] text-white">
+      <div className="flex min-h-screen">
+        <aside className="sticky top-0 hidden h-screen w-[248px] shrink-0 flex-col border-r border-[#262626] bg-[#141414] px-4 py-5 lg:flex xl:w-[264px]" aria-label="Pixelify dashboard">
+          <a
+            href={routeHref('/')}
+            className={`mb-6 flex min-h-[44px] items-center gap-2 px-2 text-[19px] font-semibold tracking-[-.03em] text-white ${FOCUS_RING} rounded-[12px]`}
+            aria-label="Pixelify home"
+          >
+            <span className="grid h-8 w-8 place-items-center rounded-full bg-white text-[13px] font-extrabold text-black">P</span>
+            Pixelify
+          </a>
+          <nav className="space-y-1" aria-label="Dashboard">
+            {mainNavItems.map((item) => <NavLink key={item.id} item={item} />)}
           </nav>
-          <div className="mt-4 flex items-center gap-2 border-t border-[#262626] pt-4 text-[11px] text-[#999999]">
-            <CircleHelp size={14} className="text-[#0099ff]" /> Edits stay in your browser
+          <div className="mt-auto pt-6">
+            <p className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[.13em] text-[#666666]">AI tools</p>
+            <nav className="space-y-1" aria-label="AI tools">
+              {aiToolItems.map((item) => <NavLink key={item.id} item={item} />)}
+            </nav>
+            <div className="mt-5 flex items-center gap-2 border-t border-[#262626] px-3 pt-4 text-[11px] text-[#999999]">
+              <CircleHelp size={14} className="text-[#999999]" /> Edits stay in your browser
+            </div>
           </div>
         </aside>
 
-        <div className="flex min-w-0 flex-1 flex-col bg-[#090909]">
-          <header className="flex items-center gap-3 border-b border-[#262626] bg-[#141414] px-4 py-3 sm:hidden">
-            <span className="flex-1 text-[17px] font-semibold text-white">Create a design</span>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <header className="sticky top-0 z-40 flex min-h-[56px] items-center gap-3 border-b border-[#262626] bg-[#141414]/95 px-4 backdrop-blur lg:hidden">
+            <a href={routeHref('/')} className={`flex min-h-[44px] items-center gap-2 text-[16px] font-semibold tracking-[-.02em] text-white ${FOCUS_RING} rounded-[10px]`} aria-label="Pixelify home">
+              <span className="grid h-7 w-7 place-items-center rounded-full bg-white text-[11px] font-extrabold text-black">P</span>
+              Pixelify
+            </a>
+            <span className="flex-1" />
             <button
-              onClick={close}
               type="button"
-              className="grid h-9 w-9 place-items-center rounded-full text-[#999999] hover:bg-[#1c1c1c] hover:text-white"
-              aria-label="Close create dialog"
+              onClick={() => setCustomSizeOpen(true)}
+              className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-white px-4 text-[13px] font-semibold text-black transition hover:bg-white/90 active:scale-[0.97] motion-reduce:active:scale-100 ${FOCUS_RING}`}
             >
-              <X size={20} />
+              <Plus size={15} /> Create
             </button>
           </header>
-          <nav className="flex gap-1.5 overflow-x-auto border-b border-[#262626] bg-[#141414] px-3 py-2 sm:hidden" aria-label="Design categories">
-            {CATEGORIES.map(({ id, label, icon: Icon }) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setCategory(id)}
-                aria-pressed={category === id}
-                className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] ${
-                  category === id
-                    ? 'bg-white font-semibold text-black'
-                    : 'bg-[#1c1c1c] text-[#999999] hover:text-white'
-                }`}
-              >
-                <Icon size={13} />
-                {label}
-              </button>
-            ))}
-          </nav>
-          <div className="border-b border-[#262626] px-4 py-4 sm:px-6 lg:px-8">
-            <label className="flex h-[48px] items-center gap-3 rounded-[12px] border border-[#262626] bg-[#141414] px-3.5 transition focus-within:border-[#0099ff] focus-within:ring-2 focus-within:ring-[#0099ff]/15">
-              <Search size={18} className="shrink-0 text-[#999999]" />
-              <input
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="What would you like to create?"
-                className="min-w-0 flex-1 bg-transparent text-[14px] text-white outline-none placeholder:text-[#666666]"
-                aria-label="Search design formats"
-              />
-              {query && (
-                <button type="button" onClick={() => setQuery('')} aria-label="Clear search" className="text-[#999999] hover:text-white">
-                  <X size={16} />
+
+          <main className="mx-auto w-full max-w-[1240px] min-w-0 px-4 pb-16 pt-6 sm:px-6 lg:px-8 lg:pt-10" aria-label="Create a design">
+            <section aria-labelledby="create-hero-title">
+              <h1 id="create-hero-title" className="text-[30px] font-semibold leading-[1.05] tracking-[-.04em] text-white sm:text-[38px]">
+                What will you design today?
+              </h1>
+              <p className="mt-2 max-w-[560px] text-[14px] leading-relaxed text-[#999999]">
+                Start from a size, a template, or a blank canvas — everything stays editable and on your device.
+              </p>
+              <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center">
+                <label className="flex h-[52px] min-w-0 flex-1 items-center gap-3 rounded-full border border-[#262626] bg-[#141414] px-4 transition focus-within:border-[#0099ff] focus-within:ring-2 focus-within:ring-[#0099ff]/15">
+                  <Search size={18} className="shrink-0 text-[#999999]" />
+                  <input
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    placeholder="Search templates and sizes…"
+                    className="min-w-0 flex-1 bg-transparent text-[14px] text-white outline-none placeholder:text-[#666666]"
+                    aria-label="Search templates and sizes"
+                  />
+                  {query && (
+                    <button type="button" onClick={() => setQuery('')} aria-label="Clear search" className={`grid h-11 w-11 shrink-0 place-items-center rounded-full text-[#999999] hover:text-white ${FOCUS_RING}`}>
+                      <X size={16} />
+                    </button>
+                  )}
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setCustomSizeOpen(true)}
+                  className={`inline-flex min-h-[52px] shrink-0 items-center justify-center gap-2 rounded-full bg-white px-6 text-[14px] font-semibold text-black transition hover:bg-white/90 active:scale-[0.97] motion-reduce:active:scale-100 ${FOCUS_RING}`}
+                >
+                  <Plus size={16} /> Create a design
                 </button>
-              )}
-            </label>
-          </div>
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
+                <button
+                  type="button"
+                  onClick={() => fileRef.current?.click()}
+                  disabled={uploading}
+                  className={`inline-flex min-h-[52px] shrink-0 items-center justify-center gap-2 rounded-full border border-[#262626] bg-[#141414] px-5 text-[14px] font-medium text-white transition hover:bg-[#1c1c1c] active:scale-[0.97] motion-reduce:active:scale-100 disabled:opacity-60 ${FOCUS_RING}`}
+                >
+                  <Upload size={16} className="text-[#999999]" /> {uploading ? 'Opening…' : 'Upload'}
+                </button>
+              </div>
+            </section>
+
+            <nav className="-mx-4 mt-5 flex gap-1.5 overflow-x-auto px-4 pb-1 lg:hidden" aria-label="Dashboard">
+              {CREATE_NAV_ITEMS.map((item) => {
+                const active = item.id === 'create';
+                const cls = `flex min-h-[44px] shrink-0 items-center rounded-full px-4 text-[12px] transition active:scale-[0.97] motion-reduce:active:scale-100 ${active ? 'bg-white font-semibold text-black' : 'bg-[#1c1c1c] text-[#999999] hover:text-white'} ${FOCUS_RING}`;
+                return item.anchor ? (
+                  <a key={item.id} href={item.href} aria-current={active ? 'page' : undefined} className={cls}>{item.label}</a>
+                ) : (
+                  <a key={item.id} href={routeHref(item.href)} aria-current={active ? 'page' : undefined} className={cls}>{item.label}</a>
+                );
+              })}
+            </nav>
+
+            <section className="mt-7" aria-label="Quick actions">
+              <h2 className="text-[13px] font-semibold tracking-[-.01em] text-white">Quick start</h2>
+              <div className="-mx-4 mt-3 flex gap-4 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
+                {CREATE_QUICK_ACTIONS.map((action) => {
+                  const Icon = QUICK_ACTION_ICONS[action.id] || LayoutGrid;
+                  return (
+                    <button
+                      key={action.id}
+                      type="button"
+                      onClick={() => openQuickAction(action.id)}
+                      className={`group flex w-[76px] shrink-0 flex-col items-center gap-2 ${FOCUS_RING} rounded-[15px]`}
+                      aria-label={action.customSize ? 'Create a custom size design' : `Create ${action.label}`}
+                    >
+                      <span className="grid h-14 w-14 place-items-center rounded-full border border-[#262626] bg-[#141414] text-white transition-[background-color,border-color,transform] duration-150 group-hover:border-[#3a3a3a] group-hover:bg-[#1c1c1c] group-hover:scale-105 group-active:scale-95 motion-reduce:transition-none motion-reduce:group-hover:scale-100">
+                        <Icon size={22} />
+                      </span>
+                      <span className="text-center text-[11px] leading-tight text-[#999999] group-hover:text-white">{action.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            <div className="mt-7 flex gap-1.5 overflow-x-auto pb-1" role="group" aria-label="Browse categories">
+              {TEMPLATE_CATEGORY_PILLS.map((pill) => {
+                const active = category === pill.id;
+                return (
+                  <button
+                    key={pill.id}
+                    type="button"
+                    onClick={() => setCategory(pill.id)}
+                    aria-pressed={active}
+                    className={`flex min-h-[44px] shrink-0 items-center rounded-full px-4 text-[12px] transition-[background-color,color,transform] duration-150 active:scale-[0.97] motion-reduce:active:scale-100 ${active ? 'bg-white font-semibold text-black' : 'bg-[#1c1c1c] text-[#999999] hover:text-white'} ${FOCUS_RING}`}
+                  >
+                    {pill.label}
+                  </button>
+                );
+              })}
+            </div>
+
             {formError ? (
-              <p role="alert" className="mb-4 rounded-[12px] border border-[#ff5577]/30 bg-[#ff5577]/10 px-3.5 py-2.5 text-xs text-[#ff8fa3]">
+              <p role="alert" className="mt-5 rounded-[12px] border border-[#ff5577]/30 bg-[#ff5577]/10 px-3.5 py-2.5 text-xs text-[#ff8fa3]">
                 {formError}
               </p>
             ) : null}
-            {category === 'for-you' && !query && (
-              <>
-                <Section
-                  title="Frequently used"
-                  items={STUDIO_FORMAT_PRESETS.filter((item) =>
-                    ['instagram-story', 'youtube-thumbnail', 'presentation-16-9', 'docs-auto', 'resume-a4', 'pinterest-pin', 'linkedin-background', 'x-post'].includes(item.id)
-                  )}
-                />
-                <Section
-                  title="Social platforms & covers"
-                  items={STUDIO_FORMAT_PRESETS.filter((item) =>
-                    ['instagram-post', 'youtube-banner', 'facebook-post', 'facebook-cover', 'whatsapp-status', 'linkedin-post', 'instagram-portrait', 'photo-edit'].includes(item.id)
-                  )}
-                />
-                <PilotSection title="Art-directed template pilot" />
-                <button
-                  type="button"
-                  onClick={openIconStudio}
-                  className="mb-8 flex w-full items-center gap-4 rounded-[15px] border border-[#262626] bg-gradient-to-r from-[#141414] to-[#101a24] p-4 text-left transition hover:border-[#0099ff]/60 hover:from-[#161616]"
-                >
-                  <span className="grid h-14 w-14 shrink-0 place-items-center rounded-[13px] border border-[#0099ff]/30 bg-[#0099ff]/10 text-[#66c2ff]">
-                    <Shapes size={24} />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-2 text-[14px] font-semibold text-white">
-                      Photos &amp; Icons
-                      <span className="rounded-full border border-[#00ff85]/30 bg-[#00ff85]/10 px-1.5 py-0.5 text-[8px] font-bold tracking-[.08em] text-[#00ff85]">
-                        NEW
+
+            <div className="mt-8">
+              <section aria-label="Recommended templates">
+                <div className="mb-3 flex items-end justify-between gap-3">
+                  <div>
+                    <h2 className="text-[17px] font-semibold tracking-[-.02em] text-white">Recommended for you</h2>
+                    <p className="mt-1 text-[11px] text-[#999999]">
+                      {searching ? `Results for “${query}”` : 'Start from a ready-made design, then make it yours.'}
+                    </p>
+                  </div>
+                  <a
+                    href={routeHref('/editor')}
+                    className={`inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-full px-2 text-[12px] font-medium text-[#0099ff] hover:text-white ${FOCUS_RING}`}
+                  >
+                    See all <ChevronRight size={14} />
+                  </a>
+                </div>
+                {!templateMod && !templateLoadFailed ? (
+                  <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0 scrollbar-none [mask-image:linear-gradient(to_right,transparent_0,black_28px,black_calc(100%-28px),transparent_100%)] [-webkit-mask-image:linear-gradient(to_right,transparent_0,black_28px,black_calc(100%-28px),transparent_100%)]" aria-busy="true" aria-label="Loading templates">
+                    {[0, 1, 2, 3, 4].map((index) => (
+                      <span key={index} className="block aspect-[4/3] w-[220px] shrink-0 animate-pulse rounded-[15px] border border-[#262626] bg-[#141414] motion-reduce:animate-none" />
+                    ))}
+                  </div>
+                ) : templateLoadFailed ? (
+                  <p className="rounded-[15px] border border-[#262626] bg-[#141414] px-4 py-5 text-[13px] text-[#999999]">
+                    Templates could not load here.{' '}
+                    <a href={routeHref('/editor')} className="font-medium text-white underline decoration-[#0099ff] underline-offset-4">Open the full library in the editor</a>.
+                  </p>
+                ) : filteredTemplates.length === 0 ? (
+                  searching ? null : (
+                    <p className="text-[13px] text-[#999999]">No templates in this category yet — try “For you”.</p>
+                  )
+                ) : (
+                  <>
+                    <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0 scrollbar-none [mask-image:linear-gradient(to_right,transparent_0,black_28px,black_calc(100%-28px),transparent_100%)] [-webkit-mask-image:linear-gradient(to_right,transparent_0,black_28px,black_calc(100%-28px),transparent_100%)]">
+                      {visibleTemplates.map((template) => (
+                        <button
+                          key={template.id}
+                          type="button"
+                          onClick={() => openStudioTemplate(template)}
+                          className={`group w-[220px] shrink-0 text-left motion-reduce:active:scale-100 active:scale-[0.98] ${FOCUS_RING} rounded-[15px]`}
+                          aria-label={`Use template ${template.title}`}
+                        >
+                          <TemplateArtwork mod={templateMod} template={template} className="aspect-[4/3] w-full rounded-[15px] border border-[#262626] transition-[border-color] duration-150 group-hover:border-[#3a3a3a]" />
+                          <span className="mt-2 block truncate text-[13px] font-medium text-white">{template.title}</span>
+                          <span className="mt-0.5 block truncate text-[11px] text-[#999999]">
+                            {template.category || 'Studio template'} · {template.ratio || '1:1'}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                    {filteredTemplates.length > visibleTemplates.length ? (
+                      <p className="mt-2 text-[11px] text-[#999999]">
+                        Showing {visibleTemplates.length} of {filteredTemplates.length} templates.{' '}
+                        <a href={routeHref('/editor')} className="font-medium text-white underline decoration-[#0099ff] underline-offset-4">See all in the editor</a>.
+                      </p>
+                    ) : null}
+                  </>
+                )}
+              </section>
+
+              <section id="your-projects" className="mt-10 scroll-mt-24" aria-label="Your projects">
+                <div className="mb-3 flex items-end justify-between gap-3">
+                  <div>
+                    <h2 className="text-[17px] font-semibold tracking-[-.02em] text-white">Your projects</h2>
+                    <p className="mt-1 text-[11px] text-[#999999]">Designs saved on this device.</p>
+                  </div>
+                  <LayoutTemplate size={17} className="text-[#999999]" aria-hidden />
+                </div>
+                {projects === null ? (
+                  <p className="text-[13px] text-[#999999]" aria-busy="true">Loading your projects…</p>
+                ) : filteredProjects.length === 0 ? (
+                  <div className="flex flex-wrap items-center gap-4 rounded-[15px] border border-dashed border-[#262626] bg-[#141414] px-5 py-5">
+                    <span className="grid h-11 w-11 place-items-center rounded-full border border-[#262626] bg-[#1c1c1c] text-[#999999]">
+                      <FolderOpen size={18} />
+                    </span>
+                    <span className="min-w-[200px] flex-1">
+                      <span className="block text-[13px] font-medium text-white">
+                        {projects.length === 0 ? 'No projects yet' : 'No projects match your search'}
+                      </span>
+                      <span className="mt-0.5 block text-[11px] text-[#999999]">
+                        {projects.length === 0 ? 'Your designs will appear here once you create one.' : 'Try a different search term.'}
                       </span>
                     </span>
-                    <span className="mt-1 block text-[11px] text-[#999999]">
-                      {ICON_TOTAL.toLocaleString()} open-source icons — offline, recolourable and vector-clean.
-                    </span>
-                  </span>
-                  <ChevronRight size={18} className="shrink-0 text-[#666666]" />
-                </button>
-                <section className="mb-8">
+                    {projects.length === 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => setCustomSizeOpen(true)}
+                        className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-white px-5 text-[12px] font-semibold text-black transition hover:bg-white/90 active:scale-[0.97] motion-reduce:active:scale-100 ${FOCUS_RING}`}
+                      >
+                        <Plus size={14} /> Create a design
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setQuery('')}
+                        className={`inline-flex min-h-[44px] items-center rounded-full border border-[#262626] bg-[#1c1c1c] px-5 text-[12px] font-medium text-white transition hover:border-white/40 active:scale-[0.97] motion-reduce:active:scale-100 ${FOCUS_RING}`}
+                      >
+                        Clear search
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
+                    {filteredProjects.map((project) => (
+                      <button
+                        key={project.id}
+                        type="button"
+                        onClick={() => openProjectCard(project)}
+                        className={`group w-[200px] shrink-0 text-left motion-reduce:active:scale-100 active:scale-[0.98] ${FOCUS_RING} rounded-[15px]`}
+                        aria-label={`Open project ${project.name}`}
+                      >
+                        <ProjectArtwork project={project} />
+                        <span className="mt-2 block truncate text-[13px] font-medium text-white">{project.name}</span>
+                        <span className="mt-0.5 block truncate text-[11px] text-[#999999]">
+                          {project.width && project.height ? `${project.width} × ${project.height} · ` : ''}
+                          {new Date(project.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </section>
+
+              <section className="mt-10" aria-label="Try a starter layout">
+                <div className="mb-3 flex items-end justify-between">
+                  <div>
+                    <h2 className="text-[17px] font-semibold tracking-[-.02em] text-white">Try a starter layout</h2>
+                    <p className="mt-1 text-[11px] text-[#999999]">Editable text and design layers on the same canvas.</p>
+                  </div>
+                  <LayoutTemplate size={18} className="text-[#999999]" aria-hidden />
+                </div>
+                <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
+                  {STARTERS.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => openCanvasDimensions(item.width, item.height, item.formatId, item.id)}
+                      className={`group w-[260px] shrink-0 rounded-[15px] border border-[#262626] bg-[#141414] p-2.5 text-left transition hover:border-[#3a3a3a] hover:bg-[#1c1c1c] ${FOCUS_RING}`}
+                    >
+                      <span
+                        className="flex aspect-[4/3] w-full flex-col justify-between rounded-[10px] border border-white/5 p-3.5 transition group-hover:scale-[.99]"
+                        style={{ backgroundColor: item.color, color: item.ink }}
+                      >
+                        <span className="text-[8px] font-bold tracking-[.16em]" style={{ color: item.accent }}>
+                          {item.label}
+                        </span>
+                        <span className="max-w-[180px] text-[21px] font-semibold leading-[.98] tracking-[-.04em]">
+                          {item.headline}
+                        </span>
+                        <span className="flex justify-between text-[8px] font-medium text-[#999999]">
+                          <span>PIXELIFY STUDIO</span>
+                          <span>{item.ratio}</span>
+                        </span>
+                      </span>
+                      <span className="mt-2 block text-[12px] font-medium text-white">{item.title}</span>
+                    </button>
+                  ))}
+                </div>
+              </section>
+
+              {filteredPilot.length ? (
+                <section className="mt-10" aria-label="Art-directed templates">
                   <div className="mb-3 flex items-end justify-between">
                     <div>
-                      <h2 className="text-[17px] font-semibold tracking-[-.02em] text-white">Try a starter layout</h2>
-                      <p className="mt-1 text-[11px] text-[#999999]">Editable text and design layers on the same canvas.</p>
+                      <h2 className="text-[17px] font-semibold tracking-[-.02em] text-white">Art-directed templates</h2>
+                      <p className="mt-1 text-[11px] text-[#999999]">20 original, fully editable compositions</p>
                     </div>
-                    <LayoutTemplate size={18} className="text-[#0099ff]" />
+                    <LayoutTemplate size={17} className="text-[#999999]" aria-hidden />
                   </div>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                    {STARTERS.map((item) => (
+                  <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
+                    {filteredPilot.map((item) => (
                       <button
                         key={item.id}
                         type="button"
-                        onClick={() => openCanvasDimensions(item.width, item.height, item.formatId, item.id)}
-                        className="group rounded-[15px] border border-[#262626] bg-[#141414] p-2.5 text-left transition hover:border-[#0099ff]/60 hover:bg-[#1c1c1c]"
+                        onClick={() => openTemplateRatio(item.ratio || '1:1', item.id)}
+                        className={`group w-[230px] shrink-0 text-left ${FOCUS_RING} rounded-[15px]`}
+                        aria-label={`Use template ${item.title}`}
                       >
-                        <span
-                          className="flex aspect-[4/3] w-full flex-col justify-between rounded-[10px] border border-white/5 p-3.5 transition group-hover:scale-[.99]"
-                          style={{ backgroundColor: item.color, color: item.ink }}
-                        >
-                          <span className="text-[8px] font-bold tracking-[.16em]" style={{ color: item.accent }}>
-                            {item.label}
-                          </span>
-                          <span className="max-w-[180px] text-[21px] font-semibold leading-[.98] tracking-[-.04em]">
-                            {item.headline}
-                          </span>
-                          <span className="flex justify-between text-[8px] font-medium text-[#999999]">
-                            <span>PIXELIFY STUDIO</span>
-                            <span>{item.ratio}</span>
-                          </span>
+                        <span className="flex aspect-[4/3] w-full flex-col justify-between overflow-hidden rounded-[15px] border border-[#262626] p-3 transition group-hover:border-[#3a3a3a]" style={{ background: item.bg, color: item.ink }}>
+                          <span className="text-[8px] font-bold tracking-[.13em]" style={{ color: item.accent }}>{item.eyebrow}</span>
+                          <span className="whitespace-pre-line text-[clamp(17px,2vw,26px)] font-bold leading-[.92]" style={{ fontFamily: item.headlineFont }}>{item.headline}</span>
+                          <span className="flex justify-between text-[8px] opacity-70"><span>{item.category}</span><span>{item.ratio}</span></span>
                         </span>
-                        <span className="mt-2 block text-[12px] font-medium text-white">{item.title}</span>
+                        <span className="mt-2 block truncate text-[12px] font-medium text-white">{item.title}</span>
+                        <span className="mt-0.5 block truncate text-[10px] text-[#888888]">{item.tags?.join(' · ')}</span>
                       </button>
                     ))}
                   </div>
                 </section>
+              ) : null}
+
+              <button
+                type="button"
+                onClick={openIconStudio}
+                className={`mt-10 flex w-full items-center gap-4 rounded-[15px] border border-[#262626] bg-[#141414] p-4 text-left transition hover:border-[#3a3a3a] hover:bg-[#1c1c1c] ${FOCUS_RING}`}
+              >
+                <span className="grid h-14 w-14 shrink-0 place-items-center rounded-[13px] border border-[#262626] bg-[#1c1c1c] text-[#999999]">
+                  <Shapes size={24} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-2 text-[14px] font-semibold text-white">
+                    Photos &amp; Icons
+                    <span className="rounded-full border border-[#262626] bg-[#1c1c1c] px-1.5 py-0.5 text-[8px] font-bold tracking-[.08em] text-white">
+                      NEW
+                    </span>
+                  </span>
+                  <span className="mt-1 block text-[11px] text-[#999999]">
+                    {ICON_TOTAL.toLocaleString()} open-source icons — offline, recolourable and vector-clean.
+                  </span>
+                </span>
+                <ChevronRight size={18} className="shrink-0 text-[#666666]" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setCustomSizeOpen(true)}
+                className={`mt-4 flex w-full items-center gap-3 rounded-[15px] border border-dashed border-[#262626] bg-[#141414] p-4 text-left transition hover:border-[#3a3a3a] hover:bg-[#1c1c1c] ${FOCUS_RING}`}
+              >
+                <span className="grid h-10 w-10 place-items-center rounded-[11px] border border-[#262626] bg-[#1c1c1c] text-[#999999]">
+                  <FileImage size={19} />
+                </span>
+                <span className="flex-1">
+                  <span className="block text-[13px] font-semibold text-white">Custom canvas size</span>
+                  <span className="mt-0.5 block text-[11px] text-[#999999]">Set exact dimensions up to 24 megapixels</span>
+                </span>
+                <ChevronRight size={17} className="text-[#666666]" />
+              </button>
+
+              <section className="mt-10" aria-label="All sizes by group">
                 <button
                   type="button"
-                  onClick={() => setCustomSizeOpen(true)}
-                  className="flex w-full items-center gap-3 rounded-[15px] border border-dashed border-[#262626] bg-[#141414] p-4 text-left transition hover:border-[#0099ff]/60 hover:bg-[#1c1c1c]"
+                  aria-expanded={sizesVisible}
+                  onClick={() => {
+                    const next = nextAllSizesToggleState({ manualOpen: allSizesOpen, forcedOpen: forcedSizesOpen, collapsed: sizesCollapsed });
+                    setAllSizesOpen(next.manualOpen);
+                    setSizesCollapsed(next.collapsed);
+                    if (resolveAllSizesVisible(next)) void ensureTaxonomy();
+                  }}
+                  className={`flex min-h-[44px] w-full items-center justify-between gap-3 rounded-[15px] border border-[#262626] bg-[#141414] px-4 py-3 text-left transition-colors duration-150 hover:border-[#3a3a3a] hover:bg-[#1c1c1c] active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100 ${FOCUS_RING}`}
                 >
-                  <span className="grid h-10 w-10 place-items-center rounded-[11px] border border-[#0099ff]/30 bg-[#0099ff]/10 text-[#0099ff]">
-                    <FileImage size={19} />
-                  </span>
-                  <span className="flex-1">
-                    <span className="block text-[13px] font-semibold text-white">Custom canvas size</span>
-                    <span className="mt-0.5 block text-[11px] text-[#999999]">Set exact dimensions up to 24 megapixels</span>
-                  </span>
-                  <ChevronRight size={17} className="text-[#666666]" />
-                </button>
-                <section className="mt-6" aria-label="All sizes by group">
-                  <button
-                    type="button"
-                    aria-expanded={allSizesOpen}
-                    onClick={() => {
-                      const next = !allSizesOpen;
-                      setAllSizesOpen(next);
-                      if (next) void ensureTaxonomy();
-                    }}
-                    className="flex min-h-[44px] w-full items-center justify-between gap-3 rounded-[15px] border border-[#262626] bg-[#141414] px-4 py-3 text-left transition-colors duration-150 hover:border-[#3a3a3a] hover:bg-[#1c1c1c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0099ff] active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100"
-                  >
-                    <span className="min-w-0">
-                      <span className="block text-[14px] font-semibold text-white">All sizes by group</span>
-                      <span className="mt-0.5 block text-[11px] text-[#999999]">
-                        {taxonomyLoading
-                          ? 'Loading sizes…'
-                          : taxonomyGroups
-                            ? `${taxonomyPresetTotal} more sizes — paper, passport, merch, ads and more`
-                            : 'Paper, passport, merch, ads and hundreds more'}
-                      </span>
+                  <span className="min-w-0">
+                    <span className="block text-[14px] font-semibold text-white">All sizes by group</span>
+                    <span className="mt-0.5 block text-[11px] text-[#999999]">
+                      {taxonomyLoading
+                        ? 'Loading sizes…'
+                        : taxonomyGroups
+                          ? `${taxonomyPresetTotal} more sizes — paper, passport, merch, ads and more`
+                          : 'Paper, passport, merch, ads and hundreds more'}
                     </span>
-                    <ChevronDown
-                      size={18}
-                      aria-hidden
-                      className={`shrink-0 text-[#999999] transition-transform duration-150 motion-reduce:transition-none ${allSizesOpen ? 'rotate-180' : ''}`}
-                    />
-                  </button>
-                  {taxonomyError ? (
-                    <p role="alert" className="mt-3 rounded-[12px] border border-[#ff5577]/30 bg-[#ff5577]/10 px-3.5 py-2.5 text-xs text-[#ff8fa3]">
-                      {taxonomyError}
-                    </p>
-                  ) : null}
-                  {allSizesOpen && taxonomyLoading && !taxonomyGroups ? (
-                    <p className="px-1 py-4 text-[12px] text-[#999999]">Loading sizes…</p>
-                  ) : null}
-                  {allSizesOpen && taxonomyGroups
-                    ? taxonomyVisibleGroups.map((group) => <TaxonomyGroupSection key={group.slug} group={group} />)
-                    : null}
-                </section>
-              </>
-            )}
-            {(category !== 'for-you' || query) && (
-              <>
-                <div className="mb-5">
-                  <p className="text-[10px] font-semibold uppercase tracking-[.13em] text-[#666666]">
-                    {query ? 'Search results' : 'Browse formats'}
-                  </p>
-                  <h2 className="mt-1 text-[22px] font-semibold tracking-[-.04em] text-white">
-                    {query ? `Results for “${query}”` : CATEGORIES.find((item) => item.id === category)?.label}
-                  </h2>
-                  {category === 'social' && !query && (
-                    <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Filter by platform">
-                      {SOCIAL_PLATFORMS.map((plat) => {
-                        const active = socialPlatform === plat;
-                        return (
-                          <button
-                            key={plat}
-                            type="button"
-                            onClick={() => setSocialPlatform(plat)}
-                            className={`rounded-full border px-3 py-1 text-[11px] font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] ${
-                              active
-                                ? 'border-white bg-white text-black'
-                                : 'border-[#262626] bg-[#141414] text-[#999999] hover:border-[#3a3a3a] hover:text-white'
-                            }`}
-                          >
-                            {plat === 'all' ? 'All platforms' : STUDIO_PLATFORM_LABELS[plat]}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-                <Section title="Available designs" items={filtered} />
-                {taxonomyVisibleGroups.length > 0 ? (
-                  <section className="mb-9" aria-label={searching ? 'More sizes matching your search' : 'All sizes by group'}>
-                    <div className="mb-3 flex items-center justify-between">
-                      <h2 className="text-[17px] font-semibold tracking-[-.02em] text-white">
-                        {searching ? 'More sizes' : 'All sizes by group'}
-                      </h2>
-                      <span className="text-xs text-[#999999]">{taxonomyPresetTotal} sizes</span>
-                    </div>
-                    {taxonomyVisibleGroups.map((group) => (
-                      <TaxonomyGroupSection key={group.slug} group={group} />
-                    ))}
-                  </section>
-                ) : taxonomyLoading ? (
-                  <p className="mb-6 text-[12px] text-[#999999]">Loading more sizes…</p>
-                ) : null}
+                  </span>
+                  <ChevronDown
+                    size={18}
+                    aria-hidden
+                    className={`shrink-0 text-[#999999] transition-transform duration-150 motion-reduce:transition-none ${sizesVisible ? 'rotate-180' : ''}`}
+                  />
+                </button>
                 {taxonomyError ? (
-                  <p role="alert" className="mb-4 rounded-[12px] border border-[#ff5577]/30 bg-[#ff5577]/10 px-3.5 py-2.5 text-xs text-[#ff8fa3]">
+                  <p role="alert" className="mt-3 rounded-[12px] border border-[#ff5577]/30 bg-[#ff5577]/10 px-3.5 py-2.5 text-xs text-[#ff8fa3]">
                     {taxonomyError}
                   </p>
                 ) : null}
-                <PilotSection title="Art-directed templates" />
-                {filtered.length === 0 && !taxonomyHasResults && filteredPilot.length === 0 && (
-                  <div className="rounded-[15px] border border-[#262626] bg-[#141414] px-5 py-12 text-center">
-                    <ImageIcon className="mx-auto mb-3 text-[#666666]" size={24} />
-                    <p className="text-sm font-medium text-white">No matching formats</p>
-                    <p className="mt-1 text-xs text-[#999999]">Try another search or choose a category.</p>
+                {sizesVisible ? (
+                  <div className="mt-4">
+                    {category === 'social' && !query && (
+                      <div className="mb-4 flex flex-wrap gap-1.5" role="group" aria-label="Filter by platform">
+                        {SOCIAL_PLATFORMS.map((plat) => {
+                          const active = socialPlatform === plat;
+                          return (
+                            <button
+                              key={plat}
+                              type="button"
+                              onClick={() => setSocialPlatform(plat)}
+                              className={`min-h-[44px] rounded-full border px-3 py-1 text-[11px] font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] motion-reduce:active:scale-100 ${
+                                active
+                                  ? 'border-white bg-white text-black'
+                                  : 'border-[#262626] bg-[#141414] text-[#999999] hover:border-[#3a3a3a] hover:text-white'
+                              } ${FOCUS_RING}`}
+                            >
+                              {plat === 'all' ? 'All platforms' : STUDIO_PLATFORM_LABELS[plat]}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                    {taxonomyLoading && !taxonomyGroups ? (
+                      <div className="space-y-3 py-2" aria-busy="true" aria-label="Loading sizes">
+                        {[0, 1, 2].map((index) => (
+                          <span key={index} className="block h-[52px] animate-pulse rounded-[15px] border border-[#262626] bg-[#141414] motion-reduce:animate-none" />
+                        ))}
+                        <span className="sr-only">Loading sizes…</span>
+                      </div>
+                    ) : null}
+                    <Section
+                      title={searching ? 'Matching formats' : category !== 'for-you' ? 'Available designs' : 'Quick picks'}
+                      items={quickSizeItems}
+                    />
+                    {taxonomyRenderGroups.length > 0 ? (
+                      <div aria-label={searching ? 'More sizes matching your search' : 'All sizes by group'}>
+                        <div className="mb-3 flex items-center justify-between">
+                          <h2 className="text-[17px] font-semibold tracking-[-.02em] text-white">
+                            {searching ? 'More sizes' : 'All sizes by group'}
+                          </h2>
+                          <span className="text-xs text-[#999999]">{taxonomyPresetTotal} sizes</span>
+                        </div>
+                        {taxonomyRenderGroups.map((group) => (
+                          <TaxonomyGroupSection key={group.slug} group={group} />
+                        ))}
+                        {taxonomyTruncated ? (
+                          <p className="mb-2 text-[11px] text-[#999999]">
+                            Showing the first {DASHBOARD_TAXONOMY_SEARCH_CAP} matching sizes — refine your search to narrow the list.
+                          </p>
+                        ) : null}
+                      </div>
+                    ) : null}
                   </div>
-                )}
-              </>
-            )}
-            <div className="mt-8 flex items-center gap-2 border-t border-[#262626] pt-4 text-[10px] text-[#999999]">
-              <Sparkles size={13} className="text-[#0099ff]" /> On-device AI image tools are integrated inside Pixelify Studio Editor.
-            </div>
-          </div>
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/png,image/jpeg,image/webp,image/avif"
-            className="hidden"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (file) void openImage(file);
-            }}
-          />
-        </div>
-        {customSizeOpen && (
-          <div
-            className="absolute inset-0 z-10 grid place-items-center bg-black/70 p-4 backdrop-blur-sm"
-            role="presentation"
-            onMouseDown={(event) => {
-              if (event.target === event.currentTarget) setCustomSizeOpen(false);
-            }}
-          >
-            <form
-              onSubmit={createCustom}
-              className="w-full max-w-[390px] rounded-[20px] border border-[#262626] bg-[#141414] p-5 shadow-[0_24px_70px_rgba(0,0,0,.7)]"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="custom-title"
-            >
-              <div className="mb-4 flex items-start justify-between">
-                <div>
-                  <h2 id="custom-title" className="text-lg font-semibold text-white">Custom size</h2>
-                  <p className="mt-1 text-xs text-[#999999]">Choose the pixel dimensions for your canvas.</p>
+                ) : null}
+              </section>
+
+              {showNoResults ? (
+                <div className="mt-8 rounded-[15px] border border-[#262626] bg-[#141414] px-5 py-12 text-center">
+                  <ImageIcon className="mx-auto mb-3 text-[#666666]" size={24} aria-hidden />
+                  <p className="text-sm font-medium text-white">No matching templates or sizes</p>
+                  <p className="mt-1 text-xs text-[#999999]">Try another search, or clear it to see everything again.</p>
+                  <button
+                    type="button"
+                    onClick={() => setQuery('')}
+                    className={`mt-4 inline-flex min-h-[44px] items-center rounded-full bg-white px-5 text-[12px] font-semibold text-black transition hover:bg-white/90 active:scale-[0.97] motion-reduce:active:scale-100 ${FOCUS_RING}`}
+                  >
+                    Clear search
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCustomSizeOpen(false);
-                    setFormError('');
-                  }}
-                  aria-label="Close custom size"
-                  className="grid h-8 w-8 place-items-center rounded-full text-[#999999] hover:bg-[#1c1c1c] hover:text-white"
-                >
-                  <X size={17} />
-                </button>
+              ) : null}
+
+              <div className="mt-8 flex items-center gap-2 border-t border-[#262626] pt-4 text-[10px] text-[#999999]">
+                <Cpu size={13} className="text-[#999999]" aria-hidden /> On-device AI image tools are integrated inside Pixelify Studio Editor.
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <label className="text-[11px] font-medium text-[#999999]">
-                  Width (px)
-                  <input
-                    type="number"
-                    min={64}
-                    max={MAX_SIDE}
-                    value={width}
-                    onChange={(event) => setWidth(event.target.value)}
-                    className="mt-1.5 h-10 w-full rounded-[10px] border border-[#262626] bg-[#090909] px-3 text-sm text-white outline-none focus:border-[#0099ff]"
-                  />
-                </label>
-                <label className="text-[11px] font-medium text-[#999999]">
-                  Height (px)
-                  <input
-                    type="number"
-                    min={64}
-                    max={MAX_SIDE}
-                    value={height}
-                    onChange={(event) => setHeight(event.target.value)}
-                    className="mt-1.5 h-10 w-full rounded-[10px] border border-[#262626] bg-[#090909] px-3 text-sm text-white outline-none focus:border-[#0099ff]"
-                  />
-                </label>
-              </div>
-              <p className="mt-3 text-[10px] leading-4 text-[#666666]">
-                Canvas size is limited to 8,192 px per side and 24 MP to protect browser memory.
-              </p>
-              {formError ? <p role="alert" className="mt-3 text-xs text-[#ff5577]">{formError}</p> : null}
-              <button
-                disabled={opening}
-                type="submit"
-                className="mt-5 inline-flex h-10 w-full items-center justify-center gap-2 rounded-full bg-white text-[13px] font-semibold text-black transition hover:bg-white/90 disabled:opacity-60"
-              >
-                Create canvas <ArrowRight size={15} />
-              </button>
-            </form>
-          </div>
-        )}
+            </div>
+          </main>
+        </div>
       </div>
-      <button
-        onClick={close}
-        type="button"
-        aria-label="Close create dialog"
-        className="absolute right-2 top-2 hidden h-11 w-11 place-items-center rounded-full border border-[#262626] bg-[#141414] text-white shadow-md hover:bg-[#1c1c1c] sm:grid lg:right-4 lg:top-4"
-      >
-        <X size={20} />
-      </button>
-    </main>
+
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/avif"
+        className="hidden"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          if (file) void openImage(file);
+        }}
+      />
+
+      {customSizeOpen && (
+        <div
+          className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4 backdrop-blur-sm"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setCustomSizeOpen(false);
+          }}
+        >
+          <form
+            onSubmit={createCustom}
+            className="w-full max-w-[390px] rounded-[20px] border border-[#262626] bg-[#141414] p-5 shadow-[0_24px_70px_rgba(0,0,0,.7)]"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="custom-title"
+          >
+            <div className="mb-4 flex items-start justify-between">
+              <div>
+                <h2 id="custom-title" className="text-lg font-semibold text-white">Custom size</h2>
+                <p className="mt-1 text-xs text-[#999999]">Choose the pixel dimensions for your canvas.</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setCustomSizeOpen(false);
+                  setFormError('');
+                }}
+                aria-label="Close custom size"
+                className={`grid h-11 w-11 place-items-center rounded-full text-[#999999] hover:bg-[#1c1c1c] hover:text-white ${FOCUS_RING}`}
+              >
+                <X size={17} />
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="text-[11px] font-medium text-[#999999]">
+                Width (px)
+                <input
+                  type="number"
+                  min={64}
+                  max={MAX_SIDE}
+                  value={width}
+                  onChange={(event) => setWidth(event.target.value)}
+                  className="mt-1.5 h-11 w-full rounded-[10px] border border-[#262626] bg-[#090909] px-3 text-sm text-white outline-none focus:border-[#0099ff]"
+                />
+              </label>
+              <label className="text-[11px] font-medium text-[#999999]">
+                Height (px)
+                <input
+                  type="number"
+                  min={64}
+                  max={MAX_SIDE}
+                  value={height}
+                  onChange={(event) => setHeight(event.target.value)}
+                  className="mt-1.5 h-11 w-full rounded-[10px] border border-[#262626] bg-[#090909] px-3 text-sm text-white outline-none focus:border-[#0099ff]"
+                />
+              </label>
+            </div>
+            <p className="mt-3 text-[10px] leading-4 text-[#666666]">
+              Canvas size is limited to 8,192 px per side and 24 MP to protect browser memory.
+            </p>
+            {formError ? <p role="alert" className="mt-3 text-xs text-[#ff5577]">{formError}</p> : null}
+            <button
+              disabled={opening}
+              type="submit"
+              className={`mt-5 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-white text-[13px] font-semibold text-black transition hover:bg-white/90 active:scale-[0.97] motion-reduce:active:scale-100 disabled:opacity-60 ${FOCUS_RING}`}
+            >
+              Create canvas <ArrowRight size={15} />
+            </button>
+          </form>
+        </div>
+      )}
+    </div>
   );
 }

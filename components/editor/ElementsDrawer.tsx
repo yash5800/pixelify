@@ -14,13 +14,13 @@ import {
   Image as ImageIcon,
   LayoutGrid,
   Package,
+  Palette,
   Pause,
   PenLine,
   Play,
   Search,
   Shapes,
   Smile,
-  Sparkles,
   Sticker,
   Table2,
   Type,
@@ -73,7 +73,7 @@ interface CategoryTile {
 
 const BROWSE_CATEGORIES: CategoryTile[] = [
   { id: 'shapes', label: 'Shapes', gradient: 'from-[#0ea5e9] to-[#2563eb]', Icon: Shapes },
-  { id: 'graphics', label: 'Graphics', gradient: 'from-[#f97316] to-[#ef4444]', Icon: Sparkles },
+  { id: 'graphics', label: 'Graphics', gradient: 'from-[#f97316] to-[#ef4444]', Icon: Palette },
   { id: 'animation', label: 'Animations', gradient: 'from-[#22c55e] to-[#16a34a]', Icon: Play },
   { id: 'photos', label: 'Photos', gradient: 'from-[#0099ff] to-[#6a4cf5]', Icon: ImageIcon },
   { id: 'icons', label: 'Icons', gradient: 'from-[#6366f1] to-[#ec4899]', Icon: Smile },

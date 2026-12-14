@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronRight, Layers, LoaderCircle, Sparkles } from 'lucide-react';
+import { ChevronRight, Image, ImagePlus, Layers, LoaderCircle } from 'lucide-react';
 import { getAssetUrlPair } from '@/lib/studioAssetsCdn';
 import {
   fetchIllustrationAsShapeSpec,
@@ -287,7 +287,7 @@ export default function IllustrationsBrowser({
             className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-[11px] border border-[#0099ff]/40 bg-[#0099ff]/10 px-3 py-2 text-left transition hover:bg-[#0099ff]/15 active:scale-[0.99]"
           >
             <span className="flex min-w-0 items-center gap-2">
-              <Sparkles size={14} className="shrink-0 text-[#0099ff]" />
+              <ImagePlus size={14} className="shrink-0 text-[#0099ff]" />
               <span className="min-w-0">
                 <span className="block truncate text-[11.5px] font-semibold text-white">
                   Create your own {packFilter === 'humaans' ? 'Humaaan' : 'Open Peep'}
@@ -340,7 +340,7 @@ export default function IllustrationsBrowser({
 
       {filtered.length === 0 ? (
         <div className="rounded-[12px] border border-dashed border-[#262626] p-6 text-center text-[11.5px] text-[#777777]">
-          <Sparkles size={16} className="mx-auto mb-2 text-[#555555]" />
+          <Image size={16} className="mx-auto mb-2 text-[#555555]" />
           No illustrations match “{query}”.
         </div>
       ) : showGroupedSections ? (

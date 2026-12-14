@@ -1,12 +1,12 @@
 'use client';
 
 import {
+  Cpu,
   FolderOpen,
   LayoutGrid,
   Palette,
   PenTool,
   Shapes,
-  Sparkles,
   Type,
   Upload,
 } from 'lucide-react';
@@ -95,7 +95,7 @@ export default function EditorLeftRail({
         );
       })}
       <div className="mt-auto flex flex-col items-center gap-1 pt-2 text-[9px] text-[#555555]">
-        <Sparkles size={13} className="text-[#0099ff]" />
+        <Cpu size={13} className="text-[#0099ff]" />
         <span>On-device</span>
       </div>
     </nav>

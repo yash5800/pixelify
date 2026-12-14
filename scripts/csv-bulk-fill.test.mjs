@@ -455,5 +455,9 @@ test('local project kinds: user templates are their own kind, never listed as st
   assert.equal(matchesLocalProjectKind({ editorType: 'studio' }, 'cutout'), false);
   assert.equal(matchesLocalProjectKind({ editorType: 'bgremove' }, 'cutout'), true);
   assert.equal(matchesLocalProjectKind(null, 'cutout'), true, 'legacy records without editorType stay cutout (previous semantics)');
+  // Studio guard (final-fix2 Item 5): ?project= opens only editorType 'studio'.
+  assert.equal(matchesLocalProjectKind(null, 'studio'), false);
+  assert.equal(matchesLocalProjectKind({}, 'studio'), false);
+  assert.equal(matchesLocalProjectKind(undefined, 'studio'), false);
   assert.equal(matchesLocalProjectKind({ editorType: 'user-template' }, undefined), true);
 });

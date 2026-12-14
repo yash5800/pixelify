@@ -28,6 +28,7 @@ import {
   MAX_STUDIO_SIDE,
   QUICK_PRESET_GROUP_SLUG,
   resolveStudioDimensionsFromSearch,
+  resolveStudioTabFromSearch,
   STUDIO_FORMAT_PRESETS,
   STUDIO_PLATFORM_LABELS,
   type SizePresetGroup,
@@ -43,6 +44,7 @@ import {
   listLocalProjects,
   listStudioFonts,
   listStudioUploads,
+  matchesLocalProjectKind,
   readLocalProject,
   saveAsUserTemplate,
   saveLocalProject,
@@ -342,6 +344,10 @@ export default function StudioEditor() {
     const value = search.get('photosTab');
     return value === 'iconscout' ? 'iconscout' : 'standard';
   }, [search]);
+  // Sidebar deep-links (?tab=templates|brand|apps from /create) open that
+  // drawer on mount; unknown values fall back to the default Elements tab.
+  // Width/height/template/project params are unaffected.
+  const initialToolTab = useMemo(() => resolveStudioTabFromSearch(search), [search]);
 
   // Core document state
   const [pages, setPages] = useState<StudioPage[]>(initialPages);
@@ -361,7 +367,7 @@ export default function StudioEditor() {
 
   // Workspace UI & mode state
   const [mode, setMode] = useState<EditorMode>('editing');
-  const [activeTab, setActiveTab] = useState<ToolTab | null>('elements');
+  const [activeTab, setActiveTab] = useState<ToolTab | null>(initialToolTab ?? 'elements');
   const [drawerCollapsed, setDrawerCollapsed] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [inlineEditId, setInlineEditId] = useState<string | null>(null);
@@ -2115,7 +2121,11 @@ export default function StudioEditor() {
     setProjectBusy(true);
     try {
       const project = await readLocalProject<StudioProjectState>(projectId);
-      if (!project) throw new Error('This project could not be opened.');
+      // editorType hardening (final-fix2 Item 5): a ?project= id (or drawer
+      // row) pointing at a cutout/user-template record must not be cast to
+      // studio state — treat it like an unknown id (error toast; the
+      // deep-link effect still clears the param).
+      if (!project || !matchesLocalProjectKind(project.state, 'studio')) throw new Error('This project could not be opened.');
       const restoredPages = project.state.pages.map((page) => ({
         ...page,
         layers: page.layers.map((layer) =>
@@ -2161,6 +2171,24 @@ export default function StudioEditor() {
       setProjectBusy(false);
     }
   };
+
+  // Deep-link open (?project=<id>, used by the /create projects rail):
+  // reuses openProject above; the param is cleared after firing so a
+  // refresh does not reopen. Unknown ids surface openProject's error toast.
+  const deepLinkProjectOpenedRef = useRef(false);
+  useEffect(() => {
+    if (deepLinkProjectOpenedRef.current) return;
+    const projectId = search.get('project');
+    if (!projectId) return;
+    deepLinkProjectOpenedRef.current = true;
+    void openProject(projectId);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('project');
+      window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search]);
 
   const handleSaveProjectVersion = async (projectId: string, label: string) => {
     const state =

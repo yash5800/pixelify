@@ -3,29 +3,29 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import {
+  Bookmark,
   Check,
   ChevronDown,
+  Cpu,
   Eraser,
   FolderOpen,
   FolderPlus,
   History,
   RotateCcw,
-  Star,
   HardDrive,
   Heart,
   Image as ImageIcon,
   Maximize2,
   MoreHorizontal,
+  Palette,
   PenLine,
   Save,
   ScanFace,
   Scissors,
   Search,
   SlidersHorizontal,
-  Sparkles,
   Trash2,
   Upload,
-  WandSparkles,
   X,
 } from 'lucide-react';
 import { DEPTH_TEXT_PRESETS, type DepthTextPreset } from '@/components/bgremove/ElementShelves';
@@ -1615,7 +1615,7 @@ export function ProjectsDrawer({
     }
     return counts;
   }, [projects]);
-  const starredCount = projects.filter((p) => p.starred).length;
+  const savedCount = projects.filter((p) => p.starred).length;
   const unfiledCount = projects.filter((p) => !p.folderId).length;
   const visibleProjects = projects.filter((project) => {
     if (orgFilter === 'all') return true;
@@ -1702,15 +1702,15 @@ export function ProjectsDrawer({
             <button
               type="button"
               disabled={orgDisabled}
-              onClick={() => void runOrg(() => setProjectStarred(project.id, !project.starred), project.starred ? 'Removed from starred.' : 'Starred.')}
+              onClick={() => void runOrg(() => setProjectStarred(project.id, !project.starred), project.starred ? 'Removed from saved.' : 'Saved.')}
               aria-pressed={Boolean(project.starred)}
-              aria-label={project.starred ? `Unstar ${project.name}` : `Star ${project.name}`}
-              title={project.starred ? 'Unstar' : 'Star'}
+              aria-label={project.starred ? `Unsave ${project.name}` : `Save ${project.name}`}
+              title={project.starred ? 'Unsave' : 'Save'}
               className={`grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full transition-colors duration-150 motion-reduce:transition-none ${
                 project.starred ? 'text-white' : 'text-[#888888] hover:text-white'
               }`}
             >
-              <Star size={16} fill={project.starred ? 'currentColor' : 'none'} />
+              <Bookmark size={16} fill={project.starred ? 'currentColor' : 'none'} />
             </button>
           )}
           <button
@@ -1892,7 +1892,7 @@ export function ProjectsDrawer({
           <div className="flex min-w-0 flex-1 flex-wrap gap-1.5" role="group" aria-label="Filter projects">
             {[
               { id: 'all', label: `All · ${projects.length}` },
-              { id: 'starred', label: `Starred · ${starredCount}` },
+              { id: 'starred', label: `Saved · ${savedCount}` },
               ...folders.map((f) => ({ id: f.id, label: `${f.name} · ${folderCounts.get(f.id) || 0}` })),
               { id: 'unfiled', label: `Unfiled · ${unfiledCount}` },
               { id: 'trash', label: `Trash · ${trashed.length}` },
@@ -2143,10 +2143,10 @@ export function ProjectsDrawer({
                   disabled={orgDisabled}
                   onClick={() => void runOrg(async () => {
                     for (const id of selectedIds) await setProjectStarred(id, true);
-                  }, 'Starred selected projects.')}
+                  }, 'Saved selected projects.')}
                   className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full border border-[#262626] bg-[#090909] px-3.5 text-[11.5px] font-medium text-white transition-colors duration-150 hover:border-white/40 disabled:opacity-40 motion-reduce:transition-none"
                 >
-                  <Star size={13} /> Star
+                  <Bookmark size={13} /> Save
                 </button>
                 <button
                   type="button"
@@ -2193,7 +2193,7 @@ export function ProjectsDrawer({
             <p className="mt-1 text-[11px] text-[#777777]">
               {projects.length === 0
                 ? 'Save your design to keep all pages, layers, comments, and custom assets locally.'
-                : 'Try another folder, or star a project to find it under Starred.'}
+                : 'Try another folder, or save a project to find it under Saved.'}
             </p>
           </div>
         ) : (
@@ -2294,10 +2294,10 @@ export function AppsDrawer({
             </button>
 
             {([
-              { id: 'upscaler' as const, label: 'AI Upscaler', detail: 'Enlarge 4× with Vitality / Pixel-Dance', Icon: Sparkles },
+              { id: 'upscaler' as const, label: 'AI Upscaler', detail: 'Enlarge 4× with Vitality / Pixel-Dance', Icon: Cpu },
               { id: 'face-enhancer' as const, label: 'Face Restore', detail: 'Recover sharp portrait detail', Icon: ScanFace },
               { id: 'object-remover' as const, label: 'Magic Eraser', detail: 'Paint away unwanted objects', Icon: Eraser },
-              { id: 'photo-colorizer' as const, label: 'Photo Colorizer', detail: 'Colorize black & white photos', Icon: WandSparkles },
+              { id: 'photo-colorizer' as const, label: 'Photo Colorizer', detail: 'Colorize black & white photos', Icon: Palette },
             ]).map(({ id, label, detail, Icon }) => (
               <button
                 key={id}

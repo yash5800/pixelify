@@ -626,6 +626,162 @@ function toTemplateLayers(layers, width) {
   });
 }
 
+// ── Layout repairs for confirmed glyph collisions/clipping (Task 23) ──────
+// Each entry nudges one converted layer (matched by text prefix, or by
+// kind+near-geometry for shapes) so its rendered glyphs fit their box /
+// clear neighbours at the template's true aspect. Values were measured
+// in-browser (canvas measureText at native size, 14px floor applied) and
+// verified by before/after editor screenshots. Vendor sources stay
+// verbatim; repairs live here so regeneration is deterministic.
+const near = (a, b, tol = 0.002) => Math.abs(a - b) <= tol;
+export const LAYOUT_FIXES = {
+  'cafe-menu': [
+    { text: '☕', set: { x: 0.65, y: 0.288, w: 0.19, h: 0.15, fontSize: 108 } },
+  ],
+  'fashion-lookbook': [
+    { text: 'Twelve quiet', set: { x: 0.565, y: 0.2074, w: 0.3515, h: 0.215 } },
+  ],
+  'gym-flyer': [
+    { text: 'No contracts.', set: { w: 0.8 } },
+  ],
+  'invoice-clean': [
+    { text: 'Studio Fern\nh', set: { y: 0.1806, h: 0.112 } },
+    { text: 'Meridian Logistics', set: { y: 0.1806, h: 0.112 } },
+    { text: 'Due within 14 days', set: { y: 0.7761, h: 0.084 } },
+  ],
+  'ai-tools-thumb': [
+    { text: 'new video every friday', set: { y: 0.5864, h: 0.23 } },
+  ],
+  'prompt-playground': [
+    { text: 'PRODUCTIVITY,', set: { y: 0.5393, h: 0.19 } },
+  ],
+  'opt-out-era': [
+    { text: 'Opt out\nof the noise.', set: { y: 0.1213, h: 0.35 } },
+    { text: 'Structured simplicity.', set: { y: 0.465 } },
+    { text: 'LESS, BETTER', set: { w: 0.25 } },
+  ],
+  'minimal-resume': [
+    { text: 'ALEX MORGAN', set: { y: 0.0582, h: 0.0604 } },
+    { text: 'UI / UX Design', set: { lineHeight: 1.5 } },
+  ],
+  'clean-invoice': [
+    { text: 'Acme Corporation', set: { y: 0.1789, h: 0.0812 } },
+  ],
+  'spa-voucher': [
+    { text: 'SERENITY SPA', set: { y: 0.7641, h: 0.085 } },
+  ],
+  'project-proposal-doc': [
+    { text: 'PROJECT SNAPSHOT', set: { w: 0.34 } },
+    { text: 'Timeline — 8 weeks', set: { lineHeight: 1.4 } },
+  ],
+  'community-newsletter': [
+    { text: 'What’s new on Elm Street', set: { y: 0.0969, h: 0.1215 } },
+  ],
+  'whitepaper-tech': [
+    { text: '1  Why CRUD breaks', set: { y: 0.6437, h: 0.098, lineHeight: 1.45 } },
+  ],
+  'school-newsletter': [
+    { text: 'Congratulations to Leila', set: { y: 0.2321, h: 0.126, lineHeight: 1.25 } },
+    { text: 'The gym turns into', set: { y: 0.4039, h: 0.11, lineHeight: 1.3 } },
+    { text: 'New menu starts', set: { y: 0.5612, h: 0.092, lineHeight: 1.35 } },
+    { text: 'Mar 10–12', set: { lineHeight: 1.45 } },
+    { text: '🏃 FUN RUN SPONSORS', set: { y: 0.5363, h: 0.045 } },
+    { text: 'Pledges are at', set: { y: 0.5535, w: 0.26, h: 0.185, lineHeight: 1.15 } },
+    { near: { kind: 'rect', x: 0.6452, y: 0.5245, w: 0.2823, h: 0.171 }, set: { h: 0.205 } },
+  ],
+  'linkedin-banner': [
+    { text: 'PRODUCT DESIGN', set: { w: 0.7, letterSpacing: 2.5 } },
+    { text: 'Building calm', set: { y: 0.3477, h: 0.34, lineHeight: 1.02 } },
+  ],
+  'restaurant-pasta': [
+    { text: 'Hand-rolled daily', set: { y: 0.4998, h: 0.1413 } },
+    { text: '🍝', set: { y: 0.8068, fontSize: 88 } },
+  ],
+  'webinar-announcement': [
+    { text: 'FREE LIVE WEBINAR', set: { y: 0.104, w: 0.8, h: 0.095 } },
+    { text: 'THU · JUNE 12', set: { y: 0.5506, w: 0.94, h: 0.095, letterSpacing: 0.5 } },
+    { text: 'DK', set: { x: 0.0558, w: 0.075 } },
+    { text: 'Dana Kim', set: { y: 0.6445, h: 0.165, lineHeight: 1.0 } },
+    { text: 'Host of The Shipping', set: { y: 0.7883, h: 0.165, lineHeight: 1.0 } },
+    { text: 'SAVE MY SEAT', set: { x: 0.6525, y: 0.7373, w: 0.32, h: 0.09, letterSpacing: 0 } },
+    { near: { kind: 'rect', x: 0.6833, y: 0.7018, w: 0.2583, h: 0.1467 }, set: { x: 0.6375, w: 0.35 } },
+  ],
+  'resume-creative': [
+    { text: 'Led the design system', set: { y: 0.4571, h: 0.135, lineHeight: 1.3 } },
+    { text: 'Owned onboarding', set: { lineHeight: 1.35 } },
+    { text: 'BFA Communication', set: { y: 0.7116, h: 0.065, lineHeight: 1.25 } },
+  ],
+  'project-proposal': [
+    { text: 'A full rebuild', set: { y: 0.2476, h: 0.115 } },
+    { text: 'Demolition & site prep', set: { lineHeight: 1.3 } },
+    { text: 'Kickoff: May 26', set: { y: 0.4381, h: 0.15, lineHeight: 1.25 } },
+    { text: 'Greenfield Build Co.', set: { y: 0.9205, w: 0.72, h: 0.032 } },
+  ],
+  'meeting-agenda': [
+    { text: 'Outcomes we need', set: { y: 0.8521, w: 0.9, h: 0.032 } },
+  ],
+  'press-release': [
+    { text: 'FOR IMMEDIATE RELEASE', set: { y: 0.1727, h: 0.0314, lineHeight: 0.92 } },
+    { text: 'Denver, Austin and Philadelphia', set: { y: 0.3045, h: 0.044 } },
+    { text: 'Brooklyn, NY', set: { y: 0.3705, h: 0.12, lineHeight: 1.45 } },
+    { text: '“Parking is a math problem', set: { lineHeight: 1.4 } },
+    { text: 'Fernway’s model uses', set: { y: 0.6032, h: 0.122, lineHeight: 1.45 } },
+    { text: 'Founded in 2023', set: { y: 0.7692, h: 0.075, lineHeight: 1.45 } },
+  ],
+  'yt-podcast-thumb': [
+    { text: '“Focus is a', set: { y: 0.2009, h: 0.376 } },
+  ],
+  'certificate-excellence': [
+    { text: 'CERTIFICATE OF EXCELLENCE', set: { x: 0.1, w: 0.8 } },
+  ],
+  'certificate-appreciation': [
+    { text: 'CERTIFICATE OF APPRECIATION', set: { x: 0.08, y: 0.1893, w: 0.84, h: 0.065 } },
+  ],
+  'certificate-completion-dark': [
+    { text: 'CERTIFICATE OF COMPLETION', set: { x: 0.12, y: 0.198, w: 0.76, h: 0.08 } },
+  ],
+  'event-flyer-modern': [
+    { text: 'TICKETS {{ticket_price}}', set: { y: 0.6813, h: 0.048 } },
+  ],
+  'resume-executive': [
+    { text: 'CHIEF OPERATING OFFICER', set: { y: 0.1272, w: 0.3, h: 0.045 } },
+    { text: 'rachel.okonjo@mail.com', set: { w: 0.29 } },
+    { text: 'CORE STRENGTHS', set: { y: 0.3632, w: 0.29, h: 0.032 } },
+    { text: 'P&L ownership', set: { y: 0.3878, h: 0.205, lineHeight: 1.25 } },
+    { text: 'English (native)', set: { y: 0.8091, h: 0.075, lineHeight: 1.45 } },
+    { text: 'Scaled revenue from', set: { y: 0.3011, h: 0.165, lineHeight: 1.22 } },
+    { text: 'Owned supply chain', set: { y: 0.5008, h: 0.132, lineHeight: 1.3 } },
+    { text: 'Introduced S&OP', set: { lineHeight: 1.45 } },
+    { text: 'Supply Chain Executive', set: { lineHeight: 1.5 } },
+  ],
+  'cover-letter': [
+    { text: 'I noticed Northbay', set: { y: 0.4263, h: 0.128, lineHeight: 1.5 } },
+    { text: 'What drew me to', set: { y: 0.5517, h: 0.128, lineHeight: 1.5 } },
+  ],
+  'invoice-smart': [
+    { text: 'TOTAL DUE', set: { y: 0.7711, h: 0.045 } },
+  ],
+  'pitch-deck-noir': [
+    { text: 'CONFIDENTIAL', set: { x: 0.064583, w: 0.109375, letterSpacing: 0.5 } },
+  ],
+};
+
+export function applyLayoutFixes(slug, layers) {
+  const fixes = LAYOUT_FIXES[slug];
+  if (!fixes || !Array.isArray(layers)) return layers;
+  for (const fix of fixes) {
+    for (const layer of layers) {
+      const hit = fix.text
+        ? layer.kind === 'text' && typeof layer.text === 'string' && layer.text.startsWith(fix.text)
+        : layer.kind === fix.near.kind
+          && near(layer.x, fix.near.x) && near(layer.y, fix.near.y)
+          && near(layer.w, fix.near.w) && near(layer.h, fix.near.h);
+      if (hit) Object.assign(layer, fix.set);
+    }
+  }
+  return layers;
+}
+
 // Full conversion with the degraded signal surfaced: `degraded` is the
 // union (first-seen order, across all pages) of placeholder-flagged source
 // kinds. `convertCanvixTemplate` below keeps the spike's plain
@@ -647,6 +803,9 @@ export function convertCanvixTemplateDetailed(def) {
   const convertedPages = (pages.length ? pages : [firstPage]).map(
     (page) => convertCanvixPage(page && typeof page === 'object' ? page : { elements: [] }, { width, height }),
   );
+  // Task 23 layout repairs (page 1 only): nudge confirmed colliding/
+  // clipped layers to their measured fits before template layers drop ids.
+  if (convertedPages[0]) applyLayoutFixes(safeDef.slug, convertedPages[0].layers);
   const degraded = [];
   for (const r of convertedPages) {
     for (const t of r.degraded) if (!degraded.includes(t)) degraded.push(t);
