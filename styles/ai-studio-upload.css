@@ -116,6 +116,14 @@
   to { text-shadow: 0 0 28px rgb(111 153 255 / 24%); }
 }
 
+@media (max-width: 480px) {
+  .pxup-face-word,
+  .pxup-face-focus-word {
+    filter: blur(6px);
+    opacity: 0.6;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .pxup-face-word,
   .pxup-face-focus-word {
@@ -155,6 +163,7 @@
     transform: none;
     filter: none;
     opacity: 1;
+    letter-spacing: 0;
   }
 }
 
@@ -193,7 +202,7 @@
 }
 
 .pxup-bg-word {
-  background-image: conic-gradient(#8a8a8a 25%, #3d3d3d 0 50%, #8a8a8a 0 75%, #3d3d3d 0);
+  background-image: conic-gradient(#8a8a8a 25%, #5f5f5f 0 50%, #8a8a8a 0 75%, #5f5f5f 0);
   background-size: 14px 14px;
   -webkit-background-clip: text;
   background-clip: text;
@@ -214,7 +223,7 @@
   60%,
   75% {
     color: transparent;
-    opacity: 0.22;
+    opacity: 0.4;
   }
   90% {
     color: transparent;
