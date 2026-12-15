@@ -158,6 +158,40 @@
   }
 }
 
+.pxup-erase-letter {
+  display: inline-block;
+  animation: pxup-object-erase 2600ms ease-in-out both;
+  animation-delay: var(--pxup-letter-delay);
+}
+
+@keyframes pxup-object-erase {
+  0%,
+  15% {
+    opacity: 1;
+    filter: blur(0);
+    transform: translateY(0);
+  }
+  55%,
+  70% {
+    opacity: 0.08;
+    filter: blur(3px);
+    transform: translateY(-2px);
+  }
+  95%,
+  100% {
+    opacity: 1;
+    filter: blur(0);
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pxup-erase-letter {
+    animation: none;
+    opacity: 1;
+  }
+}
+
 .pxup-color-title-word {
   white-space: nowrap;
 }

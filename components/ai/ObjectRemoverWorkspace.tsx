@@ -5,6 +5,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type CSSProperties,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
@@ -31,6 +32,7 @@ import AiGenerationOverlay from '@/components/ai/AiGenerationOverlay';
 import ErrorNote from '@/components/ai/ErrorNote';
 import AiWorkspaceFrame from '@/components/ai/AiWorkspaceFrame';
 import AiActionBar from '@/components/ai/AiActionBar';
+import { useHeadlineCycle } from '@/components/ai/landing/useHeadlineCycle';
 import {
   runObjectRemover,
   PipelineError,
@@ -154,6 +156,36 @@ function buildVectorMask(
       : null,
     paintCrop: (ctx, rect) => paintCropMask(ctx, strokes, rect),
   };
+}
+
+/** "Object gone." brush-erases letter by letter, then restores; line 2 never moves. */
+function ObjectHeadline() {
+  const cycle = useHeadlineCycle(2600 + 4200);
+  let letterIndex = 0;
+  const eraseWord = (word: string) => (
+    <span className="pxup-color-title-word">
+      {Array.from(word).map((letter) => {
+        const i = letterIndex++;
+        return (
+          <span
+            key={i}
+            className="pxup-erase-letter"
+            style={{ '--pxup-letter-delay': `${i * 70}ms` } as CSSProperties}
+          >
+            {letter}
+          </span>
+        );
+      })}
+    </span>
+  );
+  return (
+    <span key={cycle}>
+      {eraseWord('Object')}{' '}
+      {eraseWord('gone.')}
+      <br />
+      Photo intact.
+    </span>
+  );
 }
 
 /**
@@ -741,13 +773,7 @@ export default function ObjectRemoverWorkspace({ initialFile, onApplyToCanvas, i
     return (
       <div className="w-full">
         <AiStudioUpload
-          title={
-            <>
-              Object gone.
-              <br />
-              Photo intact.
-            </>
-          }
+          title={<ObjectHeadline />}
           lede="Brush over anything you want gone. Pixelify rebuilds the surface underneath, locally, in full resolution."
           leftShot={{
             src: '/object-remover/landing/chair_before.webp',
