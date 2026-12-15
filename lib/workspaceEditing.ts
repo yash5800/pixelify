@@ -37,3 +37,15 @@ export function isWorkspaceEditing({
   }
   return false;
 }
+
+/**
+ * True when the transparent navbar strip would show the app-shell canvas
+ * (#050507) above a page that paints its own opaque #090909 canvas below it
+ * (Upscaler / BG Remover roots) — the header then paints #090909 itself so
+ * no seam shows. AI-studio tabs need nothing: their fixed #090909 canvas
+ * already covers the viewport behind the strip. Other tabs sit directly on
+ * the continuous shell canvas.
+ */
+export function navbarStripNeedsSolidBg(activeTab: ViewTab): boolean {
+  return activeTab === 'upscaler' || activeTab === 'bg_remove';
+}

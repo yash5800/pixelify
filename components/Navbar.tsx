@@ -9,6 +9,7 @@ import ModelDownloadIndicator from './ModelDownloadIndicator';
 import { useApp } from './AppProvider';
 import type { AiStudioEngines } from './AppProvider';
 import { SITE_LANGUAGES, DEFAULT_LANGUAGE } from '../lib/i18n';
+import { navbarStripNeedsSolidBg } from '../lib/workspaceEditing';
 import { useTranslation } from '../locales';
 import { getSavedDisplayName, requestDisplayNameEdit, VISITOR_PROFILE_UPDATED_EVENT } from '@/lib/visitor-profile';
 import Link from 'next/link';
@@ -795,7 +796,7 @@ export default function Navbar({
 
   return (
     <>
-      <header className={`sticky top-0 inset-x-0 z-[60] w-full select-none py-3.5 bg-transparent border-none pointer-events-none transform-gpu transition-transform duration-300 ease-out will-change-transform ${isNavHidden && !isMobileMenuOpen ? '-translate-y-full' : 'translate-y-0'} ${mobileHidden ? 'max-lg:hidden' : ''}`}>
+      <header className={`sticky top-0 inset-x-0 z-[60] w-full select-none py-3.5 ${navbarStripNeedsSolidBg(activeTab) ? 'bg-[#090909]' : 'bg-transparent'} border-none pointer-events-none transform-gpu transition-transform duration-300 ease-out will-change-transform ${isNavHidden && !isMobileMenuOpen ? '-translate-y-full' : 'translate-y-0'} ${mobileHidden ? 'max-lg:hidden' : ''}`}>
         <div className="max-w-7xl mx-auto px-4 sm:px-8 flex items-center justify-between gap-4 relative">
 
           {/* MOBILE QUICK BAR (< md): menu + language + downloads, grouped
