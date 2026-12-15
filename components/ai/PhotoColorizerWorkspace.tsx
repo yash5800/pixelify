@@ -23,6 +23,7 @@ import { RailSection } from '@/components/ai/RailSection';
 import ErrorNote from '@/components/ai/ErrorNote';
 import AiWorkspaceFrame from '@/components/ai/AiWorkspaceFrame';
 import AiActionBar from '@/components/ai/AiActionBar';
+import { useHeadlineCycle } from '@/components/ai/landing/useHeadlineCycle';
 import {
   applyColorAdjustments,
   runPhotoColorizer,
@@ -56,15 +57,7 @@ const COLORIZER_ANIMATION_MS =
 
 /** Colorize each letter in order, then replay after a short pause. */
 function ColorizerHeadline() {
-  const [cycle, setCycle] = useState(0);
-
-  useEffect(() => {
-    const timeout = window.setTimeout(
-      () => setCycle((current) => current + 1),
-      COLORIZER_ANIMATION_MS + COLORIZER_PAUSE_MS
-    );
-    return () => window.clearTimeout(timeout);
-  }, [cycle]);
+  const cycle = useHeadlineCycle(COLORIZER_ANIMATION_MS + COLORIZER_PAUSE_MS);
 
   let letterIndex = 0;
   let nextLetterDelayMs = 0;
