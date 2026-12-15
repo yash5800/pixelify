@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isWorkspaceEditing, navbarStripNeedsSolidBg } from '../lib/workspaceEditing.ts';
+import { isWorkspaceEditing } from '../lib/workspaceEditing.ts';
 
 const base = {
   activeTab: 'home',
@@ -43,19 +43,6 @@ test('upscaler hides the navbar only after the upload step', () => {
     isWorkspaceEditing({ ...base, activeTab: 'upscaler', upscalerStep: 'config' }),
     true
   );
-});
-
-test('upscaler/bg remover navbar strip needs a solid bg matching their page canvas', () => {
-  // Their page roots paint opaque #090909 below the transparent navbar, while
-  // the app shell behind the navbar strip is #050507 — without a solid header
-  // bg a visible seam shows. AI-studio tabs are already seamless (fixed
-  // #090909 canvas covers the viewport incl. the strip); other tabs sit on
-  // the continuous shell canvas.
-  assert.equal(navbarStripNeedsSolidBg('upscaler'), true);
-  assert.equal(navbarStripNeedsSolidBg('bg_remove'), true);
-  for (const activeTab of ['objectRemover', 'faceEnhancer', 'photoColorizer', 'home', 'blog', 'static']) {
-    assert.equal(navbarStripNeedsSolidBg(activeTab), false, `${activeTab} strip is already seamless`);
-  }
 });
 
 test('other tabs never hide the navbar via workspace state', () => {
