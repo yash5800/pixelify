@@ -42,6 +42,7 @@ import FaceEnhancerWorkspace from './ai/FaceEnhancerWorkspace';
 import ObjectRemoverWorkspace from './ai/ObjectRemoverWorkspace';
 import PhotoColorizerWorkspace from './ai/PhotoColorizerWorkspace';
 import InlineUpscalerWorkspace from './ai/InlineUpscalerWorkspace';
+import { useHeadlineCycle } from './ai/landing/useHeadlineCycle';
 
 interface BGRemoveWorkspaceProps {
   jobs: BGJob[];
@@ -370,6 +371,18 @@ const PHOTO_PRESETS = [
   { id: 'stock-19', label: 'Stock 19', url: '/bgremove/stock/19.webp' },
   { id: 'stock-20', label: 'Stock 20', url: '/bgremove/stock/20.webp' },
 ];
+
+/** "background." dissolves solid → checkerboard → transparent; subject line never moves. */
+function BackgroundHeadline() {
+  const cycle = useHeadlineCycle(2800 + 4200);
+  return (
+    <span key={cycle}>
+      Keep the subject.
+      <br />
+      Lose the <span className="pxup-bg-word">background.</span>
+    </span>
+  );
+}
 
 export default function BGRemoveWorkspace({
   jobs,
@@ -2102,13 +2115,7 @@ export default function BGRemoveWorkspace({
   if (jobs.length === 0) {
     return (
       <AiStudioUpload
-        title={
-          <>
-            Keep the subject.
-            <br />
-            Lose the <span className="pxup-quiet">background.</span>
-          </>
-        }
+        title={<BackgroundHeadline />}
         lede="Drop a photo and Chopper cuts out the subject in one pass. Hair-level edges, a transparent PNG, and nothing leaves your device."
         leftShot={{
           src: '/bgremove/baby-4.webp',

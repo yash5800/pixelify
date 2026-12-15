@@ -192,6 +192,48 @@
   }
 }
 
+.pxup-bg-word {
+  background-image: conic-gradient(#8a8a8a 25%, #3d3d3d 0 50%, #8a8a8a 0 75%, #3d3d3d 0);
+  background-size: 14px 14px;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: #ffffff;
+  animation: pxup-bg-dissolve 2800ms ease-in-out both;
+}
+
+@keyframes pxup-bg-dissolve {
+  0%,
+  20% {
+    color: #ffffff;
+    opacity: 1;
+  }
+  35% {
+    color: transparent;
+    opacity: 1;
+  }
+  60%,
+  75% {
+    color: transparent;
+    opacity: 0.22;
+  }
+  90% {
+    color: transparent;
+    opacity: 1;
+  }
+  100% {
+    color: #ffffff;
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pxup-bg-word {
+    animation: none;
+    color: #ffffff;
+    opacity: 1;
+  }
+}
+
 .pxup-color-title-word {
   white-space: nowrap;
 }
