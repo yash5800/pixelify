@@ -86,6 +86,45 @@
   color: #a3a3a3;
 }
 
+.pxup-face-word {
+  display: inline-block;
+  filter: blur(10px);
+  opacity: 0.45;
+  animation: pxup-face-focus 1400ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: var(--pxup-word-delay, 0ms);
+}
+
+.pxup-face-focus-word {
+  display: inline-block;
+  filter: blur(10px);
+  opacity: 0.45;
+  animation:
+    pxup-face-focus 1400ms cubic-bezier(0.22, 1, 0.36, 1) both,
+    pxup-face-lock 600ms ease-out both;
+  animation-delay: var(--pxup-word-delay, 0ms), calc(var(--pxup-word-delay, 0ms) + 1100ms);
+}
+
+@keyframes pxup-face-focus {
+  to {
+    filter: blur(0);
+    opacity: 1;
+  }
+}
+
+@keyframes pxup-face-lock {
+  from { text-shadow: 0 0 42px rgb(111 153 255 / 55%); }
+  to { text-shadow: 0 0 28px rgb(111 153 255 / 24%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pxup-face-word,
+  .pxup-face-focus-word {
+    animation: none;
+    filter: none;
+    opacity: 1;
+  }
+}
+
 .pxup-color-title-word {
   white-space: nowrap;
 }

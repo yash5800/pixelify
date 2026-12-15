@@ -5,6 +5,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type CSSProperties,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
@@ -32,6 +33,7 @@ import { RailSection } from '@/components/ai/RailSection';
 import ErrorNote from '@/components/ai/ErrorNote';
 import AiWorkspaceFrame from '@/components/ai/AiWorkspaceFrame';
 import AiActionBar from '@/components/ai/AiActionBar';
+import { useHeadlineCycle } from '@/components/ai/landing/useHeadlineCycle';
 import {
   runFaceEnhancer,
   PipelineError,
@@ -87,6 +89,23 @@ const MODES: {
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : 'Something went wrong.';
+}
+
+/** Blur → sharp focus pull; "focus." locks in last with its glow. */
+function FaceHeadline() {
+  const cycle = useHeadlineCycle(1400 + 800 + 5000);
+  const word = (delay: string): CSSProperties =>
+    ({ '--pxup-word-delay': delay }) as CSSProperties;
+  return (
+    <span className="pxup-face-title-muted" key={cycle}>
+      <span className="pxup-face-word" style={word('0ms')}>Bring</span>{' '}
+      <span className="pxup-face-word" style={word('150ms')}>faces</span>
+      <br />
+      <span className="pxup-face-word" style={word('350ms')}>back</span>{' '}
+      <span className="pxup-face-word" style={word('550ms')}>into</span>{' '}
+      <span className="pxup-face-focus-word pxup-focus" style={word('800ms')}>focus.</span>
+    </span>
+  );
 }
 
 function normalizedRect(a: Point, b: Point): Rect {
@@ -636,14 +655,7 @@ export default function FaceEnhancerWorkspace({ initialFile, onApplyToCanvas, in
     return (
       <div className="w-full">
         <AiStudioUpload
-          title={
-            <span className="pxup-face-title-muted">
-              Bring faces
-              <br />
-              back into{' '}
-              <span className="pxup-focus">focus.</span>
-            </span>
-          }
+          title={<FaceHeadline />}
           lede="The detector finds every face, aligns it, and Visage restores detail, clarity and natural skin texture. All in your browser. Nothing uploaded."
           leftShot={{
             src: '/face-enhancer/face.webp',
