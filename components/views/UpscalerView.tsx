@@ -1,5 +1,6 @@
 'use client';
 
+import { Fragment, type CSSProperties } from 'react';
 import DeviceRecommendationNotice from '../DeviceRecommendationNotice';
 import AiStudioUpload from '../ai/AiStudioUpload';
 import UpscaleWorkspace from '../UpscaleWorkspace';
@@ -12,6 +13,48 @@ import Footer from '../Footer';
 import { useApp } from '../AppProvider';
 import { UpscalerSampleGallery } from "../upscaler/UpscalerSampleGallery";
 import { useWorkspaceHandoff } from '@/hooks/useWorkspaceHandoff';
+import { useHeadlineCycle } from '../ai/landing/useHeadlineCycle';
+
+/** Letters start offset/blurry, then snap into place one by one. */
+function UpscaleHeadline() {
+  const cycle = useHeadlineCycle(6500);
+  let letterIndex = 0;
+  const lines = [['Every', 'detail,'], ['back', 'in', 'place.']];
+  return (
+    <span key={cycle}>
+      {lines.map((words, lineIndex) => (
+        <Fragment key={lineIndex}>
+          {lineIndex > 0 && <br />}
+          {words.map((word, wordIndex) => {
+            const letters = Array.from(word).map((letter) => {
+              const i = letterIndex++;
+              return (
+                <span
+                  key={i}
+                  className={`pxup-snap-letter${word === 'place.' ? ' pxup-title-lock' : ''}`}
+                  style={{
+                    '--pxup-letter-delay': `${i * 45}ms`,
+                    '--pxup-snap-dx': `${(i * 7) % 5 - 2}px`,
+                    '--pxup-snap-dy': `${(i * 11) % 5 - 2}px`,
+                  } as CSSProperties}
+                >
+                  {letter}
+                </span>
+              );
+            });
+            return (
+              <Fragment key={wordIndex}>
+                {wordIndex > 0 ? ' ' : ''}
+                <span className="pxup-color-title-word">{letters}</span>
+              </Fragment>
+            );
+          })}
+        </Fragment>
+      ))}
+    </span>
+  );
+}
+
 export default function UpscalerView() {
   const {
     navigateTo,
@@ -43,13 +86,7 @@ export default function UpscalerView() {
       {step === 'upload' && (
         <div className="mx-auto w-full max-w-[1280px] px-2 sm:px-4 lg:px-6">
           <AiStudioUpload
-            title={
-              <>
-                Every detail,
-                <br />
-                back in <span className="pxup-quiet">place.</span>
-              </>
-            }
+            title={<UpscaleHeadline />}
             lede="Drop a photo and the neural upscaler rebuilds real detail at up to 8×. Super-resolution that runs in your browser, with nothing uploaded."
             leftShot={{
               src: '/upscaler/shoes.webp',
