@@ -173,7 +173,7 @@ interface ObjectRemoverWorkspaceProps {
 
 export default function ObjectRemoverWorkspace({ initialFile, onApplyToCanvas, inlineMode, landing }: ObjectRemoverWorkspaceProps = {}) {
   const meta = AI_TOOLS.objectRemover;
-  const { addToast } = useApp();
+  const { addToast, setAiWorkspaceEditing } = useApp();
   const {
     jobs,
     selectedId,
@@ -251,6 +251,14 @@ export default function ObjectRemoverWorkspace({ initialFile, onApplyToCanvas, i
   const anyProcessing = jobs.some((job) => job.status === 'processing');
   const otherProcessing = anyProcessing && !processing;
   const hasResult = Boolean(activeJob?.result);
+
+  // Hide the shared navbar only while an image is open (not on the landing).
+  const hasActiveJob = Boolean(activeJob);
+  useEffect(() => {
+    if (inlineMode) return;
+    setAiWorkspaceEditing(hasActiveJob);
+    return () => setAiWorkspaceEditing(false);
+  }, [hasActiveJob, inlineMode, setAiWorkspaceEditing]);
 
   useEffect(() => {
     return () => abortRef.current?.abort();

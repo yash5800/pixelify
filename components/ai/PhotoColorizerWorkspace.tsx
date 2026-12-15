@@ -173,7 +173,7 @@ interface PhotoColorizerWorkspaceProps {
 
 export default function PhotoColorizerWorkspace({ initialFile, onApplyToCanvas, inlineMode, landing }: PhotoColorizerWorkspaceProps = {}) {
   const meta = AI_TOOLS.photoColorizer;
-  const { addToast } = useApp();
+  const { addToast, setAiWorkspaceEditing } = useApp();
   const {
     jobs,
     selectedId,
@@ -213,6 +213,14 @@ export default function PhotoColorizerWorkspace({ initialFile, onApplyToCanvas, 
   const anyProcessing = jobs.some((job) => job.status === 'processing');
   const otherProcessing = anyProcessing && !processing;
   const hasResult = Boolean(activeJob?.result);
+
+  // Hide the shared navbar only while an image is open (not on the landing).
+  const hasActiveJob = Boolean(activeJob);
+  useEffect(() => {
+    if (inlineMode) return;
+    setAiWorkspaceEditing(hasActiveJob);
+    return () => setAiWorkspaceEditing(false);
+  }, [hasActiveJob, inlineMode, setAiWorkspaceEditing]);
 
   useEffect(() => {
     const timers = adjustmentTimers.current;

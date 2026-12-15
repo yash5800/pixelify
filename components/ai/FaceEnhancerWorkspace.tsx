@@ -114,7 +114,7 @@ interface FaceEnhancerWorkspaceProps {
 
 export default function FaceEnhancerWorkspace({ initialFile, onApplyToCanvas, inlineMode, landing }: FaceEnhancerWorkspaceProps = {}) {
   const meta = AI_TOOLS.faceEnhancer;
-  const { addToast } = useApp();
+  const { addToast, setAiWorkspaceEditing } = useApp();
   const {
     jobs,
     selectedId,
@@ -168,6 +168,14 @@ export default function FaceEnhancerWorkspace({ initialFile, onApplyToCanvas, in
   const otherProcessing = anyProcessing && !processing;
   const hasResult = Boolean(activeJob?.result);
   const viewingResult = hasResult && !isEditing;
+
+  // Hide the shared navbar only while an image is open (not on the landing).
+  const hasActiveJob = Boolean(activeJob);
+  useEffect(() => {
+    if (inlineMode) return;
+    setAiWorkspaceEditing(hasActiveJob);
+    return () => setAiWorkspaceEditing(false);
+  }, [hasActiveJob, inlineMode, setAiWorkspaceEditing]);
 
   useEffect(() => {
     return () => abortRef.current?.abort();

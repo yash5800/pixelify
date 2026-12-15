@@ -33,6 +33,7 @@ import type {
 } from '../types';
 import { makeId, formatBytes } from '../lib/bgUtils';
 import { AI_TOOLS, AI_TOOL_BY_PATH } from '../lib/aiTools';
+import { isWorkspaceEditing } from '../lib/workspaceEditing';
 import { useLiteRT } from '../hooks/useLiteRT';
 import { useUpscale, cancelUpscale } from '../hooks/useUpscale';
 import { bgRemoverService } from '../services/bgRemoverService';
@@ -121,6 +122,8 @@ interface AppContextValue {
   onOpenMobileSidebar: () => void;
   isMobileSidebarOpen: boolean;
   mobileHidden: boolean;
+  /** Studio tools report whether an image is open; the navbar hides while editing. */
+  setAiWorkspaceEditing: React.Dispatch<React.SetStateAction<boolean>>;
   isOnline: boolean;
   /* language */
   currentLang: string;
@@ -174,6 +177,10 @@ export default function AppProvider({ children }: { children: React.ReactNode })
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   // Mobile navigation sidebar (replaces the old bottom nav bar on < md)
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
+  // True while a studio tool (object remover / face enhancer / photo
+  // colorizer) has an image open. Their jobs live in the workspaces, so
+  // they report this up; used to hide the navbar only while editing.
+  const [aiWorkspaceEditing, setAiWorkspaceEditing] = useState(false);
 
   // Theme state management
   const [theme, setTheme] = useState<ThemeMode>(() => {
@@ -1406,12 +1413,12 @@ export default function AppProvider({ children }: { children: React.ReactNode })
     setIsMobileNavOpen(true);
   }, []);
 
-  const workspaceEditing =
-    (activeTab === 'bg_remove' && bgJobs.length > 0) ||
-    (activeTab === 'upscaler' && step !== 'upload') ||
-    activeTab === 'objectRemover' ||
-    activeTab === 'faceEnhancer' ||
-    activeTab === 'photoColorizer';
+  const workspaceEditing = isWorkspaceEditing({
+    activeTab,
+    bgJobCount: bgJobs.length,
+    upscalerStep: step,
+    aiWorkspaceEditing,
+  });
   const mobileHidden = workspaceEditing;
 
   const value = useMemo<AppContextValue>(() => ({
@@ -1458,6 +1465,7 @@ export default function AppProvider({ children }: { children: React.ReactNode })
     onOpenMobileSidebar,
     isMobileSidebarOpen: isMobileNavOpen,
     mobileHidden,
+    setAiWorkspaceEditing,
     isOnline,
     currentLang,
     setCurrentLang,
@@ -1472,7 +1480,7 @@ export default function AppProvider({ children }: { children: React.ReactNode })
     handleRemoveItem, handleClearAll, handleExitWorkspace,
     webgpuAvailable, modelStatus, isClearingModelCache, canClearModelCache,
     aiStudioEngines,
-    handleClearModelCache, onOpenMobileSidebar, mobileHidden,
+    handleClearModelCache, onOpenMobileSidebar, mobileHidden, setAiWorkspaceEditing,
     isOnline, isOfflineBannerOpen, justReconnected, setIsOfflineBannerOpen,
     currentLang, setCurrentLang,
   ]);
