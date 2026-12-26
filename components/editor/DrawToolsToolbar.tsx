@@ -129,7 +129,7 @@ export default function DrawToolsToolbar({
   onQuickAddTable,
   onClose,
 }: DrawToolsToolbarProps) {
-  const [flyout, setFlyout] = useState<FlyoutKind>('draw');
+  const [flyout, setFlyout] = useState<FlyoutKind>(null);
   const [weightOpen, setWeightOpen] = useState(false);
 
   const toggleFlyout = (kind: Exclude<FlyoutKind, null>) => {
@@ -142,19 +142,20 @@ export default function DrawToolsToolbar({
       className="absolute left-3 top-1/2 z-30 flex -translate-y-1/2 items-center gap-2"
       aria-label="Tools dock"
     >
-      {/* PRIMARY VERTICAL DOCK (Matches Images 1–4) */}
-      <div className="flex flex-col items-center gap-1 rounded-[18px] border border-[#262626] bg-[#141414]/95 p-1.5 shadow-[0_20px_50px_rgba(0,0,0,0.8)] backdrop-blur-xl">
+      {/* PRIMARY VERTICAL DOCK */}
+      <div className="relative flex flex-col items-center gap-1 rounded-[18px] border border-[#262626] bg-[#141414]/95 p-1.5 shadow-[0_20px_50px_rgba(0,0,0,0.8)] backdrop-blur-xl">
+        {/* Close X placed OUTSIDE top-right corner of the tools box */}
         <button
           type="button"
           onClick={onClose}
           title="Close tools dock"
           aria-label="Close tools dock"
-          className="mb-1 grid h-7 w-7 cursor-pointer place-items-center rounded-full border border-[#262626] bg-[#1c1c1c] text-[#cccccc] hover:bg-[#262626] hover:text-white"
+          className="absolute -right-3 -top-3 z-10 grid h-7 w-7 cursor-pointer place-items-center rounded-full border border-white/25 bg-[#1c1c1c] text-white shadow-lg transition hover:border-white hover:bg-[#2a2a2f] active:scale-95"
         >
           <X size={13} />
         </button>
 
-        {/* 1. Select Cursor */}
+        {/* 1. Select Cursor (Default active tool) */}
         <button
           type="button"
           onClick={() => {
@@ -164,7 +165,7 @@ export default function DrawToolsToolbar({
           title="Select & Move"
           className={`grid h-10 w-10 cursor-pointer place-items-center rounded-[12px] transition-colors ${
             activeTool === 'select' && flyout === null
-              ? 'bg-[#0099ff]/20 text-[#0099ff] ring-1 ring-[#0099ff]/50'
+              ? 'bg-[#fb923c]/20 text-[#fb923c] ring-1 ring-[#fb923c]/60'
               : 'text-[#e5e5e5] hover:bg-[#1c1c1c]'
           }`}
         >
@@ -272,7 +273,7 @@ export default function DrawToolsToolbar({
 
       {/* SECONDARY FLYOUT BAR (Matches Images 1, 2, 3, 4) */}
       {flyout === 'draw' && (
-        <div className="relative flex flex-col items-center gap-1.5 rounded-[18px] border border-[#262626] bg-[#141414]/95 p-1.5 shadow-[0_20px_50px_rgba(0,0,0,0.8)] backdrop-blur-xl">
+        <div className="studio-popover-right relative flex flex-col items-center gap-1.5 rounded-[18px] border border-[#262626] bg-[#141414]/95 p-1.5 shadow-[0_20px_50px_rgba(0,0,0,0.8)] backdrop-blur-xl">
           <button
             type="button"
             onClick={() => onSelectTool('pen')}
@@ -384,7 +385,7 @@ export default function DrawToolsToolbar({
       )}
 
       {flyout === 'shapes' && (
-        <div className="studio-hover-scroll flex max-h-[340px] flex-col items-center gap-1.5 overflow-y-auto rounded-[18px] border border-[#262626] bg-[#141414]/95 p-1.5 shadow-[0_20px_50px_rgba(0,0,0,0.8)] backdrop-blur-xl">
+        <div className="studio-popover-right studio-hover-scroll flex max-h-[340px] flex-col items-center gap-1.5 overflow-y-auto rounded-[18px] border border-[#262626] bg-[#141414]/95 p-1.5 shadow-[0_20px_50px_rgba(0,0,0,0.8)] backdrop-blur-xl">
           {TOOL_SHAPES.map((shape) => (
             <button
               key={shape.id}
@@ -411,7 +412,7 @@ export default function DrawToolsToolbar({
       )}
 
       {flyout === 'lines' && (
-        <div className="flex flex-col items-center gap-1.5 rounded-[18px] border border-[#262626] bg-[#141414]/95 p-1.5 shadow-[0_20px_50px_rgba(0,0,0,0.8)] backdrop-blur-xl">
+        <div className="studio-popover-right flex flex-col items-center gap-1.5 rounded-[18px] border border-[#262626] bg-[#141414]/95 p-1.5 shadow-[0_20px_50px_rgba(0,0,0,0.8)] backdrop-blur-xl">
           <button
             type="button"
             onClick={() => {
@@ -461,7 +462,7 @@ export default function DrawToolsToolbar({
       )}
 
       {flyout === 'sticky' && (
-        <div className="flex flex-col items-center gap-1.5 rounded-[18px] border border-[#262626] bg-[#141414]/95 p-1.5 shadow-[0_20px_50px_rgba(0,0,0,0.8)] backdrop-blur-xl">
+        <div className="studio-popover-right flex flex-col items-center gap-1.5 rounded-[18px] border border-[#262626] bg-[#141414]/95 p-1.5 shadow-[0_20px_50px_rgba(0,0,0,0.8)] backdrop-blur-xl">
           {STICKY_NOTE_SWATCHES.map((swatch) => (
             <button
               key={swatch.bg}

@@ -79,7 +79,7 @@ export const PLATFORM_TEMPLATES: StudioTemplateDefinition[] = [
     platforms: ['instagram', 'facebook'],
     tags: ['instagram', 'post', 'coffee', 'lifestyle'],
     layers: [
-      img('Coffee photo', '/template-assets/pexels/french-press-coffee.jpg', 0.46, 0.1, 0.46, 0.78, { borderRadius: 20 }),
+      img('Coffee photo', 'https://huggingface.co/datasets/Pixelify/assets/resolve/main/template-assets/pexels/french-press-coffee.jpg', 0.46, 0.1, 0.46, 0.78, { borderRadius: 20 }),
       r('Cream card', 0.06, 0.16, 0.48, 0.66, '#FFFDF9', { borderRadius: 18, shadow: true }),
       t('Eyebrow', 'ROASTERS CLUB · NO. 14', 0.1, 0.22, 0.4, 0.05, 'Space Mono', 0.015, '#9A3412', '700'),
       t('Headline', 'Slow mornings,\nbetter coffee.', 0.1, 0.3, 0.4, 0.24, 'Playfair Display', 0.056, '#292524', '700', { lineHeight: 1.04 }),
@@ -101,7 +101,7 @@ export const PLATFORM_TEMPLATES: StudioTemplateDefinition[] = [
     platforms: ['instagram', 'pinterest'],
     tags: ['instagram', 'skincare', 'ecommerce', '1:1'],
     layers: [
-      img('Vessel photo', '/template-assets/open-licensed/cosmetic-vessel.jpg', 0.5, 0.12, 0.42, 0.76, { borderRadius: 24 }),
+      img('Vessel photo', 'https://huggingface.co/datasets/Pixelify/assets/resolve/main/template-assets/open-licensed/cosmetic-vessel.jpg', 0.5, 0.12, 0.42, 0.76, { borderRadius: 24 }),
       t('Eyebrow', 'NEW FORMULA · 2026', 0.08, 0.18, 0.4, 0.05, 'Montserrat', 0.016, '#15803D', '700', { letterSpacing: 1.5 }),
       t('Headline', 'Pure daily\nhydration.', 0.08, 0.27, 0.4, 0.28, 'Cormorant Garamond', 0.072, '#14532D', '700', { lineHeight: 0.96 }),
       r('CTA pill', 0.08, 0.64, 0.32, 0.08, '#14532D', { borderRadius: 999 }),
@@ -122,7 +122,7 @@ export const PLATFORM_TEMPLATES: StudioTemplateDefinition[] = [
     platforms: ['instagram', 'linkedin'],
     tags: ['instagram', '4:5', 'editorial', 'architecture'],
     layers: [
-      img('Arch photo', '/template-assets/pexels/architecture-monochrome.jpg', 0.08, 0.08, 0.84, 0.52, { borderRadius: 18 }),
+      img('Arch photo', 'https://huggingface.co/datasets/Pixelify/assets/resolve/main/template-assets/pexels/architecture-monochrome.jpg', 0.08, 0.08, 0.84, 0.52, { borderRadius: 18 }),
       t('Eyebrow', 'ISSUE 09 · SPATIAL STUDY', 0.08, 0.65, 0.84, 0.04, 'Space Mono', 0.017, '#F59E0B', '700', { letterSpacing: 1.4 }),
       t('Headline', 'Monochrome\nForm & Light', 0.08, 0.71, 0.84, 0.16, 'Syne', 0.064, '#FFFFFF', '800', { lineHeight: 0.98 }),
       t('Sub', 'Swipe to inspect structural details →', 0.08, 0.89, 0.84, 0.04, 'Inter', 0.02, '#A1A1AA', 'normal'),
@@ -143,7 +143,7 @@ export const PLATFORM_TEMPLATES: StudioTemplateDefinition[] = [
     tags: ['instagram', 'story', '9:16', 'product'],
     layers: [
       c('Glow', 0.12, 0.25, 0.76, 0.42, '#0099FF', { opacity: 0.25, glow: true }),
-      img('Sneaker art', '/template-assets/sneaker-studio.svg', 0.1, 0.28, 0.8, 0.34, { objectFit: 'contain' }),
+      img('Sneaker art', 'https://huggingface.co/datasets/Pixelify/assets/resolve/main/template-assets/sneaker-studio.svg', 0.1, 0.28, 0.8, 0.34, { objectFit: 'contain' }),
       r('Badge', 0.24, 0.14, 0.52, 0.045, '#00FF85', { borderRadius: 999 }),
       t('Badge text', 'DROPPING FRIDAY 10AM', 0.24, 0.146, 0.52, 0.032, 'Space Mono', 0.022, '#09090B', '700', { align: 'center' }),
       t('Headline', 'APEX RUN\nEDITION 04', 0.08, 0.63, 0.84, 0.16, 'Bebas Neue', 0.11, '#FFFFFF', '900', { align: 'center', lineHeight: 0.94 }),
@@ -167,7 +167,7 @@ export const PLATFORM_TEMPLATES: StudioTemplateDefinition[] = [
     platforms: ['youtube'],
     tags: ['youtube', 'thumbnail', '1280x720', 'tech'],
     layers: [
-      img('Preview', '/template-assets/pexels/architecture-white.jpg', 0.52, 0.08, 0.43, 0.84, { borderRadius: 18 }),
+      img('Preview', 'https://huggingface.co/datasets/Pixelify/assets/resolve/main/template-assets/pexels/architecture-white.jpg', 0.52, 0.08, 0.43, 0.84, { borderRadius: 18 }),
       r('Tag', 0.05, 0.1, 0.26, 0.1, '#00FF85', { borderRadius: 10 }),
       t('Tag text', 'BEFORE / AFTER', 0.05, 0.118, 0.26, 0.06, 'Space Mono', 0.02, '#09090B', '700', { align: 'center' }),
       t('Headline', 'BLURRY TO 8K\nIN 4 SECONDS', 0.05, 0.26, 0.44, 0.44, 'Anton', 0.085, '#FFFFFF', '900', { lineHeight: 0.98, shadow: true }),
@@ -189,7 +189,7 @@ export const PLATFORM_TEMPLATES: StudioTemplateDefinition[] = [
     tags: ['youtube', 'thumbnail', 'camera', 'review'],
     layers: [
       r('Yellow accent', 0.52, 0.06, 0.44, 0.88, '#F59E0B', { borderRadius: 24 }),
-      img('Camera', '/template-assets/instant-camera.svg', 0.54, 0.14, 0.4, 0.72, { objectFit: 'contain' }),
+      img('Camera', 'https://huggingface.co/datasets/Pixelify/assets/resolve/main/template-assets/instant-camera.svg', 0.54, 0.14, 0.4, 0.72, { objectFit: 'contain' }),
       t('Eyebrow', '6 MONTHS LATER', 0.06, 0.14, 0.42, 0.08, 'Space Mono', 0.022, '#F59E0B', '700'),
       t('Headline', 'WORTH IT\nIN 2026?', 0.06, 0.25, 0.44, 0.46, 'Bebas Neue', 0.105, '#FFFFFF', '900', { lineHeight: 0.95 }),
       r('Score pill', 0.06, 0.76, 0.22, 0.11, '#22C55E', { borderRadius: 12 }),
@@ -213,7 +213,7 @@ export const PLATFORM_TEMPLATES: StudioTemplateDefinition[] = [
       r('Header badge', 0.24, 0.15, 0.52, 0.048, '#FF3B5C', { borderRadius: 999 }),
       t('Badge text', 'SAVE 10 MINS / DAY', 0.24, 0.157, 0.52, 0.034, 'Space Mono', 0.022, '#FFFFFF', '700', { align: 'center' }),
       t('Headline', '3 DESIGN\nSHORTCUTS', 0.08, 0.24, 0.84, 0.2, 'Anton', 0.105, '#FFFFFF', '900', { align: 'center', lineHeight: 0.94 }),
-      img('Creator', '/template-assets/phone-content-creator.svg', 0.18, 0.46, 0.64, 0.34, { objectFit: 'contain' }),
+      img('Creator', 'https://huggingface.co/datasets/Pixelify/assets/resolve/main/template-assets/phone-content-creator.svg', 0.18, 0.46, 0.64, 0.34, { objectFit: 'contain' }),
     ],
   },
 
@@ -232,7 +232,7 @@ export const PLATFORM_TEMPLATES: StudioTemplateDefinition[] = [
     platforms: ['facebook', 'linkedin'],
     tags: ['facebook', 'post', '940x788', 'event'],
     layers: [
-      img('Team illustration', '/template-assets/presenter-with-dashboard.svg', 0.52, 0.16, 0.42, 0.68, { objectFit: 'contain' }),
+      img('Team illustration', 'https://huggingface.co/datasets/Pixelify/assets/resolve/main/template-assets/presenter-with-dashboard.svg', 0.52, 0.16, 0.42, 0.68, { objectFit: 'contain' }),
       t('Eyebrow', 'FREE COMMUNITY SESSION', 0.07, 0.16, 0.45, 0.05, 'Space Mono', 0.017, '#7C3AED', '700'),
       t('Headline', 'Live Design\nSprint · Sat 11AM', 0.07, 0.25, 0.45, 0.26, 'Plus Jakarta Sans', 0.062, '#1E1B4B', '800', { lineHeight: 1.05 }),
       t('Body', 'Bring your laptop and learn fast layout techniques with zero paid plugins.', 0.07, 0.55, 0.43, 0.14, 'Inter', 0.022, '#4C1D95', 'normal'),
@@ -254,7 +254,7 @@ export const PLATFORM_TEMPLATES: StudioTemplateDefinition[] = [
     platforms: ['facebook'],
     tags: ['facebook', 'cover', '851x315', 'cafe'],
     layers: [
-      img('Cafe bg', '/template-assets/open-licensed/coffee-cafe.jpg', 0.58, 0.08, 0.38, 0.84, { borderRadius: 16 }),
+      img('Cafe bg', 'https://huggingface.co/datasets/Pixelify/assets/resolve/main/template-assets/open-licensed/coffee-cafe.jpg', 0.58, 0.08, 0.38, 0.84, { borderRadius: 16 }),
       t('Eyebrow', 'OPEN DAILY 7AM – 6PM', 0.22, 0.2, 0.35, 0.1, 'Space Mono', 0.016, '#F59E0B', '700'),
       t('Headline', 'HARBOR STREET\nROASTERY', 0.22, 0.34, 0.35, 0.34, 'Outfit', 0.044, '#FAF7F5', '800', { lineHeight: 1.02 }),
       t('Location', 'Small-batch espresso · Downtown', 0.22, 0.72, 0.35, 0.1, 'Inter', 0.018, '#D6D3D1', 'normal'),
@@ -276,7 +276,7 @@ export const PLATFORM_TEMPLATES: StudioTemplateDefinition[] = [
     platforms: ['whatsapp', 'instagram'],
     tags: ['whatsapp', 'status', '1080x1920', 'food'],
     layers: [
-      img('Lunch photo', '/template-assets/open-licensed/food-lunch.jpg', 0.1, 0.16, 0.8, 0.38, { borderRadius: 24 }),
+      img('Lunch photo', 'https://huggingface.co/datasets/Pixelify/assets/resolve/main/template-assets/open-licensed/food-lunch.jpg', 0.1, 0.16, 0.8, 0.38, { borderRadius: 24 }),
       t('Eyebrow', 'LIMITED PLATES · 12–3 PM', 0.1, 0.58, 0.8, 0.04, 'Space Mono', 0.022, '#4ADE80', '700', { align: 'center' }),
       t('Headline', 'Fresh Lunch\nMenu Today', 0.1, 0.63, 0.8, 0.16, 'Playfair Display', 0.082, '#FFFFFF', '700', { align: 'center', lineHeight: 1.02 }),
       r('Reply button', 0.2, 0.83, 0.6, 0.055, '#22C55E', { borderRadius: 999 }),
@@ -340,7 +340,7 @@ export const PLATFORM_TEMPLATES: StudioTemplateDefinition[] = [
     platforms: ['pinterest'],
     tags: ['pinterest', 'pin', '1000x1500', 'interior'],
     layers: [
-      img('Loft photo', '/template-assets/open-licensed/loft-interior.jpg', 0.08, 0.06, 0.84, 0.48, { borderRadius: 20 }),
+      img('Loft photo', 'https://huggingface.co/datasets/Pixelify/assets/resolve/main/template-assets/open-licensed/loft-interior.jpg', 0.08, 0.06, 0.84, 0.48, { borderRadius: 20 }),
       t('Eyebrow', 'INTERIOR INSPIRATION', 0.1, 0.58, 0.8, 0.04, 'Space Mono', 0.02, '#B45309', '700', { align: 'center', letterSpacing: 1.5 }),
       t('Headline', '7 Ways to Soften\na Minimal Living Room', 0.08, 0.64, 0.84, 0.18, 'Playfair Display', 0.066, '#292524', '700', { align: 'center', lineHeight: 1.06 }),
       r('Footer pill', 0.26, 0.87, 0.48, 0.055, '#292524', { borderRadius: 999 }),
@@ -361,7 +361,7 @@ export const PLATFORM_TEMPLATES: StudioTemplateDefinition[] = [
     platforms: ['pinterest'],
     tags: ['pinterest', 'pin', 'floral', 'guide'],
     layers: [
-      img('Floral photo', '/template-assets/pexels/flower-daisies-pink.jpg', 0.1, 0.34, 0.8, 0.52, { borderRadius: 24 }),
+      img('Floral photo', 'https://huggingface.co/datasets/Pixelify/assets/resolve/main/template-assets/pexels/flower-daisies-pink.jpg', 0.1, 0.34, 0.8, 0.52, { borderRadius: 24 }),
       t('Eyebrow', 'SEASONAL COLOR GUIDE', 0.1, 0.08, 0.8, 0.04, 'Montserrat', 0.02, '#BE123C', '700', { align: 'center', letterSpacing: 1.8 }),
       t('Headline', 'Spring Bouquet\nColor Pairings', 0.08, 0.14, 0.84, 0.16, 'Cormorant Garamond', 0.078, '#4C0519', '700', { align: 'center', lineHeight: 0.98 }),
       t('Credit', 'SAVE TO HOME & GARDEN BOARD', 0.1, 0.9, 0.8, 0.04, 'Space Mono', 0.017, '#9F1239', '700', { align: 'center' }),
@@ -426,7 +426,7 @@ export const PLATFORM_TEMPLATES: StudioTemplateDefinition[] = [
     platforms: ['presentation'],
     tags: ['presentation', '16:9', 'slide', 'case-study'],
     layers: [
-      img('Desk illustration', '/template-assets/creative-director-desk.svg', 0.54, 0.14, 0.4, 0.72, { objectFit: 'contain' }),
+      img('Desk illustration', 'https://huggingface.co/datasets/Pixelify/assets/resolve/main/template-assets/creative-director-desk.svg', 0.54, 0.14, 0.4, 0.72, { objectFit: 'contain' }),
       r('Tag', 0.07, 0.16, 0.18, 0.06, '#EFF6FF', { borderRadius: 999 }),
       t('Eyebrow', '02 / CASE STUDY', 0.07, 0.172, 0.18, 0.04, 'Space Mono', 0.014, '#2563EB', '700', { align: 'center' }),
       t('Headline', 'Unified Creative\nWorkflow', 0.07, 0.27, 0.45, 0.26, 'Manrope', 0.056, '#0F172A', '800', { lineHeight: 1.04 }),

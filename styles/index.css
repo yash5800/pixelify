@@ -2217,6 +2217,86 @@ html.light .gradient-text {
 .pixelify-anim-slide { animation: pixelify-slide 650ms var(--ease-out) both; }
 .pixelify-anim-blink { animation: pixelify-blink 1.8s steps(1, end) infinite; }
 
+@keyframes pixelify-typewriter {
+    from { clip-path: inset(0 100% 0 0); opacity: 0.4; }
+    to { clip-path: inset(0 0% 0 0); opacity: 1; }
+}
+@keyframes pixelify-ascend {
+    from { transform: translateY(28px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+}
+@keyframes pixelify-shift {
+    from { transform: translateY(-18px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+}
+@keyframes pixelify-merge {
+    from { transform: translateX(18px) scale(0.94); opacity: 0; letter-spacing: 0.14em; }
+    to { transform: translateX(0) scale(1); opacity: 1; }
+}
+@keyframes pixelify-block {
+    from { transform: translateX(-22px) scaleX(0.92); opacity: 0; }
+    to { transform: translateX(0) scaleX(1); opacity: 1; }
+}
+@keyframes pixelify-burst {
+    0% { transform: scale(0.45); opacity: 0; }
+    65% { transform: scale(1.12); opacity: 1; }
+    100% { transform: scale(1); opacity: 1; }
+}
+@keyframes pixelify-roll {
+    from { transform: translateX(-32px) rotate(-90deg); opacity: 0; }
+    to { transform: translateX(0) rotate(0deg); opacity: 1; }
+}
+@keyframes pixelify-skate {
+    from { transform: translateX(-36px) skewX(-12deg); opacity: 0; }
+    to { transform: translateX(0) skewX(0deg); opacity: 1; }
+}
+@keyframes pixelify-pan {
+    from { transform: translateX(40px); opacity: 0; }
+    to { transform: translateX(0); opacity: 1; }
+}
+@keyframes pixelify-rise {
+    from { transform: translateY(34px) scale(0.96); opacity: 0; }
+    to { transform: translateY(0) scale(1); opacity: 1; }
+}
+@keyframes pixelify-pop {
+    0% { transform: scale(0.6); opacity: 0; }
+    72% { transform: scale(1.08); opacity: 1; }
+    100% { transform: scale(1); opacity: 1; }
+}
+@keyframes pixelify-zoom {
+    from { transform: scale(0.65); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+}
+@keyframes pixelify-breathe {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.07); }
+}
+@keyframes pixelify-tumble {
+    from { transform: translate(-28px, -22px) rotate(-45deg) scale(0.8); opacity: 0; }
+    to { transform: translate(0, 0) rotate(0deg) scale(1); opacity: 1; }
+}
+@keyframes pixelify-wiggle {
+    0%, 100% { transform: rotate(0deg); }
+    25% { transform: rotate(-3.5deg); }
+    75% { transform: rotate(3.5deg); }
+}
+
+.pixelify-anim-typewriter { animation: pixelify-typewriter 900ms steps(22, end) both; }
+.pixelify-anim-ascend { animation: pixelify-ascend 700ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.pixelify-anim-shift { animation: pixelify-shift 650ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.pixelify-anim-merge { animation: pixelify-merge 750ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.pixelify-anim-block { animation: pixelify-block 600ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.pixelify-anim-burst { animation: pixelify-burst 550ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.pixelify-anim-roll { animation: pixelify-roll 800ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.pixelify-anim-skate { animation: pixelify-skate 700ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.pixelify-anim-pan { animation: pixelify-pan 850ms ease-out both; }
+.pixelify-anim-rise { animation: pixelify-rise 700ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.pixelify-anim-pop { animation: pixelify-pop 520ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.pixelify-anim-zoom { animation: pixelify-zoom 650ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.pixelify-anim-breathe { animation: pixelify-breathe 3.2s ease-in-out infinite; }
+.pixelify-anim-tumble { animation: pixelify-tumble 850ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.pixelify-anim-wiggle { animation: pixelify-wiggle 1.4s ease-in-out infinite; }
+
 @media (prefers-reduced-motion: reduce) {
     .pixelify-anim-fade,
     .pixelify-anim-float,
@@ -2224,18 +2304,34 @@ html.light .gradient-text {
     .pixelify-anim-spin,
     .pixelify-anim-bounce,
     .pixelify-anim-slide,
-    .pixelify-anim-blink {
+    .pixelify-anim-blink,
+    .pixelify-anim-typewriter,
+    .pixelify-anim-ascend,
+    .pixelify-anim-shift,
+    .pixelify-anim-merge,
+    .pixelify-anim-block,
+    .pixelify-anim-burst,
+    .pixelify-anim-roll,
+    .pixelify-anim-skate,
+    .pixelify-anim-pan,
+    .pixelify-anim-rise,
+    .pixelify-anim-pop,
+    .pixelify-anim-zoom,
+    .pixelify-anim-breathe,
+    .pixelify-anim-tumble,
+    .pixelify-anim-wiggle {
         animation: none !important;
     }
 }
 
-/* Studio Editor side panels: independent scrollbars visible only on hover */
+/* Studio Editor side panels: flush outer-edge scrollbars visible on hover */
 .studio-hover-scroll {
     scrollbar-width: thin;
     scrollbar-color: transparent transparent;
+    scrollbar-gutter: auto;
 }
 .studio-hover-scroll:hover {
-    scrollbar-color: #3a3a44 transparent;
+    scrollbar-color: rgba(161, 161, 170, 0.42) transparent;
 }
 .studio-hover-scroll::-webkit-scrollbar {
     width: 6px;
@@ -2247,22 +2343,22 @@ html.light .gradient-text {
 .studio-hover-scroll::-webkit-scrollbar-thumb {
     background-color: transparent;
     border-radius: 9999px;
-    border: 1px solid transparent;
 }
 .studio-hover-scroll:hover::-webkit-scrollbar-thumb {
-    background-color: #3a3a44;
+    background-color: rgba(161, 161, 170, 0.42);
 }
 .studio-hover-scroll:hover::-webkit-scrollbar-thumb:hover {
-    background-color: #52525e;
+    background-color: rgba(212, 212, 216, 0.65);
 }
 
-/* Templates drawer scrollbar: transparent when idle, off-white and clearly visible on hover */
+/* Templates / Elements drawer scrollbar: flush to right rail border, subtle off-white on hover */
 .studio-templates-scroll {
     scrollbar-width: thin;
     scrollbar-color: transparent transparent;
+    scrollbar-gutter: auto;
 }
 .studio-templates-scroll:hover {
-    scrollbar-color: rgba(244, 244, 248, 0.45) transparent;
+    scrollbar-color: rgba(244, 244, 248, 0.48) transparent;
 }
 .studio-templates-scroll::-webkit-scrollbar {
     width: 6px;
@@ -2274,11 +2370,28 @@ html.light .gradient-text {
 .studio-templates-scroll::-webkit-scrollbar-thumb {
     background-color: transparent;
     border-radius: 9999px;
-    border: 1px solid transparent;
 }
 .studio-templates-scroll:hover::-webkit-scrollbar-thumb {
-    background-color: rgba(244, 244, 248, 0.45);
+    background-color: rgba(244, 244, 248, 0.48);
 }
 .studio-templates-scroll:hover::-webkit-scrollbar-thumb:hover {
-    background-color: rgba(244, 244, 248, 0.68);
+    background-color: rgba(244, 244, 248, 0.72);
+}
+
+/* ContextualToolbar popovers docked into the left rail drawer */
+.studio-rail-popover-host > .studio-popover {
+    position: static !important;
+    inset: auto !important;
+    transform: none !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    max-height: none !important;
+    overflow: visible !important;
+    border: none !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    animation: none !important;
 }

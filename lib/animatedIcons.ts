@@ -1,4 +1,5 @@
 import type { IconDef } from '@kineticons/core';
+import { fetchAssetWithFallback } from './studioAssetsCdn';
 import type {
   AnimatedIconSource,
   AnimatedIconSpec,
@@ -203,7 +204,7 @@ const kineticonCache = new Map<string, IconDef>();
 const kineticonShardCache = new Map<string, Promise<Record<string, IconDef> | null>>();
 let kineticonIndexPromise: Promise<Record<string, string> | null> | null = null;
 const KINETICONS_ASSET_BASE = (
-  process.env.NEXT_PUBLIC_KINETICONS_CDN_URL || '/kineticons'
+  process.env.NEXT_PUBLIC_KINETICONS_CDN_URL || ''
 ).replace(/\/$/, '');
 
 async function loadKineticonIndex(): Promise<Record<string, string> | null> {
@@ -215,15 +216,20 @@ async function loadKineticonIndex(): Promise<Record<string, string> | null> {
             import('node:fs'),
             import('node:path'),
           ]);
-          const disk = resolve(process.cwd(), 'public/kineticons/index.json');
-          if (existsSync(disk)) return JSON.parse(readFileSync(disk, 'utf8')) as Record<string, string>;
+          const disk = [
+            resolve(process.cwd(), 'Assets_uploaded/kineticons/index.json'),
+            resolve(process.cwd(), 'public/kineticons/index.json'),
+          ].find((p) => existsSync(p));
+          if (disk) return JSON.parse(readFileSync(disk, 'utf8')) as Record<string, string>;
         } catch {
           return null;
         }
         return null;
       }
       try {
-        const res = await fetch(`${KINETICONS_ASSET_BASE}/index.json`);
+        const res = KINETICONS_ASSET_BASE
+          ? await fetch(`${KINETICONS_ASSET_BASE}/index.json`)
+          : await fetchAssetWithFallback('kineticons/index.json');
         if (!res.ok) return null;
         return (await res.json()) as Record<string, string>;
       } catch {
@@ -249,14 +255,19 @@ async function loadKineticonShard(shardName: string): Promise<Record<string, Ico
           import('node:fs'),
           import('node:path'),
         ]);
-        const disk = resolve(process.cwd(), 'public/kineticons', shardName);
-        if (existsSync(disk)) payload = JSON.parse(readFileSync(disk, 'utf8')) as Record<string, IconDef>;
+        const disk = [
+          resolve(process.cwd(), 'Assets_uploaded/kineticons', shardName),
+          resolve(process.cwd(), 'public/kineticons', shardName),
+        ].find((p) => existsSync(p));
+        if (disk) payload = JSON.parse(readFileSync(disk, 'utf8')) as Record<string, IconDef>;
       } catch {
         payload = null;
       }
     } else {
       try {
-        const res = await fetch(`${KINETICONS_ASSET_BASE}/${shardName}`);
+        const res = KINETICONS_ASSET_BASE
+          ? await fetch(`${KINETICONS_ASSET_BASE}/${shardName}`)
+          : await fetchAssetWithFallback(`kineticons/${shardName}`);
         if (res.ok) payload = (await res.json()) as Record<string, IconDef>;
       } catch {
         payload = null;
@@ -299,9 +310,7 @@ type UseAnimationsRuntime = {
 };
 let useAnimationsRuntimeCache: UseAnimationsRuntime | null = null;
 let useAnimationsRuntimePromise: Promise<UseAnimationsRuntime | null> | null = null;
-const USEANIMATIONS_ASSET_URL = (
-  process.env.NEXT_PUBLIC_USEANIMATIONS_CDN_URL || '/useanimations/icons.json'
-);
+const USEANIMATIONS_ASSET_URL = process.env.NEXT_PUBLIC_USEANIMATIONS_CDN_URL || '';
 
 async function loadUseAnimationsIconsJson(): Promise<
   Record<string, import('react-useanimations').Animation> | null
@@ -312,8 +321,11 @@ async function loadUseAnimationsIconsJson(): Promise<
         import('node:fs'),
         import('node:path'),
       ]);
-      const disk = resolve(process.cwd(), 'public/useanimations/icons.json');
-      if (existsSync(disk)) {
+      const disk = [
+        resolve(process.cwd(), 'Assets_uploaded/useanimations/icons.json'),
+        resolve(process.cwd(), 'public/useanimations/icons.json'),
+      ].find((p) => existsSync(p));
+      if (disk) {
         return JSON.parse(readFileSync(disk, 'utf8')) as Record<
           string,
           import('react-useanimations').Animation
@@ -325,7 +337,9 @@ async function loadUseAnimationsIconsJson(): Promise<
     return null;
   }
   try {
-    const res = await fetch(USEANIMATIONS_ASSET_URL);
+    const res = USEANIMATIONS_ASSET_URL
+      ? await fetch(USEANIMATIONS_ASSET_URL)
+      : await fetchAssetWithFallback('useanimations/icons.json');
     if (!res.ok) return null;
     return (await res.json()) as Record<string, import('react-useanimations').Animation>;
   } catch {
@@ -429,7 +443,7 @@ const kubaiDataCache = new Map<string, KubaiJsonIconData>();
 const kubaiShardCache = new Map<string, Promise<Record<string, KubaiJsonIconData> | null>>();
 let kubaiIndexPromise: Promise<Record<string, string> | null> | null = null;
 const KUBAI_ASSET_BASE = (
-  process.env.NEXT_PUBLIC_KUBAI_CDN_URL || '/kubai-icons'
+  process.env.NEXT_PUBLIC_KUBAI_CDN_URL || ''
 ).replace(/\/$/, '');
 
 async function loadKubaiIndex(): Promise<Record<string, string> | null> {
@@ -441,15 +455,20 @@ async function loadKubaiIndex(): Promise<Record<string, string> | null> {
             import('node:fs'),
             import('node:path'),
           ]);
-          const disk = resolve(process.cwd(), 'public/kubai-icons/index.json');
-          if (existsSync(disk)) return JSON.parse(readFileSync(disk, 'utf8')) as Record<string, string>;
+          const disk = [
+            resolve(process.cwd(), 'Assets_uploaded/kubai-icons/index.json'),
+            resolve(process.cwd(), 'public/kubai-icons/index.json'),
+          ].find((p) => existsSync(p));
+          if (disk) return JSON.parse(readFileSync(disk, 'utf8')) as Record<string, string>;
         } catch {
           return null;
         }
         return null;
       }
       try {
-        const res = await fetch(`${KUBAI_ASSET_BASE}/index.json`);
+        const res = KUBAI_ASSET_BASE
+          ? await fetch(`${KUBAI_ASSET_BASE}/index.json`)
+          : await fetchAssetWithFallback('kubai-icons/index.json');
         if (!res.ok) return null;
         return (await res.json()) as Record<string, string>;
       } catch {
@@ -475,8 +494,11 @@ async function loadKubaiShard(shardName: string): Promise<Record<string, KubaiJs
           import('node:fs'),
           import('node:path'),
         ]);
-        const disk = resolve(process.cwd(), 'public/kubai-icons', shardName);
-        if (existsSync(disk)) {
+        const disk = [
+          resolve(process.cwd(), 'Assets_uploaded/kubai-icons', shardName),
+          resolve(process.cwd(), 'public/kubai-icons', shardName),
+        ].find((p) => existsSync(p));
+        if (disk) {
           payload = JSON.parse(readFileSync(disk, 'utf8')) as Record<string, KubaiJsonIconData>;
         }
       } catch {
@@ -484,7 +506,9 @@ async function loadKubaiShard(shardName: string): Promise<Record<string, KubaiJs
       }
     } else {
       try {
-        const res = await fetch(`${KUBAI_ASSET_BASE}/${shardName}`);
+        const res = KUBAI_ASSET_BASE
+          ? await fetch(`${KUBAI_ASSET_BASE}/${shardName}`)
+          : await fetchAssetWithFallback(`kubai-icons/${shardName}`);
         if (res.ok) payload = (await res.json()) as Record<string, KubaiJsonIconData>;
       } catch {
         payload = null;
@@ -522,7 +546,7 @@ export async function loadKubaiIconData(packageKey: string): Promise<KubaiJsonIc
 }
 
 export const METEOCONS_ASSET_BASE = (
-  process.env.NEXT_PUBLIC_METEOCONS_CDN_URL || '/meteocons'
+  process.env.NEXT_PUBLIC_METEOCONS_CDN_URL || ''
 ).replace(/\/$/, '');
 
 export function meteoconStyleForVariant(
@@ -547,15 +571,20 @@ async function loadMeteoconShardIndex(): Promise<Record<string, string> | null> 
             import('node:fs'),
             import('node:path'),
           ]);
-          const disk = resolve(process.cwd(), 'public/meteocons/shards/index.json');
-          if (existsSync(disk)) return JSON.parse(readFileSync(disk, 'utf8')) as Record<string, string>;
+          const disk = [
+            resolve(process.cwd(), 'Assets_uploaded/meteocons/shards/index.json'),
+            resolve(process.cwd(), 'public/meteocons/shards/index.json'),
+          ].find((p) => existsSync(p));
+          if (disk) return JSON.parse(readFileSync(disk, 'utf8')) as Record<string, string>;
         } catch {
           return null;
         }
         return null;
       }
       try {
-        const res = await fetch(`${METEOCONS_ASSET_BASE}/shards/index.json`);
+        const res = METEOCONS_ASSET_BASE
+          ? await fetch(`${METEOCONS_ASSET_BASE}/shards/index.json`)
+          : await fetchAssetWithFallback('meteocons/shards/index.json');
         if (!res.ok) return null;
         return (await res.json()) as Record<string, string>;
       } catch {
@@ -585,14 +614,19 @@ async function loadMeteoconShard(
           import('node:fs'),
           import('node:path'),
         ]);
-        const disk = resolve(process.cwd(), 'public/meteocons/shards', `${style}-${chunkIdx}.json`);
-        if (existsSync(disk)) payload = JSON.parse(readFileSync(disk, 'utf8')) as Record<string, string>;
+        const disk = [
+          resolve(process.cwd(), 'Assets_uploaded/meteocons/shards', `${style}-${chunkIdx}.json`),
+          resolve(process.cwd(), 'public/meteocons/shards', `${style}-${chunkIdx}.json`),
+        ].find((p) => existsSync(p));
+        if (disk) payload = JSON.parse(readFileSync(disk, 'utf8')) as Record<string, string>;
       } catch {
         payload = null;
       }
     } else {
       try {
-        const res = await fetch(`${METEOCONS_ASSET_BASE}/shards/${style}-${chunkIdx}.json`);
+        const res = METEOCONS_ASSET_BASE
+          ? await fetch(`${METEOCONS_ASSET_BASE}/shards/${style}-${chunkIdx}.json`)
+          : await fetchAssetWithFallback(`meteocons/shards/${style}-${chunkIdx}.json`);
         if (res.ok) payload = (await res.json()) as Record<string, string>;
       } catch {
         payload = null;
@@ -648,14 +682,19 @@ export async function loadMeteoconSvgRaw(
           import('node:fs'),
           import('node:path'),
         ]);
-        const disk = resolve(process.cwd(), 'public/meteocons', style, `${packageKey}.svg`);
-        if (existsSync(disk)) text = readFileSync(disk, 'utf8');
+        const disk = [
+          resolve(process.cwd(), 'Assets_uploaded/meteocons', style, `${packageKey}.svg`),
+          resolve(process.cwd(), 'public/meteocons', style, `${packageKey}.svg`),
+        ].find((p) => existsSync(p));
+        if (disk) text = readFileSync(disk, 'utf8');
       } catch {
         text = null;
       }
     } else {
       try {
-        const res = await fetch(`${METEOCONS_ASSET_BASE}/${style}/${packageKey}.svg`);
+        const res = METEOCONS_ASSET_BASE
+          ? await fetch(`${METEOCONS_ASSET_BASE}/${style}/${packageKey}.svg`)
+          : await fetchAssetWithFallback(`meteocons/${style}/${packageKey}.svg`);
         if (res.ok) text = await res.text();
       } catch {
         text = null;

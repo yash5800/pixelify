@@ -280,7 +280,7 @@ const sfxMod = await import(pathToFileURL(path.join(CANVIX_SRC, 'src/lib/assets/
       extra: { durationMs: durationMs || Math.round(sfx.seconds * 1000), peaks, category: sfx.category, hint: sfx.hint },
       publicRel: `audio/canvix-sfx/${sfx.id}.wav`,
     });
-    if (added) audioItems.push({ id: `canvix-sfx:${sfx.id}`, pack: 'canvix-sfx', label: sfx.label, kind: 'sfx', category: sfx.category, url: `/packs/audio/canvix-sfx/${sfx.id}.wav`, durationMs: durationMs || Math.round(sfx.seconds * 1000), peaks });
+    if (added) audioItems.push({ id: `canvix-sfx:${sfx.id}`, pack: 'canvix-sfx', label: sfx.label, kind: 'sfx', category: sfx.category, url: `https://huggingface.co/datasets/Pixelify/assets/resolve/main/packs/canvix-sfx/${sfx.id}.wav`, durationMs: durationMs || Math.round(sfx.seconds * 1000), peaks });
   }
   packs.push({
     id: 'canvix-sfx', name: 'Canvix SFX (CC0)', kind: 'audio',
@@ -378,7 +378,7 @@ execFileSync('python3', [path.join(DOORY_SRC, 'backend/data/generate_graphics.py
     });
     if (added) audioItems.push({
       id: `doory-audio-library:${track.id}`, pack: 'doory-audio-library', label: track.title,
-      kind: track.kind, category: track.mood || track.kind, url: `/packs/audio/doory-audio-library/${track.file}`,
+      kind: track.kind, category: track.mood || track.kind, url: `https://huggingface.co/datasets/Pixelify/assets/resolve/main/packs/doory-audio-library/${track.file}`,
       durationMs, peaks, ...(track.bpm ? { bpm: track.bpm } : {}),
     });
   }
@@ -414,7 +414,7 @@ execFileSync('python3', [path.join(DOORY_SRC, 'backend/data/generate_graphics.py
       extra: { width: dims.width, height: dims.height, credit: meta.credit, category: 'StockSnap (CC0)' },
       publicRel: `photos/${name}`,
     });
-    if (added) photoItems.push({ id: `doory-photos:${id}`, pack: 'doory-photos', label: meta.title, url: `/packs/photos/${name}`, width: dims.width, height: dims.height, credit: meta.credit });
+    if (added) photoItems.push({ id: `doory-photos:${id}`, pack: 'doory-photos', label: meta.title, url: `https://huggingface.co/datasets/Pixelify/assets/resolve/main/packs/doory-photos/${name}`, width: dims.width, height: dims.height, credit: meta.credit });
   }
   packs.push({
     id: 'doory-photos', name: 'Doory Starter Photos (StockSnap CC0)', kind: 'photo',

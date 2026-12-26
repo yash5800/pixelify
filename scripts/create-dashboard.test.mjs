@@ -27,29 +27,39 @@ function routeFileExists(href) {
   return existsSync(join(process.cwd(), 'app', route.replace(/^\//, ''), 'page.tsx'));
 }
 
-test('nav items: every non-anchor href is an existing app route', () => {
-  assert.ok(CREATE_NAV_ITEMS.length >= 11, 'main nav + AI tools present');
+test('nav items: clean non-redundant sidebar with existing routes', () => {
+  assert.equal(CREATE_NAV_ITEMS.length, 6, 'clean sidebar: Create, Social media, Presentations, Templates, Your projects, Brand Kit');
   for (const item of CREATE_NAV_ITEMS) {
     assert.ok(item.id && item.label, `nav item ${item.id} has id+label`);
-    if (item.anchor) {
-      assert.ok(item.href.startsWith('#'), `${item.id} anchor href starts with #`);
-    } else {
-      assert.ok(item.href.startsWith('/'), `${item.id} href is a route`);
-      assert.ok(routeFileExists(item.href), `${item.id} href ${item.href} resolves to an existing page`);
-    }
+    assert.ok(item.href.startsWith('/'), `${item.id} href is a route`);
+    assert.ok(routeFileExists(item.href), `${item.id} href ${item.href} resolves to an existing page`);
   }
   const ids = CREATE_NAV_ITEMS.map((i) => i.id);
   assert.equal(new Set(ids).size, ids.length, 'nav ids unique');
-  assert.ok(ids.includes('home') && ids.includes('create') && ids.includes('templates'));
-  assert.ok(ids.includes('projects') && ids.includes('brand-kit') && ids.includes('apps-ai'));
-  for (const tool of ['upscaler', 'bg-remover', 'object-remover', 'face-enhancer', 'colorizer']) {
-    assert.ok(ids.includes(tool), `AI tool nav item ${tool} present`);
-  }
+  assert.deepEqual(ids, ['create', 'social', 'presentations', 'templates', 'projects', 'brand-kit']);
+  assert.ok(!ids.includes('home'), 'home removed — Pixelify logo navigates home');
+  assert.ok(!ids.includes('apps-ai'), 'apps-ai removed from /create sidebar');
   assert.equal(CREATE_NAV_ITEMS.find((i) => i.id === 'create').href, '/create');
-  // Editor drawer entries deep-link their drawer via ?tab= (final-fix2 Item 2).
+  assert.equal(CREATE_NAV_ITEMS.find((i) => i.id === 'social').href, '/create?category=social');
+  assert.equal(CREATE_NAV_ITEMS.find((i) => i.id === 'presentations').href, '/create?category=presentation');
+  assert.equal(CREATE_NAV_ITEMS.find((i) => i.id === 'projects').href, '/projects');
   assert.equal(CREATE_NAV_ITEMS.find((i) => i.id === 'templates').href, '/editor?tab=templates');
   assert.equal(CREATE_NAV_ITEMS.find((i) => i.id === 'brand-kit').href, '/editor?tab=brand');
-  assert.equal(CREATE_NAV_ITEMS.find((i) => i.id === 'apps-ai').href, '/editor?tab=apps');
+});
+
+test('document & resume A4 portrait presets exist with 21 × 29.7 cm descriptions', () => {
+  const docA4 = STUDIO_FORMAT_PRESETS.find((p) => p.id === 'doc-a4');
+  const resumeA4 = STUDIO_FORMAT_PRESETS.find((p) => p.id === 'resume-a4');
+  assert.ok(docA4, 'doc-a4 preset exists');
+  assert.ok(resumeA4, 'resume-a4 preset exists');
+  assert.equal(docA4.title, 'Document (A4, Portrait)');
+  assert.equal(resumeA4.title, 'Resume (A4, Portrait)');
+  assert.ok(docA4.description.includes('21 × 29.7 cm'));
+  assert.ok(resumeA4.description.includes('21 × 29.7 cm'));
+  assert.equal(docA4.width, 2480);
+  assert.equal(docA4.height, 3508);
+  assert.equal(resumeA4.width, 2480);
+  assert.equal(resumeA4.height, 3508);
 });
 
 test('resolveStudioTabFromSearch: only templates/brand/apps deep-link; unknown/absent ignored', () => {

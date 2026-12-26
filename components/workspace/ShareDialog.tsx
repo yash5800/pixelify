@@ -2,7 +2,23 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, Copy, Download, Eye, Globe, Mail, QrCode, Trash2, X } from 'lucide-react';
+import {
+  Check,
+  Clock,
+  Copy,
+  Download,
+  ExternalLink,
+  Eye,
+  Globe,
+  Link2,
+  Lock,
+  Mail,
+  QrCode,
+  RefreshCw,
+  ShieldCheck,
+  Trash2,
+  X,
+} from 'lucide-react';
 import QRCode from 'qrcode';
 
 type ShareTab = 'hosted' | 'link' | 'qr' | 'email';
@@ -23,7 +39,7 @@ export interface ShareDialogProps {
 
 const TABS: { id: ShareTab; label: string; Icon: typeof Copy }[] = [
   { id: 'hosted', label: 'Public link', Icon: Globe },
-  { id: 'link', label: 'Link', Icon: Copy },
+  { id: 'link', label: 'Link & copy', Icon: Link2 },
   { id: 'qr', label: 'QR code', Icon: QrCode },
   { id: 'email', label: 'Email', Icon: Mail },
 ];
@@ -103,6 +119,7 @@ export default function ShareDialog({
   const [link, setLink] = useState('');
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [emailTo, setEmailTo] = useState('');
   const [emailMessage, setEmailMessage] = useState('');
@@ -113,11 +130,18 @@ export default function ShareDialog({
   const [hostError, setHostError] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const statusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const flash = useCallback((message: string) => {
     setStatus(message);
     if (statusTimer.current) clearTimeout(statusTimer.current);
     statusTimer.current = setTimeout(() => setStatus(null), 2600);
+  }, []);
+
+  const markCopied = useCallback((key: string) => {
+    setCopiedKey(key);
+    if (copiedTimer.current) clearTimeout(copiedTimer.current);
+    copiedTimer.current = setTimeout(() => setCopiedKey((cur) => (cur === key ? null : cur)), 2000);
   }, []);
 
   // Resolve the URL on the client so the dialog can be rendered on the server.
@@ -162,19 +186,22 @@ export default function ShareDialog({
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = previousOverflow;
       if (statusTimer.current) clearTimeout(statusTimer.current);
+      if (copiedTimer.current) clearTimeout(copiedTimer.current);
     };
   }, [open, onClose]);
 
   const handleCopyLink = useCallback(async () => {
     const ok = await copyText(link);
+    if (ok) markCopied('link');
     flash(ok ? 'Link copied' : 'Could not copy the link');
-  }, [link, flash]);
+  }, [link, flash, markCopied]);
 
   const handleCopyHosted = useCallback(async () => {
     if (!hosted) return;
     const ok = await copyText(hosted.url);
+    if (ok) markCopied('hosted');
     flash(ok ? 'Public link copied' : 'Could not copy the link');
-  }, [hosted, flash]);
+  }, [hosted, flash, markCopied]);
 
   const handleCopyImage = useCallback(async () => {
     setBusy('copy');
@@ -185,6 +212,7 @@ export default function ShareDialog({
         return;
       }
       const ok = await copyBlob(blob);
+      if (ok) markCopied('image');
       flash(
         ok
           ? 'Image copied — paste it into WhatsApp, Docs or Slack'
@@ -193,7 +221,7 @@ export default function ShareDialog({
     } finally {
       setBusy(null);
     }
-  }, [getBlob, flash]);
+  }, [getBlob, flash, markCopied]);
 
   const handleDownload = useCallback(async () => {
     setBusy('download');
@@ -349,44 +377,71 @@ export default function ShareDialog({
         type="button"
         aria-label="Close share dialog"
         onClick={onClose}
-        className="absolute inset-0 cursor-default bg-[#090909]/80 backdrop-blur-sm"
+        className="absolute inset-0 cursor-default bg-[#070709]/80 backdrop-blur-md"
       />
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="share-dialog-title"
-        className="relative flex w-full max-w-[560px] flex-col overflow-hidden rounded-[20px] border border-[#262626] bg-[#141414] text-white shadow-[0_40px_120px_rgba(0,0,0,0.7)]"
+        className="relative flex w-full max-w-[540px] flex-col overflow-hidden rounded-[22px] border border-[#2d2d36] bg-[#141417] text-white shadow-[0_40px_120px_rgba(0,0,0,0.78)]"
       >
-        <div className="flex items-start justify-between gap-4 px-6 pt-5">
-          <div className="min-w-0">
-            <h2
-              id="share-dialog-title"
-              className="text-[17px] font-semibold leading-tight tracking-[-0.02em]"
-            >
-              Share
-            </h2>
-            <p className="mt-1 truncate text-[12.5px] font-normal leading-snug tracking-[-0.01em] text-[#999999]">
-              {title}
-            </p>
+        {/* Header with design preview context */}
+        <div className="flex items-center justify-between gap-3 border-b border-[#24242b] px-5 py-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="relative grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-[11px] border border-[#2d2d36] bg-[#1c1c22]">
+              {hasPreview ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={previewUrl as string}
+                  alt=""
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <Globe size={18} className="text-[#38bdf8]" />
+              )}
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h2
+                  id="share-dialog-title"
+                  className="truncate text-[16px] font-semibold leading-tight tracking-[-0.02em] text-white"
+                >
+                  Share
+                </h2>
+                <span
+                  className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                    hosted
+                      ? 'border-emerald-500/35 bg-emerald-500/12 text-emerald-300'
+                      : 'border-[#30303a] bg-[#1c1c22] text-[#a1a1aa]'
+                  }`}
+                >
+                  {hosted ? <Globe size={10} /> : <Lock size={10} />}
+                  {hosted ? 'View-only live' : 'Private'}
+                </span>
+              </div>
+              <p className="mt-0.5 truncate text-[12px] text-[#9494a0]">
+                {title || fileName}
+              </p>
+            </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-full text-[#999999] transition-colors hover:bg-[#1c1c1c] hover:text-white"
+            className="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-full text-[#8e8e98] transition-colors hover:bg-[#22222a] hover:text-white"
           >
             <X size={16} />
           </button>
         </div>
 
-        {/* Tabs — Canva's underlined switcher, in the studio palette. */}
+        {/* Icon + Label underlined tabs */}
         <div
           role="tablist"
           aria-label="Share method"
-          className="mt-4 flex items-center gap-6 border-b border-[#262626] px-6"
+          className="grid grid-cols-4 border-b border-[#24242b] bg-[#111114] px-2"
         >
-          {TABS.map(({ id, label }) => {
+          {TABS.map(({ id, label, Icon }) => {
             const active = tab === id;
             return (
               <button
@@ -395,14 +450,15 @@ export default function ShareDialog({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setTab(id)}
-                className={`relative -mb-px cursor-pointer pb-3 text-[13px] font-medium tracking-[-0.13px] transition-colors ${
-                  active ? 'text-white' : 'text-[#999999] hover:text-white'
+                className={`relative -mb-px flex cursor-pointer items-center justify-center gap-1.5 py-3 text-[12px] font-medium transition-colors ${
+                  active ? 'text-white' : 'text-[#8c8c98] hover:text-white'
                 }`}
               >
-                {label}
+                <Icon size={13.5} className={active ? 'text-[#38bdf8]' : ''} />
+                <span className="truncate">{label}</span>
                 <span
                   aria-hidden="true"
-                  className={`absolute inset-x-0 -bottom-px h-[2px] rounded-full bg-[#0099ff] transition-opacity duration-150 ${
+                  className={`absolute inset-x-2 -bottom-px h-[2px] rounded-full bg-[#38bdf8] transition-opacity duration-150 ${
                     active ? 'opacity-100' : 'opacity-0'
                   }`}
                 />
@@ -411,37 +467,48 @@ export default function ShareDialog({
           })}
         </div>
 
-        <div className="px-6 pb-5 pt-5">
+        <div className="p-5">
           {tab === 'hosted' && (
             <div className="flex flex-col gap-4">
               {!hosted ? (
                 <>
-                  <div className="flex items-start gap-3 rounded-[14px] border border-[#262626] bg-[#0f0f0f] p-3.5">
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] border border-[#262626] bg-[#1c1c1c] text-[#0099ff]">
-                      <Globe size={15} />
-                    </span>
-                    <div className="min-w-0">
-                      <p className="text-[13px] font-medium tracking-[-0.13px]">
-                        Create a view-only link
-                      </p>
-                      <p className="mt-0.5 text-[11.5px] font-normal leading-[1.5] text-[#999999]">
-                        The finished image is uploaded once and served from a
-                        private page. Anyone with the link can look — nobody can
-                        edit, and nothing else is stored.
-                      </p>
+                  <div className="rounded-[15px] border border-[#26262f] bg-[#1a1a21] p-4">
+                    <div className="flex items-start gap-3">
+                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-[#0ea5e9]/15 text-[#38bdf8]">
+                        <Globe size={18} />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-[13.5px] font-semibold text-white">
+                          Publish a view-only link
+                        </p>
+                        <p className="mt-1 text-[11.5px] leading-relaxed text-[#9b9ba8]">
+                          Upload your finished render once and share a clean private page anyone can view without signing in.
+                        </p>
+                      </div>
+                    </div>
+                    <div className="mt-3.5 grid grid-cols-3 gap-2 border-t border-[#26262f] pt-3 text-[10.5px] text-[#a1a1aa]">
+                      <span className="flex items-center gap-1.5">
+                        <Eye size={12} className="shrink-0 text-[#38bdf8]" /> View-only
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <Clock size={12} className="shrink-0 text-amber-400" /> 30-day link
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <ShieldCheck size={12} className="shrink-0 text-emerald-400" /> Revocable
+                      </span>
                     </div>
                   </div>
 
                   <label className="flex flex-col gap-1.5">
-                    <span className="text-[12px] font-medium tracking-[-0.12px] text-[#999999]">
-                      Notify me when it is opened (optional)
+                    <span className="flex items-center gap-1.5 text-[11.5px] font-medium text-[#a1a1aa]">
+                      <Mail size={12} /> Notify me on view (optional)
                     </span>
                     <input
                       type="email"
                       value={notifyEmail}
                       onChange={(event) => setNotifyEmail(event.target.value)}
                       placeholder="you@example.com"
-                      className="h-11 rounded-[10px] border border-[#262626] bg-[#0f0f0f] px-3 text-[13px] text-white outline-none transition-colors placeholder:text-[#555555] focus:border-[#0099ff]/60"
+                      className="h-10 rounded-[11px] border border-[#2a2a33] bg-[#0e0e12] px-3 text-[12.5px] text-white outline-none transition-colors placeholder:text-[#5b5b66] focus:border-[#38bdf8]/70"
                     />
                   </label>
 
@@ -460,62 +527,72 @@ export default function ShareDialog({
                     {busy === 'host' ? (
                       <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-black/20 border-t-black" />
                     ) : (
-                      <Globe size={14} />
+                      <Globe size={15} />
                     )}
-                    {busy === 'host' ? 'Uploading…' : 'Create public link'}
+                    {busy === 'host' ? 'Creating link…' : 'Create public link'}
                   </button>
-                  <p className="text-[11.5px] font-normal leading-[1.5] tracking-[-0.01em] text-[#777777]">
-                    Links expire after 30 days. You can revoke one at any time
-                    from this tab on the device that created it.
-                  </p>
                 </>
               ) : (
                 <>
-                  <div className="flex items-center gap-2 rounded-[12px] border border-[#22c55e]/30 bg-[#22c55e]/10 px-3 py-2 text-[12px] font-medium text-[#8ef0b0]">
-                    <Check size={13} /> Public link live — view only
+                  <div className="flex items-center justify-between gap-2 rounded-[12px] border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-[12px] font-medium text-emerald-300">
+                    <span className="flex items-center gap-2">
+                      <Check size={14} /> Public view-only link is live
+                    </span>
+                    {hostedViews !== null && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10.5px] tabular-nums">
+                        <Eye size={11} /> {hostedViews}
+                      </span>
+                    )}
                   </div>
 
-                  <label className="flex flex-col gap-1.5">
-                    <span className="text-[12px] font-medium tracking-[-0.12px] text-[#999999]">
-                      Anyone with this link can view
-                    </span>
-                    <div className="flex items-center gap-2">
-                      <input
-                        readOnly
-                        value={hosted.url}
-                        onFocus={(event) => event.currentTarget.select()}
-                        className="h-11 min-w-0 flex-1 rounded-[10px] border border-[#262626] bg-[#0f0f0f] px-3 text-[12.5px] text-white outline-none transition-colors focus:border-[#0099ff]/60"
-                      />
-                      <button
-                        type="button"
-                        onClick={handleCopyHosted}
-                        className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-[10px] border border-[#262626] bg-[#1c1c1c] px-3.5 text-[12.5px] font-medium transition-colors hover:bg-[#262626]"
-                      >
-                        <Copy size={13} /> Copy
-                      </button>
-                    </div>
-                  </label>
+                  <div className="flex items-center gap-2 rounded-[12px] border border-[#2a2a33] bg-[#0e0e12] p-1.5 pl-3">
+                    <Link2 size={14} className="shrink-0 text-[#38bdf8]" />
+                    <input
+                      readOnly
+                      value={hosted.url}
+                      onFocus={(event) => event.currentTarget.select()}
+                      className="min-w-0 flex-1 bg-transparent text-[12.5px] text-white outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleCopyHosted}
+                      className={`inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-[9px] px-3 text-[12px] font-semibold transition-colors ${
+                        copiedKey === 'hosted'
+                          ? 'bg-emerald-500/20 text-emerald-300'
+                          : 'bg-white text-black hover:bg-white/90'
+                      }`}
+                    >
+                      {copiedKey === 'hosted' ? <Check size={13} /> : <Copy size={13} />}
+                      {copiedKey === 'hosted' ? 'Copied!' : 'Copy'}
+                    </button>
+                  </div>
 
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-3 gap-2">
                     <button
                       type="button"
                       onClick={refreshHostedStats}
                       disabled={Boolean(busy)}
-                      className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-full border border-[#262626] bg-[#1c1c1c] text-[12.5px] font-medium transition-colors hover:bg-[#262626] disabled:opacity-50"
+                      className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-[#2a2a33] bg-[#1a1a21] text-[11.5px] font-medium text-[#e4e4e7] transition hover:bg-[#23232c] disabled:opacity-50"
                     >
-                      <Eye size={13} />
-                      {hostedViews === null
-                        ? 'View count'
-                        : `${hostedViews} ${hostedViews === 1 ? 'view' : 'views'}`}
+                      <RefreshCw size={12} className={busy === 'stats' ? 'animate-spin' : ''} />
+                      Refresh
                     </button>
                     <a
                       href={hosted.url}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex h-10 items-center justify-center gap-2 rounded-full border border-[#262626] bg-[#1c1c1c] text-[12.5px] font-medium transition-colors hover:bg-[#262626]"
+                      className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[10px] border border-[#2a2a33] bg-[#1a1a21] text-[11.5px] font-medium text-[#e4e4e7] transition hover:bg-[#23232c]"
                     >
-                      <Globe size={13} /> Open page
+                      <ExternalLink size={12} /> Open
                     </a>
+                    <button
+                      type="button"
+                      onClick={removeHostedLink}
+                      disabled={Boolean(busy)}
+                      className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-rose-500/30 bg-rose-500/10 text-[11.5px] font-medium text-rose-300 transition hover:bg-rose-500/20 disabled:opacity-50"
+                    >
+                      <Trash2 size={12} /> Revoke
+                    </button>
                   </div>
 
                   {hostError && (
@@ -524,19 +601,8 @@ export default function ShareDialog({
                     </p>
                   )}
 
-                  <button
-                    type="button"
-                    onClick={removeHostedLink}
-                    disabled={Boolean(busy)}
-                    className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-full border border-[#ff5577]/35 bg-transparent text-[12.5px] font-medium text-[#ff8aa0] transition-colors hover:bg-[#ff5577]/12 disabled:opacity-50"
-                  >
-                    <Trash2 size={13} /> Revoke link
-                  </button>
-
-                  <p className="text-[11.5px] font-normal leading-[1.5] text-[#777777]">
-                    Keep this dialog open on the device that created the link if
-                    you want to revoke it later — the owner token is not stored
-                    anywhere else.
+                  <p className="text-[11px] leading-relaxed text-[#7c7c88]">
+                    The revoke token is stored only in this session — keep it open if you want to remove the link right away.
                   </p>
                 </>
               )}
@@ -545,95 +611,78 @@ export default function ShareDialog({
 
           {tab === 'link' && (
             <div className="flex flex-col gap-4">
-              <div className="flex items-center gap-3 rounded-[14px] border border-[#262626] bg-[#0f0f0f] p-3">
-                <div className="relative grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-[10px] border border-[#262626] bg-[#1c1c1c]">
-                  {hasPreview ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={previewUrl as string}
-                      alt=""
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <QrCode size={18} className="text-[#999999]" />
-                  )}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13px] font-medium tracking-[-0.13px]">
-                    {fileName}
-                  </p>
-                  <p className="mt-0.5 text-[11.5px] font-normal leading-snug text-[#999999]">
-                    Stays in your browser. Nothing is uploaded.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleCopyImage}
-                  disabled={busy === 'copy'}
-                  className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-white px-3.5 text-[12.5px] font-semibold text-black transition-transform duration-150 hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50"
-                >
-                  {busy === 'copy' ? (
-                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-black/20 border-t-black" />
-                  ) : (
-                    <Copy size={13} />
-                  )}
-                  Copy
-                </button>
-              </div>
-
-              <label className="flex flex-col gap-1.5">
-                <span className="text-[12px] font-medium tracking-[-0.12px] text-[#999999]">
-                  Workspace link
-                </span>
-                <div className="flex items-center gap-2">
-                  <input
-                    readOnly
-                    value={link}
-                    onFocus={(event) => event.currentTarget.select()}
-                    className="h-11 min-w-0 flex-1 rounded-[10px] border border-[#262626] bg-[#0f0f0f] px-3 text-[12.5px] text-white outline-none transition-colors focus:border-[#0099ff]/60"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleCopyLink}
-                    className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-[10px] border border-[#262626] bg-[#1c1c1c] px-3.5 text-[12.5px] font-medium transition-colors hover:bg-[#262626]"
-                  >
-                    <Copy size={13} />
-                    Copy link
-                  </button>
-                </div>
-              </label>
-
-              <div className="grid grid-cols-2 gap-2">
+              {/* Quick Share Actions */}
+              <div className="grid grid-cols-3 gap-2">
                 <button
                   type="button"
                   onClick={handleCopyImage}
                   disabled={Boolean(busy)}
-                  className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-full border border-[#262626] bg-[#1c1c1c] text-[12.5px] font-medium transition-colors hover:bg-[#262626] disabled:opacity-50"
+                  className="flex cursor-pointer flex-col items-center gap-1.5 rounded-[13px] border border-[#26262f] bg-[#1a1a21] px-2 py-3 text-[11.5px] font-medium text-[#e4e4e7] transition hover:border-[#38bdf8]/60 hover:bg-[#22222b] disabled:opacity-50"
                 >
-                  <Copy size={13} />
-                  Copy image
+                  <span className="grid h-8 w-8 place-items-center rounded-[10px] bg-[#0ea5e9]/15 text-[#38bdf8]">
+                    {copiedKey === 'image' ? <Check size={15} /> : <Copy size={15} />}
+                  </span>
+                  <span>{copiedKey === 'image' ? 'Copied!' : 'Copy image'}</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleDownload}
                   disabled={Boolean(busy)}
-                  className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-full border border-[#262626] bg-[#1c1c1c] text-[12.5px] font-medium transition-colors hover:bg-[#262626] disabled:opacity-50"
+                  className="flex cursor-pointer flex-col items-center gap-1.5 rounded-[13px] border border-[#26262f] bg-[#1a1a21] px-2 py-3 text-[11.5px] font-medium text-[#e4e4e7] transition hover:border-emerald-400/60 hover:bg-[#22222b] disabled:opacity-50"
                 >
-                  <Download size={13} />
-                  Download
+                  <span className="grid h-8 w-8 place-items-center rounded-[10px] bg-emerald-500/15 text-emerald-400">
+                    <Download size={15} />
+                  </span>
+                  <span>Download</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTab('qr')}
+                  className="flex cursor-pointer flex-col items-center gap-1.5 rounded-[13px] border border-[#26262f] bg-[#1a1a21] px-2 py-3 text-[11.5px] font-medium text-[#e4e4e7] transition hover:border-violet-400/60 hover:bg-[#22222b]"
+                >
+                  <span className="grid h-8 w-8 place-items-center rounded-[10px] bg-violet-500/15 text-violet-300">
+                    <QrCode size={15} />
+                  </span>
+                  <span>QR code</span>
                 </button>
               </div>
 
-              <p className="text-[11.5px] font-normal leading-[1.5] tracking-[-0.01em] text-[#777777]">
-                The link opens Pixelify on this tool. Copy the image first to
-                paste the result straight into WhatsApp, Docs or Slack.
+              <label className="flex flex-col gap-1.5">
+                <span className="text-[11.5px] font-medium text-[#a1a1aa]">
+                  Workspace link (stays local in your browser)
+                </span>
+                <div className="flex items-center gap-2 rounded-[12px] border border-[#2a2a33] bg-[#0e0e12] p-1.5 pl-3">
+                  <Link2 size={14} className="shrink-0 text-[#38bdf8]" />
+                  <input
+                    readOnly
+                    value={link}
+                    onFocus={(event) => event.currentTarget.select()}
+                    className="min-w-0 flex-1 bg-transparent text-[12.5px] text-white outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleCopyLink}
+                    className={`inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-[9px] px-3 text-[12px] font-semibold transition-colors ${
+                      copiedKey === 'link'
+                        ? 'bg-emerald-500/20 text-emerald-300'
+                        : 'bg-white text-black hover:bg-white/90'
+                    }`}
+                  >
+                    {copiedKey === 'link' ? <Check size={13} /> : <Copy size={13} />}
+                    {copiedKey === 'link' ? 'Copied!' : 'Copy'}
+                  </button>
+                </div>
+              </label>
+
+              <p className="text-[11px] leading-relaxed text-[#7c7c88]">
+                Copy the image to paste directly into Slack, WhatsApp, Docs, or email — nothing leaves your device.
               </p>
             </div>
           )}
 
           {tab === 'qr' && (
             <div className="flex flex-col items-center gap-4">
-              <div className="rounded-[16px] border border-[#262626] bg-white p-3">
+              <div className="rounded-[18px] border border-[#2d2d36] bg-white p-3.5 shadow-lg">
                 {qrDataUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
@@ -650,29 +699,31 @@ export default function ShareDialog({
                 )}
               </div>
               <div className="text-center">
-                <p className="text-[13px] font-medium tracking-[-0.13px]">
-                  Send to your phone
-                </p>
-                <p className="mx-auto mt-1 max-w-[320px] text-[11.5px] font-normal leading-[1.5] text-[#999999]">
+                <p className="text-[13.5px] font-semibold text-white">Scan with your phone</p>
+                <p className="mx-auto mt-1 max-w-[320px] text-[11.5px] leading-relaxed text-[#9494a0]">
                   {hosted
-                    ? 'Scan to open the view-only design on your phone.'
-                    : 'Scan to open this workspace on your phone. The image stays on this device; download or copy it first to move the result.'}
+                    ? 'Opens your live view-only design on any mobile device.'
+                    : 'Opens this Pixelify workspace on your phone. Download or copy the image first to send the rendered file.'}
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex w-full max-w-[300px] gap-2">
                 <button
                   type="button"
                   onClick={handleCopyLink}
-                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[#262626] bg-[#1c1c1c] px-3.5 text-[12.5px] font-medium transition-colors hover:bg-[#262626]"
+                  className={`inline-flex h-10 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full border text-[12px] font-medium transition ${
+                    copiedKey === 'link'
+                      ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                      : 'border-[#2d2d36] bg-[#1a1a21] text-white hover:bg-[#23232c]'
+                  }`}
                 >
-                  <Copy size={13} />
-                  Copy link
+                  {copiedKey === 'link' ? <Check size={13} /> : <Copy size={13} />}
+                  {copiedKey === 'link' ? 'Copied!' : 'Copy link'}
                 </button>
                 <button
                   type="button"
                   onClick={handleDownloadQr}
                   disabled={!qrDataUrl}
-                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-white px-3.5 text-[12.5px] font-semibold text-black disabled:opacity-40"
+                  className="inline-flex h-10 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-white text-[12px] font-semibold text-black transition hover:bg-white/90 disabled:opacity-40"
                 >
                   <Download size={13} />
                   Save QR
@@ -684,39 +735,34 @@ export default function ShareDialog({
           {tab === 'email' && (
             <div className="flex flex-col gap-3.5">
               <label className="flex flex-col gap-1.5">
-                <span className="text-[12px] font-medium tracking-[-0.12px] text-[#999999]">
-                  To
-                </span>
+                <span className="text-[11.5px] font-medium text-[#a1a1aa]">Recipient email</span>
                 <input
                   type="email"
                   value={emailTo}
                   onChange={(event) => setEmailTo(event.target.value)}
                   placeholder="name@example.com"
-                  className="h-11 rounded-[10px] border border-[#262626] bg-[#0f0f0f] px-3 text-[13px] text-white outline-none transition-colors placeholder:text-[#555555] focus:border-[#0099ff]/60"
+                  className="h-10 rounded-[11px] border border-[#2a2a33] bg-[#0e0e12] px-3 text-[12.5px] text-white outline-none transition-colors placeholder:text-[#5b5b66] focus:border-[#38bdf8]/70"
                 />
               </label>
               <label className="flex flex-col gap-1.5">
-                <span className="text-[12px] font-medium tracking-[-0.12px] text-[#999999]">
-                  Message
-                </span>
+                <span className="text-[11.5px] font-medium text-[#a1a1aa]">Message</span>
                 <textarea
                   value={emailMessage}
                   onChange={(event) => setEmailMessage(event.target.value)}
                   rows={3}
-                  placeholder="Add a note for the recipient (optional)"
-                  className="resize-none rounded-[10px] border border-[#262626] bg-[#0f0f0f] px-3 py-2.5 text-[13px] leading-relaxed text-white outline-none transition-colors placeholder:text-[#555555] focus:border-[#0099ff]/60"
+                  placeholder="Add a short note (optional)"
+                  className="resize-none rounded-[11px] border border-[#2a2a33] bg-[#0e0e12] px-3 py-2.5 text-[12.5px] leading-relaxed text-white outline-none transition-colors placeholder:text-[#5b5b66] focus:border-[#38bdf8]/70"
                 />
               </label>
-              <p className="text-[11.5px] font-normal leading-[1.5] text-[#777777]">
-                The draft includes the workspace link. Attach the downloaded
-                image so the recipient has the finished result.
+              <p className="text-[11px] leading-relaxed text-[#7c7c88]">
+                Opens your default mail app with the link prefilled. Attach the downloaded image to include the render.
               </p>
               <button
                 type="button"
                 onClick={handleEmail}
                 className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-full bg-white text-[13px] font-semibold text-black transition-transform duration-150 hover:scale-[1.01] active:scale-[0.99]"
               >
-                <Mail size={14} />
+                <Mail size={15} />
                 Open email draft
               </button>
             </div>
@@ -725,12 +771,14 @@ export default function ShareDialog({
 
         <div
           aria-live="polite"
-          className={`flex items-center gap-1.5 border-t border-[#262626] px-6 py-3 text-[12px] font-medium transition-opacity duration-150 ${
-            status ? 'opacity-100' : 'opacity-0'
+          className={`flex items-center gap-1.5 border-t border-[#24242b] bg-[#111114] px-5 py-2.5 text-[11.5px] font-medium transition-opacity duration-150 ${
+            status ? 'opacity-100' : 'opacity-60'
           }`}
         >
-          <Check size={13} className="text-[#22c55e]" />
-          <span className="text-[#999999]">{status || 'Ready'}</span>
+          <Check size={13} className={status ? 'text-emerald-400' : 'text-[#52525b]'} />
+          <span className={status ? 'text-emerald-200' : 'text-[#7c7c88]'}>
+            {status || 'Ready to share'}
+          </span>
         </div>
       </div>
     </div>,

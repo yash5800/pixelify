@@ -23,25 +23,39 @@ public/litert/wasm/*.wasm
 data/blog_archive/
 blog_stash/
 
+# Local consolidated folder holding uploaded Hugging Face asset packs
+Assets_uploaded/
+
 # Hosted externally on Hugging Face Datasets (Pixelify/assets)
 public/pixabots-pack/
-
-# Generated from @meteocons/svg during postinstall/prebuild
-public/meteocons/
-
-# Generated sharded JSON from @kineticons/core/icons during postinstall/prebuild
-public/kineticons/
-
-# Generated sharded JSON from kubai-icons during postinstall/prebuild
-public/kubai-icons/
-
-# Generated subset JSON from react-useanimations during postinstall/prebuild
-public/useanimations/
-
-# Generated full icon packs from @iconify-json/* during postinstall/prebuild
+public/illustrations/
 public/icon-library/
-
-# Generated shape packs from coolshapes-react, blobshape & Real_Assests/Shapes during postinstall/prebuild
+public/model3d/
+public/meteocons/
+public/kineticons/
+public/kubai-icons/
+public/useanimations/
 public/shapes/
+public/packs/
+public/bgremove/stock/
+public/template-assets/
+public/mockup-photos/
+
+# Uploaded / staged asset packs moved to Hugging Face Datasets (Pixelify/assets)
+Real_Assests/kitbitz.art/
+Real_Assests/3dicons.co/
+Real_Assests/fluentui-emoji/
+Real_Assests/free-gophers-pack/
+Real_Assests/open-doodles/
+Real_Assests/Audio/
+Real_Assests/Shapes/
+Real_Assests/packs/canvix-illustrations/
+Real_Assests/packs/canvix-lucide-icons/
+Real_Assests/packs/canvix-sfx/
+Real_Assests/packs/canvix-stickers/
+Real_Assests/packs/doory-audio-library/
+Real_Assests/packs/doory-graphics/
+Real_Assests/packs/doory-photos/
+Real_Assests/packs/doory-shapes/
 
 rust/

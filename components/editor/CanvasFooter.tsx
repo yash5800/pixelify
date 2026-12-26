@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { resolveMigratedAssetUrl } from '@/lib/studioAssetsCdn';
 import {
   FileText,
   Grid,
@@ -35,6 +36,8 @@ interface CanvasFooterProps {
   outlineOpen?: boolean;
   hasSafeZone?: boolean;
   showSafeZones?: boolean;
+  autoExpand?: boolean;
+  onToggleAutoExpand?: () => void;
   notice: string;
   onSelectPage: (index: number) => void;
   onAddPage: () => void;
@@ -90,7 +93,7 @@ export function PageMiniPreview({
             return (
               <img
                 key={layer.id}
-                src={layer.src}
+                src={resolveMigratedAssetUrl(layer.src)}
                 alt=""
                 draggable={false}
                 style={{
@@ -165,6 +168,8 @@ export default function CanvasFooter({
   outlineOpen = false,
   hasSafeZone = false,
   showSafeZones = false,
+  autoExpand = false,
+  onToggleAutoExpand,
   notice,
   onSelectPage,
   onAddPage,
@@ -265,7 +270,7 @@ export default function CanvasFooter({
       )}
 
       {timerOpen && (
-        <div className="studio-popover origin-bottom-left absolute bottom-[calc(100%+8px)] left-4 z-40 w-60 rounded-[15px] border border-[#262626] bg-[#141414] p-3.5 shadow-[0_20px_50px_rgba(0,0,0,0.8)]">
+        <div className="studio-popover-up origin-bottom-left absolute bottom-[calc(100%+8px)] left-4 z-40 w-60 rounded-[15px] border border-[#303036] bg-[#16161a] p-3.5">
           <div className="flex items-center justify-between">
             <span className="text-[12px] font-semibold text-white">Focus Timer</span>
             <button type="button" onClick={() => setTimerOpen(false)} className="text-[#888888] hover:text-white">
@@ -429,7 +434,7 @@ export default function CanvasFooter({
                 {activePageHasOverride ? ' · custom' : ''}
               </button>
               {pageSizeMenuOpen && (
-                <div className="studio-popover origin-bottom-left absolute bottom-[calc(100%+8px)] left-0 z-50 w-64 rounded-[13px] border border-[#262626] bg-[#141414] p-3 text-white shadow-[0_18px_45px_rgba(0,0,0,0.8)]">
+                <div className="studio-popover-up origin-bottom-left absolute bottom-[calc(100%+8px)] left-0 z-50 w-64 rounded-[13px] border border-[#303036] bg-[#16161a] p-3 text-white">
                   <div className="mb-2.5">
                     <div className="text-[12px] font-semibold">Page size</div>
                     <div className="text-[10.5px] text-[#999999]">
@@ -521,6 +526,20 @@ export default function CanvasFooter({
               {docMode === 'auto' ? 'Auto-size Document' : `${width} × ${height} px`}
             </span>
           )}
+          {onToggleAutoExpand && mode === 'editing' && (
+            <button
+              type="button"
+              onClick={onToggleAutoExpand}
+              title="Automatically expand canvas height when tables, sheets, or forms grow"
+              className={`hidden cursor-pointer items-center gap-1 rounded-full border px-2.5 py-1 text-[10.5px] font-medium transition-colors sm:inline-flex ${
+                autoExpand
+                  ? 'border-[#0099ff]/50 bg-[#0099ff]/15 text-[#38bdf8]'
+                  : 'border-[#262626] bg-[#090909] text-[#999999] hover:text-white'
+              }`}
+            >
+              <span>{autoExpand ? 'Auto-grow On' : 'Auto-grow'}</span>
+            </button>
+          )}
           {notice && (
             <span role="status" className="hidden truncate text-[11px] font-medium text-[#0099ff] lg:inline">
               · {notice}
@@ -549,7 +568,7 @@ export default function CanvasFooter({
               {Math.round(zoom * 100)}%
             </button>
             {zoomMenuOpen && (
-              <div className="studio-popover origin-bottom-right absolute bottom-[calc(100%+8px)] right-0 z-50 w-28 rounded-[12px] border border-[#262626] bg-[#141414] p-1 shadow-[0_18px_45px_rgba(0,0,0,0.8)]">
+              <div className="studio-popover-up origin-bottom-right absolute bottom-[calc(100%+8px)] right-0 z-50 w-28 rounded-[12px] border border-[#303036] bg-[#16161a] p-1">
                 {[
                   { label: 'Fit (100%)', val: 1 },
                   { label: '50%', val: 0.5 },

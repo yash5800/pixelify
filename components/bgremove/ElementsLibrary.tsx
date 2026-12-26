@@ -159,7 +159,17 @@ export default function ElementsLibrary({
                   : 'border-[#262626] bg-[#0f0f0f] text-[#999999] hover:text-white'
               }`}
             >
-              <Icon size={11} className={active ? 'text-[#0099ff]' : ''} />
+              {id === 'signature' ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src="/pen-svgrepo-com.svg"
+                  alt=""
+                  aria-hidden="true"
+                  className="h-3.5 w-3.5 object-contain [filter:drop-shadow(0_0_1.5px_rgba(255,255,255,0.6))]"
+                />
+              ) : (
+                <Icon size={11} className={active ? 'text-[#0099ff]' : ''} />
+              )}
               {label}
             </button>
           );

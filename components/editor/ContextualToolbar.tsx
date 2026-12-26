@@ -1,12 +1,22 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { resolveMigratedAssetUrl } from '@/lib/studioAssetsCdn';
+import { createPortal } from 'react-dom';
 import {
   AlignCenter,
   AlignLeft,
   AlignRight,
+  ArrowDown,
+  ArrowDownToLine,
+  ArrowUp,
+  ArrowUpToLine,
+  BarChart3,
   Bold,
+  Box,
   ChevronRight,
+  ClipboardList,
+  Copy,
   Crop,
   Eraser,
   FlipHorizontal2,
@@ -16,6 +26,10 @@ import {
   ImagePlus,
   Italic,
   Layers,
+  LayoutGrid,
+  Lock,
+  LockOpen,
+  MessageSquarePlus,
   MoreHorizontal,
   PaintRoller,
   Plus,
@@ -23,9 +37,11 @@ import {
   Scissors,
   SlidersHorizontal,
   Strikethrough,
+  Table2,
   Trash2,
   Underline,
   Ungroup,
+  X,
 } from 'lucide-react';
 import {
   COLOR_PALETTE,
@@ -36,6 +52,12 @@ import {
   ModernFontPicker,
 } from '@/components/bgremove/ModernDesignControls';
 import type { ElementAnimation } from '@/components/bgremove/elementSpecs';
+import {
+  BADGE_FONT_PAIRINGS,
+  BADGE_STYLES,
+  buildBadgeSvgString,
+  getBadgeStyle,
+} from '@/lib/studioBadges';
 import {
   addTableCol,
   addTableRow,
@@ -67,6 +89,8 @@ import {
   loadKubaiIconData,
 } from '@/lib/animatedIcons';
 import { extractSvgPaletteColors, loadShapePack, type ShapePackKey } from '@/lib/studioShapes';
+import { CHART_TYPE_CATALOG } from '@/lib/studioCharts';
+import { COLLAGE_LAYOUT_PRESETS, changeCollageLayout } from '@/lib/studioCollageGrids';
 import type { TableSelectionRange } from './TableElement';
 
 interface ContextualToolbarProps {
@@ -84,6 +108,10 @@ interface ContextualToolbarProps {
   onUploadFontClick: () => void;
   onDeleteCustomFont: (fontId: string) => void;
   onOpenPosition: () => void;
+  onOpenFontDrawer?: () => void;
+  onOpenColorDrawer?: (target: 'text' | 'fill' | 'bg' | 'stroke') => void;
+  onOpenAnimateDrawer?: () => void;
+  onOpenEffectsDrawer?: () => void;
   onToggleStyleCopy: () => void;
   onGroupSelected: () => void;
   onUngroupSelected: () => void;
@@ -93,6 +121,25 @@ interface ContextualToolbarProps {
   onOpenAiTool: (tool: 'upscaler' | 'face-enhancer' | 'object-remover' | 'photo-colorizer') => void;
   onOpenPixelEraser: () => void;
   onOpenCrop: () => void;
+  onOpenChartEditor?: () => void;
+  onOpenSheetEditor?: () => void;
+  onOpenFormEditor?: () => void;
+  onOpenMockupEditor?: () => void;
+  onOpenCollageEditor?: () => void;
+  onOpenDataTableEditor?: () => void;
+  onConvertTableToSheet?: () => void;
+  is3DRotating?: boolean;
+  onToggle3DRotate?: () => void;
+  isModel3DStudioOpen?: boolean;
+  onOpenModel3DStudio?: () => void;
+  onCloseModel3DStudio?: () => void;
+  isToolbarRailOpen?: boolean;
+  onOpenToolbarRail?: () => void;
+  onCloseToolbarRail?: () => void;
+  onDuplicate?: () => void;
+  onToggleLock?: () => void;
+  onAddComment?: () => void;
+  onReorderLayer?: (direction: 'forward' | 'backward' | 'front' | 'back') => void;
   onDelete: () => void;
 }
 
@@ -108,13 +155,50 @@ type PopoverId =
   | 'animate'
   | 'flip'
   | 'adjust'
+  | 'tilt'
+  | 'model3dAngle'
+  | 'model3dStyle'
   | 'lineStyle'
   | 'tableFill'
   | 'tableBorders'
   | 'tableSpacing'
+  | 'tableTheme'
   | 'tableMenu'
+  | 'chartType'
+  | 'slotFrame'
+  | 'collageLayout'
+  | 'collageSpacing'
+  | 'badgeDesign'
   | 'more'
   | null;
+
+const POPOVER_TITLES: Record<Exclude<PopoverId, null | 'more'>, string> = {
+  color: 'Color',
+  iconStyle: 'Icon Style',
+  shapeStyle: 'Shape Style',
+  bgPill: 'Background Pill',
+  spacing: 'Spacing',
+  stroke: 'Border & Corners',
+  opacity: 'Transparency',
+  effects: 'Effects',
+  animate: 'Animate',
+  flip: 'Flip',
+  adjust: 'Adjust Image',
+  tilt: '2.5D Tilt',
+  model3dAngle: '3D Angle',
+  model3dStyle: '3D Style',
+  lineStyle: 'Line Style',
+  tableFill: 'Table Fill',
+  tableBorders: 'Table Borders',
+  tableSpacing: 'Table Spacing',
+  tableTheme: 'Table Theme',
+  tableMenu: 'Table Actions',
+  chartType: 'Chart Type',
+  slotFrame: 'Photo Frame',
+  collageLayout: 'Collage Layout',
+  collageSpacing: 'Collage Spacing',
+  badgeDesign: 'Badge Design',
+};
 
 const ANIMATIONS: { id: ElementAnimation | 'none'; label: string }[] = [
   { id: 'none', label: 'None' },
@@ -157,6 +241,10 @@ export default function ContextualToolbar({
   onUploadFontClick,
   onDeleteCustomFont,
   onOpenPosition,
+  onOpenFontDrawer,
+  onOpenColorDrawer,
+  onOpenAnimateDrawer,
+  onOpenEffectsDrawer,
   onToggleStyleCopy,
   onGroupSelected,
   onUngroupSelected,
@@ -166,12 +254,33 @@ export default function ContextualToolbar({
   onOpenAiTool,
   onOpenPixelEraser,
   onOpenCrop,
+  onOpenChartEditor,
+  onOpenSheetEditor,
+  onOpenFormEditor,
+  onOpenMockupEditor,
+  onOpenCollageEditor,
+  onOpenDataTableEditor,
+  onConvertTableToSheet,
+  is3DRotating,
+  onToggle3DRotate,
+  isModel3DStudioOpen,
+  onOpenModel3DStudio,
+  onCloseModel3DStudio,
+  isToolbarRailOpen,
+  onOpenToolbarRail,
+  onCloseToolbarRail,
+  onDuplicate,
+  onToggleLock,
+  onAddComment,
+  onReorderLayer,
   onDelete,
 }: ContextualToolbarProps) {
   const [popover, setPopover] = useState<PopoverId>(null);
+  const [railSlotEl, setRailSlotEl] = useState<HTMLElement | null>(null);
   const [widthTier, setWidthTier] = useState<'compact' | 'medium' | 'wide'>('wide');
   const [, setIconCapTick] = useState(0);
   const barRef = useRef<HTMLDivElement>(null);
+  const isRailPopover = popover !== null && popover !== 'more';
 
   useEffect(() => {
     const icon = layer.animatedIcon;
@@ -192,8 +301,49 @@ export default function ContextualToolbar({
   }, [layer.animatedIcon]);
 
   useEffect(() => {
-    onPopoverChange?.(popover !== null);
+    // Only hide the canvas selection pill when a floating menu ('more') covers the canvas;
+    // left-rail edit panels leave the canvas completely unobstructed.
+    onPopoverChange?.(popover === 'more');
   }, [onPopoverChange, popover]);
+
+  useEffect(() => {
+    if (!isRailPopover || !isToolbarRailOpen) {
+      setRailSlotEl(null);
+      return undefined;
+    }
+    const findSlot = () => {
+      const slots = Array.from(
+        document.querySelectorAll<HTMLElement>('[data-toolbar-rail-slot="true"]')
+      );
+      return slots.find((el) => el.offsetParent !== null) || slots[0] || null;
+    };
+    const found = findSlot();
+    if (found) {
+      setRailSlotEl(found);
+      return undefined;
+    }
+    const raf = window.requestAnimationFrame(() => setRailSlotEl(findSlot()));
+    return () => window.cancelAnimationFrame(raf);
+  }, [isRailPopover, isToolbarRailOpen, layer.id]);
+
+  // If the user closes or switches away from the left-rail toolbar slot, clear local rail popover.
+  useEffect(() => {
+    if (isToolbarRailOpen === false && isRailPopover) {
+      setPopover(null);
+    }
+  }, [isToolbarRailOpen, isRailPopover]);
+
+  // When switching layers, reset the active popover so stale panels never stay open.
+  const prevLayerIdRef = useRef(layer.id);
+  const popoverRef = useRef<PopoverId>(popover);
+  popoverRef.current = popover;
+  useEffect(() => {
+    if (prevLayerIdRef.current === layer.id) return;
+    prevLayerIdRef.current = layer.id;
+    const prevPopover = popoverRef.current;
+    if (prevPopover !== null) setPopover(null);
+    if (prevPopover && prevPopover !== 'more') onCloseToolbarRail?.();
+  }, [layer.id, onCloseToolbarRail]);
 
   useEffect(() => {
     return () => onPopoverChange?.(false);
@@ -217,11 +367,20 @@ export default function ContextualToolbar({
   }, []);
 
   useEffect(() => {
+    const isInsideStudioModal = (target: EventTarget | null) =>
+      target instanceof Element && Boolean(target.closest('[data-studio-modal-root]'));
     const onPointerDown = (e: PointerEvent) => {
-      if (!barRef.current?.contains(e.target as Node)) setPopover(null);
+      if (isInsideStudioModal(e.target)) return;
+      // Only auto-dismiss the floating '...' menu on outside click; docked left-rail
+      // edit panels stay open while interacting with the canvas or sliders.
+      setPopover((cur) => (cur === 'more' && !barRef.current?.contains(e.target as Node) ? null : cur));
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setPopover(null);
+      if (e.key === 'Escape' && !document.querySelector('[data-studio-modal-root]')) {
+        const cur = popoverRef.current;
+        if (cur !== null) setPopover(null);
+        if (cur && cur !== 'more') onCloseToolbarRail?.();
+      }
     };
     document.addEventListener('pointerdown', onPointerDown);
     document.addEventListener('keydown', onKey);
@@ -229,9 +388,26 @@ export default function ContextualToolbar({
       document.removeEventListener('pointerdown', onPointerDown);
       document.removeEventListener('keydown', onKey);
     };
-  }, []);
+  }, [onCloseToolbarRail]);
 
-  const toggle = (id: PopoverId) => setPopover((cur) => (cur === id ? null : id));
+  const closePopover = () => {
+    if (popover && popover !== 'more') onCloseToolbarRail?.();
+    setPopover(null);
+  };
+
+  const toggle = (id: PopoverId) => {
+    if (id === 'more' || id === null) {
+      setPopover((cur) => (cur === id ? null : id));
+      return;
+    }
+    if (popover === id && isToolbarRailOpen) {
+      setPopover(null);
+      onCloseToolbarRail?.();
+    } else {
+      setPopover(id);
+      onOpenToolbarRail?.();
+    }
+  };
   const opacityPct = Math.round((layer.opacity ?? 1) * 100);
   const filters = layer.filters || DEFAULT_IMAGE_FILTERS;
 
@@ -328,7 +504,7 @@ export default function ContextualToolbar({
   return (
     <div
       ref={barRef}
-      className="pointer-events-auto relative z-40 mx-auto flex max-w-full flex-nowrap items-center gap-0.5 rounded-[12px] border border-[#262626] bg-[#141414]/95 px-1.5 py-0.5 text-[11px] text-white shadow-[0_12px_34px_rgba(0,0,0,0.72)] backdrop-blur-xl"
+      className="pointer-events-auto relative z-40 mx-auto flex max-w-full select-none flex-nowrap items-center gap-0.5 rounded-[12px] border border-[#2c2c32] bg-[#141418]/95 px-1.5 py-0.5 text-[11px] text-white backdrop-blur-xl"
     >
       {/* GROUP / UNGROUP */}
       {multiSelectionCount > 1 && !hasGroup && (
@@ -420,8 +596,12 @@ export default function ContextualToolbar({
             title="Cell text color"
             className={`${btnBase} relative w-7 hover:bg-[#1c1c1c]`}
           >
-            <span className="text-[12px] font-bold" style={{ color: activeCell?.textColor || '#ffffff' }}>
-              A
+            <span className="flex flex-col items-center justify-center leading-none">
+              <span className="text-[11px] font-bold text-white">A</span>
+              <span
+                className="mt-[1px] h-[3px] w-3.5 rounded-full ring-1 ring-white/30"
+                style={{ backgroundColor: activeCell?.textColor || '#ffffff' }}
+              />
             </span>
             <input
               type="color"
@@ -496,7 +676,141 @@ export default function ContextualToolbar({
             <Grid3x3 size={12} />
             <span>Cells</span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => toggle('tableTheme')}
+            title="Table themes & alternating row colors"
+            className={`${btnBase} px-1.5 font-medium ${
+              popover === 'tableTheme' ? 'bg-[#0099ff]/20 text-[#0099ff]' : 'hover:bg-[#1c1c1c]'
+            }`}
+          >
+            <span>Themes</span>
+          </button>
+
+          {onOpenDataTableEditor && (
+            <button
+              type="button"
+              onClick={onOpenDataTableEditor}
+              title="Open AG Grid data table mode (sort, filter, CSV)"
+              className={`${btnBase} bg-[#0099ff]/15 px-2 font-medium text-[#66c2ff] hover:bg-[#0099ff]/25`}
+            >
+              <Table2 size={12} />
+              <span>Data Grid</span>
+            </button>
+          )}
         </>
+      )}
+
+      {/* COLLAGE GRID CONTEXTUAL CONTROLS */}
+      {layer.kind === 'collage' && layer.collage && (
+        <>
+          <button
+            type="button"
+            onClick={() => toggle('collageLayout')}
+            className={`${btnBase} px-2 font-medium ${
+              popover === 'collageLayout' ? 'bg-[#0099ff]/20 text-[#0099ff]' : 'bg-[#0099ff]/15 text-[#66c2ff] hover:bg-[#0099ff]/25'
+            }`}
+          >
+            <LayoutGrid size={12} />
+            <span>Layout</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => toggle('collageSpacing')}
+            className={`${btnBase} px-2 font-medium ${
+              popover === 'collageSpacing' ? 'bg-[#0099ff]/20 text-[#0099ff]' : 'hover:bg-[#1c1c1c]'
+            }`}
+          >
+            <span>Gap &amp; Radius</span>
+          </button>
+        </>
+      )}
+
+      {/* SMART ELEMENT CONTROLS: CHART / SHEET / FORM / MOCKUP */}
+      {layer.kind === 'element' && layer.elementKind === 'chart' && layer.chart && (
+        <>
+          {onOpenChartEditor && (
+            <button
+              type="button"
+              onClick={onOpenChartEditor}
+              className={`${btnBase} bg-[#0099ff]/15 px-2 font-medium text-[#66c2ff] hover:bg-[#0099ff]/25`}
+            >
+              <BarChart3 size={12} />
+              <span>Edit Data &amp; Chart</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => toggle('chartType')}
+            className={`${btnBase} px-2 font-medium ${
+              popover === 'chartType' ? 'bg-[#0099ff]/20 text-[#0099ff]' : 'hover:bg-[#1c1c1c]'
+            }`}
+          >
+            <span className="capitalize">{layer.chart.kind}</span>
+          </button>
+        </>
+      )}
+
+      {layer.kind === 'element' && layer.elementKind === 'sheet' && layer.sheet && onOpenSheetEditor && (
+        <button
+          type="button"
+          onClick={onOpenSheetEditor}
+          className={`${btnBase} bg-[#0099ff]/15 px-2 font-medium text-[#66c2ff] hover:bg-[#0099ff]/25`}
+        >
+          <Grid3x3 size={12} />
+          <span>Edit Sheet (Univer)</span>
+        </button>
+      )}
+
+      {layer.kind === 'element' && layer.elementKind === 'form' && layer.form && (
+        <>
+          {onOpenFormEditor && (
+            <button
+              type="button"
+              onClick={onOpenFormEditor}
+              className={`${btnBase} bg-[#10b981]/15 px-2 font-medium text-[#34d399] hover:bg-[#10b981]/25`}
+            >
+              <ClipboardList size={12} />
+              <span>Edit Form</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() =>
+              commitUpdate({
+                form: {
+                  ...layer.form!,
+                  tone: layer.form!.tone === 'light' ? 'dark' : 'light',
+                },
+              })
+            }
+            className={`${btnBase} px-2 font-medium hover:bg-[#1c1c1c]`}
+          >
+            <span>{layer.form.tone === 'light' ? 'Light' : 'Dark'}</span>
+          </button>
+        </>
+      )}
+
+      {layer.kind === 'element' && layer.elementKind === 'mockup' && layer.mockup && onOpenMockupEditor && (
+        <button
+          type="button"
+          onClick={onOpenMockupEditor}
+          className={`${btnBase} bg-[#06b6d4]/15 px-2 font-medium text-[#22d3ee] hover:bg-[#06b6d4]/25`}
+        >
+          <Box size={12} />
+          <span>{layer.mockup.screenSrc ? 'Edit Mockup' : 'Insert Screen'}</span>
+        </button>
+      )}
+
+      {layer.kind === 'collage' && layer.collage && onOpenCollageEditor && (
+        <button
+          type="button"
+          onClick={onOpenCollageEditor}
+          className={`${btnBase} bg-[#f59e0b]/15 px-2 font-medium text-[#fbbf24] hover:bg-[#f59e0b]/25`}
+        >
+          <span>Edit Grid</span>
+        </button>
       )}
 
       {/* LINE CONTEXTUAL CONTROLS */}
@@ -550,15 +864,27 @@ export default function ContextualToolbar({
             </button>
           )}
           {showMediumShared && isSlotLayer(layer) && layer.src && (
-            <button
-              type="button"
-              onClick={onResetSlot}
-              title="Reset slot to its placeholder frame"
-              className={`${btnBase} px-1.5 font-medium hover:bg-[#1c1c1c]`}
-            >
-              <RotateCcw size={12} />
-              <span>Reset photo</span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => toggle('slotFrame')}
+                title="Pan, zoom & rotate photo inside frame"
+                className={`${btnBase} px-1.5 font-medium ${
+                  popover === 'slotFrame' ? 'bg-[#0099ff]/20 text-[#0099ff]' : 'hover:bg-[#1c1c1c]'
+                }`}
+              >
+                <span>Frame Adjust</span>
+              </button>
+              <button
+                type="button"
+                onClick={onResetSlot}
+                title="Reset slot to its placeholder frame"
+                className={`${btnBase} px-1.5 font-medium hover:bg-[#1c1c1c]`}
+              >
+                <RotateCcw size={12} />
+                <span>Reset photo</span>
+              </button>
+            </>
           )}
           <button
             type="button"
@@ -589,7 +915,145 @@ export default function ContextualToolbar({
             <Crop size={12} />
             <span>Crop</span>
           </button>
+          <button
+            type="button"
+            onClick={() => toggle('tilt')}
+            className={`${btnBase} px-1.5 font-medium ${
+              popover === 'tilt' || layer.tiltX || layer.tiltY
+                ? 'bg-[#0099ff]/20 text-[#0099ff]'
+                : 'hover:bg-[#1c1c1c]'
+            }`}
+            title="2.5D Perspective Tilt"
+          >
+            <Box size={12} />
+            <span>Tilt</span>
+          </button>
         </>
+      )}
+
+      {/* 3D ICON ACTIONS (Blender PNG default + full 3D Studio PBR mode) */}
+      {layer.kind === 'model3d' && layer.model3d && (() => {
+        const isFbx = layer.model3d.renderMode === 'fbx';
+        return (
+          <>
+            {!isFbx ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => toggle('model3dAngle')}
+                  className={`${btnBase} px-1.5 font-medium ${
+                    popover === 'model3dAngle' ? 'bg-[#0099ff]/20 text-[#0099ff]' : 'hover:bg-[#1c1c1c]'
+                  }`}
+                >
+                  <span>Angle</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => toggle('model3dStyle')}
+                  className={`${btnBase} px-1.5 font-medium ${
+                    popover === 'model3dStyle' ? 'bg-[#0099ff]/20 text-[#0099ff]' : 'hover:bg-[#1c1c1c]'
+                  }`}
+                >
+                  <span>Style</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => toggle('tilt')}
+                  className={`${btnBase} px-1.5 font-medium ${
+                    popover === 'tilt' || layer.tiltX || layer.tiltY
+                      ? 'bg-[#0099ff]/20 text-[#0099ff]'
+                      : 'hover:bg-[#1c1c1c]'
+                  }`}
+                  title="2.5D Perspective Tilt"
+                >
+                  <Box size={12} />
+                  <span>Tilt</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    commitUpdate({
+                      model3d: {
+                        ...layer.model3d!,
+                        renderMode: 'fbx',
+                        material: 'original',
+                      },
+                    });
+                    if (!is3DRotating) onToggle3DRotate?.();
+                    setPopover(null);
+                    if (!isModel3DStudioOpen) onOpenModel3DStudio?.();
+                  }}
+                  className={`${btnBase} border border-[#262626] bg-[#1c1c1c] px-2 font-medium text-[#cccccc] hover:border-[#0099ff]/60 hover:text-white`}
+                  title="Open interactive 3D Studio (Materials, Lighting, Camera, Looks)"
+                >
+                  <span className="whitespace-nowrap">3D Studio</span>
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPopover(null);
+                    onOpenModel3DStudio?.();
+                  }}
+                  className={`${btnBase} px-2 font-medium ${
+                    isModel3DStudioOpen
+                      ? 'bg-[#0099ff] text-white'
+                      : 'border border-[#0099ff]/40 bg-[#0099ff]/15 text-[#66c2ff] hover:bg-[#0099ff]/25'
+                  }`}
+                  title="Material, Scene & Look controls"
+                >
+                  <SlidersHorizontal size={12} />
+                  <span className="whitespace-nowrap">3D Studio</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onToggle3DRotate}
+                  className={`${btnBase} px-2 font-medium ${
+                    is3DRotating
+                      ? 'border border-[#0099ff] bg-[#0099ff]/20 text-[#66c2ff]'
+                      : 'hover:bg-[#1c1c1c] text-[#cccccc]'
+                  }`}
+                >
+                  <span className="whitespace-nowrap">{is3DRotating ? 'Done rotating' : 'Orbit'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    commitUpdate({
+                      model3d: { ...layer.model3d!, renderMode: 'png' },
+                    });
+                    if (is3DRotating) onToggle3DRotate?.();
+                    setPopover(null);
+                    onCloseModel3DStudio?.();
+                  }}
+                  className={`${btnBase} border border-[#262626] bg-[#1c1c1c] px-2 font-medium text-[#cccccc] hover:text-white`}
+                  title="Switch back to original Blender Cycles PNG"
+                >
+                  <span className="whitespace-nowrap">Original PNG</span>
+                </button>
+              </>
+            )}
+          </>
+        );
+      })()}
+
+      {/* VECTOR SHAPE 2.5D TILT (Kitbitz SVGs, Open Doodles, Gophers, etc.) */}
+      {layer.kind === 'element' && layer.elementKind === 'vector-shape' && (
+        <button
+          type="button"
+          onClick={() => toggle('tilt')}
+          className={`${btnBase} px-1.5 font-medium ${
+            popover === 'tilt' || layer.tiltX || layer.tiltY
+              ? 'bg-[#0099ff]/20 text-[#0099ff]'
+              : 'hover:bg-[#1c1c1c]'
+          }`}
+          title="2.5D Perspective Tilt"
+        >
+          <Box size={12} />
+          <span>Tilt</span>
+        </button>
       )}
 
       {/* TEXT & STICKY NOTE ACTIONS */}
@@ -603,16 +1067,32 @@ export default function ContextualToolbar({
             <span>Edit</span>
           </button>
 
-          <div className="w-[122px] shrink-0">
-            <ModernFontPicker
-              compact
-              selectedFontId={layer.fontFamily || 'Plus Jakarta Sans'}
-              fonts={fonts}
-              onSelectFont={(fontId) => commitUpdate({ fontFamily: fontId })}
-              onUploadClick={onUploadFontClick}
-              onDeleteFont={onDeleteCustomFont}
-            />
-          </div>
+          {onOpenFontDrawer ? (
+            <button
+              type="button"
+              onClick={() => {
+                setPopover(null);
+                onOpenFontDrawer();
+              }}
+              title="Change font family"
+              className={`${btnBase} max-w-[128px] border border-[#262626] bg-[#1c1c1c] px-2 text-[11px] font-medium text-white hover:border-[#a855f7]/60`}
+            >
+              <span className="truncate" style={{ fontFamily: layer.fontFamily || 'Plus Jakarta Sans' }}>
+                {layer.fontFamily || 'Plus Jakarta Sans'}
+              </span>
+            </button>
+          ) : (
+            <div className="w-[122px] shrink-0">
+              <ModernFontPicker
+                compact
+                selectedFontId={layer.fontFamily || 'Plus Jakarta Sans'}
+                fonts={fonts}
+                onSelectFont={(fontId) => commitUpdate({ fontFamily: fontId })}
+                onUploadClick={onUploadFontClick}
+                onDeleteFont={onDeleteCustomFont}
+              />
+            </div>
+          )}
 
           <FontSizeControl
             compact
@@ -622,7 +1102,14 @@ export default function ContextualToolbar({
 
           <button
             type="button"
-            onClick={() => toggle('color')}
+            onClick={() => {
+              if (onOpenColorDrawer) {
+                setPopover(null);
+                onOpenColorDrawer('text');
+              } else {
+                toggle('color');
+              }
+            }}
             title="Text color"
             className={`${btnBase} w-7 hover:bg-[#1c1c1c]`}
           >
@@ -635,10 +1122,17 @@ export default function ContextualToolbar({
           {showMediumShared && (
             <button
               type="button"
-              onClick={() => toggle('bgPill')}
+              onClick={() => {
+                if (onOpenColorDrawer) {
+                  setPopover(null);
+                  onOpenColorDrawer('bg');
+                } else {
+                  toggle('bgPill');
+                }
+              }}
               title={layer.isStickyNote ? 'Sticky note background color' : 'Highlight / Background fill'}
               className={`${btnBase} px-1.5 font-medium hover:bg-[#1c1c1c] ${
-                layer.bgPill && layer.bgPill !== 'none' ? 'text-[#0099ff]' : 'text-[#cccccc]'
+                layer.bgPill && layer.bgPill !== 'none' ? 'text-[#a855f7]' : 'text-[#cccccc]'
               }`}
             >
               <span>{layer.isStickyNote ? 'Note' : 'Bg'}</span>
@@ -720,11 +1214,22 @@ export default function ContextualToolbar({
 
       {/* ELEMENT / SHAPE COLOR & BADGE TEXT */}
       {(layer.kind === 'rect' || layer.kind === 'circle' || layer.kind === 'element') &&
-        !(layer.elementKind === 'studio-icon' && layer.studioIcon?.icon.color) && (
+        !(layer.elementKind === 'studio-icon' && layer.studioIcon?.icon.color) &&
+        layer.elementKind !== 'chart' &&
+        layer.elementKind !== 'sheet' &&
+        layer.elementKind !== 'form' &&
+        layer.elementKind !== 'mockup' && (
         <>
           <button
             type="button"
-            onClick={() => toggle('color')}
+            onClick={() => {
+              if (onOpenColorDrawer && !iconColorCaps?.requiresMonoSwitch && !isIllustrationShape) {
+                setPopover(null);
+                onOpenColorDrawer('fill');
+              } else {
+                toggle('color');
+              }
+            }}
             title={
               iconColorCaps?.requiresMonoSwitch
                 ? 'Full Color uses fixed weather palette — click to switch to Mono & recolor'
@@ -773,13 +1278,28 @@ export default function ContextualToolbar({
               </button>
             )}
           {layer.elementType === 'badge' && (
-            <input
-              value={layer.badgeText ?? layer.name}
-              onFocus={onBeginHistoryStep}
-              onChange={(e) => onUpdate({ badgeText: e.target.value })}
-              aria-label="Badge label text"
-              className="h-6 w-24 rounded-[7px] border border-[#262626] bg-[#090909] px-1.5 text-[10.5px] text-white outline-none focus:border-[#0099ff]"
-            />
+            <>
+              <input
+                value={layer.badgeText ?? layer.name}
+                onFocus={onBeginHistoryStep}
+                onChange={(e) => onUpdate({ badgeText: e.target.value })}
+                aria-label="Badge label text"
+                className="h-6 w-24 rounded-[7px] border border-[#262626] bg-[#090909] px-1.5 text-[10.5px] text-white outline-none focus:border-[#0099ff]"
+              />
+              <button
+                type="button"
+                onClick={() => toggle('badgeDesign')}
+                title="Badge design & font pairing"
+                className={`${btnBase} px-1.5 font-medium ${
+                  popover === 'badgeDesign'
+                    ? 'bg-[#0099ff]/20 text-[#0099ff]'
+                    : 'text-[#cccccc] hover:bg-[#1c1c1c]'
+                }`}
+              >
+                <SlidersHorizontal size={12} />
+                <span>Badge</span>
+              </button>
+            </>
           )}
         </>
       )}
@@ -832,10 +1352,17 @@ export default function ContextualToolbar({
       {showEffectsInline && (
         <button
           type="button"
-          onClick={() => toggle('effects')}
+          onClick={() => {
+            if (onOpenEffectsDrawer) {
+              setPopover(null);
+              onOpenEffectsDrawer();
+            } else {
+              toggle('effects');
+            }
+          }}
           className={`${btnBase} px-1.5 font-medium ${
             popover === 'effects' || layer.shadow || layer.glow || (layer.depth && layer.depth > 0)
-              ? 'bg-[#0099ff]/15 text-[#0099ff]'
+              ? 'bg-[#a855f7]/15 text-[#c084fc]'
               : 'text-[#cccccc] hover:bg-[#1c1c1c]'
           }`}
         >
@@ -847,10 +1374,17 @@ export default function ContextualToolbar({
       {showAnimateInline && (
         <button
           type="button"
-          onClick={() => toggle('animate')}
+          onClick={() => {
+            if (onOpenAnimateDrawer) {
+              setPopover(null);
+              onOpenAnimateDrawer();
+            } else {
+              toggle('animate');
+            }
+          }}
           className={`${btnBase} px-1.5 font-medium ${
             popover === 'animate' || layer.animation
-              ? 'bg-[#0099ff]/15 text-[#0099ff]'
+              ? 'bg-[#a855f7]/15 text-[#c084fc]'
               : 'text-[#cccccc] hover:bg-[#1c1c1c]'
           }`}
         >
@@ -887,9 +1421,13 @@ export default function ContextualToolbar({
       {/* 3-DOTS MORE OVERFLOW BUTTON (Always keeps pill compact & single-line) */}
       <button
         type="button"
-        onClick={() => toggle('more')}
+        data-popover-trigger="true"
+        onClick={(e) => {
+          e.stopPropagation();
+          toggle('more');
+        }}
         title="More options"
-        aria-label="More formatting options"
+        aria-label="More options"
         aria-expanded={popover === 'more'}
         className={`${btnBase} w-7 ${
           popover === 'more' ? 'bg-[#0099ff]/20 text-[#0099ff]' : 'text-[#cccccc] hover:bg-[#1c1c1c] hover:text-white'
@@ -912,7 +1450,10 @@ export default function ContextualToolbar({
 
       {/* ── MORE OVERFLOW POPOVER ── */}
       {popover === 'more' && (
-        <div className="studio-popover origin-top-right absolute right-0 top-[calc(100%+8px)] z-50 w-56 space-y-0.5 rounded-[15px] border border-[#262626] bg-[#141414] p-1.5 text-[11.5px] shadow-[0_24px_60px_rgba(0,0,0,0.85)]">
+        <div
+          onPointerDown={(e) => e.stopPropagation()}
+          className="studio-popover studio-hover-scroll origin-top-right absolute right-0 top-[calc(100%+8px)] z-50 max-h-[calc(100dvh-132px)] w-56 space-y-0.5 overflow-y-auto rounded-[13px] border border-[#303036] bg-[#16161a] p-1.5 text-[11.5px]"
+        >
           {layer.kind === 'text' && !showAllTextFormatting && (
             <>
               <div className="flex items-center justify-between gap-1 px-1.5 py-1">
@@ -1031,6 +1572,113 @@ export default function ContextualToolbar({
             </>
           )}
 
+          {layer.kind === 'table' && tableData && (
+            <>
+              <div className="px-2.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-wider text-[#777782]">
+                Table
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const sampleW = tableData.colWidths[Math.max(0, Math.min(tableData.cols - 1, activeC))] ?? 1 / Math.max(1, tableData.cols);
+                  updateTable(addTableCol(tableData, activeC), undefined, 1 + sampleW);
+                  setPopover(null);
+                }}
+                className="flex w-full cursor-pointer items-center rounded-[9px] px-2.5 py-1.5 text-left text-[#e5e5e8] hover:bg-[#23232a]"
+              >
+                Add column
+              </button>
+              <button
+                type="button"
+                disabled={tableData.cols <= 1}
+                onClick={() => {
+                  const delW = tableData.colWidths[Math.max(0, Math.min(tableData.cols - 1, activeC))] ?? 1 / Math.max(1, tableData.cols);
+                  updateTable(deleteTableCol(tableData, activeC), undefined, Math.max(0.05, 1 - delW));
+                  setPopover(null);
+                }}
+                className="flex w-full cursor-pointer items-center rounded-[9px] px-2.5 py-1.5 text-left text-[#e5e5e8] hover:bg-[#23232a] disabled:opacity-35"
+              >
+                Delete column
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const sampleH = tableData.rowHeights[Math.max(0, Math.min(tableData.rows - 1, activeR))] ?? 1 / Math.max(1, tableData.rows);
+                  updateTable(addTableRow(tableData, activeR), 1 + sampleH, undefined);
+                  setPopover(null);
+                }}
+                className="flex w-full cursor-pointer items-center rounded-[9px] px-2.5 py-1.5 text-left text-[#e5e5e8] hover:bg-[#23232a]"
+              >
+                Add row
+              </button>
+              <button
+                type="button"
+                disabled={tableData.rows <= 1}
+                onClick={() => {
+                  const delH = tableData.rowHeights[Math.max(0, Math.min(tableData.rows - 1, activeR))] ?? 1 / Math.max(1, tableData.rows);
+                  updateTable(deleteTableRow(tableData, activeR), Math.max(0.05, 1 - delH), undefined);
+                  setPopover(null);
+                }}
+                className="flex w-full cursor-pointer items-center rounded-[9px] px-2.5 py-1.5 text-left text-[#e5e5e8] hover:bg-[#23232a] disabled:opacity-35"
+              >
+                Delete row
+              </button>
+              <div className="my-1 h-px bg-[#262626]" />
+              <button
+                type="button"
+                onClick={() => {
+                  updateTable(equalizeTableSizes(tableData, 'rows'));
+                  setPopover(null);
+                }}
+                className="flex w-full cursor-pointer items-center rounded-[9px] px-2.5 py-1.5 text-left text-[#e5e5e8] hover:bg-[#23232a]"
+              >
+                Size rows equally
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  updateTable(equalizeTableSizes(tableData, 'cols'));
+                  setPopover(null);
+                }}
+                className="flex w-full cursor-pointer items-center rounded-[9px] px-2.5 py-1.5 text-left text-[#e5e5e8] hover:bg-[#23232a]"
+              >
+                Size columns equally
+              </button>
+              {(isMultiCell || isMergedCell) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    updateTable(
+                      isMultiCell
+                        ? mergeTableCells(tableData, activeR, activeC, activeMaxR, activeMaxC)
+                        : unmergeTableCells(tableData, activeR, activeC)
+                    );
+                    setPopover(null);
+                  }}
+                  className="flex w-full cursor-pointer items-center rounded-[9px] px-2.5 py-1.5 text-left text-[#38bdf8] hover:bg-[#23232a]"
+                >
+                  {isMultiCell ? 'Merge cells' : 'Unmerge cells'}
+                </button>
+              )}
+              {onConvertTableToSheet && (
+                <>
+                  <div className="my-1 h-px bg-[#262626]" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPopover(null);
+                      onConvertTableToSheet();
+                    }}
+                    className="flex w-full cursor-pointer items-center gap-2 rounded-[9px] px-2.5 py-1.5 text-left text-[#4ade80] hover:bg-[#23232a]"
+                  >
+                    <Grid3x3 size={13} />
+                    <span>Convert to Sheet (Univer)</span>
+                  </button>
+                </>
+              )}
+            </>
+          )}
+
           {layer.kind === 'table' && !showMediumShared && (
             <button
               type="button"
@@ -1056,10 +1704,17 @@ export default function ContextualToolbar({
           {!showEffectsInline && layer.kind !== 'table' && (
             <button
               type="button"
-              onClick={() => setPopover('effects')}
+              onClick={() => {
+                if (onOpenEffectsDrawer) {
+                  setPopover(null);
+                  onOpenEffectsDrawer();
+                } else {
+                  setPopover('effects');
+                }
+              }}
               className="flex w-full cursor-pointer items-center justify-between rounded-[9px] px-2.5 py-1.5 text-left hover:bg-[#1c1c1c]"
             >
-              <span className="flex items-center gap-2"><Layers size={13} className="text-[#0099ff]" /> Effects &amp; Depth</span>
+              <span className="flex items-center gap-2"><Layers size={13} className="text-[#a855f7]" /> Effects &amp; Depth</span>
               <ChevronRight size={13} className="text-[#666]" />
             </button>
           )}
@@ -1089,7 +1744,14 @@ export default function ContextualToolbar({
           {!showAnimateInline && (
             <button
               type="button"
-              onClick={() => setPopover('animate')}
+              onClick={() => {
+                if (onOpenAnimateDrawer) {
+                  setPopover(null);
+                  onOpenAnimateDrawer();
+                } else {
+                  setPopover('animate');
+                }
+              }}
               className="flex w-full cursor-pointer items-center justify-between rounded-[9px] px-2.5 py-1.5 text-left hover:bg-[#1c1c1c]"
             >
               <span>Animate {layer.animation ? `(${layer.animation})` : ''}</span>
@@ -1123,12 +1785,148 @@ export default function ContextualToolbar({
               <Layers size={13} /> Position &amp; Layers
             </button>
           )}
+
+          {/* Always-available Canva-style layer actions (never empty on wide screens!) */}
+          <div className="my-1 h-px bg-[#262626]" />
+
+          {onDuplicate && (
+            <button
+              type="button"
+              onClick={() => {
+                setPopover(null);
+                onDuplicate();
+              }}
+              className="flex w-full cursor-pointer items-center justify-between rounded-[9px] px-2.5 py-1.5 text-left text-[#e5e5e8] hover:bg-[#23232a]"
+            >
+              <span className="flex items-center gap-2"><Copy size={13} /> Duplicate</span>
+              <kbd className="text-[10px] text-[#777782]">Ctrl+D</kbd>
+            </button>
+          )}
+
+          {showStyleCopyInline && layer.kind !== 'table' && (
+            <button
+              type="button"
+              onClick={() => {
+                setPopover(null);
+                onToggleStyleCopy();
+              }}
+              className="flex w-full cursor-pointer items-center gap-2 rounded-[9px] px-2.5 py-1.5 text-left text-[#e5e5e8] hover:bg-[#23232a]"
+            >
+              <PaintRoller size={13} className={isStyleCopyActive ? 'text-[#0099ff]' : ''} />
+              <span>{isStyleCopyActive ? 'Cancel style copy' : 'Copy style'}</span>
+            </button>
+          )}
+
+          {onToggleLock && (
+            <button
+              type="button"
+              onClick={() => {
+                setPopover(null);
+                onToggleLock();
+              }}
+              className="flex w-full cursor-pointer items-center gap-2 rounded-[9px] px-2.5 py-1.5 text-left text-[#e5e5e8] hover:bg-[#23232a]"
+            >
+              {layer.locked ? <LockOpen size={13} className="text-[#0099ff]" /> : <Lock size={13} />}
+              <span>{layer.locked ? 'Unlock layer' : 'Lock layer'}</span>
+            </button>
+          )}
+
+          {onAddComment && (
+            <button
+              type="button"
+              onClick={() => {
+                setPopover(null);
+                onAddComment();
+              }}
+              className="flex w-full cursor-pointer items-center gap-2 rounded-[9px] px-2.5 py-1.5 text-left text-[#e5e5e8] hover:bg-[#23232a]"
+            >
+              <MessageSquarePlus size={13} /> Comment
+            </button>
+          )}
+
+          {onReorderLayer && (
+            <>
+              <div className="my-1 h-px bg-[#262626]" />
+              <div className="px-2.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-wider text-[#777782]">
+                Layer order
+              </div>
+              <div className="grid grid-cols-4 gap-1 px-1 pb-0.5">
+                <button
+                  type="button"
+                  title="Bring forward"
+                  onClick={() => onReorderLayer('forward')}
+                  className="grid h-7 cursor-pointer place-items-center rounded-[7px] bg-[#1e1e24] text-[#d4d4dc] hover:bg-[#2a2a33] hover:text-white"
+                >
+                  <ArrowUp size={12} />
+                </button>
+                <button
+                  type="button"
+                  title="Send backward"
+                  onClick={() => onReorderLayer('backward')}
+                  className="grid h-7 cursor-pointer place-items-center rounded-[7px] bg-[#1e1e24] text-[#d4d4dc] hover:bg-[#2a2a33] hover:text-white"
+                >
+                  <ArrowDown size={12} />
+                </button>
+                <button
+                  type="button"
+                  title="Bring to front"
+                  onClick={() => onReorderLayer('front')}
+                  className="grid h-7 cursor-pointer place-items-center rounded-[7px] bg-[#1e1e24] text-[#d4d4dc] hover:bg-[#2a2a33] hover:text-white"
+                >
+                  <ArrowUpToLine size={12} />
+                </button>
+                <button
+                  type="button"
+                  title="Send to back"
+                  onClick={() => onReorderLayer('back')}
+                  className="grid h-7 cursor-pointer place-items-center rounded-[7px] bg-[#1e1e24] text-[#d4d4dc] hover:bg-[#2a2a33] hover:text-white"
+                >
+                  <ArrowDownToLine size={12} />
+                </button>
+              </div>
+            </>
+          )}
+
+          {showPositionInline && (
+            <button
+              type="button"
+              onClick={() => {
+                setPopover(null);
+                onOpenPosition();
+              }}
+              className="flex w-full cursor-pointer items-center gap-2 rounded-[9px] px-2.5 py-1.5 text-left text-[#38bdf8] hover:bg-[#23232a]"
+            >
+              <Layers size={13} /> Position &amp; Layers
+            </button>
+          )}
         </div>
       )}
 
-      {/* POPOVERS */}
+      {/* EDIT POPOVERS — rendered cleanly inside the left-rail drawer */}
+      {isRailPopover &&
+        railSlotEl &&
+        createPortal(
+          <div
+            data-toolbar-rail-panel={popover}
+            className="flex h-full min-h-0 flex-col bg-[#141414] text-white"
+          >
+            <div className="flex shrink-0 items-center justify-between border-b border-[#262626] px-4 py-3.5">
+              <h2 className="truncate text-[15px] font-semibold tracking-tight text-white">
+                {POPOVER_TITLES[popover]}
+              </h2>
+              <button
+                type="button"
+                onClick={closePopover}
+                aria-label={`Close ${POPOVER_TITLES[popover]}`}
+                className="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-full text-[#999999] transition-colors hover:bg-[#1c1c1c] hover:text-white"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className="studio-templates-scroll min-h-0 flex-1 overflow-y-auto p-3.5">
+              <div className="studio-rail-popover-host">
       {popover === 'tableFill' && tableData && (
-        <div className="studio-popover origin-top absolute left-1/2 top-[calc(100%+8px)] z-50 w-64 -translate-x-1/2 rounded-[15px] border border-[#262626] bg-[#141414] p-3 shadow-[0_24px_60px_rgba(0,0,0,0.85)]">
+        <div className="studio-popover origin-top absolute left-1/2 top-[calc(100%+8px)] z-50 w-64 -translate-x-1/2 rounded-[13px] border border-[#303036] bg-[#16161a] max-h-[calc(100dvh-132px)] overflow-y-auto studio-hover-scroll p-3">
           <div className="mb-2 flex items-center justify-between">
             <span className="text-[11px] font-semibold text-white">
               {tableSelection ? 'Selected Cell Fill' : 'Table Background'}
@@ -1182,7 +1980,7 @@ export default function ContextualToolbar({
       )}
 
       {popover === 'tableBorders' && tableData && (
-        <div className="studio-popover origin-top absolute left-1/2 top-[calc(100%+8px)] z-50 w-72 -translate-x-1/2 rounded-[15px] border border-[#262626] bg-[#141414] p-3.5 shadow-[0_24px_60px_rgba(0,0,0,0.85)]">
+        <div className="studio-popover origin-top absolute left-1/2 top-[calc(100%+8px)] z-50 w-72 -translate-x-1/2 rounded-[13px] border border-[#303036] bg-[#16161a] max-h-[calc(100dvh-132px)] overflow-y-auto studio-hover-scroll p-3.5">
           <div className="flex gap-3">
             <div className="grid grid-cols-3 gap-1.5">
               {BORDER_PRESETS.map((bp) => (
@@ -1235,7 +2033,7 @@ export default function ContextualToolbar({
       )}
 
       {popover === 'tableSpacing' && tableData && (
-        <div className="studio-popover origin-top absolute left-1/2 top-[calc(100%+8px)] z-50 w-64 -translate-x-1/2 space-y-3 rounded-[15px] border border-[#262626] bg-[#141414] p-3.5 shadow-[0_24px_60px_rgba(0,0,0,0.85)]">
+        <div className="studio-popover origin-top absolute left-1/2 top-[calc(100%+8px)] z-50 w-64 -translate-x-1/2 space-y-3 rounded-[13px] border border-[#303036] bg-[#16161a] max-h-[calc(100dvh-132px)] overflow-y-auto studio-hover-scroll p-3.5">
           <div>
             <div className="flex justify-between text-[11px] text-[#999999]">
               <span>Table spacing</span>
@@ -1268,7 +2066,7 @@ export default function ContextualToolbar({
       )}
 
       {popover === 'tableMenu' && tableData && (
-        <div className="studio-popover origin-top absolute left-1/2 top-[calc(100%+8px)] z-50 w-56 -translate-x-1/2 space-y-0.5 rounded-[15px] border border-[#262626] bg-[#141414] p-1.5 text-[11.5px] shadow-[0_24px_60px_rgba(0,0,0,0.85)]">
+        <div className="studio-popover origin-top absolute left-1/2 top-[calc(100%+8px)] z-50 w-56 -translate-x-1/2 space-y-0.5 rounded-[13px] border border-[#303036] bg-[#16161a] max-h-[calc(100dvh-132px)] overflow-y-auto studio-hover-scroll p-1.5 text-[11.5px]">
           <button
             type="button"
             onClick={() => {
@@ -1361,8 +2159,211 @@ export default function ContextualToolbar({
         </div>
       )}
 
+      {popover === 'tableTheme' && tableData && (
+        <div className="studio-popover origin-top absolute left-1/2 top-[calc(100%+8px)] z-50 w-60 -translate-x-1/2 space-y-1 rounded-[13px] border border-[#303036] bg-[#16161a] max-h-[calc(100dvh-132px)] overflow-y-auto studio-hover-scroll p-2 text-[11.5px]">
+          {[
+            { id: 'indigo', label: 'Modern Indigo', headerBg: '#4f46e5', headerText: '#ffffff', zebra: '#f8fafc', border: '#e2e8f0' },
+            { id: 'dark-saas', label: 'Dark SaaS', headerBg: '#1e293b', headerText: '#ffffff', zebra: '#0f172a', border: '#334155' },
+            { id: 'emerald', label: 'Clean Emerald', headerBg: '#059669', headerText: '#ffffff', zebra: '#ecfdf5', border: '#a7f3d0' },
+            { id: 'minimal', label: 'Minimal Light', headerBg: '#f1f5f9', headerText: '#0f172a', zebra: '#f8fafc', border: '#cbd5e1' },
+            { id: 'clear', label: 'Reset theme', headerBg: undefined, headerText: undefined, zebra: undefined, border: '#1f2937' },
+          ].map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => {
+                updateTable({
+                  ...tableData,
+                  themeId: t.id === 'clear' ? undefined : t.id,
+                  headerBgColor: t.headerBg,
+                  headerTextColor: t.headerText,
+                  zebraColor: t.zebra,
+                  borderColor: t.border,
+                });
+                setPopover(null);
+              }}
+              className="flex w-full cursor-pointer items-center gap-2 rounded-[9px] px-2.5 py-1.5 text-left hover:bg-[#1c1c1c]"
+            >
+              <span
+                className="h-4 w-4 rounded border border-white/20"
+                style={{ backgroundColor: t.headerBg || 'transparent' }}
+              />
+              <span>{t.label}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {popover === 'chartType' && layer.chart && (
+        <div className="studio-popover origin-top absolute left-1/2 top-[calc(100%+8px)] z-50 w-72 -translate-x-1/2 rounded-[13px] border border-[#303036] bg-[#16161a] max-h-[calc(100dvh-132px)] overflow-y-auto studio-hover-scroll p-3">
+          <p className="mb-2 text-[11px] font-semibold text-[#999999]">Switch Chart Type (keeps data)</p>
+          <div className="grid grid-cols-3 gap-1.5">
+            {CHART_TYPE_CATALOG.map((item) => (
+              <button
+                key={item.kind}
+                type="button"
+                onClick={() => {
+                  commitUpdate({ chart: { ...layer.chart!, kind: item.kind } });
+                  setPopover(null);
+                }}
+                className={`cursor-pointer rounded-[8px] border px-2 py-1.5 text-[10.5px] ${
+                  layer.chart?.kind === item.kind
+                    ? 'border-[#0099ff] bg-[#0099ff]/15 text-white'
+                    : 'border-[#262626] bg-[#1c1c1c] text-[#cccccc] hover:border-[#3a3a3a]'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {popover === 'slotFrame' && isSlotLayer(layer) && layer.slot && (
+        <div className="studio-popover origin-top absolute left-1/2 top-[calc(100%+8px)] z-50 w-64 -translate-x-1/2 space-y-2.5 rounded-[13px] border border-[#303036] bg-[#16161a] max-h-[calc(100dvh-132px)] overflow-y-auto studio-hover-scroll p-3.5 text-[11px]">
+          <div className="grid grid-cols-2 gap-1.5">
+            {(['cover', 'contain'] as const).map((fitMode) => (
+              <button
+                key={fitMode}
+                type="button"
+                onClick={() => commitUpdate({ slot: { ...layer.slot!, fit: fitMode } })}
+                className={`h-7 cursor-pointer rounded-[8px] border capitalize ${
+                  layer.slot?.fit === fitMode
+                    ? 'border-[#0099ff] bg-[#0099ff]/15 text-white'
+                    : 'border-[#262626] bg-[#1c1c1c] text-[#cccccc]'
+                }`}
+              >
+                {fitMode}
+              </button>
+            ))}
+          </div>
+          <label className="block text-[#999999]">
+            Zoom ({(layer.slot.zoom ?? 1).toFixed(2)}×)
+            <input
+              type="range"
+              min={0.6}
+              max={2.6}
+              step={0.05}
+              value={layer.slot.zoom ?? 1}
+              onPointerDown={onBeginHistoryStep}
+              onChange={(e) => onUpdate({ slot: { ...layer.slot!, zoom: Number(e.target.value) } })}
+              className="mt-1 w-full accent-[#0099ff]"
+            />
+          </label>
+          <label className="block text-[#999999]">
+            Pan X ({Math.round((layer.slot.offsetX ?? 0) * 100)}%)
+            <input
+              type="range"
+              min={-0.45}
+              max={0.45}
+              step={0.02}
+              value={layer.slot.offsetX ?? 0}
+              onPointerDown={onBeginHistoryStep}
+              onChange={(e) => onUpdate({ slot: { ...layer.slot!, offsetX: Number(e.target.value) } })}
+              className="mt-1 w-full accent-[#0099ff]"
+            />
+          </label>
+          <label className="block text-[#999999]">
+            Pan Y ({Math.round((layer.slot.offsetY ?? 0) * 100)}%)
+            <input
+              type="range"
+              min={-0.45}
+              max={0.45}
+              step={0.02}
+              value={layer.slot.offsetY ?? 0}
+              onPointerDown={onBeginHistoryStep}
+              onChange={(e) => onUpdate({ slot: { ...layer.slot!, offsetY: Number(e.target.value) } })}
+              className="mt-1 w-full accent-[#0099ff]"
+            />
+          </label>
+          <button
+            type="button"
+            onClick={() =>
+              commitUpdate({
+                slot: { ...layer.slot!, offsetX: 0, offsetY: 0, zoom: 1, rotation: 0 },
+              })
+            }
+            className="h-7 w-full cursor-pointer rounded-[8px] border border-[#262626] bg-[#1c1c1c] text-[#cccccc] hover:text-white"
+          >
+            Reset framing
+          </button>
+        </div>
+      )}
+
+      {popover === 'collageLayout' && layer.kind === 'collage' && layer.collage && (
+        <div className="studio-popover origin-top absolute left-1/2 top-[calc(100%+8px)] z-50 w-72 -translate-x-1/2 rounded-[13px] border border-[#303036] bg-[#16161a] max-h-[calc(100dvh-132px)] overflow-y-auto studio-hover-scroll p-3">
+          <p className="mb-2 text-[11px] font-semibold text-[#999999]">Switch Grid Layout (keeps photos)</p>
+          <div className="grid grid-cols-3 gap-1.5">
+            {COLLAGE_LAYOUT_PRESETS.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => {
+                  commitUpdate({ collage: changeCollageLayout(layer.collage!, preset.id) });
+                  setPopover(null);
+                }}
+                className={`cursor-pointer rounded-[8px] border px-2 py-1.5 text-[10.5px] ${
+                  layer.collage?.layoutId === preset.id
+                    ? 'border-[#0099ff] bg-[#0099ff]/15 text-white'
+                    : 'border-[#262626] bg-[#1c1c1c] text-[#cccccc] hover:border-[#3a3a3a]'
+                }`}
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {popover === 'collageSpacing' && layer.kind === 'collage' && layer.collage && (
+        <div className="studio-popover origin-top absolute left-1/2 top-[calc(100%+8px)] z-50 w-60 -translate-x-1/2 space-y-2.5 rounded-[13px] border border-[#303036] bg-[#16161a] max-h-[calc(100dvh-132px)] overflow-y-auto studio-hover-scroll p-3.5 text-[11px]">
+          <label className="block text-[#999999]">
+            Cell gap ({layer.collage.gap}px)
+            <input
+              type="range"
+              min={0}
+              max={32}
+              value={layer.collage.gap}
+              onPointerDown={onBeginHistoryStep}
+              onChange={(e) =>
+                onUpdate({ collage: { ...layer.collage!, gap: Number(e.target.value) } })
+              }
+              className="mt-1 w-full accent-[#0099ff]"
+            />
+          </label>
+          <label className="block text-[#999999]">
+            Outer padding ({layer.collage.padding}px)
+            <input
+              type="range"
+              min={0}
+              max={32}
+              value={layer.collage.padding}
+              onPointerDown={onBeginHistoryStep}
+              onChange={(e) =>
+                onUpdate({ collage: { ...layer.collage!, padding: Number(e.target.value) } })
+              }
+              className="mt-1 w-full accent-[#0099ff]"
+            />
+          </label>
+          <label className="block text-[#999999]">
+            Corner radius ({layer.collage.borderRadius}px)
+            <input
+              type="range"
+              min={0}
+              max={36}
+              value={layer.collage.borderRadius}
+              onPointerDown={onBeginHistoryStep}
+              onChange={(e) =>
+                onUpdate({ collage: { ...layer.collage!, borderRadius: Number(e.target.value) } })
+              }
+              className="mt-1 w-full accent-[#0099ff]"
+            />
+          </label>
+        </div>
+      )}
+
       {popover === 'lineStyle' && layer.kind === 'line' && (
-        <div className="studio-popover origin-top absolute left-1/2 top-[calc(100%+8px)] z-50 w-64 -translate-x-1/2 space-y-3 rounded-[15px] border border-[#262626] bg-[#141414] p-3.5 shadow-[0_24px_60px_rgba(0,0,0,0.85)]">
+        <div className="studio-popover origin-top absolute left-1/2 top-[calc(100%+8px)] z-50 w-64 -translate-x-1/2 space-y-3 rounded-[13px] border border-[#303036] bg-[#16161a] max-h-[calc(100dvh-132px)] overflow-y-auto studio-hover-scroll p-3.5">
           <div>
             <div className="flex justify-between text-[11px] text-[#999999]">
               <span>Line weight</span>
@@ -1448,7 +2449,7 @@ export default function ContextualToolbar({
       )}
 
       {popover === 'color' && (
-        <div className="studio-popover origin-top absolute left-1/2 top-[calc(100%+8px)] z-50 w-64 -translate-x-1/2 rounded-[15px] border border-[#262626] bg-[#141414] p-3 shadow-[0_24px_60px_rgba(0,0,0,0.85)]">
+        <div className="studio-popover origin-top absolute left-1/2 top-[calc(100%+8px)] z-50 w-64 -translate-x-1/2 rounded-[13px] border border-[#303036] bg-[#16161a] max-h-[calc(100dvh-132px)] overflow-y-auto studio-hover-scroll p-3">
           <div className="mb-2 flex items-center justify-between">
             <p className="text-[11px] font-semibold text-white">
               {isIllustrationShape ? 'Illustration Colors' : 'Layer Color'}
@@ -1647,7 +2648,7 @@ export default function ContextualToolbar({
       )}
 
       {popover === 'shapeStyle' && layer.elementKind === 'vector-shape' && layer.shapeSpec && (
-        <div className="studio-popover origin-top absolute left-1/2 top-[calc(100%+8px)] z-50 w-64 -translate-x-1/2 space-y-3 rounded-[15px] border border-[#262626] bg-[#141414] p-3.5 shadow-[0_24px_60px_rgba(0,0,0,0.85)]">
+        <div className="studio-popover origin-top absolute left-1/2 top-[calc(100%+8px)] z-50 w-64 -translate-x-1/2 space-y-3 rounded-[13px] border border-[#303036] bg-[#16161a] max-h-[calc(100dvh-132px)] overflow-y-auto studio-hover-scroll p-3.5">
           <div className="flex items-center justify-between gap-2">
             <span className="truncate text-[11px] font-semibold text-white">
               {layer.shapeSpec.label}
@@ -1725,7 +2726,7 @@ export default function ContextualToolbar({
       )}
 
       {popover === 'iconStyle' && layer.animatedIcon && (
-        <div className="studio-popover origin-top absolute left-1/2 top-[calc(100%+8px)] z-50 w-68 -translate-x-1/2 space-y-3 rounded-[15px] border border-[#262626] bg-[#141414] p-3.5 shadow-[0_24px_60px_rgba(0,0,0,0.85)]">
+        <div className="studio-popover origin-top absolute left-1/2 top-[calc(100%+8px)] z-50 w-68 -translate-x-1/2 space-y-3 rounded-[13px] border border-[#303036] bg-[#16161a] max-h-[calc(100dvh-132px)] overflow-y-auto studio-hover-scroll p-3.5">
           <div className="flex items-center justify-between">
             <span className="truncate text-[11px] font-semibold text-white">
               {layer.animatedIcon.label}
@@ -1860,7 +2861,7 @@ export default function ContextualToolbar({
       )}
 
       {popover === 'bgPill' && (
-        <div className="studio-popover origin-top absolute left-1/2 top-[calc(100%+8px)] z-50 w-64 -translate-x-1/2 rounded-[15px] border border-[#262626] bg-[#141414] p-3 shadow-[0_24px_60px_rgba(0,0,0,0.85)]">
+        <div className="studio-popover origin-top absolute left-1/2 top-[calc(100%+8px)] z-50 w-64 -translate-x-1/2 rounded-[13px] border border-[#303036] bg-[#16161a] max-h-[calc(100dvh-132px)] overflow-y-auto studio-hover-scroll p-3">
           <p className="mb-2 text-[11px] font-semibold text-white">
             {layer.isStickyNote ? 'Sticky Note Color' : 'Text Background Fill'}
           </p>
@@ -1898,7 +2899,7 @@ export default function ContextualToolbar({
       )}
 
       {popover === 'spacing' && (
-        <div className="studio-popover origin-top absolute left-1/2 top-[calc(100%+8px)] z-50 w-64 -translate-x-1/2 space-y-3 rounded-[15px] border border-[#262626] bg-[#141414] p-3.5 shadow-[0_24px_60px_rgba(0,0,0,0.85)]">
+        <div className="studio-popover origin-top absolute left-1/2 top-[calc(100%+8px)] z-50 w-64 -translate-x-1/2 space-y-3 rounded-[13px] border border-[#303036] bg-[#16161a] max-h-[calc(100dvh-132px)] overflow-y-auto studio-hover-scroll p-3.5">
           <div>
             <div className="flex justify-between text-[11px] text-[#999999]">
               <span>Letter spacing</span>
@@ -1935,7 +2936,7 @@ export default function ContextualToolbar({
       )}
 
       {popover === 'stroke' && (
-        <div className="studio-popover origin-top absolute left-1/2 top-[calc(100%+8px)] z-50 w-64 -translate-x-1/2 space-y-3 rounded-[15px] border border-[#262626] bg-[#141414] p-3.5 shadow-[0_24px_60px_rgba(0,0,0,0.85)]">
+        <div className="studio-popover origin-top absolute left-1/2 top-[calc(100%+8px)] z-50 w-64 -translate-x-1/2 space-y-3 rounded-[13px] border border-[#303036] bg-[#16161a] max-h-[calc(100dvh-132px)] overflow-y-auto studio-hover-scroll p-3.5">
           <div>
             <div className="flex justify-between text-[11px] text-[#999999]">
               <span>Border / Stroke weight</span>
@@ -1989,7 +2990,7 @@ export default function ContextualToolbar({
       )}
 
       {popover === 'opacity' && (
-        <div className="studio-popover origin-top absolute left-1/2 top-[calc(100%+8px)] z-50 w-56 -translate-x-1/2 rounded-[15px] border border-[#262626] bg-[#141414] p-3.5 shadow-[0_24px_60px_rgba(0,0,0,0.85)]">
+        <div className="studio-popover origin-top absolute left-1/2 top-[calc(100%+8px)] z-50 w-56 -translate-x-1/2 rounded-[13px] border border-[#303036] bg-[#16161a] max-h-[calc(100dvh-132px)] overflow-y-auto studio-hover-scroll p-3.5">
           <div className="flex justify-between text-[11px] text-[#999999]">
             <span>Transparency</span>
             <span className="text-white">{opacityPct}%</span>
@@ -2008,7 +3009,7 @@ export default function ContextualToolbar({
       )}
 
       {popover === 'effects' && (
-        <div className="studio-popover origin-top absolute left-1/2 top-[calc(100%+8px)] z-50 w-64 -translate-x-1/2 space-y-2.5 rounded-[15px] border border-[#262626] bg-[#141414] p-3.5 shadow-[0_24px_60px_rgba(0,0,0,0.85)]">
+        <div className="studio-popover origin-top absolute left-1/2 top-[calc(100%+8px)] z-50 w-64 -translate-x-1/2 space-y-2.5 rounded-[13px] border border-[#303036] bg-[#16161a] max-h-[calc(100dvh-132px)] overflow-y-auto studio-hover-scroll p-3.5">
           <p className="text-[11px] font-semibold text-white">Effects &amp; Depth</p>
           <div className="grid grid-cols-2 gap-1.5">
             <button
@@ -2035,7 +3036,7 @@ export default function ContextualToolbar({
             </button>
           </div>
           {layer.kind === 'text' && (
-            <div className="border-t border-[#262626] pt-2">
+            <div className="space-y-2 border-t border-[#262626] pt-2">
               <div className="flex justify-between text-[11px] text-[#999999]">
                 <span>3D Depth extrusion</span>
                 <span className="text-white">{layer.depth || 0}px</span>
@@ -2043,20 +3044,59 @@ export default function ContextualToolbar({
               <input
                 type="range"
                 min={0}
-                max={20}
+                max={40}
                 step={1}
                 value={layer.depth || 0}
                 onPointerDown={onBeginHistoryStep}
                 onChange={(e) => onUpdate({ depth: Number(e.target.value) })}
                 className="mt-1 w-full accent-[#0099ff]"
               />
+              {(layer.depth || 0) > 0 && (
+                <div className="space-y-1.5 pt-1">
+                  <div className="flex items-center justify-between text-[10.5px] text-[#a1a1aa]">
+                    <span>Depth color</span>
+                    <input
+                      type="color"
+                      value={
+                        /^#[0-9a-f]{6}$/i.test(layer.depthColor || '')
+                          ? layer.depthColor
+                          : '#3f3f46'
+                      }
+                      onPointerDown={onBeginHistoryStep}
+                      onChange={(e) => onUpdate({ depthColor: e.target.value })}
+                      className="h-5 w-7 cursor-pointer rounded border-0 bg-transparent p-0"
+                    />
+                  </div>
+                  <div className="grid grid-cols-5 gap-1">
+                    {(['solid', 'fade', 'stepped', 'outline', 'rainbow'] as const).map((style) => (
+                      <button
+                        key={style}
+                        type="button"
+                        onClick={() =>
+                          commitUpdate({
+                            depthStyle: style,
+                            depthFade: style === 'fade' ? true : layer.depthFade,
+                          })
+                        }
+                        className={`cursor-pointer rounded-[6px] border py-1 text-[9.5px] font-medium capitalize ${
+                          (layer.depthStyle || 'solid') === style
+                            ? 'border-[#0099ff] bg-[#0099ff]/15 text-[#66c2ff]'
+                            : 'border-[#262626] bg-[#1c1c1c] text-[#a1a1aa] hover:text-white'
+                        }`}
+                      >
+                        {style}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>
       )}
 
       {popover === 'animate' && (
-        <div className="studio-popover origin-top absolute left-1/2 top-[calc(100%+8px)] z-50 w-64 -translate-x-1/2 rounded-[15px] border border-[#262626] bg-[#141414] p-3 shadow-[0_24px_60px_rgba(0,0,0,0.85)]">
+        <div className="studio-popover origin-top absolute left-1/2 top-[calc(100%+8px)] z-50 w-64 -translate-x-1/2 rounded-[13px] border border-[#303036] bg-[#16161a] max-h-[calc(100dvh-132px)] overflow-y-auto studio-hover-scroll p-3">
           <p className="mb-2 text-[11px] font-semibold text-white">Layer Animation</p>
           <div className="grid grid-cols-2 gap-1.5">
             {ANIMATIONS.map((anim) => {
@@ -2084,7 +3124,7 @@ export default function ContextualToolbar({
       )}
 
       {popover === 'flip' && (
-        <div className="studio-popover origin-top absolute left-1/2 top-[calc(100%+8px)] z-50 w-48 -translate-x-1/2 space-y-1 rounded-[15px] border border-[#262626] bg-[#141414] p-1.5 shadow-[0_24px_60px_rgba(0,0,0,0.85)]">
+        <div className="studio-popover origin-top absolute left-1/2 top-[calc(100%+8px)] z-50 w-48 -translate-x-1/2 space-y-1 rounded-[13px] border border-[#303036] bg-[#16161a] max-h-[calc(100dvh-132px)] overflow-y-auto studio-hover-scroll p-1.5">
           <button
             type="button"
             onClick={() => commitUpdate({ flipX: !layer.flipX })}
@@ -2104,8 +3144,369 @@ export default function ContextualToolbar({
         </div>
       )}
 
+      {popover === 'badgeDesign' && layer.elementType === 'badge' && (() => {
+        const activeStyle = getBadgeStyle(layer.badgeStyleId);
+        const activeFontId = layer.badgeFontId || activeStyle.defaultFontId;
+        return (
+          <div className="studio-popover origin-top absolute left-1/2 top-[calc(100%+8px)] z-50 w-[318px] -translate-x-1/2 space-y-3 rounded-[13px] border border-[#303036] bg-[#16161a] max-h-[calc(100dvh-132px)] overflow-y-auto studio-hover-scroll p-3">
+            <div>
+              <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#8f8f96]">
+                Live preview
+              </div>
+              <div
+                className="flex h-[74px] items-center justify-center rounded-[10px] border border-[#26262c] bg-[#0d0d11] p-2 [&>svg]:max-h-full [&>svg]:w-auto [&>svg]:max-w-full"
+                dangerouslySetInnerHTML={{
+                  __html: buildBadgeSvgString({
+                    text: layer.badgeText || layer.name,
+                    subtext: layer.badgeSubtext,
+                    color: layer.color,
+                    styleId: layer.badgeStyleId,
+                    fontId: layer.badgeFontId,
+                  }),
+                }}
+              />
+            </div>
+
+            <div>
+              <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#8f8f96]">
+                Badge style <span className="font-normal normal-case text-[#6f6f77]">· 12 open-source vectors</span>
+              </div>
+              <div className="grid grid-cols-3 gap-1.5">
+                {BADGE_STYLES.map((s) => {
+                  const selected = activeStyle.id === s.id;
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      title={`${s.name} · ${s.group}`}
+                      onClick={() => commitUpdate({ badgeStyleId: s.id })}
+                      className={`group/style flex cursor-pointer flex-col items-center gap-1 rounded-[9px] border p-1.5 transition-colors ${
+                        selected
+                          ? 'border-[#0099ff] bg-[#0099ff]/10'
+                          : 'border-[#27272e] bg-[#111115] hover:border-[#3f3f48]'
+                      }`}
+                    >
+                      <span
+                        className="flex h-8 w-full items-center justify-center [&>svg]:max-h-full [&>svg]:w-auto [&>svg]:max-w-full"
+                        dangerouslySetInnerHTML={{
+                          __html: buildBadgeSvgString({
+                            text: s.sampleText,
+                            subtext: s.sampleSubtext,
+                            color: s.defaultColor,
+                            styleId: s.id,
+                            fontId: s.defaultFontId,
+                          }),
+                        }}
+                      />
+                      <span className="w-full truncate text-center text-[9px] leading-tight text-[#b4b4bc]">
+                        {s.name}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-[#8f8f96]">
+                Font pairing
+              </label>
+              <select
+                value={activeFontId}
+                onChange={(e) => commitUpdate({ badgeFontId: e.target.value })}
+                className="w-full cursor-pointer rounded-[8px] border border-[#2c2c33] bg-[#101014] px-2 py-1.5 text-[11.5px] text-white outline-none focus:border-[#0099ff]"
+              >
+                {BADGE_FONT_PAIRINGS.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.label} — {f.display.family.split(',')[0].replace(/'/g, '')} + {f.support.family.split(',')[0].replace(/'/g, '')}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-[#8f8f96]">
+                Supporting line
+              </label>
+              <input
+                type="text"
+                value={layer.badgeSubtext || ''}
+                onFocus={onBeginHistoryStep}
+                onChange={(e) => onUpdate({ badgeSubtext: e.target.value })}
+                placeholder="e.g. LIMITED TIME"
+                className="w-full rounded-[8px] border border-[#2c2c33] bg-[#101014] px-2 py-1.5 text-[11.5px] text-white outline-none placeholder:text-[#55555d] focus:border-[#0099ff]"
+              />
+            </div>
+          </div>
+        );
+      })()}
+
+      {popover === 'tilt' && (layer.kind === 'image' || layer.kind === 'model3d' || (layer.kind === 'element' && layer.elementKind === 'vector-shape')) && (
+        <div className="studio-popover origin-top absolute left-1/2 top-[calc(100%+8px)] z-50 w-60 -translate-x-1/2 space-y-2.5 rounded-[13px] border border-[#303036] bg-[#16161a] p-3.5">
+          <div className="flex items-center justify-between">
+            <span className="text-[11.5px] font-semibold text-white">2.5D Perspective Tilt</span>
+            <button
+              type="button"
+              onClick={() => commitUpdate({ tiltX: 0, tiltY: 0 })}
+              className="text-[10.5px] text-[#0099ff] hover:underline"
+            >
+              Reset
+            </button>
+          </div>
+          <div>
+            <div className="flex justify-between text-[10.5px] text-[#999999]">
+              <span>Tilt X (Horizontal)</span>
+              <span className="text-white">{layer.tiltX ?? 0}°</span>
+            </div>
+            <input
+              type="range"
+              min={-45}
+              max={45}
+              value={layer.tiltX ?? 0}
+              onPointerDown={onBeginHistoryStep}
+              onChange={(e) => onUpdate({ tiltX: Number(e.target.value) })}
+              className="w-full accent-[#0099ff]"
+            />
+          </div>
+          <div>
+            <div className="flex justify-between text-[10.5px] text-[#999999]">
+              <span>Tilt Y (Vertical)</span>
+              <span className="text-white">{layer.tiltY ?? 0}°</span>
+            </div>
+            <input
+              type="range"
+              min={-45}
+              max={45}
+              value={layer.tiltY ?? 0}
+              onPointerDown={onBeginHistoryStep}
+              onChange={(e) => onUpdate({ tiltY: Number(e.target.value) })}
+              className="w-full accent-[#0099ff]"
+            />
+          </div>
+        </div>
+      )}
+
+      {popover === 'model3dAngle' && layer.kind === 'model3d' && layer.model3d && (() => {
+        const m = layer.model3d;
+        const isFbx = m.renderMode === 'fbx';
+        const activeStyle = m.style || 'color';
+        const activeAngle = m.angle || 'front';
+        const hasVariant = (a: 'front' | 'iso' | 'dynamic') =>
+          Boolean(m.availableVariants?.[`${activeStyle}:${a}`] || m.availableVariants?.[`color:${a}`]);
+        return (
+          <div className="studio-popover origin-top absolute left-1/2 top-[calc(100%+8px)] z-50 w-64 -translate-x-1/2 space-y-2.5 rounded-[13px] border border-[#303036] bg-[#16161a] p-3.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[11.5px] font-semibold text-white">
+                {isFbx ? '3D Rotation & Zoom' : 'Camera Angle'}
+              </span>
+              {isFbx && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    commitUpdate({
+                      model3d: { ...m, yawDeg: 0, pitchDeg: 0, rollDeg: 0, zoom: 1 },
+                    })
+                  }
+                  className="text-[10.5px] text-[#0099ff] hover:underline"
+                >
+                  Reset
+                </button>
+              )}
+            </div>
+            {!isFbx ? (
+              <div className="grid grid-cols-3 gap-1.5">
+                {(['front', 'iso', 'dynamic'] as const).map((a) => {
+                  const ok = hasVariant(a);
+                  return (
+                    <button
+                      key={a}
+                      type="button"
+                      disabled={!ok}
+                      onClick={() =>
+                        commitUpdate({
+                          model3d: { ...m, angle: a },
+                        })
+                      }
+                      className={`cursor-pointer rounded-[8px] border py-1.5 text-[11px] font-medium capitalize transition disabled:cursor-not-allowed disabled:opacity-35 ${
+                        activeAngle === a
+                          ? 'border-[#0099ff] bg-[#0099ff]/20 text-white'
+                          : 'border-[#262626] bg-[#1c1c1c] text-[#cccccc] hover:border-[#0099ff]/60 hover:text-white'
+                      }`}
+                    >
+                      {a}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-3 gap-1">
+                  {(
+                    [
+                      { label: 'Front', yaw: 0, pitch: 0, roll: 0 },
+                      { label: 'Iso', yaw: 35, pitch: 22, roll: 0 },
+                      { label: 'Dynamic', yaw: -24, pitch: 14, roll: -8 },
+                    ] as const
+                  ).map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() =>
+                        commitUpdate({
+                          model3d: {
+                            ...m,
+                            yawDeg: preset.yaw,
+                            pitchDeg: preset.pitch,
+                            rollDeg: preset.roll,
+                          },
+                        })
+                      }
+                      className="cursor-pointer rounded-[8px] border border-[#262626] bg-[#1c1c1c] py-1 text-[10.5px] font-medium text-[#cccccc] hover:border-[#0099ff] hover:text-white"
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+                {(
+                  [
+                    { key: 'yawDeg' as const, label: 'Yaw (Left / Right)', min: -180, max: 180, unit: '°' },
+                    { key: 'pitchDeg' as const, label: 'Pitch (Up / Down)', min: -90, max: 90, unit: '°' },
+                    { key: 'rollDeg' as const, label: 'Roll (Spin)', min: -180, max: 180, unit: '°' },
+                    { key: 'zoom' as const, label: 'Zoom', min: 0.6, max: 1.8, step: 0.05, unit: '×' },
+                  ]
+                ).map((item) => (
+                  <div key={item.key}>
+                    <div className="flex justify-between text-[10.5px] text-[#999999]">
+                      <span>{item.label}</span>
+                      <span className="text-white">
+                        {m[item.key]}
+                        {item.unit}
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={item.min}
+                      max={item.max}
+                      step={'step' in item ? item.step : 1}
+                      value={m[item.key]}
+                      onPointerDown={onBeginHistoryStep}
+                      onChange={(e) =>
+                        onUpdate({
+                          model3d: { ...m, [item.key]: Number(e.target.value) },
+                        })
+                      }
+                      className="w-full accent-[#0099ff]"
+                    />
+                  </div>
+                ))}
+              </>
+            )}
+          </div>
+        );
+      })()}
+
+      {popover === 'model3dStyle' && layer.kind === 'model3d' && layer.model3d && (() => {
+        const m = layer.model3d;
+        const isFbx = m.renderMode === 'fbx';
+        const activeStyle = m.style || 'color';
+        const activeAngle = m.angle || 'front';
+        return (
+          <div className="studio-popover origin-top absolute left-1/2 top-[calc(100%+8px)] z-50 w-60 -translate-x-1/2 space-y-2.5 rounded-[13px] border border-[#303036] bg-[#16161a] p-3.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[11.5px] font-semibold text-white">
+                {isFbx ? '3D Mesh Material' : 'Blender Style'}
+              </span>
+              {isFbx && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    commitUpdate({
+                      model3d: { ...m, material: 'clay', tintColor: undefined },
+                    })
+                  }
+                  className="text-[10.5px] text-[#0099ff] hover:underline"
+                >
+                  Reset
+                </button>
+              )}
+            </div>
+            {!isFbx ? (
+              <div className="grid grid-cols-2 gap-1.5">
+                {(['color', 'clay', 'gradient', 'premium'] as const).map((st) => {
+                  const ok = Boolean(
+                    m.availableVariants?.[`${st}:${activeAngle}`] ||
+                      m.availableVariants?.[`${st}:front`] ||
+                      m.availableVariants?.[`${st}:dynamic`]
+                  );
+                  const nextAngle = m.availableVariants?.[`${st}:${activeAngle}`]
+                    ? activeAngle
+                    : m.availableVariants?.[`${st}:front`]
+                      ? 'front'
+                      : 'dynamic';
+                  return (
+                    <button
+                      key={st}
+                      type="button"
+                      disabled={!ok}
+                      onClick={() =>
+                        commitUpdate({
+                          model3d: { ...m, style: st, angle: nextAngle },
+                        })
+                      }
+                      className={`cursor-pointer rounded-[8px] border py-1.5 text-[11px] font-medium capitalize transition disabled:cursor-not-allowed disabled:opacity-35 ${
+                        activeStyle === st
+                          ? 'border-[#0099ff] bg-[#0099ff]/20 text-white'
+                          : 'border-[#262626] bg-[#1c1c1c] text-[#a1a1aa] hover:text-white'
+                      }`}
+                    >
+                      {st}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(['clay', 'gradient', 'metallic'] as const).map((mat) => (
+                    <button
+                      key={mat}
+                      type="button"
+                      onClick={() =>
+                        commitUpdate({
+                          model3d: { ...m, material: mat },
+                        })
+                      }
+                      className={`cursor-pointer rounded-[8px] border py-1.5 text-[10.5px] font-medium capitalize transition ${
+                        m.material === mat
+                          ? 'border-[#0099ff] bg-[#0099ff]/20 text-white'
+                          : 'border-[#262626] bg-[#1c1c1c] text-[#a1a1aa] hover:text-white'
+                      }`}
+                    >
+                      {mat}
+                    </button>
+                  ))}
+                </div>
+                <label className="flex items-center justify-between rounded-[8px] border border-[#262626] bg-[#1c1c1c] px-2.5 py-1.5 text-[11px] text-[#cccccc]">
+                  <span>Tint color</span>
+                  <input
+                    type="color"
+                    value={m.tintColor || '#e4e4e7'}
+                    onChange={(e) =>
+                      commitUpdate({
+                        model3d: { ...m, tintColor: e.target.value },
+                      })
+                    }
+                    className="h-5 w-7 cursor-pointer rounded border-0 bg-transparent p-0"
+                  />
+                </label>
+              </>
+            )}
+          </div>
+        );
+      })()}
+
       {popover === 'adjust' && layer.kind === 'image' && (
-        <div className="studio-popover origin-top absolute left-1/2 top-[calc(100%+8px)] z-50 w-72 -translate-x-1/2 space-y-2.5 rounded-[15px] border border-[#262626] bg-[#141414] p-3.5 shadow-[0_24px_60px_rgba(0,0,0,0.85)]">
+        <div className="studio-popover origin-top absolute left-1/2 top-[calc(100%+8px)] z-50 w-72 -translate-x-1/2 space-y-2.5 rounded-[13px] border border-[#303036] bg-[#16161a] max-h-[calc(100dvh-132px)] overflow-y-auto studio-hover-scroll p-3.5">
           <div className="flex items-center justify-between">
             <span className="text-[11.5px] font-semibold text-white">Image Adjustments &amp; AI</span>
             <button
@@ -2136,7 +3537,7 @@ export default function ContextualToolbar({
                   <span className="relative block h-9 w-full overflow-hidden bg-[#1c1c1c]">
                     {layer.src ? (
                       <img
-                        src={layer.src}
+                        src={resolveMigratedAssetUrl(layer.src)}
                         alt=""
                         draggable={false}
                         className="h-full w-full object-cover"
@@ -2254,6 +3655,11 @@ export default function ContextualToolbar({
           </div>
         </div>
       )}
+              </div>
+            </div>
+          </div>,
+          railSlotEl
+        )}
     </div>
   );
 }

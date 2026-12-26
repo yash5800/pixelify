@@ -7,6 +7,7 @@ import StageZoomControls from './StageZoomControls';
 import type { FabricEditMode, FabricCropRatio, FabricImageEditorHandle, SubjectTransform } from './bgremove/FabricImageEditor';
 import { DEFAULT_SUBJECT_TRANSFORM } from './bgremove/FabricImageEditor';
 import { makeId, downloadName, formatBytes } from '../lib/bgUtils';
+import { resolveHfAssetUrl } from '@/lib/studioAssetsCdn';
 import { bgRemoverService } from '../services/bgRemoverService';
 import { BG_MODELS, DEFAULT_BG_MODEL } from '../lib/constants';
 import type { BGJob, BgModelKey } from '../types';
@@ -349,28 +350,11 @@ interface EditorSnapshot {
 
 type SavedEditorState = Omit<EditorSnapshot, 'selectedJobId' | 'resultBlob'> & { editorType?: 'cutout' };
 
-const PHOTO_PRESETS = [
-  { id: 'stock-1', label: 'Stock 1', url: '/bgremove/stock/1.webp' },
-  { id: 'stock-2', label: 'Stock 2', url: '/bgremove/stock/2.webp' },
-  { id: 'stock-3', label: 'Stock 3', url: '/bgremove/stock/3.webp' },
-  { id: 'stock-4', label: 'Stock 4', url: '/bgremove/stock/4.webp' },
-  { id: 'stock-5', label: 'Stock 5', url: '/bgremove/stock/5.webp' },
-  { id: 'stock-6', label: 'Stock 6', url: '/bgremove/stock/6.webp' },
-  { id: 'stock-7', label: 'Stock 7', url: '/bgremove/stock/7.webp' },
-  { id: 'stock-8', label: 'Stock 8', url: '/bgremove/stock/8.webp' },
-  { id: 'stock-9', label: 'Stock 9', url: '/bgremove/stock/9.webp' },
-  { id: 'stock-10', label: 'Stock 10', url: '/bgremove/stock/10.webp' },
-  { id: 'stock-11', label: 'Stock 11', url: '/bgremove/stock/11.webp' },
-  { id: 'stock-12', label: 'Stock 12', url: '/bgremove/stock/12.webp' },
-  { id: 'stock-13', label: 'Stock 13', url: '/bgremove/stock/13.webp' },
-  { id: 'stock-14', label: 'Stock 14', url: '/bgremove/stock/14.webp' },
-  { id: 'stock-15', label: 'Stock 15', url: '/bgremove/stock/15.webp' },
-  { id: 'stock-16', label: 'Stock 16', url: '/bgremove/stock/16.webp' },
-  { id: 'stock-17', label: 'Stock 17', url: '/bgremove/stock/17.webp' },
-  { id: 'stock-18', label: 'Stock 18', url: '/bgremove/stock/18.webp' },
-  { id: 'stock-19', label: 'Stock 19', url: '/bgremove/stock/19.webp' },
-  { id: 'stock-20', label: 'Stock 20', url: '/bgremove/stock/20.webp' },
-];
+const PHOTO_PRESETS = Array.from({ length: 20 }, (_, i) => ({
+  id: `stock-${i + 1}`,
+  label: `Stock ${i + 1}`,
+  url: resolveHfAssetUrl(`bgremove/stock/${i + 1}.webp`),
+}));
 
 /** "background." dissolves solid → checkerboard → transparent; subject line never moves. */
 function BackgroundHeadline() {
@@ -2916,8 +2900,8 @@ export default function BGRemoveWorkspace({
                               <span className="font-medium text-white">Blur original background</span>
                               <span className="text-[10.5px] font-normal text-[#999999]">Keeps the detected subject sharp</span>
                             </span>
-                            <span className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${subjectBgBlur > 0 ? 'bg-[#0099ff]' : 'bg-[#262626]'}`}>
-                              <span className={`absolute top-1 h-4 w-4 rounded-full bg-white shadow transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] ${subjectBgBlur > 0 ? 'translate-x-6' : 'translate-x-1'}`} />
+                            <span className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border p-[2px] transition-colors duration-150 ${subjectBgBlur > 0 ? 'border-[#0099ff] bg-[#0099ff]' : 'border-[#3f3f46] bg-[#26262a]'}`}>
+                              <span className={`block h-[18px] w-[18px] rounded-full shadow-sm transition-transform duration-150 ease-out ${subjectBgBlur > 0 ? 'translate-x-[20px] bg-white' : 'translate-x-0 bg-[#e4e4e7]'}`} />
                             </span>
                           </button>
                           {subjectBgBlur > 0 && (
@@ -3224,8 +3208,8 @@ export default function BGRemoveWorkspace({
                           <span className="font-medium text-white">Soft Drop Shadow</span>
                           <span className="text-[10.5px] font-normal text-[#999999]">Adds realistic depth and ground shadow</span>
                         </span>
-                        <span className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${effects.shadow ? 'bg-[#0099ff]' : 'bg-[#262626]'}`}>
-                          <span className={`absolute top-1 h-4 w-4 rounded-full bg-white shadow transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] ${effects.shadow ? 'translate-x-6' : 'translate-x-1'}`} />
+                        <span className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border p-[2px] transition-colors duration-150 ${effects.shadow ? 'border-[#0099ff] bg-[#0099ff]' : 'border-[#3f3f46] bg-[#26262a]'}`}>
+                          <span className={`block h-[18px] w-[18px] rounded-full shadow-sm transition-transform duration-150 ease-out ${effects.shadow ? 'translate-x-[20px] bg-white' : 'translate-x-0 bg-[#e4e4e7]'}`} />
                         </span>
                       </button>
 
@@ -3300,8 +3284,8 @@ export default function BGRemoveWorkspace({
                           <span className="font-medium text-white">Edge Stroke / Sticker</span>
                           <span className="text-[10.5px] font-normal text-[#999999]">Outlines cutout for sticker look</span>
                         </span>
-                        <span className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${effects.stroke ? 'bg-[#0099ff]' : 'bg-[#262626]'}`}>
-                          <span className={`absolute top-1 h-4 w-4 rounded-full bg-white shadow transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] ${effects.stroke ? 'translate-x-6' : 'translate-x-1'}`} />
+                        <span className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border p-[2px] transition-colors duration-150 ${effects.stroke ? 'border-[#0099ff] bg-[#0099ff]' : 'border-[#3f3f46] bg-[#26262a]'}`}>
+                          <span className={`block h-[18px] w-[18px] rounded-full shadow-sm transition-transform duration-150 ease-out ${effects.stroke ? 'translate-x-[20px] bg-white' : 'translate-x-0 bg-[#e4e4e7]'}`} />
                         </span>
                       </button>
 

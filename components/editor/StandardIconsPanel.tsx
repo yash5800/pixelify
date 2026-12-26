@@ -8,10 +8,11 @@ import {
   Download,
   Layers,
   LayoutGrid,
-  LoaderCircle,
   Plus,
   Search,
 } from 'lucide-react';
+import { useOnlineStatus } from '@/hooks/useOnlineStatus';
+import { AssetErrorNotice, AssetGridSkeleton } from './AssetGridSkeleton';
 import {
   ICON_CATEGORIES,
   ICON_COUNTS,
@@ -156,8 +157,9 @@ export default function StandardIconsPanel({
   const [category, setCategory] = useState<IconCategory>(categoryMetas[0]?.id ?? 'standard');
   const [subTag, setSubTag] = useState<string>('All');
   const [icons, setIcons] = useState<IconRecord[]>([]);
+  const { isOnline, justReconnected } = useOnlineStatus();
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(false);
   const [visible, setVisible] = useState(PAGE_SIZE);
   const [selected, setSelected] = useState<IconRecord | null>(null);
   const [options, setOptions] = useState<IconStyleOptions>(() => ({
@@ -195,7 +197,7 @@ export default function StandardIconsPanel({
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    setError('');
+    setError(false);
     loadIconCategory(category)
       .then((records) => {
         if (cancelled) return;
@@ -203,7 +205,7 @@ export default function StandardIconsPanel({
         setVisible(PAGE_SIZE);
       })
       .catch(() => {
-        if (!cancelled) setError('Could not load this icon pack. Try again.');
+        if (!cancelled) setError(true);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -212,6 +214,12 @@ export default function StandardIconsPanel({
       cancelled = true;
     };
   }, [category, reloadToken]);
+
+  useEffect(() => {
+    if (justReconnected && error) {
+      setReloadToken((value) => value + 1);
+    }
+  }, [justReconnected, error]);
 
   const activeCategory = categoryMetas.find((item) => item.id === category) || ICON_CATEGORIES.find((item) => item.id === category);
   const subTags = useMemo(() => {
@@ -254,19 +262,20 @@ export default function StandardIconsPanel({
   if (selected) {
     const colorable = !selected.color;
     return (
-      <div className="flex h-full flex-col">
-        <div className="flex items-center justify-between gap-2">
+      <div className="flex h-full min-h-0 flex-col">
+        <div className="flex shrink-0 items-center justify-between gap-2 px-3.5 pb-2.5">
           <button
             type="button"
             onClick={() => setSelected(null)}
-            className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-white hover:text-[#0099ff]"
+            className="inline-flex cursor-pointer items-center gap-1.5 text-[12px] font-semibold text-white hover:text-[#0099ff]"
           >
             <ArrowLeft size={14} /> All icons
           </button>
           <span className="max-w-[150px] truncate text-[10px] text-[#777777]">{selected.label}</span>
         </div>
 
-        <div className="mt-3 grid place-items-center rounded-[12px] border border-[#262626] bg-[#0d0d0d] p-4">
+        <div className="studio-templates-scroll min-h-0 flex-1 overflow-y-auto px-3.5 pb-4">
+          <div className="grid place-items-center rounded-[12px] border border-[#262626] bg-[#0d0d0d] p-4">
           <span
             className="grid h-[132px] w-[132px] place-items-center [&>svg]:h-full [&>svg]:w-full"
             // eslint-disable-next-line react/no-danger
@@ -532,23 +541,6 @@ export default function StandardIconsPanel({
           </div>
         </div>
 
-        <div className="mt-3.5 space-y-1.5">
-          <button
-            type="button"
-            onClick={() => onAdd(selected, options, scale)}
-            className="flex w-full items-center justify-center gap-1.5 rounded-[9px] bg-[#0099ff] py-2 text-[11.5px] font-semibold text-white transition hover:bg-[#0088e6]"
-          >
-            <Plus size={14} /> Add to canvas
-          </button>
-          <button
-            type="button"
-            onClick={() => downloadIconSvg(selected, options)}
-            className="flex w-full items-center justify-center gap-1.5 rounded-[9px] border border-[#2a2a2a] py-1.5 text-[10.5px] font-medium text-[#cccccc] transition hover:border-[#3a3a3a] hover:text-white"
-          >
-            <Download size={12} /> Download SVG
-          </button>
-        </div>
-
         {pack ? (
           <p className="mt-3 border-t border-[#262626] pt-2 text-[9px] leading-4 text-[#666666]">
             {pack.name} · {pack.license} ·{' '}
@@ -562,13 +554,32 @@ export default function StandardIconsPanel({
             </a>
           </p>
         ) : null}
+        </div>
+
+        <div className="shrink-0 space-y-1.5 border-t border-[#262626] bg-[#141414] px-3.5 py-2.5">
+          <button
+            type="button"
+            onClick={() => onAdd(selected, options, scale)}
+            className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-[9px] bg-[#0099ff] py-2 text-[11.5px] font-semibold text-white transition hover:bg-[#0088e6]"
+          >
+            <Plus size={14} /> Add to canvas
+          </button>
+          <button
+            type="button"
+            onClick={() => downloadIconSvg(selected, options)}
+            className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-[9px] border border-[#2a2a2a] py-1.5 text-[10.5px] font-medium text-[#cccccc] transition hover:border-[#3a3a3a] hover:text-white"
+          >
+            <Download size={12} /> Download SVG
+          </button>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="mb-2 flex items-center justify-between gap-2">
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="shrink-0 px-3.5">
+        <div className="mb-2 flex items-center justify-between gap-2">
         <p className="truncate text-[11px] font-semibold text-[#cccccc]">
           {activeCategory?.label || 'Icons'}
           <span className="ml-1.5 font-normal text-[#666666]">
@@ -648,24 +659,17 @@ export default function StandardIconsPanel({
           />
         </div>
       )}
+      </div>
 
-      <div ref={listScrollRef} className="studio-templates-scroll min-h-0 flex-1 overflow-y-auto">
+      <div ref={listScrollRef} className="studio-templates-scroll min-h-0 flex-1 overflow-y-auto px-3.5 pb-2">
         {loading ? (
-          <div className="flex items-center justify-center gap-2 py-10 text-[11px] text-[#777777]">
-            <LoaderCircle size={14} className="animate-spin" /> Loading{' '}
-            {(ICON_COUNTS[category] || 0).toLocaleString()} icons…
-          </div>
+          <AssetGridSkeleton count={24} columns={4} showLabel={false} />
         ) : error ? (
-          <div className="rounded-[10px] border border-[#ff5577]/30 bg-[#ff5577]/10 px-3 py-2 text-[11px] text-[#ff8fa3]">
-            <p>{error}</p>
-            <button
-              type="button"
-              onClick={() => setReloadToken((value) => value + 1)}
-              className="mt-2 rounded-[7px] border border-[#ff5577]/40 px-2 py-1 text-[10px] font-medium text-white transition hover:bg-[#ff5577]/20"
-            >
-              Retry
-            </button>
-          </div>
+          <AssetErrorNotice
+            isOnline={isOnline}
+            assetLabel="this icon pack"
+            onRetry={() => setReloadToken((value) => value + 1)}
+          />
         ) : filtered.length === 0 ? (
           <div className="rounded-[10px] border border-dashed border-[#2a2a2a] px-4 py-8 text-center text-[11px] text-[#777777]">
             <LayoutGrid size={16} className="mx-auto mb-2 text-[#555555]" />
@@ -705,7 +709,7 @@ export default function StandardIconsPanel({
         )}
       </div>
 
-      <p className="mt-2 border-t border-[#262626] pt-2 text-[9px] leading-4 text-[#666666]">
+      <p className="shrink-0 border-t border-[#262626] px-3.5 py-2 text-[9px] leading-4 text-[#666666]">
         {activeCategory && ICON_PACKS[activeCategory.pack]
           ? `${ICON_PACKS[activeCategory.pack].name} · ${ICON_PACKS[activeCategory.pack].license}`
           : 'Open-source vector icon library · cached locally per pack.'}

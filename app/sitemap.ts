@@ -44,6 +44,7 @@ const STATIC_ROUTES: RouteConfig[] = [
   { path: '/contact/', changeFrequency: 'yearly', priority: 0.4 },
   { path: '/privacy/', changeFrequency: 'yearly', priority: 0.3 },
   { path: '/terms/', changeFrequency: 'yearly', priority: 0.3 },
+  { path: '/forms/guide/', changeFrequency: 'monthly', priority: 0.4 },
 ];
 
 const NON_DEFAULT_LANGUAGES = SITE_LANGUAGES.filter(({ code }) => code !== DEFAULT_LANG);

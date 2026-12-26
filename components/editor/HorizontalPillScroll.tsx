@@ -9,7 +9,31 @@ interface HorizontalPillScrollProps {
   className?: string;
   stripClassName?: string;
   fadeFromColor?: string;
-  arrowVariant?: 'pill' | 'plain';
+  arrowVariant?: 'pill' | 'plain' | 'bare-overlay' | 'curved';
+  arrowSize?: number;
+  arrowTopClass?: string;
+}
+
+function CurvedChevron({ dir, size = 14 }: { dir: 'left' | 'right'; size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2.4}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {dir === 'left' ? (
+        <path d="M15.5 5.5C12.2 8.9 10.5 10.9 10.5 12C10.5 13.1 12.2 15.1 15.5 18.5" />
+      ) : (
+        <path d="M8.5 5.5C11.8 8.9 13.5 10.9 13.5 12C13.5 13.1 11.8 15.1 8.5 18.5" />
+      )}
+    </svg>
+  );
 }
 
 export default function HorizontalPillScroll({
@@ -17,8 +41,9 @@ export default function HorizontalPillScroll({
   ariaLabel,
   className = '',
   stripClassName = 'flex gap-1.5 overflow-x-auto pb-1 scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
-  fadeFromColor = '#141414',
   arrowVariant = 'plain',
+  arrowSize = 22,
+  arrowTopClass = 'top-1/2',
 }: HorizontalPillScrollProps) {
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
@@ -70,7 +95,15 @@ export default function HorizontalPillScroll({
     el.scrollBy({ left: dir * step, behavior: 'smooth' });
   };
 
-  if (arrowVariant === 'plain') {
+  const transparentArrowStyle = {
+    backgroundColor: 'transparent',
+    background: 'none',
+    border: 'none',
+    boxShadow: 'none',
+    backdropFilter: 'none',
+  } as const;
+
+  if (arrowVariant === 'curved') {
     return (
       <div className={`flex min-w-0 items-center gap-1 ${className}`}>
         {canScrollLeft && (
@@ -79,10 +112,9 @@ export default function HorizontalPillScroll({
             onClick={() => scrollByDirection(-1)}
             aria-label={ariaLabel ? `Scroll ${ariaLabel} left` : 'Scroll left'}
             title="Scroll left"
-            style={{ backgroundColor: 'transparent', background: 'none', border: 'none', boxShadow: 'none' }}
-            className="studio-no-focus-ring inline-flex h-7 w-5 shrink-0 cursor-pointer appearance-none items-center justify-center border-0 bg-transparent p-0 text-[#c4c4cc] shadow-none outline-none transition-colors hover:bg-transparent hover:text-white active:scale-95"
+            className="studio-no-focus-ring inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#303036] bg-[#1c1c20] text-[#d4d4d8] shadow-sm transition-all duration-150 hover:border-[#0099ff]/60 hover:bg-[#25252b] hover:text-white active:scale-95"
           >
-            <ChevronLeft size={16} strokeWidth={2.2} />
+            <CurvedChevron dir="left" size={Math.min(16, Math.max(12, arrowSize))} />
           </button>
         )}
 
@@ -96,10 +128,88 @@ export default function HorizontalPillScroll({
             onClick={() => scrollByDirection(1)}
             aria-label={ariaLabel ? `Scroll ${ariaLabel} right` : 'Scroll right'}
             title="Scroll right"
-            style={{ backgroundColor: 'transparent', background: 'none', border: 'none', boxShadow: 'none' }}
-            className="studio-no-focus-ring inline-flex h-7 w-5 shrink-0 cursor-pointer appearance-none items-center justify-center border-0 bg-transparent p-0 text-[#c4c4cc] shadow-none outline-none transition-colors hover:bg-transparent hover:text-white active:scale-95"
+            className="studio-no-focus-ring inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#303036] bg-[#1c1c20] text-[#d4d4d8] shadow-sm transition-all duration-150 hover:border-[#0099ff]/60 hover:bg-[#25252b] hover:text-white active:scale-95"
           >
-            <ChevronRight size={16} strokeWidth={2.2} />
+            <CurvedChevron dir="right" size={Math.min(16, Math.max(12, arrowSize))} />
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  if (arrowVariant === 'plain' || arrowVariant === 'bare-overlay') {
+    if (arrowVariant === 'bare-overlay') {
+      return (
+        <div className={`relative min-w-0 ${className}`}>
+          {canScrollLeft && (
+            <button
+              type="button"
+              onClick={() => scrollByDirection(-1)}
+              aria-label={ariaLabel ? `Scroll ${ariaLabel} left` : 'Scroll left'}
+              title="Scroll left"
+              style={transparentArrowStyle}
+              className={`studio-no-focus-ring absolute left-1.5 ${arrowTopClass} z-10 inline-flex h-11 w-9 -translate-y-1/2 cursor-pointer appearance-none items-center justify-center border-0 bg-transparent p-0 text-white/90 shadow-none outline-none transition-[color,transform] duration-150 hover:scale-110 hover:bg-transparent hover:text-white active:scale-95`}
+            >
+              <ChevronLeft
+                size={arrowSize}
+                strokeWidth={2.3}
+                style={{ filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.7))' }}
+              />
+            </button>
+          )}
+
+          <div ref={scrollerRef} aria-label={ariaLabel} className={`min-w-0 flex-1 ${stripClassName}`}>
+            {children}
+          </div>
+
+          {canScrollRight && (
+            <button
+              type="button"
+              onClick={() => scrollByDirection(1)}
+              aria-label={ariaLabel ? `Scroll ${ariaLabel} right` : 'Scroll right'}
+              title="Scroll right"
+              style={transparentArrowStyle}
+              className={`studio-no-focus-ring absolute right-1.5 ${arrowTopClass} z-10 inline-flex h-11 w-9 -translate-y-1/2 cursor-pointer appearance-none items-center justify-center border-0 bg-transparent p-0 text-white/90 shadow-none outline-none transition-[color,transform] duration-150 hover:scale-110 hover:bg-transparent hover:text-white active:scale-95`}
+            >
+              <ChevronRight
+                size={arrowSize}
+                strokeWidth={2.3}
+                style={{ filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.7))' }}
+              />
+            </button>
+          )}
+        </div>
+      );
+    }
+    return (
+      <div className={`flex min-w-0 items-center gap-1 ${className}`}>
+        {canScrollLeft && (
+          <button
+            type="button"
+            onClick={() => scrollByDirection(-1)}
+            aria-label={ariaLabel ? `Scroll ${ariaLabel} left` : 'Scroll left'}
+            title="Scroll left"
+            style={transparentArrowStyle}
+            className="studio-no-focus-ring inline-flex h-9 w-7 shrink-0 cursor-pointer appearance-none items-center justify-center self-center border-0 bg-transparent p-0 text-[#e4e4e7]/85 shadow-none outline-none transition-[color,transform] duration-150 hover:scale-110 hover:bg-transparent hover:text-white active:scale-95"
+          >
+            <ChevronLeft size={arrowSize} strokeWidth={2.3} />
+          </button>
+        )}
+
+        <div ref={scrollerRef} aria-label={ariaLabel} className={`min-w-0 flex-1 ${stripClassName}`}>
+          {children}
+        </div>
+
+        {canScrollRight && (
+          <button
+            type="button"
+            onClick={() => scrollByDirection(1)}
+            aria-label={ariaLabel ? `Scroll ${ariaLabel} right` : 'Scroll right'}
+            title="Scroll right"
+            style={transparentArrowStyle}
+            className="studio-no-focus-ring inline-flex h-9 w-7 shrink-0 cursor-pointer appearance-none items-center justify-center self-center border-0 bg-transparent p-0 text-[#e4e4e7]/85 shadow-none outline-none transition-[color,transform] duration-150 hover:scale-110 hover:bg-transparent hover:text-white active:scale-95"
+          >
+            <ChevronRight size={arrowSize} strokeWidth={2.3} />
           </button>
         )}
       </div>
@@ -109,22 +219,16 @@ export default function HorizontalPillScroll({
   return (
     <div className={`relative min-w-0 ${className}`}>
       {canScrollLeft && (
-        <div
-          className="pointer-events-none absolute inset-y-0 left-0 z-10 flex items-center pr-4"
-          style={{
-            background: `linear-gradient(90deg, ${fadeFromColor} 38%, transparent 100%)`,
-          }}
+        <button
+          type="button"
+          onClick={() => scrollByDirection(-1)}
+          aria-label={ariaLabel ? `Scroll ${ariaLabel} left` : 'Scroll left'}
+          title="Scroll left"
+          style={transparentArrowStyle}
+          className="studio-no-focus-ring absolute left-0 top-1/2 z-10 inline-flex h-10 w-8 -translate-y-1/2 cursor-pointer appearance-none items-center justify-center border-0 bg-transparent p-0 text-[#e4e4e7]/85 shadow-none outline-none transition-[color,transform] duration-150 hover:scale-110 hover:bg-transparent hover:text-white active:scale-95"
         >
-          <button
-            type="button"
-            onClick={() => scrollByDirection(-1)}
-            aria-label={ariaLabel ? `Scroll ${ariaLabel} left` : 'Scroll left'}
-            title="Scroll left"
-            className="pointer-events-auto grid h-6 w-6 cursor-pointer place-items-center rounded-full border border-[#2f2f2f] bg-[#1a1a1a]/95 text-[#d4d4d4] shadow-[0_2px_8px_rgba(0,0,0,0.45)] transition hover:border-[#0099ff]/60 hover:bg-[#242424] hover:text-white active:scale-95"
-          >
-            <ChevronLeft size={13} strokeWidth={2.2} />
-          </button>
-        </div>
+          <ChevronLeft size={arrowSize} strokeWidth={2.3} />
+        </button>
       )}
 
       <div ref={scrollerRef} aria-label={ariaLabel} className={stripClassName}>
@@ -132,22 +236,16 @@ export default function HorizontalPillScroll({
       </div>
 
       {canScrollRight && (
-        <div
-          className="pointer-events-none absolute inset-y-0 right-0 z-10 flex items-center pl-4"
-          style={{
-            background: `linear-gradient(270deg, ${fadeFromColor} 38%, transparent 100%)`,
-          }}
+        <button
+          type="button"
+          onClick={() => scrollByDirection(1)}
+          aria-label={ariaLabel ? `Scroll ${ariaLabel} right` : 'Scroll right'}
+          title="Scroll right"
+          style={transparentArrowStyle}
+          className="studio-no-focus-ring absolute right-0 top-1/2 z-10 inline-flex h-10 w-8 -translate-y-1/2 cursor-pointer appearance-none items-center justify-center border-0 bg-transparent p-0 text-[#e4e4e7]/85 shadow-none outline-none transition-[color,transform] duration-150 hover:scale-110 hover:bg-transparent hover:text-white active:scale-95"
         >
-          <button
-            type="button"
-            onClick={() => scrollByDirection(1)}
-            aria-label={ariaLabel ? `Scroll ${ariaLabel} right` : 'Scroll right'}
-            title="Scroll right"
-            className="pointer-events-auto grid h-6 w-6 cursor-pointer place-items-center rounded-full border border-[#2f2f2f] bg-[#1a1a1a]/95 text-[#d4d4d4] shadow-[0_2px_8px_rgba(0,0,0,0.45)] transition hover:border-[#0099ff]/60 hover:bg-[#242424] hover:text-white active:scale-95"
-          >
-            <ChevronRight size={13} strokeWidth={2.2} />
-          </button>
-        </div>
+          <ChevronRight size={arrowSize} strokeWidth={2.3} />
+        </button>
       )}
     </div>
   );

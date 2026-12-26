@@ -15,8 +15,23 @@ export type ChartKind =
   | 'area'
   | 'pie'
   | 'donut'
+  | 'scatter'
+  | 'radar'
+  | 'funnel'
+  | 'gauge'
+  | 'heatmap'
+  | 'histogram'
+  | 'waterfall'
+  | 'treemap'
   | 'progress'
   | 'kpi';
+
+export interface ChartSeries {
+  id: string;
+  name: string;
+  data: number[];
+  color?: string;
+}
 
 export interface ChartSpec {
   kind: ChartKind;
@@ -24,8 +39,33 @@ export interface ChartSpec {
   labels: string[];
   palette: string[];
   title?: string;
+  subtitle?: string;
+  footnote?: string;
+  /** Multi-series dataset (takes precedence over legacy values/labels when set). */
+  categories?: string[];
+  series?: ChartSeries[];
+  stacked?: boolean;
+  smooth?: boolean;
   /** Show the value on each mark. */
   showValues?: boolean;
+  showLegend?: boolean;
+  legendPosition?: 'top' | 'bottom' | 'left' | 'right';
+  showGridlines?: boolean;
+  showAxes?: boolean;
+  showXAxis?: boolean;
+  showYAxis?: boolean;
+  xAxisTitle?: string;
+  yAxisTitle?: string;
+  labelColumnTitle?: string;
+  sourceUrl?: string;
+  colorBy?: 'series' | 'category' | 'primary';
+  aggregateData?: 'none' | 'sum' | 'avg' | 'count' | 'min' | 'max';
+  barCornerRadius?: number;
+  gradient?: boolean;
+  background?: string;
+  borderRadius?: number;
+  textColor?: string;
+  fontFamily?: string;
 }
 
 export type GridVariant = 'plain' | 'striped' | 'lines' | 'cards';
@@ -40,27 +80,91 @@ export interface GridSpec {
 export type FormFieldKind =
   | 'text'
   | 'email'
+  | 'phone'
+  | 'number'
+  | 'date'
+  | 'time'
   | 'textarea'
   | 'select'
   | 'checkbox'
+  | 'multiselect'
   | 'radio'
+  | 'scale'
+  | 'radio-grid'
+  | 'checkbox-grid'
+  | 'toggle'
   | 'rating'
+  | 'file'
+  | 'heading'
   | 'button'
   | 'signature'
   | 'divider';
 
+export type FormValidationRule = 'none' | 'email' | 'phone' | 'numeric' | 'minLength';
+
 export interface FormField {
+  id?: string;
   kind: FormFieldKind;
   label: string;
   placeholder?: string;
+  helperText?: string;
   options?: string[];
+  rows?: string[];
+  scaleMin?: number;
+  scaleMax?: number;
+  scaleMinLabel?: string;
+  scaleMaxLabel?: string;
+  required?: boolean;
+  colSpan?: 1 | 2;
+  validation?: FormValidationRule;
+  errorMessage?: string;
+  defaultValue?: string | boolean;
 }
 
 export interface FormSpec {
   title?: string;
   description?: string;
   fields: FormField[];
-  variant: 'card' | 'minimal';
+  variant: 'card' | 'minimal' | 'split';
+  tone?: 'auto' | 'dark' | 'light' | 'custom';
+  columns?: 1 | 2;
+  accentColor?: string;
+  backgroundColor?: string;
+  borderColor?: string;
+  textColor?: string;
+  borderRadius?: number;
+  spacing?: 'compact' | 'normal' | 'relaxed';
+  showValidationPreview?: boolean;
+  submitLabel?: string;
+  /** Optional Canva-grade printable/editorial document styling tokens. */
+  templateStyle?: 'modern' | 'pastel-gradient' | 'corporate-sections' | 'editorial-serif' | 'minimal-lines';
+  headerBg?: string;
+  bodyGradient?: string;
+  sectionBarColor?: string;
+  fieldLayout?: 'stacked' | 'inline' | 'dotted';
+  titleFont?: string;
+  bodyFont?: string;
+  titleSize?: number;
+  fontSize?: number;
+  ephemeralShare?: {
+    slug: string;
+    expiresAt: string;
+    ownerToken?: string;
+    notifyEmail?: string | null;
+  };
+}
+
+export interface SheetCellFormat {
+  type?: 'text' | 'number' | 'currency' | 'percent' | 'date';
+  currency?: string;
+  decimals?: number;
+  bold?: boolean;
+  italic?: boolean;
+  bgColor?: string;
+  textColor?: string;
+  align?: 'left' | 'center' | 'right';
+  /** Status-pill background behind the cell text (Canva-style chips). */
+  badgeColor?: string;
 }
 
 export interface SheetSpec {
@@ -69,12 +173,63 @@ export interface SheetSpec {
   rows: string[][];
   /** Show the A/B/C column header row. */
   showGridLetters?: boolean;
+  /** Optional raw Univer IWorkbookData snapshot for full fidelity round-trip editing. */
+  univerSnapshot?: Record<string, unknown>;
+  /** Optional cell formats keyed by "r:c" (row 0 = header, row 1+ = data rows). */
+  cellFormats?: Record<string, SheetCellFormat>;
+  /** Optional formulas keyed by "r:c". */
+  formulas?: Record<string, string>;
+  colWidths?: number[];
+  theme?: 'auto' | 'dark' | 'light' | 'accent';
+}
+
+export type MockupDeviceKind =
+  | 'phone'
+  | 'android'
+  | 'tablet'
+  | 'laptop'
+  | 'desktop'
+  | 'watch'
+  | 'browser'
+  | 'social-post'
+  | 'dashboard'
+  | 'slide'
+  | 'card'
+  | 'poster'
+  | 'magazine'
+  | 'book'
+  | 'packaging'
+  | 'tshirt'
+  | 'label';
+
+export interface MockupPoint {
+  x: number; // normalized 0..1 relative to photo width
+  y: number; // normalized 0..1 relative to photo height
 }
 
 export interface MockupSpec {
-  device: 'phone' | 'tablet' | 'laptop' | 'browser' | 'card' | 'poster' | 'tshirt';
-  tone: 'light' | 'dark';
+  device: MockupDeviceKind;
+  tone: 'light' | 'dark' | 'silver' | 'gold' | 'custom';
   label?: string;
+  frameColor?: string;
+  screenSrc?: string;
+  screenFit?: 'cover' | 'contain';
+  screenOffsetX?: number;
+  screenOffsetY?: number;
+  screenZoom?: number;
+  screenBackground?: string;
+  reflection?: boolean;
+  dropShadow?: boolean;
+  tiltX?: number;
+  tiltY?: number;
+  backdrop?: string;
+  /** Optional photo-backed real-life mockup fields. */
+  mode?: 'vector' | 'photo';
+  basePhotoSrc?: string;
+  overlayMaskSrc?: string;
+  photoQuad?: [MockupPoint, MockupPoint, MockupPoint, MockupPoint]; // TL, TR, BR, BL
+  screenBlendMode?: 'normal' | 'multiply' | 'overlay' | 'screen';
+  lightingOpacity?: number;
 }
 
 export type AudioMotif =
@@ -99,7 +254,22 @@ export type ElementAnimation =
   | 'spin'
   | 'bounce'
   | 'slide'
-  | 'blink';
+  | 'blink'
+  | 'typewriter'
+  | 'ascend'
+  | 'shift'
+  | 'merge'
+  | 'block'
+  | 'burst'
+  | 'roll'
+  | 'skate'
+  | 'pan'
+  | 'rise'
+  | 'pop'
+  | 'zoom'
+  | 'breathe'
+  | 'tumble'
+  | 'wiggle';
 
 export type BrushId =
   | 'pen'
@@ -826,4 +996,19 @@ export const ANIMATION_CLASS: Record<ElementAnimation, string> = {
   bounce: 'pixelify-anim-bounce',
   slide: 'pixelify-anim-slide',
   blink: 'pixelify-anim-blink',
+  typewriter: 'pixelify-anim-typewriter',
+  ascend: 'pixelify-anim-ascend',
+  shift: 'pixelify-anim-shift',
+  merge: 'pixelify-anim-merge',
+  block: 'pixelify-anim-block',
+  burst: 'pixelify-anim-burst',
+  roll: 'pixelify-anim-roll',
+  skate: 'pixelify-anim-skate',
+  pan: 'pixelify-anim-pan',
+  rise: 'pixelify-anim-rise',
+  pop: 'pixelify-anim-pop',
+  zoom: 'pixelify-anim-zoom',
+  breathe: 'pixelify-anim-breathe',
+  tumble: 'pixelify-anim-tumble',
+  wiggle: 'pixelify-anim-wiggle',
 };

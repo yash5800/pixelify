@@ -6,6 +6,10 @@ import { MOTION_TEMPLATES } from './motionTemplates';
 import { OPEN_SOURCE_STUDIO_TEMPLATES } from './openSourceTemplateSet';
 import { PLATFORM_TEMPLATES } from './platformTemplates';
 import { PREMIUM_PILOT_TEMPLATES } from './premiumPilot';
+import { SMART_REAL_TEMPLATES } from './smartTemplates';
+import { DEPTH_SHOWCASE_TEMPLATES } from './depthShowcaseTemplates';
+import { A4_FORM_TEMPLATES } from './a4FormTemplates';
+import { DOMAIN_SHEET_TEMPLATES } from './domainSheetTemplates';
 import { CONVERTED_CANVIX_TEMPLATES } from './convertedCanvixTemplates';
 import { withTemplateVariants } from '../../lib/templateVariants';
 
@@ -40,6 +44,7 @@ export type StarterTemplateId =
   | 'resume-a4-modern'
   | 'doc-auto-brief'
   | `doc-${string}`
+  | `smart-${string}`
   | `ig-${string}`
   | `yt-${string}`
   | `fb-${string}`
@@ -51,6 +56,9 @@ export type StarterTemplateId =
   | `resume-${string}`
   | `motion-${string}`
   | `premium-${string}`
+  | `depth-${string}`
+  | `a4-form-${string}`
+  | `sheet-dash-${string}`
   | `opensource-${number}`
   | `canvix-${string}`;
 
@@ -208,10 +216,10 @@ const BASE_STUDIO_TEMPLATES: StudioTemplateDefinition[] = [
     headline: 'Ideas,\nmade editable.',
     headlineFont: 'Plus Jakarta Sans',
     ink: '#F6F8FC',
-    previewImage: '/template-assets/presenter-with-dashboard.svg',
+    previewImage: 'https://huggingface.co/datasets/Pixelify/assets/resolve/main/template-assets/presenter-with-dashboard.svg',
     layers: [
       circle('Blue halo', 0.66, 0.13, 0.3, 0.3, '#176A9A', { opacity: 0.5 }),
-      image('Dashboard illustration', '/template-assets/presenter-with-dashboard.svg', 0.55, 0.2, 0.4, 0.58),
+      image('Dashboard illustration', 'https://huggingface.co/datasets/Pixelify/assets/resolve/main/template-assets/presenter-with-dashboard.svg', 0.55, 0.2, 0.4, 0.58),
       text('Eyebrow', 'PIXELIFY / STUDIO', 0.08, 0.14, 0.58, 0.06, 'Space Grotesk', 0.022, '#55C8FF', '700', { uppercase: true, letterSpacing: 2 }),
       text('Headline', 'Ideas,\nmade editable.', 0.08, 0.29, 0.58, 0.3, 'Plus Jakarta Sans', 0.068, '#F6F8FC', '800', { lineHeight: 1.02 }),
       text('Supporting line', 'A little more room to create.', 0.08, 0.64, 0.48, 0.08, 'Inter', 0.024, '#BBC7D6', '500'),
@@ -228,10 +236,10 @@ const BASE_STUDIO_TEMPLATES: StudioTemplateDefinition[] = [
     headline: 'Small frame.\nBig feeling.',
     headlineFont: 'DM Serif Display',
     ink: '#26354A',
-    previewImage: '/template-assets/instant-camera.svg',
+    previewImage: 'https://huggingface.co/datasets/Pixelify/assets/resolve/main/template-assets/instant-camera.svg',
     layers: [
       circle('Warm backdrop', 0.58, 0.2, 0.34, 0.34, '#F2C49A'),
-      image('Camera illustration', '/template-assets/instant-camera.svg', 0.52, 0.19, 0.43, 0.56),
+      image('Camera illustration', 'https://huggingface.co/datasets/Pixelify/assets/resolve/main/template-assets/instant-camera.svg', 0.52, 0.19, 0.43, 0.56),
       text('Eyebrow', 'OBJECTS / 01', 0.09, 0.15, 0.46, 0.05, 'Montserrat', 0.018, '#E96C4B', '700', { letterSpacing: 2 }),
       text('Headline', 'Small frame.\nBig feeling.', 0.09, 0.3, 0.55, 0.27, 'DM Serif Display', 0.062, '#26354A', 'normal', { lineHeight: 1.08 }),
       text('Description', 'Keep the moments\nthat move you.', 0.1, 0.62, 0.4, 0.12, 'Inter', 0.023, '#596677', '500', { lineHeight: 1.3 }),
@@ -248,10 +256,10 @@ const BASE_STUDIO_TEMPLATES: StudioTemplateDefinition[] = [
     headline: 'CITY\nAFTER DARK',
     headlineFont: 'Bebas Neue',
     ink: '#FFF8EC',
-    previewImage: '/template-assets/skater-in-the-city.svg',
+    previewImage: 'https://huggingface.co/datasets/Pixelify/assets/resolve/main/template-assets/skater-in-the-city.svg',
     layers: [
       circle('Moon', 0.72, 0.1, 0.17, 0.17, '#F2B84B'),
-      image('City illustration', '/template-assets/skater-in-the-city.svg', 0.38, 0.4, 0.58, 0.48),
+      image('City illustration', 'https://huggingface.co/datasets/Pixelify/assets/resolve/main/template-assets/skater-in-the-city.svg', 0.38, 0.4, 0.58, 0.48),
       text('Eyebrow', 'FRIDAY / 9 PM', 0.08, 0.12, 0.55, 0.05, 'Space Grotesk', 0.021, '#F2B84B', '700', { letterSpacing: 2 }),
       text('Headline', 'CITY\nAFTER DARK', 0.08, 0.24, 0.74, 0.3, 'Bebas Neue', 0.092, '#FFF8EC', '700', { lineHeight: 0.92 }),
       text('Venue', 'THE OLD DEPOT  ·  ALL AGES', 0.08, 0.62, 0.64, 0.06, 'Montserrat', 0.018, '#F6D8A1', '700', { letterSpacing: 1 }),
@@ -267,10 +275,10 @@ const BASE_STUDIO_TEMPLATES: StudioTemplateDefinition[] = [
     headline: 'MAKE\nYOUR MARK',
     headlineFont: 'Syne',
     ink: '#172621',
-    previewImage: '/template-assets/phone-content-creator.svg',
+    previewImage: 'https://huggingface.co/datasets/Pixelify/assets/resolve/main/template-assets/phone-content-creator.svg',
     layers: [
       circle('Coral accent', 0.65, 0.16, 0.26, 0.26, '#F06449'),
-      image('Creator illustration', '/template-assets/phone-content-creator.svg', 0.49, 0.2, 0.47, 0.59),
+      image('Creator illustration', 'https://huggingface.co/datasets/Pixelify/assets/resolve/main/template-assets/phone-content-creator.svg', 0.49, 0.2, 0.47, 0.59),
       text('Eyebrow', 'THE CREATOR EDITION', 0.08, 0.14, 0.62, 0.05, 'Space Grotesk', 0.019, '#334D36', '700', { letterSpacing: 1.5 }),
       text('Headline', 'MAKE\nYOUR MARK', 0.08, 0.31, 0.56, 0.28, 'Syne', 0.077, '#172621', '800', { lineHeight: 0.98 }),
       text('Supporting line', 'Ideas worth putting\nyour name on.', 0.09, 0.66, 0.4, 0.11, 'Inter', 0.023, '#334D36', '500', { lineHeight: 1.25 }),
@@ -286,11 +294,11 @@ const BASE_STUDIO_TEMPLATES: StudioTemplateDefinition[] = [
     headline: 'FRESH\nON THE MOVE',
     headlineFont: 'Anton',
     ink: '#2A2224',
-    previewImage: '/template-assets/sneaker-studio.svg',
+    previewImage: 'https://huggingface.co/datasets/Pixelify/assets/resolve/main/template-assets/sneaker-studio.svg',
     layers: [
       circle('Sale badge', 0.7, 0.11, 0.22, 0.22, '#CF4C39'),
       text('Sale badge text', '40%\nOFF', 0.73, 0.16, 0.16, 0.11, 'Bebas Neue', 0.036, '#FFF7EB', '700', { align: 'center', lineHeight: 0.9 }),
-      image('Sneaker illustration', '/template-assets/sneaker-studio.svg', 0.43, 0.4, 0.55, 0.39),
+      image('Sneaker illustration', 'https://huggingface.co/datasets/Pixelify/assets/resolve/main/template-assets/sneaker-studio.svg', 0.43, 0.4, 0.55, 0.39),
       text('Eyebrow', 'LIMITED WEEKEND DROP', 0.08, 0.14, 0.61, 0.05, 'Montserrat', 0.018, '#CF4C39', '700', { letterSpacing: 1.5 }),
       text('Headline', 'FRESH\nON THE MOVE', 0.08, 0.28, 0.62, 0.27, 'Anton', 0.078, '#2A2224', 'normal', { lineHeight: 0.98 }),
       text('Description', 'Your next favorite\nstarts here.', 0.09, 0.61, 0.42, 0.11, 'Inter', 0.022, '#624D4B', '500', { lineHeight: 1.25 }),
@@ -306,10 +314,10 @@ const BASE_STUDIO_TEMPLATES: StudioTemplateDefinition[] = [
     headline: 'Make room\nfor good ideas.',
     headlineFont: 'Cormorant Garamond',
     ink: '#1C2637',
-    previewImage: '/template-assets/photographer-on-location.svg',
+    previewImage: 'https://huggingface.co/datasets/Pixelify/assets/resolve/main/template-assets/photographer-on-location.svg',
     layers: [
       rect('Blue edge', 0.08, 0.12, 0.018, 0.75, '#245BCE', { borderRadius: 9 }),
-      image('Photographer illustration', '/template-assets/photographer-on-location.svg', 0.57, 0.42, 0.36, 0.42),
+      image('Photographer illustration', 'https://huggingface.co/datasets/Pixelify/assets/resolve/main/template-assets/photographer-on-location.svg', 0.57, 0.42, 0.36, 0.42),
       text('Eyebrow', 'A NOTE TO SELF', 0.14, 0.16, 0.5, 0.05, 'Space Grotesk', 0.018, '#245BCE', '700', { letterSpacing: 2 }),
       text('Quote', 'Make room\nfor good ideas.', 0.14, 0.31, 0.72, 0.29, 'Cormorant Garamond', 0.074, '#1C2637', '700', { lineHeight: 1.02 }),
       text('Attribution', '— THE CREATIVE PRACTICE', 0.15, 0.68, 0.52, 0.06, 'Montserrat', 0.015, '#667184', '600', { letterSpacing: 1 }),
@@ -325,10 +333,10 @@ const BASE_STUDIO_TEMPLATES: StudioTemplateDefinition[] = [
     headline: 'Good food,\nslow moments.',
     headlineFont: 'Playfair Display',
     ink: '#FFF7E8',
-    previewImage: '/template-assets/chef-finishing-a-dish.svg',
+    previewImage: 'https://huggingface.co/datasets/Pixelify/assets/resolve/main/template-assets/chef-finishing-a-dish.svg',
     layers: [
       circle('Golden glow', 0.62, 0.23, 0.29, 0.29, '#387766'),
-      image('Chef illustration', '/template-assets/chef-finishing-a-dish.svg', 0.53, 0.28, 0.42, 0.52),
+      image('Chef illustration', 'https://huggingface.co/datasets/Pixelify/assets/resolve/main/template-assets/chef-finishing-a-dish.svg', 0.53, 0.28, 0.42, 0.52),
       text('Eyebrow', 'FROM THE KITCHEN', 0.08, 0.14, 0.58, 0.05, 'Montserrat', 0.018, '#F5B45F', '700', { letterSpacing: 1.5 }),
       text('Headline', 'Good food,\nslow moments.', 0.08, 0.3, 0.62, 0.27, 'Playfair Display', 0.062, '#FFF7E8', '700', { lineHeight: 1.08 }),
       text('Description', 'Seasonal plates.\nA table for everyone.', 0.09, 0.64, 0.43, 0.12, 'Inter', 0.022, '#D7E6D8', '500', { lineHeight: 1.3 }),
@@ -344,10 +352,10 @@ const BASE_STUDIO_TEMPLATES: StudioTemplateDefinition[] = [
     headline: 'A clearer way\nto grow.',
     headlineFont: 'Space Grotesk',
     ink: '#172B42',
-    previewImage: '/template-assets/presenter-with-dashboard.svg',
+    previewImage: 'https://huggingface.co/datasets/Pixelify/assets/resolve/main/template-assets/presenter-with-dashboard.svg',
     layers: [
       rect('Blue panel', 0.69, 0, 0.31, 1, '#D1E6F3'),
-      image('Presenter illustration', '/template-assets/presenter-with-dashboard.svg', 0.56, 0.18, 0.42, 0.62),
+      image('Presenter illustration', 'https://huggingface.co/datasets/Pixelify/assets/resolve/main/template-assets/presenter-with-dashboard.svg', 0.56, 0.18, 0.42, 0.62),
       text('Eyebrow', 'BRAND STRATEGY  /  2026', 0.08, 0.18, 0.62, 0.06, 'Space Grotesk', 0.019, '#1F71C8', '700', { letterSpacing: 1.4 }),
       text('Headline', 'A clearer way\nto grow.', 0.08, 0.34, 0.62, 0.28, 'Plus Jakarta Sans', 0.064, '#172B42', '800', { lineHeight: 1.04 }),
       text('Subtitle', 'A practical plan for what comes next', 0.09, 0.67, 0.55, 0.08, 'Inter', 0.021, '#536B7D', '500'),
@@ -363,10 +371,10 @@ const BASE_STUDIO_TEMPLATES: StudioTemplateDefinition[] = [
     headline: 'ATELIER\nORME',
     headlineFont: 'Cinzel',
     ink: '#F3E9D8',
-    previewImage: '/template-assets/creative-director-desk.svg',
+    previewImage: 'https://huggingface.co/datasets/Pixelify/assets/resolve/main/template-assets/creative-director-desk.svg',
     layers: [
       rect('Top rule', 0.08, 0.11, 0.84, 0.003, '#78685A'),
-      image('Studio illustration', '/template-assets/creative-director-desk.svg', 0.57, 0.22, 0.35, 0.43),
+      image('Studio illustration', 'https://huggingface.co/datasets/Pixelify/assets/resolve/main/template-assets/creative-director-desk.svg', 0.57, 0.22, 0.35, 0.43),
       text('Eyebrow', 'OBJECTS  /  STUDIO  /  2026', 0.08, 0.15, 0.65, 0.05, 'Montserrat', 0.015, '#D5BFA2', '600', { letterSpacing: 1.6 }),
       text('Wordmark', 'ATELIER\nORME', 0.08, 0.31, 0.66, 0.29, 'Cinzel', 0.074, '#F3E9D8', '700', { lineHeight: 0.98, letterSpacing: 2 }),
       text('Descriptor', 'DESIGN WITH INTENTION', 0.09, 0.7, 0.53, 0.05, 'Space Grotesk', 0.015, '#D5BFA2', '500', { letterSpacing: 1.8 }),
@@ -383,10 +391,10 @@ const BASE_STUDIO_TEMPLATES: StudioTemplateDefinition[] = [
     headline: 'Meet me\nat the market.',
     headlineFont: 'Abril Fatface',
     ink: '#263A2D',
-    previewImage: '/template-assets/chef-finishing-a-dish.svg',
+    previewImage: 'https://huggingface.co/datasets/Pixelify/assets/resolve/main/template-assets/chef-finishing-a-dish.svg',
     layers: [
       circle('Sun shape', 0.71, 0.1, 0.2, 0.2, '#E7A449'),
-      image('Market maker illustration', '/template-assets/chef-finishing-a-dish.svg', 0.54, 0.33, 0.4, 0.48),
+      image('Market maker illustration', 'https://huggingface.co/datasets/Pixelify/assets/resolve/main/template-assets/chef-finishing-a-dish.svg', 0.54, 0.33, 0.4, 0.48),
       text('Eyebrow', 'FRESH FINDS  ·  EVERY SUNDAY', 0.08, 0.14, 0.72, 0.05, 'Space Grotesk', 0.017, '#D94E32', '700', { letterSpacing: 1 }),
       text('Headline', 'Meet me\nat the market.', 0.08, 0.29, 0.65, 0.29, 'Abril Fatface', 0.065, '#263A2D', 'normal', { lineHeight: 1.06 }),
       text('Details', 'LOCAL FOOD  /  FLOWERS  /  GOOD COMPANY', 0.09, 0.68, 0.72, 0.07, 'Montserrat', 0.014, '#52654B', '700', { letterSpacing: 0.8 }),
@@ -403,11 +411,11 @@ const BASE_STUDIO_TEMPLATES: StudioTemplateDefinition[] = [
     headline: 'Kimberly\nNguyen',
     headlineFont: 'DM Serif Display',
     ink: '#1C3440',
-    previewImage: '/template-assets/presenter-with-dashboard.svg',
+    previewImage: 'https://huggingface.co/datasets/Pixelify/assets/resolve/main/template-assets/presenter-with-dashboard.svg',
     layers: [
       rect('Portrait panel', 0.68, 0, 0.32, 1, '#CDE0DF'),
       circle('Portrait frame', 0.68, 0.18, 0.25, 0.25, '#E5B9A0'),
-      image('Profile illustration', '/template-assets/presenter-with-dashboard.svg', 0.63, 0.22, 0.34, 0.5),
+      image('Profile illustration', 'https://huggingface.co/datasets/Pixelify/assets/resolve/main/template-assets/presenter-with-dashboard.svg', 0.63, 0.22, 0.34, 0.5),
       text('Eyebrow', 'CREATIVE DIRECTION  /  PORTFOLIO', 0.08, 0.16, 0.64, 0.05, 'Montserrat', 0.014, '#D77E63', '700', { letterSpacing: 0.7 }),
       text('Name', 'Kimberly\nNguyen', 0.08, 0.34, 0.62, 0.24, 'DM Serif Display', 0.064, '#1C3440', 'normal', { lineHeight: 1.02 }),
       text('Role', 'BRAND DESIGNER & ART DIRECTOR', 0.09, 0.65, 0.59, 0.06, 'Space Grotesk', 0.017, '#42616B', '700', { letterSpacing: 0.7 }),
@@ -423,10 +431,10 @@ const BASE_STUDIO_TEMPLATES: StudioTemplateDefinition[] = [
     headline: 'NEW\nPERSPECTIVES',
     headlineFont: 'Bebas Neue',
     ink: '#191919',
-    previewImage: '/template-assets/artist-painting-mural.svg',
+    previewImage: 'https://huggingface.co/datasets/Pixelify/assets/resolve/main/template-assets/artist-painting-mural.svg',
     layers: [
       rect('Orange side bar', 0.08, 0.14, 0.024, 0.65, '#E34B32'),
-      image('Artist illustration', '/template-assets/artist-painting-mural.svg', 0.53, 0.42, 0.4, 0.4),
+      image('Artist illustration', 'https://huggingface.co/datasets/Pixelify/assets/resolve/main/template-assets/artist-painting-mural.svg', 0.53, 0.42, 0.4, 0.4),
       text('Eyebrow', 'EXHIBITION  /  14—28 JUNE', 0.14, 0.16, 0.59, 0.05, 'Space Grotesk', 0.018, '#E34B32', '700', { letterSpacing: 1.2 }),
       text('Headline', 'NEW\nPERSPECTIVES', 0.14, 0.3, 0.76, 0.3, 'Bebas Neue', 0.09, '#191919', 'normal', { lineHeight: 0.94, letterSpacing: 0.5 }),
       text('Venue', 'NORTH ROOM GALLERY', 0.14, 0.68, 0.5, 0.06, 'Montserrat', 0.018, '#323232', '700', { letterSpacing: 1.3 }),
@@ -442,10 +450,10 @@ const BASE_STUDIO_TEMPLATES: StudioTemplateDefinition[] = [
     headline: 'Slow down.\nCome back.',
     headlineFont: 'Cormorant Garamond',
     ink: '#324138',
-    previewImage: '/template-assets/gardener-at-work.svg',
+    previewImage: 'https://huggingface.co/datasets/Pixelify/assets/resolve/main/template-assets/gardener-at-work.svg',
     layers: [
       circle('Rose accent', 0.69, 0.12, 0.18, 0.18, '#D5AAA0'),
-      image('Garden illustration', '/template-assets/gardener-at-work.svg', 0.55, 0.32, 0.39, 0.48),
+      image('Garden illustration', 'https://huggingface.co/datasets/Pixelify/assets/resolve/main/template-assets/gardener-at-work.svg', 0.55, 0.32, 0.39, 0.48),
       text('Eyebrow', 'A LITTLE SPACE FOR YOU', 0.08, 0.15, 0.62, 0.05, 'Montserrat', 0.016, '#B47768', '700', { letterSpacing: 1.2 }),
       text('Headline', 'Slow down.\nCome back.', 0.08, 0.31, 0.67, 0.27, 'Cormorant Garamond', 0.074, '#324138', '600', { lineHeight: 1.02 }),
       text('Script accent', 'breathe easy', 0.1, 0.62, 0.4, 0.09, 'Dancing Script', 0.04, '#B47768', '700'),
@@ -461,10 +469,10 @@ const BASE_STUDIO_TEMPLATES: StudioTemplateDefinition[] = [
     headline: 'GOOD\nIDEAS ONLY',
     headlineFont: 'Bungee',
     ink: '#FFF1D6',
-    previewImage: '/template-assets/phone-content-creator.svg',
+    previewImage: 'https://huggingface.co/datasets/Pixelify/assets/resolve/main/template-assets/phone-content-creator.svg',
     layers: [
       circle('Lime burst', 0.69, 0.11, 0.22, 0.22, '#D6F46A'),
-      image('Creator illustration', '/template-assets/phone-content-creator.svg', 0.55, 0.39, 0.4, 0.42),
+      image('Creator illustration', 'https://huggingface.co/datasets/Pixelify/assets/resolve/main/template-assets/phone-content-creator.svg', 0.55, 0.39, 0.4, 0.42),
       text('Eyebrow', 'MAKE A SCENE  /  ISSUE 01', 0.08, 0.14, 0.64, 0.05, 'Space Mono', 0.017, '#D6F46A', '700', { letterSpacing: 0.5 }),
       text('Headline', 'GOOD\nIDEAS ONLY', 0.08, 0.28, 0.72, 0.31, 'Bungee', 0.071, '#FFF1D6', 'normal', { lineHeight: 1.02 }),
       text('Supporting line', 'For people who make things happen.', 0.09, 0.66, 0.62, 0.07, 'Outfit', 0.022, '#311E1B', '700'),
@@ -481,9 +489,9 @@ const BASE_STUDIO_TEMPLATES: StudioTemplateDefinition[] = [
     headline: 'Wear the\nunexpected.',
     headlineFont: 'Playfair Display',
     ink: '#F4EBDD',
-    previewImage: '/template-assets/photographer-on-location.svg',
+    previewImage: 'https://huggingface.co/datasets/Pixelify/assets/resolve/main/template-assets/photographer-on-location.svg',
     layers: [
-      image('Photographer illustration', '/template-assets/photographer-on-location.svg', 0.56, 0.26, 0.37, 0.53),
+      image('Photographer illustration', 'https://huggingface.co/datasets/Pixelify/assets/resolve/main/template-assets/photographer-on-location.svg', 0.56, 0.26, 0.37, 0.53),
       text('Eyebrow', 'THE FORM  /  AUTUMN 2026', 0.08, 0.14, 0.66, 0.05, 'Montserrat', 0.016, '#E9D9BD', '600', { letterSpacing: 1.6 }),
       text('Headline', 'Wear the\nunexpected.', 0.08, 0.3, 0.68, 0.28, 'Playfair Display', 0.065, '#F4EBDD', '700', { lineHeight: 1.02 }),
       text('Subhead', 'A study in shape, texture, and light.', 0.09, 0.64, 0.55, 0.08, 'Cormorant Garamond', 0.028, '#E9D9BD', '600'),
@@ -500,10 +508,10 @@ const BASE_STUDIO_TEMPLATES: StudioTemplateDefinition[] = [
     headline: 'Make\nuseful noise.',
     headlineFont: 'Syne',
     ink: '#18242F',
-    previewImage: '/template-assets/remote-worker-window.svg',
+    previewImage: 'https://huggingface.co/datasets/Pixelify/assets/resolve/main/template-assets/remote-worker-window.svg',
     layers: [
       rect('Blue frame', 0.72, 0.1, 0.2, 0.78, '#C1DFF7', { borderRadius: 32 }),
-      image('Creative team illustration', '/template-assets/remote-worker-window.svg', 0.56, 0.27, 0.38, 0.47),
+      image('Creative team illustration', 'https://huggingface.co/datasets/Pixelify/assets/resolve/main/template-assets/remote-worker-window.svg', 0.56, 0.27, 0.38, 0.47),
       text('Eyebrow', 'INDEPENDENT CREATIVE AGENCY', 0.08, 0.14, 0.68, 0.05, 'Space Grotesk', 0.016, '#1F71C8', '700', { letterSpacing: 1.2 }),
       text('Headline', 'Make\nuseful noise.', 0.08, 0.31, 0.62, 0.27, 'Syne', 0.07, '#18242F', '800', { lineHeight: 1.02 }),
       text('Services', 'IDENTITY  ·  CAMPAIGNS  ·  DIGITAL', 0.09, 0.65, 0.62, 0.06, 'Montserrat', 0.014, '#445C6C', '700', { letterSpacing: 0.5 }),
@@ -767,6 +775,10 @@ const BASE_STUDIO_TEMPLATES: StudioTemplateDefinition[] = [
   ...PLATFORM_TEMPLATES,
   ...OPEN_SOURCE_STUDIO_TEMPLATES,
   ...PREMIUM_PILOT_TEMPLATES,
+  ...SMART_REAL_TEMPLATES,
+  ...DEPTH_SHOWCASE_TEMPLATES,
+  ...A4_FORM_TEMPLATES,
+  ...DOMAIN_SHEET_TEMPLATES,
 ];
 
 function inferPlatforms(template: StudioTemplateDefinition, ratio: StudioTemplateRatio): StudioFormatPlatform[] {

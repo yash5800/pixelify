@@ -94,6 +94,16 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // External Hugging Face dataset assets (3D icons, HDRs, audio, illustrations,
+  // shapes, emojis, etc.) are huge and immutable — let browser HTTP cache & CDN
+  // serve them directly without bloating the app-shell Cache Storage bucket.
+  if (
+    /(^|\.)huggingface\.co$/i.test(url.hostname) &&
+    url.pathname.includes('/datasets/Pixelify/assets/')
+  ) {
+    return;
+  }
+
   // Icon packs are large, immutable JSON files. Serve them cache-first so a
   // category that has been opened once works offline without re-downloading.
   if (url.pathname.startsWith('/icon-library/')) {

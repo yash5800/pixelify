@@ -9,12 +9,24 @@ import { elementArtwork } from '@/components/bgremove/elementArtwork';
 import { resolveAnimatedIconSvgMarkup } from './animatedIcons';
 import { buildStudioIconDataUri, buildStudioIconMarkup, placeStudioIconMarkup } from './studioIcons';
 import { buildStudioShapeDataUri, buildStudioShapeMarkup, placeStudioShapeMarkup } from './studioShapes';
+import {
+  buildBadgeSvgStringWithEmbeddedFonts,
+  getBadgeAspect,
+} from './studioBadges';
+import { computeDepthSteps } from './depthText';
 import { BRUSHES, strokePath } from '@/components/bgremove/elementSpecs';
 import { computeLayerMotionTransform } from './studioAnimationMath';
 import { resolvePageSize } from './studioPageSize';
 import { PRINT_DPI, bleedExtensionBands, printBleedPx, printLayoutInPoints } from './printMarks';
 import { buildSvgLinearGradient, getSvgImageClipShape } from './studioSvgExport';
 import { getImageMaskPolygonPoints } from './studioMasks';
+import { renderChartToSvgString } from './studioCharts';
+import { renderSheetToSvgString } from './studioSheets';
+import { renderFormToSvg } from './studioFormRenderer';
+import { renderMockupToSvg } from './studioMockups';
+import { renderPerspectiveWarpedCanvas, renderQuadWarpedCanvas } from './studioPerspective';
+import { computeCollageCellPxRects } from './studioCollageGrids';
+import { resolveAssetCdnUrl, mapLegacyLocalAssetToHfPath, resolveMigratedAssetUrl } from './studioAssetsCdn';
 import {
   buildImageFilterCss,
   cellKey,
@@ -29,12 +41,24 @@ import {
 } from './studioTypes';
 
 function loadImage(src: string): Promise<HTMLImageElement | null> {
+  const hfPath = mapLegacyLocalAssetToHfPath(src);
+  const primary = resolveMigratedAssetUrl(src);
+  const fallback = hfPath ? resolveAssetCdnUrl(hfPath) : null;
   return new Promise((resolve) => {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
-    img.src = src;
+    const tryLoad = (url: string, allowFallback: boolean) => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => resolve(img);
+      img.onerror = () => {
+        if (allowFallback && fallback && fallback !== url) {
+          tryLoad(fallback, false);
+          return;
+        }
+        resolve(null);
+      };
+      img.src = url;
+    };
+    tryLoad(primary, true);
   });
 }
 
@@ -135,6 +159,24 @@ function wrapTextLines(
 
 export type StudioImageSource = HTMLImageElement | ImageBitmap | HTMLCanvasElement;
 
+/** Tracks the flat box size a tilted mockup canvas was rasterised from. */
+const tiltedMockupMeta = new WeakMap<
+  HTMLCanvasElement,
+  { boxW: number; boxH: number }
+>();
+
+async function toInlinePngDataUri(src: string): Promise<string | undefined> {
+  if (!src) return undefined;
+  if (src.startsWith('data:image/')) return src;
+  const loaded = await loadImage(src);
+  if (!loaded) return undefined;
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, loaded.naturalWidth || loaded.width);
+  c.height = Math.max(1, loaded.naturalHeight || loaded.height);
+  c.getContext('2d')?.drawImage(loaded, 0, 0);
+  return c.toDataURL('image/png');
+}
+
 export async function preloadStudioPageAssets(
   page: StudioPage,
   targetWidth: number,
@@ -145,6 +187,16 @@ export async function preloadStudioPageAssets(
 
   await Promise.all(
     visibleLayers.map(async (layer) => {
+      if (layer.kind === 'collage' && layer.collage) {
+        await Promise.all(
+          layer.collage.cells.map(async (cell) => {
+            if (!cell.src) return;
+            const img = await loadImage(cell.src);
+            if (img) preloadedImages.set(`${layer.id}:cell:${cell.id}`, img);
+          })
+        );
+        return;
+      }
       if (layer.kind === 'image') {
         // Slot layers render their occupant src, else the placeholder (if
         // any); a slot with neither falls back to the drawn frame below —
@@ -152,11 +204,186 @@ export async function preloadStudioPageAssets(
         const effectiveSrc = getSlotImageSrc(layer);
         if (effectiveSrc) {
           const img = await loadImage(effectiveSrc);
-          if (img) preloadedImages.set(layer.id, img);
+          if (img) {
+            const tiltX = layer.tiltX || 0;
+            const tiltY = layer.tiltY || 0;
+            if (tiltX !== 0 || tiltY !== 0) {
+              const mw = Math.max(120, Math.round(layer.w * targetWidth));
+              const mh = Math.max(120, Math.round(layer.h * targetHeight));
+              const flatCanvas = document.createElement('canvas');
+              flatCanvas.width = mw;
+              flatCanvas.height = mh;
+              const fctx = flatCanvas.getContext('2d');
+              if (fctx) {
+                const natW = img.naturalWidth || mw;
+                const natH = img.naturalHeight || mh;
+                const imgAspect = natW / Math.max(1, natH);
+                const boxAspect = mw / mh;
+                let dw = mw;
+                let dh = mh;
+                if ((isSlotLayer(layer) ? layer.slot?.fit : layer.objectFit) === 'cover') {
+                  if (imgAspect > boxAspect) dw = mh * imgAspect;
+                  else dh = mw / imgAspect;
+                } else {
+                  if (imgAspect > boxAspect) dh = mw / imgAspect;
+                  else dw = mh * imgAspect;
+                }
+                fctx.drawImage(img, (mw - dw) / 2, (mh - dh) / 2, dw, dh);
+                const warped = renderPerspectiveWarpedCanvas(flatCanvas, tiltX, tiltY);
+                tiltedMockupMeta.set(warped.canvas, {
+                  boxW: flatCanvas.width,
+                  boxH: flatCanvas.height,
+                });
+                preloadedImages.set(layer.id, warped.canvas);
+                return;
+              }
+            }
+            preloadedImages.set(layer.id, img);
+          }
+        }
+        return;
+      }
+      if (layer.kind === 'model3d' && layer.model3d) {
+        const m = layer.model3d;
+        const isFbx = m.renderMode === 'fbx';
+        const variantKey = `${m.style || 'color'}:${m.angle || 'front'}`;
+        const activePng =
+          m.availableVariants?.[variantKey] ||
+          m.availableVariants?.[`color:${m.angle || 'front'}`] ||
+          m.previewUrl;
+        const src = isFbx ? m.cachedSnapshot || activePng : activePng;
+        if (src) {
+          const img = await loadImage(src);
+          if (img) {
+            const tiltX = !isFbx ? layer.tiltX || 0 : 0;
+            const tiltY = !isFbx ? layer.tiltY || 0 : 0;
+            if (tiltX !== 0 || tiltY !== 0) {
+              const mw = Math.max(120, Math.round(layer.w * targetWidth));
+              const mh = Math.max(120, Math.round(layer.h * targetHeight));
+              const flatCanvas = document.createElement('canvas');
+              flatCanvas.width = mw;
+              flatCanvas.height = mh;
+              flatCanvas.getContext('2d')?.drawImage(img, 0, 0, mw, mh);
+              const warped = renderPerspectiveWarpedCanvas(flatCanvas, tiltX, tiltY);
+              tiltedMockupMeta.set(warped.canvas, {
+                boxW: flatCanvas.width,
+                boxH: flatCanvas.height,
+              });
+              preloadedImages.set(layer.id, warped.canvas);
+              return;
+            }
+            preloadedImages.set(layer.id, img);
+          }
         }
         return;
       }
       if (layer.kind === 'element') {
+        if (layer.elementType === 'badge') {
+          const aspect = getBadgeAspect(layer.badgeStyleId);
+          const bw = Math.max(160, Math.round(layer.w * targetWidth));
+          const bh = Math.max(80, Math.round(bw / aspect));
+          const badgeSvg = (
+            await buildBadgeSvgStringWithEmbeddedFonts({
+              text: layer.badgeText || layer.name,
+              subtext: layer.badgeSubtext,
+              color: layer.color,
+              styleId: layer.badgeStyleId,
+              fontId: layer.badgeFontId,
+            })
+          ).replace('<svg ', `<svg width="${bw}" height="${bh}" `);
+          const img = await loadImage(
+            `data:image/svg+xml;charset=utf-8,${encodeURIComponent(badgeSvg)}`
+          );
+          if (img) preloadedImages.set(layer.id, img);
+          return;
+        }
+        if (layer.elementKind === 'chart' && layer.chart) {
+          const cw = Math.max(260, Math.round(layer.w * targetWidth));
+          const ch = Math.max(180, Math.round(layer.h * targetHeight));
+          const svg = renderChartToSvgString(layer.chart, cw, ch, page.background);
+          const img = await loadImage(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`);
+          if (img) preloadedImages.set(layer.id, img);
+          return;
+        }
+        if (layer.elementKind === 'sheet' && layer.sheet) {
+          const sw = Math.max(280, Math.round(layer.w * targetWidth));
+          const sh = Math.max(180, Math.round(layer.h * targetHeight));
+          const svg = renderSheetToSvgString(layer.sheet, sw, sh, page.background);
+          const img = await loadImage(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`);
+          if (img) preloadedImages.set(layer.id, img);
+          return;
+        }
+        if (layer.elementKind === 'form' && layer.form) {
+          const fw = Math.max(300, Math.round(layer.w * targetWidth));
+          const formSvg = renderFormToSvg(layer.form, fw, page.background);
+          const img = await loadImage(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(formSvg.svg)}`);
+          if (img) preloadedImages.set(layer.id, img);
+          return;
+        }
+        if (layer.elementKind === 'mockup' && layer.mockup) {
+          if (layer.mockup.mode === 'photo' && layer.mockup.basePhotoSrc) {
+            const mw = Math.max(240, Math.round(layer.w * targetWidth));
+            const mh = Math.max(240, Math.round(layer.h * targetHeight));
+            const comp = document.createElement('canvas');
+            comp.width = mw;
+            comp.height = mh;
+            const cctx = comp.getContext('2d');
+            const baseImg = await loadImage(layer.mockup.basePhotoSrc);
+            if (cctx && baseImg) {
+              cctx.drawImage(baseImg, 0, 0, mw, mh);
+              if (layer.mockup.screenSrc && layer.mockup.photoQuad?.length === 4) {
+                const screenImg = await loadImage(layer.mockup.screenSrc);
+                if (screenImg) {
+                  const srcCanvas = document.createElement('canvas');
+                  srcCanvas.width = Math.max(200, screenImg.naturalWidth || 600);
+                  srcCanvas.height = Math.max(200, screenImg.naturalHeight || 600);
+                  srcCanvas.getContext('2d')?.drawImage(screenImg, 0, 0, srcCanvas.width, srcCanvas.height);
+                  const warped = renderQuadWarpedCanvas(srcCanvas, layer.mockup.photoQuad, mw, mh, 16);
+                  cctx.save();
+                  const blend = layer.mockup.screenBlendMode;
+                  cctx.globalCompositeOperation = !blend || blend === 'normal' ? 'source-over' : blend;
+                  cctx.drawImage(warped, 0, 0);
+                  cctx.restore();
+                }
+              }
+              if (layer.mockup.overlayMaskSrc) {
+                const maskImg = await loadImage(layer.mockup.overlayMaskSrc);
+                if (maskImg) cctx.drawImage(maskImg, 0, 0, mw, mh);
+              }
+              preloadedImages.set(layer.id, comp);
+            }
+            return;
+          }
+          const screenUri = layer.mockup.screenSrc
+            ? await toInlinePngDataUri(layer.mockup.screenSrc)
+            : undefined;
+          const mockupSvg = renderMockupToSvg(layer.mockup, {
+            idSuffix: layer.id,
+            resolvedScreenDataUri: screenUri,
+          });
+          const img = await loadImage(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(mockupSvg.svg)}`);
+          if (img) {
+            const tiltX = layer.mockup.tiltX || 0;
+            const tiltY = layer.mockup.tiltY || 0;
+            if (tiltX !== 0 || tiltY !== 0) {
+              const mw = Math.max(120, Math.round(layer.w * targetWidth));
+              const mh = Math.max(120, Math.round(layer.h * targetHeight));
+              const flatCanvas = document.createElement('canvas');
+              flatCanvas.width = mw;
+              flatCanvas.height = mh;
+              flatCanvas.getContext('2d')?.drawImage(img, 0, 0, mw, mh);
+              const warped = renderPerspectiveWarpedCanvas(flatCanvas, tiltX, tiltY);
+              tiltedMockupMeta.set(warped.canvas, {
+                boxW: flatCanvas.width,
+                boxH: flatCanvas.height,
+              });
+              preloadedImages.set(layer.id, warped.canvas);
+            } else {
+              preloadedImages.set(layer.id, img);
+            }
+          }
+          return;
+        }
         if (layer.elementKind === 'studio-icon' && layer.studioIcon) {
           const size = Math.max(128, Math.round(Math.max(layer.w * targetWidth, layer.h * targetHeight) * 2));
           const img = await loadImage(
@@ -178,7 +405,26 @@ export async function preloadStudioPageAssets(
             `pf-shape-${layer.id}`
           );
           const img = await loadImage(uri);
-          if (img) preloadedImages.set(layer.id, img);
+          if (img) {
+            const tiltX = layer.tiltX || 0;
+            const tiltY = layer.tiltY || 0;
+            if (tiltX !== 0 || tiltY !== 0) {
+              const mw = Math.max(120, Math.round(layer.w * targetWidth));
+              const mh = Math.max(120, Math.round(layer.h * targetHeight));
+              const flatCanvas = document.createElement('canvas');
+              flatCanvas.width = mw;
+              flatCanvas.height = mh;
+              flatCanvas.getContext('2d')?.drawImage(img, 0, 0, mw, mh);
+              const warped = renderPerspectiveWarpedCanvas(flatCanvas, tiltX, tiltY);
+              tiltedMockupMeta.set(warped.canvas, {
+                boxW: flatCanvas.width,
+                boxH: flatCanvas.height,
+              });
+              preloadedImages.set(layer.id, warped.canvas);
+              return;
+            }
+            preloadedImages.set(layer.id, img);
+          }
           return;
         }
         if (layer.elementKind === 'animated-icon' && layer.animatedIcon) {
@@ -455,7 +701,11 @@ async function drawStudioLayer(
         const cw = colStarts[c + cSpan] - cx0;
         const ch = rowStarts[r + rSpan] - cy0;
 
-        const fill = cell?.bgColor || t.defaultBgColor;
+        const fill =
+          cell?.bgColor ||
+          (r === 0 && t.headerBgColor) ||
+          (r > 0 && r % 2 === 1 && t.zebraColor) ||
+          t.defaultBgColor;
         if (fill && fill !== 'transparent') {
           ctx.fillStyle = fill;
           ctx.fillRect(cx0, cy0, cw, ch);
@@ -499,8 +749,18 @@ async function drawStudioLayer(
           const matched = FONT_FAMILIES.find((f) => f.id === fontName);
           const fontCss = matched ? matched.css : `'${fontName}', sans-serif`;
           ctx.font = `${cell.italic ? 'italic ' : ''}${cell.bold ? '700' : '400'} ${fs}px ${fontCss}`;
-          ctx.fillStyle = cell.textColor || '#090909';
+          const textCol = cell.textColor || (r === 0 && t.headerTextColor) || '#090909';
           const textValue = cell.uppercase ? cell.text.toUpperCase() : cell.text;
+          if (cell.badgeColor) {
+            const pillW = Math.min(cw - cellPad * 2, ctx.measureText(textValue).width + 14 * scale);
+            const pillH = Math.min(ch - 4 * scale, fs * 1.65);
+            const px = cx0 + (cw - pillW) / 2;
+            const py = cy0 + (ch - pillH) / 2;
+            ctx.fillStyle = cell.badgeColor;
+            drawRoundRect(ctx, px, py, pillW, pillH, pillH / 2);
+            ctx.fill();
+          }
+          ctx.fillStyle = textCol;
           const lines = wrapTextLines(ctx, textValue, Math.max(8, cw - cellPad * 2));
           const lh = fs * 1.2;
           const totalH = lines.length * lh;
@@ -561,6 +821,33 @@ async function drawStudioLayer(
     return;
   }
 
+  if (layer.kind === 'model3d') {
+    const img = preloadedImages.get(layer.id);
+    if (img) {
+      if (layer.shadow) {
+        ctx.shadowColor = 'rgba(0,0,0,0.4)';
+        ctx.shadowBlur = 18 * scale;
+        ctx.shadowOffsetY = 6 * scale;
+      }
+      const tiltMeta = img instanceof HTMLCanvasElement ? tiltedMockupMeta.get(img) : undefined;
+      if (tiltMeta) {
+        const drawW = w * (img.width / Math.max(1, tiltMeta.boxW));
+        const drawH = h * (img.height / Math.max(1, tiltMeta.boxH));
+        ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+      } else {
+        const srcW = 'naturalWidth' in img ? img.naturalWidth : img.width;
+        const srcH = 'naturalHeight' in img ? img.naturalHeight : img.height;
+        const imgAspect = srcW / Math.max(1, srcH);
+        const boxAspect = w / h;
+        const dw = imgAspect > boxAspect ? w : h * imgAspect;
+        const dh = imgAspect > boxAspect ? w / imgAspect : h;
+        ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
+      }
+    }
+    ctx.restore();
+    return;
+  }
+
   if (layer.kind === 'image') {
     const img = preloadedImages.get(layer.id);
     if (img) {
@@ -597,7 +884,26 @@ async function drawStudioLayer(
         if (imgAspect > boxAspect) dh = w / imgAspect;
         else dw = h * imgAspect;
       }
-      ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
+      const tiltMeta =
+        img instanceof HTMLCanvasElement ? tiltedMockupMeta.get(img) : undefined;
+      if (tiltMeta) {
+        const drawW = w * (img.width / Math.max(1, tiltMeta.boxW));
+        const drawH = h * (img.height / Math.max(1, tiltMeta.boxH));
+        ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+      } else if (isSlotLayer(layer) && layer.slot) {
+        const sZoom = Math.max(0.5, Math.min(3, layer.slot.zoom ?? 1));
+        const sOffX = (layer.slot.offsetX ?? 0) * w;
+        const sOffY = (layer.slot.offsetY ?? 0) * h;
+        const sRot = ((layer.slot.rotation ?? 0) * Math.PI) / 180;
+        ctx.save();
+        ctx.translate(sOffX, sOffY);
+        if (sRot) ctx.rotate(sRot);
+        ctx.scale(sZoom, sZoom);
+        ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
+        ctx.restore();
+      } else {
+        ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
+      }
       // Task 21b vignette: radial darkening overlay inside the same clip;
       // filter is cleared first so blur does not soften the gradient.
       const vignette = getVignetteIntensity(layer.filters);
@@ -658,8 +964,81 @@ async function drawStudioLayer(
     return;
   }
 
+  if (layer.kind === 'collage' && layer.collage) {
+    const colSpec = layer.collage;
+    if (colSpec.backgroundColor && colSpec.backgroundColor !== 'transparent') {
+      ctx.fillStyle = colSpec.backgroundColor;
+      ctx.fillRect(-w / 2, -h / 2, w, h);
+    }
+    const rects = computeCollageCellPxRects(colSpec, w, h, scale);
+    const cellRadius = Math.max(0, colSpec.borderRadius * scale);
+    for (const r of rects) {
+      const cx0 = -w / 2 + r.x;
+      const cy0 = -h / 2 + r.y;
+      ctx.save();
+      const maskPts = getImageMaskPolygonPoints(r.cell.mask);
+      if (r.cell.mask === 'circle') {
+        ctx.beginPath();
+        ctx.ellipse(cx0 + r.w / 2, cy0 + r.h / 2, r.w / 2, r.h / 2, 0, 0, Math.PI * 2);
+        ctx.clip();
+      } else if (maskPts) {
+        ctx.beginPath();
+        maskPts.forEach(([px, py], i) =>
+          i ? ctx.lineTo(cx0 + px * r.w, cy0 + py * r.h) : ctx.moveTo(cx0 + px * r.w, cy0 + py * r.h)
+        );
+        ctx.closePath();
+        ctx.clip();
+      } else {
+        drawRoundRect(ctx, cx0, cy0, r.w, r.h, Math.min(r.w / 2, r.h / 2, cellRadius));
+        ctx.clip();
+      }
+      const cellImg = preloadedImages.get(`${layer.id}:cell:${r.cell.id}`);
+      if (cellImg) {
+        const sw = 'naturalWidth' in cellImg ? cellImg.naturalWidth : cellImg.width;
+        const sh = 'naturalHeight' in cellImg ? cellImg.naturalHeight : cellImg.height;
+        const imgAspect = sw / Math.max(1, sh);
+        const boxAspect = r.w / Math.max(1, r.h);
+        let dw = r.w;
+        let dh = r.h;
+        if ((r.cell.fit || 'cover') === 'cover') {
+          if (imgAspect > boxAspect) dw = r.h * imgAspect;
+          else dh = r.w / imgAspect;
+        } else {
+          if (imgAspect > boxAspect) dh = r.w / imgAspect;
+          else dw = r.h * imgAspect;
+        }
+        const z = Math.max(0.5, Math.min(3, r.cell.zoom ?? 1));
+        ctx.translate(cx0 + r.w / 2 + (r.cell.offsetX ?? 0) * r.w, cy0 + r.h / 2 + (r.cell.offsetY ?? 0) * r.h);
+        if (r.cell.rotation) ctx.rotate((r.cell.rotation * Math.PI) / 180);
+        ctx.scale(z, z);
+        ctx.drawImage(cellImg, -dw / 2, -dh / 2, dw, dh);
+      } else {
+        ctx.fillStyle = r.cell.bgColor || '#1c1c20';
+        ctx.fillRect(cx0, cy0, r.w, r.h);
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+    return;
+  }
+
   if (layer.kind === 'element') {
     if (layer.elementType === 'badge') {
+      const badgeImg = preloadedImages.get(layer.id);
+      if (badgeImg && badgeImg !== undefined) {
+        // Draw the shared SVG badge art (the exact artwork shown on canvas
+        // and in SVG exports) fitted inside the layer box.
+        const aspect = getBadgeAspect(layer.badgeStyleId);
+        let dw = w;
+        let dh = w / aspect;
+        if (dh > h) {
+          dh = h;
+          dw = h * aspect;
+        }
+        ctx.drawImage(badgeImg as CanvasImageSource, -dw / 2, -dh / 2, dw, dh);
+        ctx.restore();
+        return;
+      }
       const text = layer.badgeText || layer.name;
       const fontSize = Math.max(10, Math.round(h * 0.42));
       ctx.font = `900 ${fontSize}px 'Plus Jakarta Sans', 'Inter', sans-serif`;
@@ -690,7 +1069,18 @@ async function drawStudioLayer(
         ctx.shadowBlur = 14 * scale;
         ctx.shadowOffsetY = 4 * scale;
       }
-      ctx.drawImage(richImg, -w / 2, -h / 2, w, h);
+      // Tilted mockups are pre-warped into a larger padded canvas; draw them
+      // at their true aspect ratio (centred on the layer box) instead of
+      // squashing the padded warp back into w×h.
+      const tiltMeta =
+        richImg instanceof HTMLCanvasElement ? tiltedMockupMeta.get(richImg) : undefined;
+      if (tiltMeta) {
+        const drawW = w * (richImg.width / Math.max(1, tiltMeta.boxW));
+        const drawH = h * (richImg.height / Math.max(1, tiltMeta.boxH));
+        ctx.drawImage(richImg, -drawW / 2, -drawH / 2, drawW, drawH);
+      } else {
+        ctx.drawImage(richImg, -w / 2, -h / 2, w, h);
+      }
       ctx.restore();
       return;
     }
@@ -791,17 +1181,38 @@ async function drawStudioLayer(
     ctx.textBaseline = 'top';
     const startY = Math.max(-h / 2 + padY, -totalTextH / 2);
 
-    if (layer.depth && layer.depth > 0) {
+    const isCurvedSingleLine = Boolean(layer.textCurve && lines.length === 1);
+    const depthSteps =
+      layer.depth && layer.depth > 0
+        ? computeDepthSteps(
+            {
+              ...layer,
+              depthColor: layer.depthColor || shadeColor(layer.color || '#ffffff', -0.55),
+            },
+            scale
+          )
+        : [];
+    const baseAlpha = ctx.globalAlpha;
+
+    // Render straight-line depth steps only when text is not curved; curved depth draws along the arc below.
+    if (depthSteps.length > 0 && !isCurvedSingleLine) {
       ctx.save();
-      ctx.fillStyle = layer.depthColor || shadeColor(layer.color || '#ffffff', -0.55);
-      const depthPx = layer.depth * scale;
-      const steps = Math.min(40, Math.max(2, Math.round(depthPx)));
-      for (let step = steps; step >= 1; step -= 1) {
-        const offset = (depthPx / steps) * step;
+      depthSteps.forEach((step) => {
+        ctx.globalAlpha = baseAlpha * step.alpha;
         lines.forEach((line, idx) => {
-          ctx.fillText(line, textX + offset * 0.35, startY + idx * lineH + offset);
+          const lx = textX + step.dx;
+          const ly = startY + idx * lineH + step.dy;
+          if (step.outlineOnly) {
+            ctx.strokeStyle = step.color;
+            ctx.lineWidth = (step.strokeWidth || Math.max(0.75, scale * 1.25)) * 1.25;
+            ctx.lineJoin = 'round';
+            ctx.strokeText(line, lx, ly);
+          } else {
+            ctx.fillStyle = step.color;
+            ctx.fillText(line, lx, ly);
+          }
         });
-      }
+      });
       ctx.restore();
     }
 
@@ -820,13 +1231,63 @@ async function drawStudioLayer(
       ctx.shadowOffsetY = 4 * scale;
     }
 
-    ctx.fillStyle = gradientForRect(ctx, layer.gradientFill || layer.color, -w / 2, startY, w, Math.max(lineH, totalTextH)) || layer.color || '#090909';
-    if (layer.textCurve && lines.length === 1) {
+    const isHollow = Boolean(layer.hollowFace);
+    const frontStrokeActive = Boolean(!hasBg && ((layer.strokeColor && layer.strokeWidth) || isHollow));
+    const frontStrokeColor = layer.strokeColor || layer.color || '#ffffff';
+    const frontStrokeWidth = (layer.strokeWidth || 1.5) * scale * 2;
+    ctx.fillStyle =
+      gradientForRect(
+        ctx,
+        layer.gradientFill || layer.color,
+        -w / 2,
+        startY,
+        w,
+        Math.max(lineH, totalTextH)
+      ) ||
+      layer.color ||
+      '#090909';
+
+    if (isCurvedSingleLine) {
       const value = lines[0];
       // Signed radius (Task 21c): negative curves mirror the arc below
       // the baseline through the same sin/cos placement formulas.
       const radius = getTextCurveRadius(layer.textCurve, w, scaledFontSize) ?? scaledFontSize;
       const total = ctx.measureText(value).width;
+
+      // Draw curved depth extrusion along the same arc before the front face.
+      if (depthSteps.length > 0) {
+        ctx.save();
+        ctx.shadowBlur = 0;
+        ctx.shadowColor = 'transparent';
+        depthSteps.forEach((step) => {
+          ctx.globalAlpha = baseAlpha * step.alpha;
+          let depthCursor = -total / 2;
+          for (const glyph of value) {
+            const glyphWidth = ctx.measureText(glyph).width;
+            const angle = depthCursor / radius;
+            ctx.save();
+            ctx.translate(
+              Math.sin(angle) * radius + step.dx,
+              startY + radius - Math.cos(angle) * radius + step.dy
+            );
+            ctx.rotate(angle);
+            ctx.textAlign = 'center';
+            if (step.outlineOnly) {
+              ctx.strokeStyle = step.color;
+              ctx.lineWidth = (step.strokeWidth || Math.max(0.75, scale * 1.25)) * 1.25;
+              ctx.lineJoin = 'round';
+              ctx.strokeText(glyph, 0, 0);
+            } else {
+              ctx.fillStyle = step.color;
+              ctx.fillText(glyph, 0, 0);
+            }
+            ctx.restore();
+            depthCursor += glyphWidth;
+          }
+        });
+        ctx.restore();
+      }
+
       let cursor = -total / 2;
       for (const glyph of value) {
         const glyphWidth = ctx.measureText(glyph).width;
@@ -835,21 +1296,33 @@ async function drawStudioLayer(
         ctx.translate(Math.sin(angle) * radius, startY + radius - Math.cos(angle) * radius);
         ctx.rotate(angle);
         ctx.textAlign = 'center';
-        ctx.fillText(glyph, 0, 0);
+        if (frontStrokeActive) {
+          ctx.save();
+          ctx.strokeStyle = frontStrokeColor;
+          ctx.lineWidth = frontStrokeWidth;
+          ctx.lineJoin = 'round';
+          ctx.strokeText(glyph, 0, 0);
+          ctx.restore();
+        }
+        if (!isHollow) {
+          ctx.fillText(glyph, 0, 0);
+        }
         ctx.restore();
         cursor += glyphWidth;
       }
     } else lines.forEach((line, idx) => {
       const ly = startY + idx * lineH;
-      if (layer.strokeColor && layer.strokeWidth && !hasBg) {
+      if (frontStrokeActive) {
         ctx.save();
-        ctx.strokeStyle = layer.strokeColor;
-        ctx.lineWidth = layer.strokeWidth * scale * 2;
+        ctx.strokeStyle = frontStrokeColor;
+        ctx.lineWidth = frontStrokeWidth;
         ctx.lineJoin = 'round';
         ctx.strokeText(line, textX, ly);
         ctx.restore();
       }
-      ctx.fillText(line, textX, ly);
+      if (!isHollow) {
+        ctx.fillText(line, textX, ly);
+      }
 
       if ((layer.underline || layer.strikethrough) && line.length > 0) {
         const lw = ctx.measureText(line).width;
@@ -972,19 +1445,80 @@ export async function renderStudioPageToSvgBlob(page: StudioPage, pageIndex: num
           const cy0 = rowStarts[r] + cSpace / 2;
           const cw = Math.max(2, colStarts[c + cSpan] - colStarts[c] - cSpace);
           const ch = Math.max(2, rowStarts[r + rSpan] - rowStarts[r] - cSpace);
-          const cellBg = cell?.bgColor || t.defaultBgColor || 'transparent';
+          const cellBg =
+            cell?.bgColor ||
+            (r === 0 && t.headerBgColor) ||
+            (r > 0 && r % 2 === 1 && t.zebraColor) ||
+            t.defaultBgColor ||
+            'transparent';
           const borderAttr = t.borderPreset !== 'none' ? ` stroke="${xml(t.borderColor || '#cbd5e1')}" stroke-width="${t.borderWidth || 1}"` : '';
           tableNodes.push(`<rect x="${cx0}" y="${cy0}" width="${cw}" height="${ch}" fill="${cellBg === 'transparent' ? 'none' : xml(cellBg)}"${borderAttr}/>`);
           if (cell?.text) {
             const cSize = Math.max(8, cell.fontSize || 14);
-            const cColor = xml(cell.textColor || '#111827');
+            const cColor = xml(cell.textColor || (r === 0 && t.headerTextColor) || '#111827');
             const anchor = cell.align === 'center' ? 'middle' : cell.align === 'right' ? 'end' : 'start';
             const tx = cell.align === 'center' ? cx0 + cw / 2 : cell.align === 'right' ? cx0 + cw - 6 : cx0 + 6;
+            if (cell.badgeColor) {
+              tableNodes.push(`<rect x="${cx0 + 6}" y="${cy0 + 4}" width="${Math.max(12, cw - 12)}" height="${Math.max(10, ch - 8)}" rx="${Math.max(4, (ch - 8) / 2)}" fill="${xml(cell.badgeColor)}"/>`);
+            }
             tableNodes.push(`<text x="${tx}" y="${cy0 + ch / 2}" text-anchor="${anchor}" dominant-baseline="middle" font-family="${xml(cell.fontFamily || 'Inter')}" font-size="${cSize}" font-weight="${cell.bold ? '700' : '400'}" fill="${cColor}">${xml(cell.text)}</text>`);
           }
         }
       }
       nodes.push(`<g opacity="${opacity}"${transform}>${tableNodes.join('')}</g>`);
+    } else if (layer.kind === 'collage' && layer.collage) {
+      const colSpec = layer.collage;
+      const colNodes: string[] = [];
+      if (colSpec.backgroundColor && colSpec.backgroundColor !== 'transparent') {
+        colNodes.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${xml(colSpec.backgroundColor)}"/>`);
+      }
+      const rects = computeCollageCellPxRects(colSpec, w, h, 1);
+      for (const r of rects) {
+        const cx0 = x + r.x;
+        const cy0 = y + r.y;
+        const clipId = `collage-clip-${xml(layer.id)}-${xml(r.cell.id)}`;
+        const maskShape = getSvgImageClipShape(
+          { imageMask: r.cell.mask, borderRadius: colSpec.borderRadius },
+          cx0,
+          cy0,
+          r.w,
+          r.h
+        );
+        if (maskShape) defs.push(`<clipPath id="${clipId}">${maskShape}</clipPath>`);
+        const clipAttr = maskShape ? ` clip-path="url(#${clipId})"` : '';
+        const dataUri = r.cell.src ? await toInlinePngDataUri(r.cell.src) : undefined;
+        if (dataUri) {
+          const par = (r.cell.fit || 'cover') === 'cover' ? 'xMidYMid slice' : 'xMidYMid meet';
+          colNodes.push(`<image x="${cx0}" y="${cy0}" width="${r.w}" height="${r.h}" preserveAspectRatio="${par}" href="${dataUri}"${clipAttr}/>`);
+        } else {
+          colNodes.push(`<rect x="${cx0}" y="${cy0}" width="${r.w}" height="${r.h}" rx="${colSpec.borderRadius}" fill="${xml(r.cell.bgColor || '#1c1c20')}"/>`);
+        }
+      }
+      nodes.push(`<g opacity="${opacity}"${transform}>${colNodes.join('')}</g>`);
+    } else if (layer.kind === 'model3d' && layer.model3d) {
+      const m = layer.model3d;
+      const isFbx = m.renderMode === 'fbx';
+      const variantKey = `${m.style || 'color'}:${m.angle || 'front'}`;
+      const activePng =
+        m.availableVariants?.[variantKey] ||
+        m.availableVariants?.[`color:${m.angle || 'front'}`] ||
+        m.previewUrl;
+      const mSrc = isFbx ? m.cachedSnapshot || activePng : activePng;
+      if (mSrc) {
+        try {
+          const image = await loadImage(mSrc);
+          if (image) {
+            const canvas = document.createElement('canvas');
+            canvas.width = image.naturalWidth;
+            canvas.height = image.naturalHeight;
+            canvas.getContext('2d')?.drawImage(image, 0, 0);
+            const data = canvas.toDataURL('image/png');
+            nodes.push(`<image x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet" href="${data}" opacity="${opacity}"${transform}/>`);
+          }
+        } catch {
+          // Leave out if unreachable
+        }
+      }
     } else if (layer.kind === 'image' && (layer.src || layer.slot?.placeholderSrc || isSlotLayer(layer))) {
       // Slot layers embed the occupant src, else the placeholder; an empty
       // slot (or unloadable placeholder) exports the bare dashed frame.
@@ -1053,27 +1587,74 @@ export async function renderStudioPageToSvgBlob(page: StudioPage, pageIndex: num
       };
       const textGradient = layer.gradientFill ? buildSvgLinearGradient(layer.gradientFill, `gradient-text-${layer.id}`, textGradientBbox) : null;
       if (textGradient) defs.push(textGradient.def);
-      const color = textGradient?.href || xml(layer.color);
+      const isHollow = Boolean(layer.hollowFace);
+      const hasBgPill = Boolean(layer.bgPill && layer.bgPill !== 'none');
+      const color = isHollow ? 'none' : textGradient?.href || xml(layer.color);
+      const frontStroke =
+        !hasBgPill && ((layer.strokeColor && layer.strokeWidth) || isHollow)
+          ? ` stroke="${xml(layer.strokeColor || layer.color || '#ffffff')}" stroke-width="${Math.max(1, (layer.strokeWidth || 1.5) * 2)}" stroke-linejoin="round" paint-order="stroke"`
+          : '';
+      const depthSteps =
+        layer.depth && layer.depth > 0
+          ? computeDepthSteps(
+              {
+                ...layer,
+                depthColor: layer.depthColor || shadeColor(layer.color || '#ffffff', -0.55),
+              },
+              1
+            )
+          : [];
+
+      if (hasBgPill) {
+        const pillColor = xml(resolveTextBgPillColor(layer.bgPill));
+        const pillRx = layer.isStickyNote ? 10 : Math.min(h / 2, layer.borderRadius ?? 12);
+        const pillStroke =
+          layer.strokeColor && layer.strokeWidth
+            ? ` stroke="${xml(layer.strokeColor)}" stroke-width="${layer.strokeWidth}"`
+            : '';
+        nodes.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${pillRx}" fill="${pillColor}" opacity="${opacity}"${pillStroke}${transform}/>`);
+      }
+
       if (layer.textCurve && rows.length === 1) {
         const curveId = `curve-${xml(layer.id)}`;
         const signedRadius = getTextCurveRadius(layer.textCurve, w, fontSize) ?? fontSize;
         const radius = Math.abs(signedRadius);
-        // Positive: arc over the top (sweep 1, chord at y+radius — unchanged).
-        // Negative (Task 21c): mirrored ∪ arc below the chord (sweep 0);
-        // textPath on the left-to-right bottom arc keeps glyph tops
-        // toward the circle center, matching the canvas signed formulas.
         const chordY = signedRadius < 0 ? y : y + radius;
         const sweep = signedRadius < 0 ? 0 : 1;
         defs.push(`<path id="${curveId}" d="M ${x} ${chordY} A ${radius} ${radius} 0 0 ${sweep} ${x + w} ${chordY}" fill="none"/>`);
-        nodes.push(`<text font-family="${xml(layer.fontFamily || 'sans-serif')}" font-size="${fontSize}" font-weight="${layer.fontWeight || '400'}" font-style="${layer.italic ? 'italic' : 'normal'}" letter-spacing="${layer.letterSpacing || 0}" fill="${color}" opacity="${opacity}"${transform}><textPath href="#${curveId}" startOffset="50%" text-anchor="middle">${xml(rows[0])}</textPath></text>`);
+        const curveAttrs = `font-family="${xml(layer.fontFamily || 'sans-serif')}" font-size="${fontSize}" font-weight="${layer.fontWeight || '400'}" font-style="${layer.italic ? 'italic' : 'normal'}" letter-spacing="${layer.letterSpacing || 0}"`;
+        depthSteps.forEach((step) => {
+          const stepAlpha = (opacity * step.alpha).toFixed(3);
+          const stepPaint = step.outlineOnly
+            ? `fill="none" stroke="${xml(step.color)}" stroke-width="${(step.strokeWidth || 1.25).toFixed(2)}" stroke-linejoin="round"`
+            : `fill="${xml(step.color)}"`;
+          nodes.push(`<text ${curveAttrs} ${stepPaint} opacity="${stepAlpha}" transform="${layer.rotation ? `rotate(${layer.rotation} ${x + w / 2} ${y + h / 2}) ` : ''}translate(${step.dx.toFixed(2)} ${step.dy.toFixed(2)})"><textPath href="#${curveId}" startOffset="50%" text-anchor="middle">${xml(rows[0])}</textPath></text>`);
+        });
+        nodes.push(`<text ${curveAttrs} fill="${color}"${frontStroke} opacity="${opacity}"${transform}><textPath href="#${curveId}" startOffset="50%" text-anchor="middle">${xml(rows[0])}</textPath></text>`);
       } else {
-        nodes.push(`<text x="${tx}" y="${startY}" text-anchor="${anchor}" dominant-baseline="middle" font-family="${xml(layer.fontFamily || 'sans-serif')}" font-size="${fontSize}" font-weight="${layer.fontWeight || '400'}" font-style="${layer.italic ? 'italic' : 'normal'}" letter-spacing="${layer.letterSpacing || 0}" fill="${color}" opacity="${opacity}"${transform}>${body}</text>`);
+        const textAttrs = `text-anchor="${anchor}" dominant-baseline="middle" font-family="${xml(layer.fontFamily || 'sans-serif')}" font-size="${fontSize}" font-weight="${layer.fontWeight || '400'}" font-style="${layer.italic ? 'italic' : 'normal'}" letter-spacing="${layer.letterSpacing || 0}"`;
+        depthSteps.forEach((step) => {
+          const stepBody = rows.map((row, index) => `<tspan x="${(tx + step.dx).toFixed(2)}" dy="${index ? lineStep : 0}">${xml(row)}</tspan>`).join('');
+          const stepAlpha = (opacity * step.alpha).toFixed(3);
+          const stepPaint = step.outlineOnly
+            ? `fill="none" stroke="${xml(step.color)}" stroke-width="${(step.strokeWidth || 1.25).toFixed(2)}" stroke-linejoin="round"`
+            : `fill="${xml(step.color)}"`;
+          nodes.push(`<text x="${(tx + step.dx).toFixed(2)}" y="${(startY + step.dy).toFixed(2)}" ${textAttrs} ${stepPaint} opacity="${stepAlpha}"${transform}>${stepBody}</text>`);
+        });
+        nodes.push(`<text x="${tx}" y="${startY}" ${textAttrs} fill="${color}"${frontStroke} opacity="${opacity}"${transform}>${body}</text>`);
       }
     } else if (layer.kind === 'element') {
       if (layer.elementType === 'badge') {
-        const label = xml(layer.badgeText || layer.name);
-        const strokeColor = xml(layer.strokeColor || layer.color || '#0099ff');
-        nodes.push(`<g opacity="${opacity}"${transform}><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}" fill="#09090D" stroke="${strokeColor}" stroke-width="${layer.strokeWidth || 2}"/><text x="${x + w / 2}" y="${y + h / 2}" text-anchor="middle" dominant-baseline="middle" font-family="Plus Jakarta Sans, sans-serif" font-weight="900" font-size="${Math.max(10, h * 0.42)}" fill="${fill}">${label}</text></g>`);
+        const badgeSvg = await buildBadgeSvgStringWithEmbeddedFonts({
+          text: layer.badgeText || layer.name,
+          subtext: layer.badgeSubtext,
+          color: layer.color,
+          styleId: layer.badgeStyleId,
+          fontId: layer.badgeFontId,
+        });
+        const viewBox = badgeSvg.match(/viewBox="([^"]+)"/)?.[1] || '0 0 240 100';
+        const inner = badgeSvg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '');
+        nodes.push(`<g opacity="${opacity}"${transform}><svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="${viewBox}" preserveAspectRatio="xMidYMid meet">${inner}</svg></g>`);
       } else if (layer.elementKind === 'studio-icon' && layer.studioIcon) {
         const iconSvg = buildStudioIconMarkup(
           layer.studioIcon,
@@ -1111,6 +1692,67 @@ export async function renderStudioPageToSvgBlob(page: StudioPage, pageIndex: num
         }
       } else if (layer.elementKind === 'image' && layer.imageDataUrl) {
         nodes.push(`<image x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet" href="${xml(layer.imageDataUrl)}" opacity="${opacity}"${transform}/>`);
+      } else if (layer.elementKind === 'chart' && layer.chart) {
+        const chartSvg = renderChartToSvgString(layer.chart, Math.max(240, w), Math.max(160, h), page.background);
+        nodes.push(`<g opacity="${opacity}"${transform}><svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="0 0 ${Math.max(240, Math.round(w))} ${Math.max(160, Math.round(h))}">${chartSvg.replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg></g>`);
+      } else if (layer.elementKind === 'sheet' && layer.sheet) {
+        const sheetSvg = renderSheetToSvgString(layer.sheet, Math.max(260, w), Math.max(160, h), page.background);
+        nodes.push(`<g opacity="${opacity}"${transform}><svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="0 0 ${Math.max(260, Math.round(w))} ${Math.max(160, Math.round(h))}">${sheetSvg.replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg></g>`);
+      } else if (layer.elementKind === 'form' && layer.form) {
+        const formSvg = renderFormToSvg(layer.form, Math.max(280, w), page.background);
+        nodes.push(`<g opacity="${opacity}"${transform}><svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="0 0 ${formSvg.width} ${formSvg.height}" preserveAspectRatio="xMidYMid meet">${formSvg.svg.replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg></g>`);
+      } else if (layer.elementKind === 'mockup' && layer.mockup) {
+        if (layer.mockup.mode === 'photo' && layer.mockup.basePhotoSrc) {
+          const mw = Math.max(240, Math.round(w));
+          const mh = Math.max(240, Math.round(h));
+          const comp = document.createElement('canvas');
+          comp.width = mw;
+          comp.height = mh;
+          const cctx = comp.getContext('2d');
+          const baseImg = await loadImage(layer.mockup.basePhotoSrc);
+          if (cctx && baseImg) {
+            cctx.drawImage(baseImg, 0, 0, mw, mh);
+            if (layer.mockup.screenSrc && layer.mockup.photoQuad?.length === 4) {
+              const screenImg = await loadImage(layer.mockup.screenSrc);
+              if (screenImg) {
+                const srcCanvas = document.createElement('canvas');
+                srcCanvas.width = Math.max(200, screenImg.naturalWidth || 600);
+                srcCanvas.height = Math.max(200, screenImg.naturalHeight || 600);
+                srcCanvas.getContext('2d')?.drawImage(screenImg, 0, 0, srcCanvas.width, srcCanvas.height);
+                const warped = renderQuadWarpedCanvas(srcCanvas, layer.mockup.photoQuad, mw, mh, 16);
+                cctx.save();
+                const blend = layer.mockup.screenBlendMode;
+                cctx.globalCompositeOperation = !blend || blend === 'normal' ? 'source-over' : blend;
+                cctx.drawImage(warped, 0, 0);
+                cctx.restore();
+              }
+            }
+            if (layer.mockup.overlayMaskSrc) {
+              const maskImg = await loadImage(layer.mockup.overlayMaskSrc);
+              if (maskImg) cctx.drawImage(maskImg, 0, 0, mw, mh);
+            }
+            nodes.push(`<image x="${x}" y="${y}" width="${w}" height="${h}" href="${comp.toDataURL('image/png')}" opacity="${opacity}"${transform}/>`);
+          }
+          continue;
+        }
+        const screenUri = layer.mockup.screenSrc ? await toInlinePngDataUri(layer.mockup.screenSrc) : undefined;
+        const mSvg = renderMockupToSvg(layer.mockup, { idSuffix: layer.id, resolvedScreenDataUri: screenUri });
+        const tiltX = layer.mockup.tiltX || 0;
+        const tiltY = layer.mockup.tiltY || 0;
+        if (tiltX !== 0 || tiltY !== 0) {
+          const mImg = await loadImage(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(mSvg.svg)}`);
+          if (mImg) {
+            const flat = document.createElement('canvas');
+            flat.width = Math.max(120, Math.round(w));
+            flat.height = Math.max(120, Math.round(h));
+            flat.getContext('2d')?.drawImage(mImg, 0, 0, flat.width, flat.height);
+            const warped = renderPerspectiveWarpedCanvas(flat, tiltX, tiltY);
+            const warpedUri = warped.canvas.toDataURL('image/png');
+            nodes.push(`<image x="${x - warped.padX}" y="${y - warped.padY}" width="${warped.canvas.width}" height="${warped.canvas.height}" href="${warpedUri}" opacity="${opacity}"${transform}/>`);
+          }
+        } else {
+          nodes.push(`<g opacity="${opacity}"${transform}><svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="0 0 ${mSvg.width} ${mSvg.height}" preserveAspectRatio="xMidYMid meet">${mSvg.svg.replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg></g>`);
+        }
       } else if (layer.elementKind && layer.elementKind !== 'path' && layer.elementKind !== 'stroke') {
         const art = elementArtwork({
           kind: layer.elementKind,
