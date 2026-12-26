@@ -100,15 +100,35 @@ export async function stageHandoff(
   }
 }
 
-/** Removes and returns a staged result. One-shot by design. */
+/** Short-lived cache of recently taken handoffs so React 18 StrictMode's
+ *  double effect invocation in dev mode resolves the same blob instead of
+ *  showing "Could not restore handoff image". */
+const RECENT_TAKEN_TTL_MS = 15_000;
+const recentTakenHandoffs = new Map<
+  string,
+  { blob: Blob; name: string; type: string; takenAt: number }
+>();
+
+/** Removes and returns a staged result (safe under StrictMode double-mount). */
 export async function takeHandoff(
   token: string
 ): Promise<{ blob: Blob; name: string; type: string } | null> {
+  const now = Date.now();
+  recentTakenHandoffs.forEach((entry, key) => {
+    if (now - entry.takenAt > RECENT_TAKEN_TTL_MS) recentTakenHandoffs.delete(key);
+  });
+  const cached = recentTakenHandoffs.get(token);
+  if (cached) {
+    return { blob: cached.blob, name: cached.name, type: cached.type };
+  }
+
   const inMemory = memoryHandoffs.get(token);
   if (inMemory) {
     memoryHandoffs.delete(token);
     if (Date.now() - inMemory.createdAt > MAX_AGE_MS) return null;
-    return { blob: inMemory.blob, name: inMemory.name, type: inMemory.type };
+    const result = { blob: inMemory.blob, name: inMemory.name, type: inMemory.type };
+    recentTakenHandoffs.set(token, { ...result, takenAt: now });
+    return result;
   }
   const db = await openDb();
   if (!db) return null;
@@ -124,7 +144,9 @@ export async function takeHandoff(
     await transactionDone(tx);
     if (!record || !record.blob) return null;
     if (Date.now() - record.createdAt > MAX_AGE_MS) return null;
-    return { blob: record.blob, name: record.name, type: record.type };
+    const result = { blob: record.blob, name: record.name, type: record.type };
+    recentTakenHandoffs.set(token, { ...result, takenAt: now });
+    return result;
   } catch {
     return null;
   } finally {

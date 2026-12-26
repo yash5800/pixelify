@@ -188,7 +188,7 @@ export function FontSizeControl({ value, onChange, compact = false }: FontSizeCo
 
       {/* Presets Popover Menu */}
       {isDropdownOpen && (
-        <div className="absolute right-0 top-full z-50 mt-1.5 max-h-56 w-36 origin-top-right overflow-y-auto rounded-[15px] border border-[#262626] bg-[#141414] p-1.5 shadow-[0_16px_40px_rgba(0,0,0,0.65)]">
+        <div className="studio-popover origin-top-right absolute right-0 top-full z-50 mt-1.5 max-h-56 w-36 overflow-y-auto rounded-[15px] border border-[#262626] bg-[#141414] p-1.5 shadow-[0_16px_40px_rgba(0,0,0,0.65)]">
           <div className="px-2 py-1 text-[10px] font-medium uppercase tracking-wider text-[#999999]">
             Presets (1 - 1000)
           </div>
@@ -316,7 +316,7 @@ export function ModernFontPicker({
 
       {/* Popover Dropdown Panel */}
       {isOpen && (
-        <div className="absolute left-0 top-full z-50 mt-1.5 w-full min-w-[280px] origin-top rounded-[15px] border border-[#262626] bg-[#141414] p-2 shadow-[0_16px_40px_rgba(0,0,0,0.65)]">
+        <div className="studio-popover origin-top absolute left-0 top-full z-50 mt-1.5 w-full min-w-[280px] rounded-[15px] border border-[#262626] bg-[#141414] p-2 shadow-[0_16px_40px_rgba(0,0,0,0.65)]">
           {/* Search Bar & Upload CTA */}
           <div className="flex items-center gap-1.5 pb-2">
             <div className="relative flex flex-1 items-center">
@@ -326,7 +326,7 @@ export function ModernFontPicker({
                 placeholder="Search font family..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full rounded-[10px] border border-[#262626] bg-[#090909] py-1.5 pl-8 pr-2.5 text-xs font-medium text-white outline-none transition-colors focus:border-[#0099ff]/60 focus:shadow-[0_0_0_1px_rgba(0,153,255,0.15)]"
+                className="studio-no-focus-ring w-full rounded-[10px] border border-[#262626] bg-[#090909] py-1.5 pl-8 pr-2.5 text-xs font-medium text-white outline-none transition-colors focus:border-[#0099ff]/60"
                 autoFocus
               />
             </div>

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { Shapes, Shuffle } from 'lucide-react';
+import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import type { ElementPreset } from '@/components/bgremove/DesignAssets';
 import { elementArtwork } from '@/components/bgremove/elementArtwork';
 import {
@@ -15,6 +16,7 @@ import {
   type StudioShapeCatalogItem,
 } from '@/lib/studioShapes';
 import type { StudioShapeSource, StudioShapeSpec } from '@/lib/studioTypes';
+import { AssetErrorNotice, AssetGridSkeleton } from './AssetGridSkeleton';
 import HorizontalPillScroll from './HorizontalPillScroll';
 
 interface ShapesBrowserProps {
@@ -43,25 +45,34 @@ export default function ShapesBrowser({
   const [shaapeVariant, setShaapeVariant] = useState<'grainy' | 'gradient' | 'normal'>('grainy');
   const [coolNoise, setCoolNoise] = useState(true);
   const [limit, setLimit] = useState(PAGE_SIZE);
+  const { isOnline, justReconnected } = useOnlineStatus();
   const [packTick, setPackTick] = useState(0);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<boolean>(false);
+  const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
+    setLoadError(false);
     void loadShapeManifest()
       .then((items) => {
         if (!cancelled) {
           setManifest(items);
-          setLoadError(null);
+          setLoadError(false);
         }
       })
-      .catch((err) => {
-        if (!cancelled) setLoadError(err instanceof Error ? err.message : 'Could not load shapes');
+      .catch(() => {
+        if (!cancelled) setLoadError(true);
       });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [reloadTick]);
+
+  useEffect(() => {
+    if (justReconnected && loadError) {
+      setReloadTick((t) => t + 1);
+    }
+  }, [justReconnected, loadError]);
 
   useEffect(() => {
     setLimit(PAGE_SIZE);
@@ -360,18 +371,13 @@ export default function ShapesBrowser({
       {sourceFilter !== 'basic' && (
         <div className="space-y-2.5" data-pack-tick={packTick}>
           {loadError ? (
-            <p className="rounded-[12px] border border-[#ff5577]/30 bg-[#ff5577]/10 p-4 text-center text-[11.5px] text-[#ff8fa3]">
-              {loadError}
-            </p>
+            <AssetErrorNotice
+              isOnline={isOnline}
+              assetLabel="shape packs"
+              onRetry={() => setReloadTick((t) => t + 1)}
+            />
           ) : !manifest ? (
-            <div className="grid grid-cols-3 gap-2">
-              {Array.from({ length: 12 }, (_, idx) => (
-                <div
-                  key={idx}
-                  className="h-20 animate-pulse rounded-[12px] border border-[#262626] bg-[#1c1c1c]"
-                />
-              ))}
-            </div>
+            <AssetGridSkeleton count={12} columns={3} />
           ) : visibleCatalog.length === 0 && filteredBasic.length === 0 ? (
             <div className="rounded-[12px] border border-dashed border-[#262626] px-4 py-8 text-center text-[11.5px] text-[#777777]">
               <Shapes size={16} className="mx-auto mb-2 text-[#555555]" />

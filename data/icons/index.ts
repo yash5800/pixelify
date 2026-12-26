@@ -371,10 +371,11 @@ export const ICON_TOTAL = Object.values(ICON_COUNTS).reduce(
   0
 );
 
+import { fetchAssetWithFallback } from '@/lib/studioAssetsCdn';
+
 /**
- * Icon packs are large, so they live in `public/icon-library/` and are fetched
- * only when a category is opened. The service worker caches each response, so
- * a category that has been viewed once keeps working offline.
+ * Icon packs are large, so they live on Hugging Face (`icon-library/`) and are
+ * fetched lazily only when a category is opened.
  */
 const cache = new Map<IconCategory, IconRecord[]>();
 const pending = new Map<IconCategory, Promise<IconRecord[]>>();
@@ -388,7 +389,7 @@ async function fetchCategory(category: IconCategory): Promise<IconRecord[]> {
   // Let the browser revalidate the file normally. The service worker serves
   // previously opened categories cache-first, so this only hits the network
   // when the category has not been cached yet (or after a cache-name bump).
-  const response = await fetch(`/icon-library/${category}.json`);
+  const response = await fetchAssetWithFallback(`icon-library/${category}.json`);
   if (!response.ok) {
     throw new Error(`Could not load ${category} icons (${response.status}).`);
   }

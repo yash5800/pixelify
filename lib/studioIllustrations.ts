@@ -1,4 +1,4 @@
-import { getAssetUrlPair } from './studioAssetsCdn';
+import { fetchAssetWithFallback, getAssetUrlPair } from './studioAssetsCdn';
 import type { StudioShapeSpec } from './studioTypes';
 
 export type IllustrationPackId =
@@ -45,7 +45,7 @@ export async function loadIllustrationsManifest(): Promise<IllustrationsManifest
   if (cachedManifest) return cachedManifest;
   if (manifestPromise) return manifestPromise;
 
-  manifestPromise = fetch('/illustrations/manifest.json')
+  manifestPromise = fetchAssetWithFallback('illustrations/manifest.json')
     .then(async (res) => {
       if (!res.ok) {
         throw new Error(`Failed to load illustrations manifest (${res.status})`);

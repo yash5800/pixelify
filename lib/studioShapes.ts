@@ -1,5 +1,6 @@
 import blobshape from 'blobshape';
 import { namespaceSvgIds, svgToDataUri } from '../components/icons/icon-utils';
+import { fetchAssetWithFallback } from './studioAssetsCdn';
 import type { StudioShapeSource, StudioShapeSpec } from './studioTypes';
 
 export type ShapePackKey =
@@ -81,7 +82,7 @@ const packCache = new Map<ShapePackKey, Record<string, string>>();
 
 export async function loadShapeManifest(): Promise<StudioShapeCatalogItem[]> {
   if (!manifestPromise) {
-    manifestPromise = fetch('/shapes/manifest.json')
+    manifestPromise = fetchAssetWithFallback('shapes-packs/manifest.json')
       .then((res) => {
         if (!res.ok) throw new Error(`Failed to load shape manifest (${res.status})`);
         return res.json() as Promise<StudioShapeCatalogItem[]>;
@@ -99,7 +100,7 @@ export async function loadShapePack(packKey: ShapePackKey): Promise<Record<strin
   if (cached) return cached;
   let promise = packPromises.get(packKey);
   if (!promise) {
-    promise = fetch(`/shapes/pack-${packKey}.json`)
+    promise = fetchAssetWithFallback(`shapes-packs/pack-${packKey}.json`)
       .then((res) => {
         if (!res.ok) throw new Error(`Failed to load ${packKey} pack (${res.status})`);
         return res.json() as Promise<Record<string, string>>;

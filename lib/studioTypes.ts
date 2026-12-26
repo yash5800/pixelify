@@ -69,7 +69,208 @@ export type ToolTab =
   | 'apps'
   | 'position';
 
-export type StudioLayerKind = 'text' | 'rect' | 'circle' | 'element' | 'image' | 'table' | 'line';
+export type StudioLayerKind = 'text' | 'rect' | 'circle' | 'element' | 'image' | 'table' | 'line' | 'collage' | 'model3d';
+
+export type Model3DMaterialPreset =
+  | 'original'
+  | 'plastic'
+  | 'ceramic'
+  | 'clay'
+  | 'chrome'
+  | 'gold'
+  | 'copper'
+  | 'glass'
+  | 'gradient'
+  | 'metallic'
+  | (string & {});
+
+export type Model3DRenderLook =
+  | 'studio'
+  | 'toon'
+  | 'wireframe'
+  | 'comic'
+  | 'soft-glow'
+  | 'neon'
+  | 'pixel'
+  | 'riso'
+  | 'line-art'
+  | 'sketch'
+  | 'holographic'
+  | (string & {});
+export type Model3DCameraType = 'perspective' | 'isometric';
+export type Icon3DRenderMode = 'png' | 'fbx';
+export type Icon3DStyle = 'color' | 'clay' | 'gradient' | 'premium';
+export type Icon3DAngle = 'front' | 'iso' | 'dynamic';
+
+export type Model3DFillType = 'solid' | 'gradient' | 'noise' | 'texture';
+export type Model3DSurfaceMode = Model3DFillType;
+export type Model3DNoiseType = 'clouds' | 'marble' | 'wood' | 'cells' | 'speckle' | 'pores';
+
+export interface Model3DNoiseSettings {
+  type: Model3DNoiseType;
+  detail: number;       // 1..6
+  contrast: number;     // 0..1
+  distortion: number;   // 0..1
+  seed: number;         // 0..999
+  relief: number;       // 0..2
+}
+
+export interface Model3DFillSettings {
+  type: Model3DFillType;
+  color2: string;
+  angle: number;        // degrees
+  scale: number;
+  gradientScale: number;
+  gradientOffset: number;
+  relief: number;
+  noise: Model3DNoiseSettings;
+}
+
+export interface Model3DTextureRef {
+  id: string;
+  name?: string;
+  /** Color/tint texture URL (or data URL for uploads). */
+  url: string;
+  /** Optional surface/detail map URL; R = height, G = roughness, B = metalness. */
+  surfaceUrl?: string;
+}
+
+export interface Model3DMaterialOverride {
+  preset?: Model3DMaterialPreset;
+  color?: string;
+  roughness?: number;          // 0..1
+  metalness?: number;          // 0..1
+  reflectivity?: number;       // 0..1 (maps to IOR)
+  clearcoat?: number;          // 0..1
+  clearcoatRoughness?: number; // 0..1
+  iridescence?: number;        // 0..1
+  opacity?: number;            // 0.1..1
+  emissiveColor?: string;
+  /** Alias kept in sync with emissiveColor for 3dicons parity. */
+  emissive?: string;
+  emissiveIntensity?: number;  // 0..10
+  transmission?: number;       // 0..1
+  thickness?: number;
+  volumeSpace?: 'local' | 'model';
+  attenuationColor?: string;
+  attenuationDistance?: number;
+  dispersion?: number;
+  /** Procedural / texture surface fill painted by the model-space fill shader. */
+  fill?: Partial<Omit<Model3DFillSettings, 'noise'>> & { noise?: Partial<Model3DNoiseSettings> };
+  /** Texture finish reference for fill.type === 'texture'. */
+  texture?: Model3DTextureRef | null;
+}
+
+export interface Model3DColorAdjustments {
+  enabled: boolean;
+  brightness: number; // -1..1 (UI -100..100)
+  contrast: number;
+  saturation: number;
+  vibrance: number;
+  warmth: number;
+  tint: number;
+}
+
+export interface Model3DLookSettings {
+  preset?: string;
+  bloom?: boolean;
+  bloomStrength?: number;
+  bloomRadius?: number;
+  bloomThreshold?: number;
+  bloomTint?: string;
+  pixelSize?: number;
+  pixelLevels?: number;
+  pixelDither?: number;
+  risoShadow?: string;
+  risoLight?: string;
+  grain?: number;
+  misregister?: number;
+  paperColor?: string;
+  wireframeSurface?: boolean;
+  lineFill?: number;
+  lineBackground?: 'scene' | 'paper' | 'blueprint' | string;
+  hatchSpacing?: number;
+  hatchAngle?: number;
+  sketchColor?: number;
+  holoIntensity?: number;
+  holoHue?: number;
+  holoScale?: number;
+  holoEdge?: number;
+  colorAdjustments?: Partial<Model3DColorAdjustments>;
+  dotSize?: number;
+  dotSpacing?: number;
+  dotAngle?: number;
+  dotColor?: string;
+  inkColor?: string;
+  bands?: number;
+  outline?: number;
+  dots?: number;
+}
+
+export interface Model3DDirectionalLight {
+  enabled: boolean;
+  color: string;
+  intensity: number;
+  /** Azimuth / elevation pad, both 0..1 (site defaults 0.35 / 0.45). */
+  pad: { x: number; y: number };
+}
+
+export interface Model3DSceneSettings {
+  cameraType?: Model3DCameraType;
+  envPreset?: string;
+  envIntensity?: number;       // 0..3
+  envRotationDeg?: number;     // 0..360
+  customEnvUrl?: string;
+  exposure?: number;           // -2..2 EV stops
+  keyLightEnabled?: boolean;
+  directional?: Partial<Model3DDirectionalLight>;
+  /** Hex scene background, or 'transparent' to composite over other layers. */
+  backgroundColor?: string;
+  contactShadow?: boolean;
+  previewQuality?: 'low' | 'high';
+  look?: Model3DRenderLook;
+  lookSettings?: Model3DLookSettings;
+}
+
+export interface StudioModel3DSpec {
+  iconId: string;
+  slug: string;
+  label: string;
+  /** Default 'png' uses exact Blender Cycles renders; 'fbx' enables live 360° mesh editing & orbit. */
+  renderMode?: Icon3DRenderMode;
+  /** Active Blender Cycles style when renderMode is 'png'. */
+  style?: Icon3DStyle;
+  /** Active Blender Cycles camera angle when renderMode is 'png'. */
+  angle?: Icon3DAngle;
+  /** Available pre-rendered PNG URLs keyed by `${style}:${angle}`. */
+  availableVariants?: Record<string, string>;
+  /** CC0 FBX model URL on Hugging Face Datasets. */
+  modelUrl: string;
+  /** Fast 2D preview PNG (color/front) shown while loading or if WebGL is unavailable. */
+  previewUrl: string;
+  /** Horizontal orbit rotation in degrees (-180..180) when in FBX mode. */
+  yawDeg: number;
+  /** Vertical pitch tilt in degrees (-90..90) when in FBX mode. */
+  pitchDeg: number;
+  /** Roll rotation in degrees (-180..180) when in FBX mode. */
+  rollDeg: number;
+  /** Camera zoom multiplier (0.6..2.0) when in FBX mode. */
+  zoom: number;
+  /** Fallback global material preset applied when no per-layer override exists. */
+  material: Model3DMaterialPreset;
+  /** Optional global custom tint hex color override. */
+  tintColor?: string;
+  /** Discovered material layer names from the FBX file (e.g. ['color-new white', 'Color-Threads Black']). */
+  layerNames?: string[];
+  /** Discovered default sRGB hex colors per FBX material layer name. */
+  layerBaseColors?: Record<string, string>;
+  /** Per-layer material/color overrides keyed by FBX material name. */
+  layerOverrides?: Record<string, Model3DMaterialOverride>;
+  /** Studio scene lighting, camera type, shadow, and render look settings. */
+  scene?: Model3DSceneSettings;
+  /** Cached transparent PNG data URL matching the current FBX pose for instant export & idle rendering. */
+  cachedSnapshot?: string;
+}
 
 export type DynamicTextToken = 'page-number' | 'page-of-total';
 
@@ -99,6 +300,7 @@ export interface TableCellData {
   colSpan?: number;
   rowSpan?: number;
   mergedInto?: string; // "r:c" anchor cell key
+  badgeColor?: string;
 }
 
 export interface StudioTableData {
@@ -113,6 +315,11 @@ export interface StudioTableData {
   tableSpacing: number;
   cellSpacing: number;
   defaultBgColor: string;
+  zebraColor?: string;
+  headerBgColor?: string;
+  headerTextColor?: string;
+  themeId?: string;
+  dataMode?: boolean;
 }
 
 export interface StudioLineSpec {
@@ -277,6 +484,37 @@ export function getVignetteIntensity(
 export interface StudioSlotSpec {
   fit: 'cover' | 'contain';
   placeholderSrc?: string;
+  /** Independent non-destructive pan/zoom/rotate inside the clipped frame. */
+  offsetX?: number;
+  offsetY?: number;
+  zoom?: number;
+  rotation?: number;
+}
+
+export interface StudioCollageCell {
+  id: string;
+  /** Normalized 0..1 coordinates inside the collage bounding box. */
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  src?: string;
+  fit: 'cover' | 'contain';
+  offsetX?: number;
+  offsetY?: number;
+  zoom?: number;
+  rotation?: number;
+  mask?: StudioLayer['imageMask'];
+  bgColor?: string;
+}
+
+export interface StudioCollageSpec {
+  layoutId: string;
+  gap: number;
+  padding: number;
+  borderRadius: number;
+  backgroundColor?: string;
+  cells: StudioCollageCell[];
 }
 
 export type AnimatedIconSource =
@@ -301,6 +539,8 @@ export interface AnimatedIconSpec {
   speed: number;
   secondaryColor?: string;
 }
+
+import type { DepthStyle } from './depthText';
 
 export interface StudioLayer {
   id: string;
@@ -327,6 +567,9 @@ export interface StudioLayer {
   shadow?: boolean;
   glow?: boolean;
   animation?: ElementAnimation;
+  appearOnClick?: boolean;
+  animationDurationMs?: number;
+  animationDirection?: 'up' | 'down' | 'left' | 'right';
 
   // Color (shape fill, text color, element color, sticky note bg, line color)
   color: string;
@@ -352,6 +595,13 @@ export interface StudioLayer {
   textShadow?: string;
   depth?: number;
   depthColor?: string;
+  depthEndColor?: string;
+  depthLayerColors?: string[];
+  depthAngle?: number;
+  depthLayers?: number;
+  depthFade?: boolean;
+  depthStyle?: DepthStyle;
+  hollowFace?: boolean;
   dynamicToken?: DynamicTextToken;
   isStickyNote?: boolean;
 
@@ -361,11 +611,19 @@ export interface StudioLayer {
   // Interactive Table properties
   table?: StudioTableData;
 
+  // Interactive Photo Collage Grid properties
+  collage?: StudioCollageSpec;
+
   // Element properties (ported from bgremove)
   elementType?: 'badge' | 'shape' | 'sticker' | 'signature';
   elementKey?: string;
   elementKind?: ElementKind;
   badgeText?: string;
+  badgeSubtext?: string;
+  /** Badge design style id (see lib/studioBadges). */
+  badgeStyleId?: string;
+  /** Badge font pairing id (see lib/studioBadges). */
+  badgeFontId?: string;
   path?: string;
   signatureViewBox?: string;
   chart?: ChartSpec;
@@ -402,10 +660,20 @@ export interface StudioLayer {
     | 'star'
     | 'heart'
     | 'blob'
-    | 'arch';
+    | 'arch'
+    | 'squircle'
+    | 'oval'
+    | 'ticket'
+    | 'stamp'
+    | 'seal';
   filters?: ImageFilters;
+  /** Non-destructive 2.5D perspective tilt in degrees (-45..45) for image layers. */
+  tiltX?: number;
+  tiltY?: number;
   /** Placeholder photo slot flag (image layers only); see StudioSlotSpec. */
   slot?: StudioSlotSpec;
+  /** Real-time rotatable 3D FBX model spec (model3d layers only). */
+  model3d?: StudioModel3DSpec;
 }
 
 export interface StudioPage {
@@ -469,6 +737,7 @@ export interface StudioProjectState {
   pageIndex: number;
   width: number;
   height: number;
+  autoExpand?: boolean;
   docMode?: 'auto' | null;
   docContent?: StudioDocContent;
   comments?: StudioComment[];
@@ -483,6 +752,8 @@ export interface StudioUploadSummary {
   createdAt: number;
   blob: Blob;
   url?: string;
+  starred?: boolean;
+  folderId?: string | null;
 }
 
 export interface StudioCustomFontRecord {
@@ -512,6 +783,13 @@ export type CopiedLayerStyle = Partial<
     | 'textShadow'
     | 'depth'
     | 'depthColor'
+    | 'depthEndColor'
+    | 'depthLayerColors'
+    | 'depthAngle'
+    | 'depthLayers'
+    | 'depthFade'
+    | 'depthStyle'
+    | 'hollowFace'
     | 'opacity'
     | 'borderRadius'
     | 'strokeColor'
@@ -689,6 +967,64 @@ export function alignLayerToPage(
     case 'right':
       return { x: Math.max(0, 1 - layer.w), y: layer.y };
   }
+}
+
+export function alignLayersToSelection(
+  layers: readonly Pick<StudioLayer, 'id' | 'x' | 'y' | 'w' | 'h' | 'locked'>[],
+  edge: 'top' | 'left' | 'middle' | 'center' | 'bottom' | 'right'
+): { id: string; changes: { x: number; y: number } }[] {
+  const unlocked = layers.filter((l) => !l.locked);
+  if (unlocked.length < 2) return [];
+  const bounds = getGroupBounds([...unlocked]);
+  if (!bounds) return [];
+  return unlocked.map((l) => {
+    switch (edge) {
+      case 'left':
+        return { id: l.id, changes: { x: bounds.x, y: l.y } };
+      case 'center':
+        return { id: l.id, changes: { x: bounds.x + (bounds.w - l.w) / 2, y: l.y } };
+      case 'right':
+        return { id: l.id, changes: { x: bounds.x + bounds.w - l.w, y: l.y } };
+      case 'top':
+        return { id: l.id, changes: { x: l.x, y: bounds.y } };
+      case 'middle':
+        return { id: l.id, changes: { x: l.x, y: bounds.y + (bounds.h - l.h) / 2 } };
+      case 'bottom':
+        return { id: l.id, changes: { x: l.x, y: bounds.y + bounds.h - l.h } };
+    }
+  });
+}
+
+export function distributeLayers(
+  layers: readonly Pick<StudioLayer, 'id' | 'x' | 'y' | 'w' | 'h' | 'locked'>[],
+  axis: 'horizontal' | 'vertical'
+): { id: string; changes: { x: number; y: number } }[] {
+  const unlocked = layers.filter((l) => !l.locked);
+  if (unlocked.length < 3) return [];
+  if (axis === 'horizontal') {
+    const sorted = [...unlocked].sort((a, b) => a.x - b.x);
+    const minX = sorted[0].x;
+    const maxRight = Math.max(...sorted.map((l) => l.x + l.w));
+    const totalW = sorted.reduce((acc, l) => acc + l.w, 0);
+    const gap = (maxRight - minX - totalW) / Math.max(1, sorted.length - 1);
+    let cursor = minX;
+    return sorted.map((l) => {
+      const res = { id: l.id, changes: { x: cursor, y: l.y } };
+      cursor += l.w + gap;
+      return res;
+    });
+  }
+  const sorted = [...unlocked].sort((a, b) => a.y - b.y);
+  const minY = sorted[0].y;
+  const maxBottom = Math.max(...sorted.map((l) => l.y + l.h));
+  const totalH = sorted.reduce((acc, l) => acc + l.h, 0);
+  const gap = (maxBottom - minY - totalH) / Math.max(1, sorted.length - 1);
+  let cursor = minY;
+  return sorted.map((l) => {
+    const res = { id: l.id, changes: { x: l.x, y: cursor } };
+    cursor += l.h + gap;
+    return res;
+  });
 }
 
 export function resizeLayerDimensions(

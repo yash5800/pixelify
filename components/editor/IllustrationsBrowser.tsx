@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronRight, Image, ImagePlus, Layers, LoaderCircle } from 'lucide-react';
+import { ChevronRight, Image, ImagePlus, Layers } from 'lucide-react';
+import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import { getAssetUrlPair } from '@/lib/studioAssetsCdn';
 import {
   fetchIllustrationAsShapeSpec,
@@ -11,7 +12,9 @@ import {
   type IllustrationsManifest,
 } from '@/lib/studioIllustrations';
 import type { StudioShapeSpec } from '@/lib/studioTypes';
+import { AssetErrorNotice, AssetGridSkeleton } from './AssetGridSkeleton';
 import CustomCharacterBuilder from './CustomCharacterBuilder';
+import HfAssetGallery from './HfAssetGallery';
 import HorizontalPillScroll from './HorizontalPillScroll';
 
 export interface RasterIllustrationPayload {
@@ -64,31 +67,40 @@ export default function IllustrationsBrowser({
   onFilterChange,
 }: IllustrationsBrowserProps) {
   const [manifest, setManifest] = useState<IllustrationsManifest | null>(null);
-  const [packFilter, setPackFilter] = useState<'all' | IllustrationPackId>('all');
+  const [packFilter, setPackFilter] = useState<'all' | IllustrationPackId | 'hf-open-doodles' | 'hf-gophers'>('all');
   const [categoryFilter, setCategoryFilter] = useState('All');
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [builderLibrary, setBuilderLibrary] = useState<'humaans' | 'openpeeps' | null>(null);
+  const { isOnline, justReconnected } = useOnlineStatus();
   const [insertingId, setInsertingId] = useState<string | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<boolean>(false);
+  const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
+    setLoadError(false);
     void loadIllustrationsManifest()
       .then((data) => {
         if (!cancelled) {
           setManifest(data);
-          setLoadError(null);
+          setLoadError(false);
         }
       })
-      .catch((err) => {
+      .catch(() => {
         if (!cancelled) {
-          setLoadError(err instanceof Error ? err.message : 'Could not load illustrations');
+          setLoadError(true);
         }
       });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [reloadTick]);
+
+  useEffect(() => {
+    if (justReconnected && loadError) {
+      setReloadTick((t) => t + 1);
+    }
+  }, [justReconnected, loadError]);
 
   useEffect(() => {
     setLimit(PAGE_SIZE);
@@ -97,7 +109,7 @@ export default function IllustrationsBrowser({
   }, [query, packFilter, categoryFilter, builderLibrary]);
 
   const categoriesForPack = useMemo(() => {
-    if (!manifest || packFilter === 'all') return [];
+    if (!manifest || packFilter === 'all' || packFilter === 'hf-open-doodles' || packFilter === 'hf-gophers') return [];
     const set = new Set<string>();
     for (const item of manifest.items) {
       if (item.pack === packFilter && item.category) set.add(item.category);
@@ -211,18 +223,16 @@ export default function IllustrationsBrowser({
 
   if (loadError) {
     return (
-      <div className="rounded-[12px] border border-[#ff5577]/40 bg-[#ff5577]/10 p-3 text-[11.5px] text-[#ff99aa]">
-        {loadError}
-      </div>
+      <AssetErrorNotice
+        isOnline={isOnline}
+        assetLabel="illustrations"
+        onRetry={() => setReloadTick((t) => t + 1)}
+      />
     );
   }
 
   if (!manifest) {
-    return (
-      <div className="flex items-center justify-center gap-2 py-10 text-[11.5px] text-[#888888]">
-        <LoaderCircle size={14} className="animate-spin" /> Loading illustrations…
-      </div>
-    );
+    return <AssetGridSkeleton count={8} columns={2} />;
   }
 
   if (builderLibrary) {
@@ -278,6 +288,36 @@ export default function IllustrationsBrowser({
               {pack.label} ({pack.count})
             </button>
           ))}
+          <button
+            type="button"
+            onClick={() => {
+              setPackFilter('hf-open-doodles');
+              setCategoryFilter('All');
+              setBuilderLibrary(null);
+            }}
+            className={`${PILL_CLASS} ${
+              packFilter === 'hf-open-doodles'
+                ? 'bg-white font-semibold text-[#0a0a0a]'
+                : 'bg-[#1c1c1c] text-[#999999] hover:bg-[#262626] hover:text-white'
+            }`}
+          >
+            Open Doodles (33)
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setPackFilter('hf-gophers');
+              setCategoryFilter('All');
+              setBuilderLibrary(null);
+            }}
+            className={`${PILL_CLASS} ${
+              packFilter === 'hf-gophers'
+                ? 'bg-white font-semibold text-[#0a0a0a]'
+                : 'bg-[#1c1c1c] text-[#999999] hover:bg-[#262626] hover:text-white'
+            }`}
+          >
+            Gophers (153)
+          </button>
         </HorizontalPillScroll>
 
         {(packFilter === 'humaans' || packFilter === 'openpeeps') && (
@@ -327,61 +367,89 @@ export default function IllustrationsBrowser({
         )}
       </div>
 
-      <div className="flex items-center justify-between text-[11px] text-[#888888]">
-        <span>
-          {packFilter === 'all'
-            ? 'All illustration libraries'
-            : `${manifest.packs.find((p) => p.id === packFilter)?.label}${
-                categoryFilter !== 'All' ? ` · ${categoryFilter}` : ''
-              }`}
-        </span>
-        <span>{filtered.length.toLocaleString()}</span>
-      </div>
-
-      {filtered.length === 0 ? (
-        <div className="rounded-[12px] border border-dashed border-[#262626] p-6 text-center text-[11.5px] text-[#777777]">
-          <Image size={16} className="mx-auto mb-2 text-[#555555]" />
-          No illustrations match “{query}”.
-        </div>
-      ) : showGroupedSections ? (
-        <div className="space-y-4">
-          {groupedSections.map(({ category, items }) => (
-            <div key={category} className="space-y-2">
-              <div className="flex items-center justify-between">
-                <h4 className="text-[11.5px] font-semibold text-white">
-                  {category}
-                  <span className="ml-1.5 font-normal text-[#777777]">{items.length}</span>
-                </h4>
-                {items.length > SECTION_PREVIEW_COUNT && (
-                  <button
-                    type="button"
-                    onClick={() => setCategoryFilter(category)}
-                    className="cursor-pointer text-[11px] font-medium text-[#0099ff] hover:underline"
-                  >
-                    See all
-                  </button>
-                )}
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                {items.slice(0, SECTION_PREVIEW_COUNT).map(renderTile)}
-              </div>
-            </div>
-          ))}
-        </div>
+      {packFilter === 'hf-open-doodles' || packFilter === 'hf-gophers' ? (
+        <HfAssetGallery
+          collection={packFilter === 'hf-open-doodles' ? 'open-doodles' : 'free-gophers-svg'}
+          query={query}
+          columns={2}
+          tileBgClass="bg-[#f4f4f6]"
+          onAddVectorShape={onAddVectorIllustration}
+          onAddRasterAsset={(payload) =>
+            onAddRasterIllustration({
+              item: {
+                id: payload.id,
+                pack: 'openpeeps',
+                category: packFilter === 'hf-open-doodles' ? 'Open Doodles' : 'Gophers',
+                label: payload.label,
+                path: payload.url,
+                format: payload.format,
+                width: payload.width,
+                height: payload.height,
+              },
+              url: payload.url,
+            })
+          }
+          onFilterChange={onFilterChange}
+        />
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-2">
-            {visibleItems.map(renderTile)}
+          <div className="flex items-center justify-between text-[11px] text-[#888888]">
+            <span>
+              {packFilter === 'all'
+                ? 'All illustration libraries'
+                : `${manifest.packs.find((p) => p.id === packFilter)?.label}${
+                    categoryFilter !== 'All' ? ` · ${categoryFilter}` : ''
+                  }`}
+            </span>
+            <span>{filtered.length.toLocaleString()}</span>
           </div>
 
-          {visibleItems.length < filtered.length && (
-            <button
-              type="button"
-              onClick={() => setLimit((c) => c + PAGE_SIZE)}
-              className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-[#262626] bg-[#141414] py-2 text-[11px] font-medium text-[#cccccc] transition hover:border-[#0099ff]/60 hover:text-white"
-            >
-              <Layers size={12} /> Show more ({filtered.length - visibleItems.length} remaining)
-            </button>
+          {filtered.length === 0 ? (
+            <div className="rounded-[12px] border border-dashed border-[#262626] p-6 text-center text-[11.5px] text-[#777777]">
+              <Image size={16} className="mx-auto mb-2 text-[#555555]" />
+              No illustrations match “{query}”.
+            </div>
+          ) : showGroupedSections ? (
+            <div className="space-y-4">
+              {groupedSections.map(({ category, items }) => (
+                <div key={category} className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-[11.5px] font-semibold text-white">
+                      {category}
+                      <span className="ml-1.5 font-normal text-[#777777]">{items.length}</span>
+                    </h4>
+                    {items.length > SECTION_PREVIEW_COUNT && (
+                      <button
+                        type="button"
+                        onClick={() => setCategoryFilter(category)}
+                        className="cursor-pointer text-[11px] font-medium text-[#0099ff] hover:underline"
+                      >
+                        See all
+                      </button>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {items.slice(0, SECTION_PREVIEW_COUNT).map(renderTile)}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <>
+              <div className="grid grid-cols-2 gap-2">
+                {visibleItems.map(renderTile)}
+              </div>
+
+              {visibleItems.length < filtered.length && (
+                <button
+                  type="button"
+                  onClick={() => setLimit((c) => c + PAGE_SIZE)}
+                  className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-[#262626] bg-[#141414] py-2 text-[11px] font-medium text-[#cccccc] transition hover:border-[#0099ff]/60 hover:text-white"
+                >
+                  <Layers size={12} /> Show more ({filtered.length - visibleItems.length} remaining)
+                </button>
+              )}
+            </>
           )}
         </>
       )}

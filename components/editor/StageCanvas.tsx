@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { resolveMigratedAssetUrl } from '@/lib/studioAssetsCdn';
+import dynamic from 'next/dynamic';
 import {
   ArrowDown,
   ArrowDownToLine,
@@ -33,7 +35,16 @@ import {
 import { elementArtwork, elementMarkup } from '@/components/bgremove/elementArtwork';
 import { buildStudioIconMarkup } from '@/lib/studioIcons';
 import { buildStudioShapeMarkup } from '@/lib/studioShapes';
+import { buildBadgeSvgString } from '@/lib/studioBadges';
+import {
+  buildDepthCssShadows,
+  computeDepthSteps,
+  needsStackedDomDepth,
+} from '@/lib/depthText';
+import PhotoMockupView from './PhotoMockupView';
 import AnimatedIconRenderer from './AnimatedIconRenderer';
+
+const Model3DLayer = dynamic(() => import('./Model3DLayer'), { ssr: false });
 import { ANIMATION_CLASS, BRUSHES, strokePath, type StrokePoint } from '@/components/bgremove/elementSpecs';
 import {
   computeRotatedBoxResize,
@@ -59,12 +70,21 @@ import {
   type PageFlowMode,
   type StudioComment,
   type StudioLayer,
+  type StudioModel3DSpec,
   type StudioPage,
 } from '@/lib/studioTypes';
 import type { ActiveDrawTool } from './DrawToolsToolbar';
 import type { CropDraft } from './CropPanel';
-import TableElement, { type TableSelectionRange } from './TableElement';
+import TableElement, {
+  TableSelectionControls,
+  type TableSelectionRange,
+} from './TableElement';
+import CollageElement from './CollageElement';
+import SheetElement from './SheetElement';
+import FormElement from './FormElement';
 import { ERASER_CURSOR, PENCIL_CURSOR } from './ToolIcons';
+import { renderChartToSvgString } from '@/lib/studioCharts';
+import { renderMockupToSvg } from '@/lib/studioMockups';
 
 interface StageCanvasProps {
   pages: StudioPage[];
@@ -88,9 +108,12 @@ interface StageCanvasProps {
   showCommentPins: boolean;
   activeCommentId: string | null;
   tableSelection: TableSelectionRange | null;
+  selectedSheetCell?: { row: number; col: number } | null;
+  selectedFormFieldIdx?: number | null;
   cropDraft: CropDraft | null;
   eraserTargetLayerId: string | null;
   eraserSize: number;
+  rotate3DLayerId?: string | null;
   onZoomChange?: (zoom: number) => void;
   onDropImageFiles?: (files: File[]) => void;
   onCreateTextAt?: (xNorm: number, yNorm: number) => void;
@@ -100,8 +123,16 @@ interface StageCanvasProps {
   onUngroupSelected?: () => void;
   onChangeCropDraft: (next: CropDraft) => void;
   onStartCrop: (layerId: string) => void;
+  onOpenChartEditor?: (layerId: string) => void;
+  onOpenSheetEditor?: (layerId: string) => void;
+  onOpenUniverWorkspace?: (layerId: string) => void;
+  onOpenFormEditor?: (layerId: string) => void;
+  onOpenMockupEditor?: (layerId: string) => void;
+  onDropImageIntoLayer?: (layerId: string, fileOrUrl: File | string) => void;
   onEraserPointer: (phase: 'down' | 'move' | 'up', layerId: string, u: number, v: number) => void;
   onSelectTableRange: (range: TableSelectionRange | null) => void;
+  onSelectSheetCell?: (cell: { row: number; col: number } | null) => void;
+  onSelectFormFieldIdx?: (index: number | null) => void;
   onSelectPage: (index: number) => void;
   onSelectLayers: (ids: string[]) => void;
   onStartInlineEdit: (id: string | null) => void;
@@ -186,15 +217,6 @@ interface ContextMenuState {
   layerId?: string;
 }
 
-function depthShadows(depth?: number, depthColor?: string): string[] {
-  if (!depth || depth <= 0) return [];
-  const count = Math.min(20, Math.round(depth));
-  return Array.from({ length: count }, (_, idx) => {
-    const step = idx + 1;
-    return `${(step * 0.35).toFixed(2)}px ${step}px 0 ${depthColor || '#18181b'}`;
-  });
-}
-
 function SafeZoneOverlay({ kind }: { kind: StudioSafeZoneKind }) {
   if (kind === 'youtube-banner') {
     // 1546x423 centered within 2560x1440 (60.39% x 29.375%)
@@ -275,9 +297,12 @@ export default function StageCanvas({
   showCommentPins,
   activeCommentId,
   tableSelection,
+  selectedSheetCell = null,
+  selectedFormFieldIdx = null,
   cropDraft,
   eraserTargetLayerId,
   eraserSize,
+  rotate3DLayerId,
   onZoomChange,
   onDropImageFiles,
   onCreateTextAt,
@@ -287,8 +312,16 @@ export default function StageCanvas({
   onUngroupSelected,
   onChangeCropDraft,
   onStartCrop,
+  onOpenChartEditor,
+  onOpenSheetEditor,
+  onOpenUniverWorkspace,
+  onOpenFormEditor,
+  onOpenMockupEditor,
+  onDropImageIntoLayer,
   onEraserPointer,
   onSelectTableRange,
+  onSelectSheetCell,
+  onSelectFormFieldIdx,
   onSelectPage,
   onSelectLayers,
   onStartInlineEdit,
@@ -312,11 +345,20 @@ export default function StageCanvas({
   onTriggerUpload,
 }: StageCanvasProps) {
   const [stageWidth, setStageWidth] = useState(540);
-  const [snapGuides, setSnapGuides] = useState<{ x: number[]; y: number[] }>({ x: [], y: [] });
+  const [snapGuides, setSnapGuides] = useState<{
+    x: number[];
+    y: number[];
+    dxPx?: number;
+    dyPx?: number;
+  }>({ x: [], y: [] });
+  const [selectedCollageCellId, setSelectedCollageCellId] = useState<string | null>(null);
+  const [dropTargetLayerId, setDropTargetLayerId] = useState<string | null>(null);
   const [liveAngle, setLiveAngle] = useState<number | null>(null);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const [tableAxisMenuOpen, setTableAxisMenuOpen] = useState(false);
   const [liveStroke, setLiveStroke] = useState<StrokePoint[] | null>(null);
   const [eraserCursor, setEraserCursor] = useState<{ x: number; y: number } | null>(null);
+  const latestModel3DRef = useRef<Record<string, StudioModel3DSpec>>({});
   const [transientUpdates, setTransientUpdates] = useState<Record<string, Partial<StudioLayer>>>({});
   const [marqueeRect, setMarqueeRect] = useState<{ pageIdx: number; rect: BoxRect } | null>(null);
   const [spacePressed, setSpacePressed] = useState(false);
@@ -334,17 +376,31 @@ export default function StageCanvas({
   zoomRef.current = zoom;
 
   useEffect(() => {
-    const computeStableStage = () => {
-      const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
-      const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
-      const budgetW = Math.max(260, vw - (vw >= 1024 ? 410 : 80));
-      const budgetH = Math.max(220, vh - 220);
-      const fitted = Math.min(budgetW * 0.94, (budgetH * Math.max(1, width)) / Math.max(1, height));
+    const el = viewportRef.current;
+    if (!el) return;
+    const computeFit = () => {
+      const rectW = el.clientWidth;
+      const rectH = el.clientHeight;
+      if (rectW <= 0 || rectH <= 0) return;
+      // Reserve breathing room for top ContextualToolbar + side/bottom margins
+      const availW = Math.max(240, rectW - 72);
+      const availH = Math.max(200, rectH - 108);
+      const aspect = Math.max(1, width) / Math.max(1, height);
+      const fitted = Math.min(availW, availH * aspect);
       setStageWidth(Math.max(220, Math.round(fitted)));
     };
-    computeStableStage();
-    window.addEventListener('resize', computeStableStage);
-    return () => window.removeEventListener('resize', computeStableStage);
+    computeFit();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', computeFit);
+      return () => window.removeEventListener('resize', computeFit);
+    }
+    const ro = new ResizeObserver(computeFit);
+    ro.observe(el);
+    const raf = window.requestAnimationFrame(computeFit);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
   }, [width, height]);
 
   useEffect(() => {
@@ -480,6 +536,14 @@ export default function StageCanvas({
 
     onSelectLayers(nextSelection);
     if (layer.kind !== 'table') onSelectTableRange(null);
+
+    const hitInteractiveChild =
+      selectedIds.includes(layer.id) &&
+      !event.shiftKey &&
+      Boolean((event.target as HTMLElement | null)?.closest?.('[data-canvas-interactive="true"]'));
+    if (hitInteractiveChild) {
+      return;
+    }
 
     const activeLayers = page.layers.filter((l) => nextSelection.includes(l.id));
     if (activeLayers.some((l) => l.locked) || page.locked) return;
@@ -741,7 +805,12 @@ export default function StageCanvas({
       );
       if (xSnap) nextBoxX += xSnap.shift;
       if (ySnap) nextBoxY += ySnap.shift;
-      setSnapGuides({ x: xSnap ? [xSnap.target] : [], y: ySnap ? [ySnap.target] : [] });
+      setSnapGuides({
+        x: xSnap ? [xSnap.target] : [],
+        y: ySnap ? [ySnap.target] : [],
+        dxPx: Math.round(nextBoxX * state.canvasW),
+        dyPx: Math.round(nextBoxY * state.canvasH),
+      });
       const appliedDx = nextBoxX - state.boxOrigX;
       const appliedDy = nextBoxY - state.boxOrigY;
       const patchMap: Record<string, Partial<StudioLayer>> = {};
@@ -900,7 +969,7 @@ export default function StageCanvas({
         }
       }}
       style={{ cursor: isPanning ? 'grabbing' : spacePressed ? 'grab' : undefined }}
-      className={`studio-hover-scroll relative z-10 isolate min-h-0 flex-1 overflow-auto px-4 pb-6 pt-[44px] sm:px-5 sm:pb-6 sm:pt-[46px] ${
+      className={`studio-hover-scroll relative z-10 isolate min-h-0 flex-1 overflow-auto px-6 pb-7 pt-[58px] ${
         isDragHover ? 'ring-2 ring-inset ring-[#0099ff]/60 bg-[#0099ff]/[0.03]' : ''
       }`}
     >
@@ -1119,7 +1188,13 @@ export default function StageCanvas({
                           key={`x-guide-${guideIndex}`}
                           className="absolute inset-y-0 w-px bg-[#0099ff]"
                           style={{ left: `${position * 100}%` }}
-                        />
+                        >
+                          {snapGuides.dyPx !== undefined && (
+                            <span className="absolute left-1 top-2 rounded bg-[#0099ff] px-1 py-0.5 font-mono text-[9px] font-semibold text-black shadow">
+                              {Math.round(position * pageSize.width)}px
+                            </span>
+                          )}
+                        </div>
                       ))}
                     {isCurrentPage &&
                       snapGuides.y.map((position, guideIndex) => (
@@ -1127,7 +1202,13 @@ export default function StageCanvas({
                           key={`y-guide-${guideIndex}`}
                           className="absolute inset-x-0 h-px bg-[#0099ff]"
                           style={{ top: `${position * 100}%` }}
-                        />
+                        >
+                          {snapGuides.dxPx !== undefined && (
+                            <span className="absolute left-2 top-1 rounded bg-[#0099ff] px-1 py-0.5 font-mono text-[9px] font-semibold text-black shadow">
+                              {Math.round(position * pageSize.height)}px
+                            </span>
+                          )}
+                        </div>
                       ))}
                   </div>
 
@@ -1195,11 +1276,48 @@ export default function StageCanvas({
 
                     const isLayerSelected = isCurrentPage && selectedIds.includes(layer.id);
 
+                    const isSlotOrMockupDrop =
+                      isSlotLayer(layer) ||
+                      (layer.kind === 'element' && layer.elementKind === 'mockup');
+
                     return (
                       <div
                         key={layer.id}
                         onPointerDown={(e) => beginMove(e, layer, idx)}
                         onClick={(e) => e.stopPropagation()}
+                        onDragOver={(e) => {
+                          if (mode !== 'editing' || !isSlotOrMockupDrop) return;
+                          const hasImg =
+                            e.dataTransfer.types.includes('Files') ||
+                            e.dataTransfer.types.includes('application/x-pixelify-image');
+                          if (hasImg) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setDropTargetLayerId(layer.id);
+                          }
+                        }}
+                        onDragLeave={() => {
+                          if (dropTargetLayerId === layer.id) setDropTargetLayerId(null);
+                        }}
+                        onDrop={(e) => {
+                          if (dropTargetLayerId === layer.id) setDropTargetLayerId(null);
+                          if (mode !== 'editing' || !isSlotOrMockupDrop || !onDropImageIntoLayer) return;
+                          const draggedUrl = e.dataTransfer.getData('application/x-pixelify-image');
+                          if (draggedUrl) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            onDropImageIntoLayer(layer.id, draggedUrl);
+                            return;
+                          }
+                          const file = Array.from(e.dataTransfer.files || []).find((f) =>
+                            f.type.startsWith('image/')
+                          );
+                          if (file) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            onDropImageIntoLayer(layer.id, file);
+                          }
+                        }}
                         onContextMenu={(e) => {
                           if (mode !== 'editing') return;
                           e.preventDefault();
@@ -1219,6 +1337,18 @@ export default function StageCanvas({
                             } else if (layer.kind === 'image') {
                               onSelectLayers([layer.id]);
                               onStartCrop(layer.id);
+                            } else if (layer.kind === 'element' && layer.elementKind === 'chart') {
+                              onSelectLayers([layer.id]);
+                              onOpenChartEditor?.(layer.id);
+                            } else if (layer.kind === 'element' && layer.elementKind === 'sheet') {
+                              onSelectLayers([layer.id]);
+                              onOpenSheetEditor?.(layer.id);
+                            } else if (layer.kind === 'element' && layer.elementKind === 'form') {
+                              onSelectLayers([layer.id]);
+                              onOpenFormEditor?.(layer.id);
+                            } else if (layer.kind === 'element' && layer.elementKind === 'mockup') {
+                              onSelectLayers([layer.id]);
+                              onOpenMockupEditor?.(layer.id);
                             }
                           }
                         }}
@@ -1233,6 +1363,8 @@ export default function StageCanvas({
                           touchAction: 'none',
                         }}
                         className={`group absolute select-none ${
+                          dropTargetLayerId === layer.id ? 'ring-2 ring-[#22c55e] ring-offset-2 ring-offset-black' : ''
+                        } ${
                           mode === 'editing' && !layer.locked ? 'cursor-move' : 'cursor-default'
                         }`}
                       >
@@ -1310,6 +1442,22 @@ export default function StageCanvas({
                             </svg>
                           )}
 
+                          {layer.kind === 'collage' && layer.collage && (
+                            <CollageElement
+                              collage={layer.collage}
+                              isSelected={isLayerSelected}
+                              isEditable={mode === 'editing' && !layer.locked}
+                              visualScale={visualScale}
+                              zoom={zoom}
+                              selectedCellId={isLayerSelected ? selectedCollageCellId : null}
+                              onSelectCell={setSelectedCollageCellId}
+                              onUpdateCollage={(nextCollage) => {
+                                onBeginHistoryStep();
+                                onUpdateLayer(layer.id, { collage: nextCollage });
+                              }}
+                            />
+                          )}
+
                           {layer.kind === 'table' && layer.table && (
                             <TableElement
                               table={layer.table}
@@ -1317,6 +1465,7 @@ export default function StageCanvas({
                               isEditable={mode === 'editing' && !layer.locked}
                               visualScale={visualScale}
                               zoom={zoom}
+                              pageBackground={page.background}
                               selectionRange={isLayerSelected ? tableSelection : null}
                               onSelectRange={onSelectTableRange}
                               onUpdateTable={(nextTable, meta) => {
@@ -1343,7 +1492,7 @@ export default function StageCanvas({
                           {layer.kind === 'image' && isSlotLayer(layer) && !layer.src && (
                             getSlotImageSrc(layer) ? (
                               <img
-                                src={getSlotImageSrc(layer)}
+                                src={resolveMigratedAssetUrl(getSlotImageSrc(layer) || '')}
                                 alt={layer.name}
                                 draggable={false}
                                 className="pointer-events-none h-full w-full"
@@ -1389,6 +1538,10 @@ export default function StageCanvas({
                                   : ''
                               }`}
                               style={{
+                                transform:
+                                  layer.tiltX || layer.tiltY
+                                    ? `perspective(900px) rotateX(${layer.tiltY ?? 0}deg) rotateY(${layer.tiltX ?? 0}deg)`
+                                    : undefined,
                                 backgroundImage:
                                   eraserTargetLayerId === layer.id
                                     ? 'repeating-conic-gradient(#d4d4d8 0% 25%, #f4f4f5 0% 50%)'
@@ -1396,13 +1549,9 @@ export default function StageCanvas({
                                 backgroundSize: eraserTargetLayerId === layer.id ? '14px 14px' : undefined,
                               }}
                             >
-                              <img
-                                src={layer.src}
-                                alt={layer.name}
-                                draggable={false}
-                                className="pointer-events-none h-full w-full"
+                              <div
+                                className="h-full w-full overflow-hidden"
                                 style={{
-                                  objectFit: layer.slot?.fit || layer.objectFit || 'contain',
                                   borderRadius:
                                     layer.imageMask === 'rounded'
                                       ? '16%'
@@ -1412,13 +1561,29 @@ export default function StageCanvas({
                                     layer.strokeWidth && layer.strokeColor
                                       ? `${Math.max(1, layer.strokeWidth * visualScale * zoom)}px solid ${layer.strokeColor}`
                                       : undefined,
-                                  filter: filterCss || undefined,
-                                  transform:
-                                    cropDraft?.layerId === layer.id && cropDraft.rotation
-                                      ? `rotate(${cropDraft.rotation}deg) scale(${1 + Math.abs(cropDraft.rotation) / 90})`
-                                      : undefined,
                                 }}
-                              />
+                              >
+                                <img
+                                  src={resolveMigratedAssetUrl(layer.src)}
+                                  alt={layer.name}
+                                  draggable={false}
+                                  className="pointer-events-none h-full w-full"
+                                  style={{
+                                    objectFit: layer.slot?.fit || layer.objectFit || 'contain',
+                                    filter: filterCss || undefined,
+                                    transform: [
+                                      isSlotLayer(layer) && layer.slot
+                                        ? `translate(${(layer.slot.offsetX ?? 0) * 100}%, ${(layer.slot.offsetY ?? 0) * 100}%) scale(${layer.slot.zoom ?? 1}) rotate(${layer.slot.rotation ?? 0}deg)`
+                                        : '',
+                                      cropDraft?.layerId === layer.id && cropDraft.rotation
+                                        ? `rotate(${cropDraft.rotation}deg) scale(${1 + Math.abs(cropDraft.rotation) / 90})`
+                                        : '',
+                                    ]
+                                      .filter(Boolean)
+                                      .join(' ') || undefined,
+                                  }}
+                                />
+                              </div>
 
                               {vignetteIntensity > 0 && (
                                 <div
@@ -1558,8 +1723,81 @@ export default function StageCanvas({
                             </div>
                           )}
 
+                          {layer.kind === 'model3d' && layer.model3d && (() => {
+                            const m = layer.model3d;
+                            latestModel3DRef.current[layer.id] = m;
+                            const isFbx = m.renderMode === 'fbx';
+                            const variantKey = `${m.style || 'color'}:${m.angle || 'front'}`;
+                            const activePng =
+                              m.availableVariants?.[variantKey] ||
+                              m.availableVariants?.[`color:${m.angle || 'front'}`] ||
+                              m.previewUrl;
+                            return (
+                              <div
+                                className="relative h-full w-full"
+                                style={{
+                                  transform:
+                                    !isFbx && (layer.tiltX || layer.tiltY)
+                                      ? `perspective(900px) rotateX(${layer.tiltY ?? 0}deg) rotateY(${layer.tiltX ?? 0}deg)`
+                                      : undefined,
+                                }}
+                              >
+                                {isFbx && selectedIds.includes(layer.id) ? (
+                                  <Model3DLayer
+                                    spec={m}
+                                    widthPx={layer.w * pageRenderWidth}
+                                    heightPx={layer.h * pageRenderHeight}
+                                    interactive={rotate3DLayerId === layer.id}
+                                    onBeginHistoryStep={onBeginHistoryStep}
+                                    onChangePose={(patch) => {
+                                      const cur = latestModel3DRef.current[layer.id] || m;
+                                      const next = { ...cur, ...patch };
+                                      latestModel3DRef.current[layer.id] = next;
+                                      onUpdateLayer(layer.id, { model3d: next });
+                                    }}
+                                    onLayersDiscovered={(names, baseColors) => {
+                                      const cur = latestModel3DRef.current[layer.id] || m;
+                                      const prevKey = (cur.layerNames || []).join('|');
+                                      if (prevKey !== names.join('|') || !cur.layerBaseColors) {
+                                        const next = {
+                                          ...cur,
+                                          layerNames: names,
+                                          layerBaseColors: baseColors,
+                                        };
+                                        latestModel3DRef.current[layer.id] = next;
+                                        onUpdateLayer(layer.id, { model3d: next });
+                                      }
+                                    }}
+                                    onSnapshot={(dataUrl) => {
+                                      const cur = latestModel3DRef.current[layer.id] || m;
+                                      if (cur.cachedSnapshot !== dataUrl) {
+                                        const next = { ...cur, cachedSnapshot: dataUrl };
+                                        latestModel3DRef.current[layer.id] = next;
+                                        onUpdateLayer(layer.id, { model3d: next });
+                                      }
+                                    }}
+                                  />
+                                ) : (
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img
+                                    src={isFbx ? m.cachedSnapshot || activePng : activePng}
+                                    alt={layer.name}
+                                    draggable={false}
+                                    className="pointer-events-none h-full w-full object-contain"
+                                  />
+                                )}
+                              </div>
+                            );
+                          })()}
+
                           {layer.kind === 'element' && (
-                            <div className="pointer-events-none flex h-full w-full items-center justify-center">
+                            <div
+                              className={`${
+                                layer.elementKind === 'sheet' || layer.elementKind === 'form'
+                                  ? 'pointer-events-auto'
+                                  : 'pointer-events-none'
+                              } flex h-full w-full items-center justify-center`}
+                            >
                               {layer.elementKind === 'studio-icon' && layer.studioIcon ? (
                                 <div
                                   className="h-full w-full [&>svg]:h-full [&>svg]:w-full [&>svg]:overflow-visible"
@@ -1576,6 +1814,10 @@ export default function StageCanvas({
                                 <div
                                   className="h-full w-full [&>svg]:h-full [&>svg]:w-full [&>svg]:overflow-visible"
                                   style={{
+                                    transform:
+                                      layer.tiltX || layer.tiltY
+                                        ? `perspective(900px) rotateX(${layer.tiltY ?? 0}deg) rotateY(${layer.tiltX ?? 0}deg)`
+                                        : undefined,
                                     filter: layer.glow
                                       ? `drop-shadow(0 0 10px ${layer.color || '#0099ff'})`
                                       : layer.shadow
@@ -1613,19 +1855,94 @@ export default function StageCanvas({
                                 />
                               ) : layer.elementType === 'badge' ? (
                                 <div
-                                  className="flex h-full w-full items-center justify-center rounded-full bg-[#09090D] px-3 font-black"
-                                  style={{
-                                    border: `${Math.max(1.5, (layer.strokeWidth || 2) * visualScale * zoom)}px solid ${layer.strokeColor || layer.color}`,
-                                    color: layer.gradientFill ? 'transparent' : layer.color,
-                                    backgroundImage: layer.gradientFill,
-                                    backgroundClip: layer.gradientFill ? 'text' : undefined,
-                                    WebkitBackgroundClip: layer.gradientFill ? 'text' : undefined,
-                                    fontSize: `${Math.max(9, layer.h * pageRenderHeight * 0.42)}px`,
-                                    boxShadow: `0 0 18px ${layer.color}40`,
+                                  className="h-full w-full [&>svg]:h-full [&>svg]:w-full [&>svg]:overflow-visible"
+                                  dangerouslySetInnerHTML={{
+                                    __html: buildBadgeSvgString({
+                                      text: layer.badgeText || layer.name,
+                                      subtext: layer.badgeSubtext,
+                                      color: layer.color,
+                                      styleId: layer.badgeStyleId,
+                                      fontId: layer.badgeFontId,
+                                    }),
                                   }}
-                                >
-                                  {layer.badgeText || layer.name}
-                                </div>
+                                />
+                              ) : layer.elementKind === 'chart' && layer.chart ? (
+                                <div
+                                  className="h-full w-full [&>svg]:h-full [&>svg]:w-full"
+                                  dangerouslySetInnerHTML={{
+                                    __html: renderChartToSvgString(
+                                      layer.chart,
+                                      Math.max(240, layer.w * pageRenderWidth),
+                                      Math.max(160, layer.h * pageRenderHeight),
+                                      page.background
+                                    ),
+                                  }}
+                                />
+                              ) : layer.elementKind === 'sheet' && layer.sheet ? (
+                                <SheetElement
+                                  sheet={layer.sheet}
+                                  isSelected={isLayerSelected}
+                                  isEditable={mode === 'editing' && !layer.locked}
+                                  visualScale={visualScale}
+                                  zoom={zoom}
+                                  pageBackground={page.background}
+                                  selectedCell={isLayerSelected ? selectedSheetCell : null}
+                                  onSelectCell={(cell) => onSelectSheetCell?.(cell)}
+                                  onOpenUniver={() => onOpenUniverWorkspace?.(layer.id)}
+                                  onUpdateSheet={(nextSheet, growthMeta) => {
+                                    onBeginHistoryStep();
+                                    const extraH = growthMeta?.addedRows ? growthMeta.addedRows * 0.045 : 0;
+                                    const extraW = growthMeta?.addedCols ? growthMeta.addedCols * 0.09 : 0;
+                                    onUpdateLayer(layer.id, {
+                                      sheet: nextSheet,
+                                      ...(extraH ? { h: Math.min(2.5, layer.h + extraH) } : {}),
+                                      ...(extraW ? { w: Math.min(1.5, layer.w + extraW) } : {}),
+                                    });
+                                  }}
+                                />
+                              ) : layer.elementKind === 'form' && layer.form ? (
+                                <FormElement
+                                  form={layer.form}
+                                  isSelected={isLayerSelected}
+                                  isEditable={mode === 'editing' && !layer.locked}
+                                  visualScale={visualScale}
+                                  zoom={zoom}
+                                  pageBackground={page.background}
+                                  selectedFieldIndex={isLayerSelected ? selectedFormFieldIdx : null}
+                                  onSelectField={(fieldIdx) => {
+                                    onSelectFormFieldIdx?.(fieldIdx);
+                                  }}
+                                  onUpdateForm={(nextForm) => {
+                                    onBeginHistoryStep();
+                                    onUpdateLayer(layer.id, { form: nextForm });
+                                  }}
+                                  onRequestHeight={(contentHeightPx) => {
+                                    const needed = Math.min(
+                                      2.5,
+                                      Math.max(0.12, (contentHeightPx + 6) / Math.max(1, pageRenderHeight))
+                                    );
+                                    if (Math.abs(needed - layer.h) > 0.008) {
+                                      onUpdateLayer(layer.id, { h: needed });
+                                    }
+                                  }}
+                                />
+                              ) : layer.elementKind === 'mockup' && layer.mockup ? (
+                                layer.mockup.mode === 'photo' && layer.mockup.basePhotoSrc ? (
+                                  <PhotoMockupView mockup={layer.mockup} />
+                                ) : (
+                                  <div
+                                    className="h-full w-full [&>svg]:h-full [&>svg]:w-full"
+                                    style={{
+                                      transform:
+                                        layer.mockup.tiltX || layer.mockup.tiltY
+                                          ? `perspective(900px) rotateX(${layer.mockup.tiltY ?? 0}deg) rotateY(${layer.mockup.tiltX ?? 0}deg)`
+                                          : undefined,
+                                    }}
+                                    dangerouslySetInnerHTML={{
+                                      __html: renderMockupToSvg(layer.mockup, { idSuffix: layer.id }).svg,
+                                    }}
+                                  />
+                                )
                               ) : art ? (
                                 <div
                                   className="h-full w-full [&>svg]:h-full [&>svg]:w-full"
@@ -1697,7 +2014,9 @@ export default function StageCanvas({
                           {layer.kind === 'text' && (
                             <div
                               className={`flex h-full w-full flex-col justify-center ${
-                                isInlineEditing ? 'overflow-visible' : 'overflow-hidden'
+                                isInlineEditing || (layer.depth && layer.depth > 0)
+                                  ? 'overflow-visible'
+                                  : 'overflow-hidden'
                               }`}
                               style={{
                                 backgroundColor:
@@ -1740,7 +2059,7 @@ export default function StageCanvas({
                                   }}
                                   onBlur={() => onStartInlineEdit(null)}
                                   onPointerDown={(e) => e.stopPropagation()}
-                                  className="min-h-full w-full resize-none bg-transparent outline-none"
+                                  className="studio-no-focus-ring min-h-full w-full resize-none bg-transparent outline-none"
                                   style={{
                                     color: layer.gradientFill ? 'transparent' : layer.color,
                                     backgroundImage: layer.gradientFill,
@@ -1764,99 +2083,192 @@ export default function StageCanvas({
                                     textAlign: layer.align || 'center',
                                   }}
                                 />
-                              ) : (
-                                <div
-                                  className="w-full whitespace-pre-wrap break-words"
-                                  style={{
-                                    color: layer.gradientFill ? 'transparent' : layer.color,
-                                    backgroundImage: layer.gradientFill,
-                                    backgroundClip: layer.gradientFill ? 'text' : undefined,
-                                    WebkitBackgroundClip: layer.gradientFill ? 'text' : undefined,
-                                    fontFamily: fontCss,
-                                    fontWeight: layer.fontWeight || (layer.bold ? '700' : '400'),
-                                    fontStyle: layer.italic ? 'italic' : 'normal',
-                                    textDecoration:
-                                      [
-                                        layer.underline ? 'underline' : '',
-                                        layer.strikethrough ? 'line-through' : '',
-                                      ]
-                                        .filter(Boolean)
-                                        .join(' ') || 'none',
-                                    fontSize: `${Math.max(8, (layer.fontSize || 48) * visualScale * zoom)}px`,
-                                    letterSpacing: layer.letterSpacing
-                                      ? `${layer.letterSpacing * visualScale * zoom}px`
-                                      : undefined,
-                                    lineHeight: layer.lineHeight || 1.15,
-                                    textAlign: layer.align || 'center',
-                                    WebkitTextStroke:
-                                      (!layer.bgPill || layer.bgPill === 'none') && layer.strokeWidth && layer.strokeColor
-                                        ? `${Math.max(1, layer.strokeWidth * visualScale * zoom)}px ${layer.strokeColor}`
-                                        : undefined,
-                                    textShadow:
-                                      [
-                                        ...depthShadows(
-                                          layer.depth ? layer.depth * visualScale * zoom : 0,
-                                          layer.depthColor || shadeColor(layer.color, -0.55)
-                                        ),
-                                        layer.textShadow
-                                          ? layer.textShadow
-                                          : layer.glow
-                                            ? `0 0 18px ${layer.color}`
-                                            : layer.shadow
-                                              ? '0 4px 12px rgba(0,0,0,0.72)'
-                                              : '',
-                                      ]
-                                        .filter(Boolean)
-                                        .join(', ') || undefined,
-                                  }}
-                                >
-                                  {layer.textCurve &&
-                                  !resolveDynamicText(layer, idx, pages.length).includes('\n') ? (
-                                    <span
-                                      className="relative block h-full w-full"
-                                      aria-label={resolveDynamicText(layer, idx, pages.length)}
+                              ) : (() => {
+                                const scalePx = visualScale * zoom;
+                                const isHollow = Boolean(layer.hollowFace);
+                                const useStackedDepth = needsStackedDomDepth(layer);
+                                const stackedSteps = useStackedDepth
+                                  ? computeDepthSteps(layer, scalePx)
+                                  : [];
+                                const isCurvedSingleLine = Boolean(
+                                  layer.textCurve &&
+                                    !resolveDynamicText(layer, idx, pages.length).includes('\n')
+                                );
+                                const textValue = resolveDynamicText(layer, idx, pages.length);
+                                const hasStroke = Boolean(
+                                  (!layer.bgPill || layer.bgPill === 'none') &&
+                                    ((layer.strokeWidth && layer.strokeColor) || isHollow)
+                                );
+                                const resolvedStrokeWidth = Math.max(
+                                  1,
+                                  (layer.strokeWidth || 1.5) * scalePx
+                                );
+                                const resolvedStrokeColor = layer.strokeColor || layer.color || '#ffffff';
+                                const baseShadows =
+                                  !useStackedDepth && !isCurvedSingleLine
+                                    ? buildDepthCssShadows(
+                                        {
+                                          ...layer,
+                                          depthColor:
+                                            layer.depthColor || shadeColor(layer.color, -0.55),
+                                        },
+                                        scalePx
+                                      )
+                                    : [];
+                                const effectShadow = layer.textShadow
+                                  ? layer.textShadow
+                                  : layer.glow
+                                    ? `0 0 18px ${layer.color}`
+                                    : layer.shadow
+                                      ? '0 4px 12px rgba(0,0,0,0.72)'
+                                      : '';
+                                const combinedTextShadow =
+                                  [...baseShadows, effectShadow].filter(Boolean).join(', ') ||
+                                  undefined;
+
+                                const sharedTypeStyle: React.CSSProperties = {
+                                  fontFamily: fontCss,
+                                  fontWeight: layer.fontWeight || (layer.bold ? '700' : '400'),
+                                  fontStyle: layer.italic ? 'italic' : 'normal',
+                                  fontSize: `${Math.max(8, (layer.fontSize || 48) * scalePx)}px`,
+                                  letterSpacing: layer.letterSpacing
+                                    ? `${layer.letterSpacing * scalePx}px`
+                                    : undefined,
+                                  lineHeight: layer.lineHeight || 1.15,
+                                  textAlign: layer.align || 'center',
+                                };
+
+                                const curvedDepthSteps =
+                                  isCurvedSingleLine && layer.depth && layer.depth > 0
+                                    ? computeDepthSteps(
+                                        {
+                                          ...layer,
+                                          depthColor:
+                                            layer.depthColor || shadeColor(layer.color, -0.55),
+                                        },
+                                        scalePx
+                                      )
+                                    : [];
+
+                                return (
+                                  <div className="relative w-full">
+                                    {useStackedDepth &&
+                                      !isCurvedSingleLine &&
+                                      stackedSteps.map((step, sIdx) => (
+                                        <div
+                                          key={`depth-step-${sIdx}`}
+                                          aria-hidden="true"
+                                          className="pointer-events-none absolute inset-0 w-full select-none whitespace-pre-wrap break-words"
+                                          style={{
+                                            ...sharedTypeStyle,
+                                            transform: `translate(${step.dx.toFixed(2)}px, ${step.dy.toFixed(2)}px)`,
+                                            color: step.outlineOnly ? 'transparent' : step.cssColor,
+                                            opacity: step.outlineOnly ? step.alpha : 1,
+                                            WebkitTextStroke: step.outlineOnly
+                                              ? `${(step.strokeWidth || 1.25).toFixed(2)}px ${step.color}`
+                                              : undefined,
+                                          }}
+                                        >
+                                          {textValue}
+                                        </div>
+                                      ))}
+                                    <div
+                                      className="relative w-full whitespace-pre-wrap break-words"
+                                      style={{
+                                        ...sharedTypeStyle,
+                                        color: isHollow
+                                          ? 'transparent'
+                                          : layer.gradientFill
+                                            ? 'transparent'
+                                            : layer.color,
+                                        backgroundImage: isHollow ? undefined : layer.gradientFill,
+                                        backgroundClip:
+                                          !isHollow && layer.gradientFill ? 'text' : undefined,
+                                        WebkitBackgroundClip:
+                                          !isHollow && layer.gradientFill ? 'text' : undefined,
+                                        textDecoration:
+                                          [
+                                            layer.underline ? 'underline' : '',
+                                            layer.strikethrough ? 'line-through' : '',
+                                          ]
+                                            .filter(Boolean)
+                                            .join(' ') || 'none',
+                                        WebkitTextStroke: hasStroke
+                                          ? `${resolvedStrokeWidth}px ${resolvedStrokeColor}`
+                                          : undefined,
+                                        textShadow: isHollow ? effectShadow || undefined : combinedTextShadow,
+                                      }}
                                     >
-                                      {Array.from(resolveDynamicText(layer, idx, pages.length)).map(
-                                        (glyph, glyphIndex, all) => {
-                                          const amount = layer.textCurve || 0;
-                                          const angle =
-                                            all.length <= 1
-                                              ? 0
-                                              : -amount / 2 + (amount * glyphIndex) / (all.length - 1);
-                                          // Signed radius (Task 21c): negative
-                                          // amount mirrors glyphs below center.
-                                          const radius =
-                                            getTextCurveRadius(
-                                              amount,
-                                              layer.w * pageSize.width * visualScale * zoom,
-                                              18
-                                            ) ?? 18;
-                                          return (
-                                            <span
-                                              key={`${glyphIndex}-${glyph}`}
-                                              aria-hidden="true"
-                                              className="absolute left-1/2 top-1/2 inline-block"
-                                              style={{
-                                                transform: `translate(-50%, -50%) rotate(${angle}deg) translateY(${-radius}px) rotate(${-angle}deg)`,
-                                                whiteSpace: 'pre',
-                                                fontSize: `${Math.max(8, (layer.fontSize || 48) * visualScale * zoom)}px`,
-                                                color: layer.gradientFill ? 'transparent' : layer.color,
-                                                backgroundImage: layer.gradientFill,
-                                                backgroundClip: layer.gradientFill ? 'text' : undefined,
-                                                WebkitBackgroundClip: layer.gradientFill ? 'text' : undefined,
-                                              }}
-                                            >
-                                              {glyph === ' ' ? '\u00a0' : glyph}
-                                            </span>
-                                          );
-                                        }
+                                      {isCurvedSingleLine ? (
+                                        <span
+                                          className="relative block h-full w-full"
+                                          aria-label={textValue}
+                                        >
+                                          {Array.from(textValue).map((glyph, glyphIndex, all) => {
+                                            const amount = layer.textCurve || 0;
+                                            const angle =
+                                              all.length <= 1
+                                                ? 0
+                                                : -amount / 2 +
+                                                  (amount * glyphIndex) / (all.length - 1);
+                                            const radius =
+                                              getTextCurveRadius(
+                                                amount,
+                                                layer.w * pageSize.width * scalePx,
+                                                18
+                                              ) ?? 18;
+                                            return (
+                                              <span
+                                                key={`${glyphIndex}-${glyph}`}
+                                                aria-hidden="true"
+                                                className="absolute left-1/2 top-1/2 inline-block"
+                                                style={{
+                                                  transform: `translate(-50%, -50%) rotate(${angle}deg) translateY(${-radius}px) rotate(${-angle}deg)`,
+                                                  whiteSpace: 'pre',
+                                                  fontSize: `${Math.max(8, (layer.fontSize || 48) * scalePx)}px`,
+                                                  color: isHollow
+                                                    ? 'transparent'
+                                                    : layer.gradientFill
+                                                      ? 'transparent'
+                                                      : layer.color,
+                                                  backgroundImage: isHollow
+                                                    ? undefined
+                                                    : layer.gradientFill,
+                                                  backgroundClip:
+                                                    !isHollow && layer.gradientFill
+                                                      ? 'text'
+                                                      : undefined,
+                                                  WebkitBackgroundClip:
+                                                    !isHollow && layer.gradientFill
+                                                      ? 'text'
+                                                      : undefined,
+                                                  WebkitTextStroke: hasStroke
+                                                    ? `${resolvedStrokeWidth}px ${resolvedStrokeColor}`
+                                                    : undefined,
+                                                  textShadow:
+                                                    curvedDepthSteps.length > 0
+                                                      ? [...curvedDepthSteps]
+                                                          .reverse()
+                                                          .map(
+                                                            (s) =>
+                                                              `${s.dx.toFixed(2)}px ${s.dy.toFixed(2)}px 0 ${s.cssColor}`
+                                                          )
+                                                          .join(', ')
+                                                      : undefined,
+                                                }}
+                                              >
+                                                {glyph === ' ' ? '\u00a0' : glyph}
+                                              </span>
+                                            );
+                                          })}
+                                        </span>
+                                      ) : (
+                                        textValue
                                       )}
-                                    </span>
-                                  ) : (
-                                    resolveDynamicText(layer, idx, pages.length)
-                                  )}
-                                </div>
-                              )}
+                                    </div>
+                                  </div>
+                                );
+                              })()}
                             </div>
                           )}
                         </div>
@@ -1879,16 +2291,25 @@ export default function StageCanvas({
                 )}
 
                 {/* SELECTION OVERLAY BOX (Outside overflow-hidden layer viewport so border stays visible even off-canvas!) */}
-                {selectionBounds && (
+                {selectionBounds && (() => {
+                  const firstSel = activePageLayers[0];
+                  const isInteractiveContainer =
+                    activePageLayers.length === 1 &&
+                    firstSel &&
+                    (firstSel.kind === 'table' ||
+                      firstSel.kind === 'collage' ||
+                      (firstSel.kind === 'element' &&
+                        (firstSel.elementKind === 'sheet' || firstSel.elementKind === 'form')));
+                  return (
                   <div
                     onPointerDown={(e) => {
                       if (
-                        activePageLayers[0] &&
-                        activePageLayers[0].kind !== 'table' &&
+                        firstSel &&
+                        !isInteractiveContainer &&
                         !inlineEditId &&
                         !allLocked
                       ) {
-                        beginMove(e, activePageLayers[0], idx);
+                        beginMove(e, firstSel, idx);
                       }
                     }}
                     onDoubleClick={(e) => {
@@ -1910,28 +2331,66 @@ export default function StageCanvas({
                         ? `rotate(${singleSelected.rotation}deg)`
                         : undefined,
                     }}
-                    className={`absolute z-[950] ring-2 ring-[#0099ff] ${
-                      activePageLayers[0]?.kind === 'table' || inlineEditId
+                    className={`absolute z-[950] ring-[1.5px] ring-[#0099ff] ${
+                      isInteractiveContainer || inlineEditId
                         ? 'pointer-events-none'
                         : allLocked
                           ? 'pointer-events-auto cursor-default'
                           : 'pointer-events-auto cursor-move'
                     }`}
                   >
-                    {/* Floating Quick-Action Pill (hidden when toolbar popover is open, smart-flips to bottom if near top edge) */}
-                    {!hideSelectionPill && (
+                    {/* Table active column `...` & row `⋮` pills rendered in z-[950] overlay so menus stay ABOVE handles and blue border */}
+                    {mode === 'editing' &&
+                      !allLocked &&
+                      singleSelected?.kind === 'table' &&
+                      singleSelected.table && (
+                        <TableSelectionControls
+                          table={singleSelected.table}
+                          selectionRange={tableSelection}
+                          onSelectRange={onSelectTableRange}
+                          onDeleteTable={onDeleteSelected}
+                          onMenuOpenChange={setTableAxisMenuOpen}
+                          onUpdateTable={(nextTable, meta) => {
+                            if (
+                              nextTable.rows !== singleSelected.table!.rows ||
+                              nextTable.cols !== singleSelected.table!.cols
+                            ) {
+                              const nextBounds = scaleTableLayerGeometry(
+                                singleSelected.w,
+                                singleSelected.h,
+                                singleSelected.table!.rows,
+                                singleSelected.table!.cols,
+                                nextTable.rows,
+                                nextTable.cols,
+                                meta?.rowScale,
+                                meta?.colScale
+                              );
+                              onUpdateLayer(singleSelected.id, { table: nextTable, ...nextBounds });
+                            } else {
+                              onUpdateLayer(singleSelected.id, { table: nextTable });
+                            }
+                          }}
+                        />
+                      )}
+
+                    {/* Floating Quick-Action Pill (cleanly lifted above table column pill; hidden while toolbar/axis menu open) */}
+                    {!hideSelectionPill && !tableAxisMenuOpen && (
                       <div
                         onPointerDown={(e) => e.stopPropagation()}
-                        className={`pointer-events-auto absolute z-[990] flex items-center gap-0.5 rounded-full border border-[#262626] bg-[#141414]/95 px-1 py-0.5 text-white shadow-[0_10px_28px_rgba(0,0,0,0.75)] backdrop-blur-md ${
+                        className={`pointer-events-auto absolute z-[990] flex select-none items-center gap-0.5 rounded-full border border-[#303036] bg-[#16161a]/95 px-1 py-0.5 text-white backdrop-blur-md ${
                           pillFlippedToBottom
                             ? rotateFlippedToTop
                               ? 'top-[calc(100%+8px)]'
                               : 'top-[calc(100%+36px)]'
                             : pillNearTopInside
                               ? 'top-2'
-                              : rotateFlippedToTop
-                                ? '-top-16'
-                                : '-top-9'
+                              : singleSelected?.kind === 'table'
+                                ? rotateFlippedToTop
+                                  ? '-top-[92px]'
+                                  : '-top-[70px]'
+                                : rotateFlippedToTop
+                                  ? '-top-16'
+                                  : '-top-9'
                         } ${
                           alignPillLeft
                             ? 'left-0'
@@ -1984,8 +2443,10 @@ export default function StageCanvas({
                         <button
                           type="button"
                           onClick={onDeleteSelected}
-                          title="Delete"
-                          className="grid h-6 w-6 cursor-pointer place-items-center rounded-full text-[#ff5577] transition-colors hover:bg-[#ff5577]/15 active:scale-[0.95]"
+                          disabled={allLocked}
+                          title={allLocked ? 'Unlock to delete' : 'Delete'}
+                          aria-label="Delete selected"
+                          className="grid h-6 w-6 cursor-pointer place-items-center rounded-full text-[#cccccc] transition-colors hover:bg-red-500/20 hover:text-red-400 active:scale-[0.95] disabled:cursor-not-allowed disabled:opacity-35"
                         >
                           <Trash2 size={12} />
                         </button>
@@ -2005,8 +2466,10 @@ export default function StageCanvas({
                             </button>
                             {moreMenuOpen && (
                               <div
-                                className={`studio-popover absolute z-[995] w-44 rounded-[12px] border border-[#262626] bg-[#141414] p-1 text-[11px] shadow-2xl ${
-                                  pillFlippedToBottom ? 'bottom-7 origin-bottom' : 'top-7 origin-top'
+                                className={`absolute z-[995] w-44 select-none rounded-[12px] border border-[#303036] bg-[#16161a] p-1 text-[11px] ${
+                                  pillFlippedToBottom
+                                    ? 'studio-popover-up bottom-7 origin-bottom'
+                                    : 'studio-popover top-7 origin-top'
                                 } ${alignPillRight ? 'right-0' : 'left-0'}`}
                               >
                                 <button
@@ -2114,12 +2577,12 @@ export default function StageCanvas({
 
                         {/* Rotate & Move Handle Pair (automatically flips above box when near bottom edge!) */}
                         <div
-                          className={`pointer-events-auto absolute left-1/2 flex -translate-x-1/2 items-center gap-1 ${
+                          className={`pointer-events-auto absolute left-1/2 flex -translate-x-1/2 items-center gap-1.5 ${
                             rotateFlippedToTop
-                              ? '-top-8'
+                              ? '-top-9'
                               : pillNearTopInside
                                 ? 'bottom-2'
-                                : '-bottom-7'
+                                : '-bottom-8'
                           }`}
                         >
                           <button
@@ -2128,25 +2591,25 @@ export default function StageCanvas({
                               beginBoxRotate(e, activePageLayers, selectionBounds, rotateFlippedToTop)
                             }
                             title="Drag to rotate"
-                            className="grid h-5.5 w-5.5 cursor-grab place-items-center rounded-full border border-[#0099ff] bg-[#141414] p-1 text-white shadow-md hover:bg-[#0099ff] hover:text-black"
+                            className="grid h-6 w-6 cursor-grab place-items-center rounded-full border border-[#303036] bg-[#16161a] text-white transition-colors hover:border-[#0099ff] hover:bg-[#0099ff] hover:text-black"
                           >
-                            <RotateCw size={10} />
+                            <RotateCw size={11} />
                           </button>
                           <div
                             onPointerDown={(e) =>
                               activePageLayers[0] && beginMove(e, activePageLayers[0], idx)
                             }
                             title="Drag to move"
-                            className="grid h-5.5 w-5.5 cursor-move place-items-center rounded-full border border-[#262626] bg-[#141414] p-1 text-[#cccccc] shadow-md hover:border-[#0099ff] hover:text-white"
+                            className="grid h-6 w-6 cursor-move place-items-center rounded-full border border-[#303036] bg-[#16161a] text-[#d4d4dc] transition-colors hover:border-[#0099ff] hover:text-white"
                           >
-                            <Move size={10} />
+                            <Move size={11} />
                           </div>
                         </div>
 
                         {liveAngle !== null && (
                           <span
                             className={`pointer-events-none absolute left-1/2 -translate-x-1/2 rounded-full bg-[#090909] px-2 py-0.5 text-[10px] font-semibold text-white ring-1 ring-[#262626] ${
-                              rotateFlippedToTop ? '-top-14' : '-bottom-13'
+                              rotateFlippedToTop ? '-top-16' : '-bottom-[54px]'
                             }`}
                           >
                             {liveAngle}°
@@ -2155,7 +2618,8 @@ export default function StageCanvas({
                       </>
                     )}
                   </div>
-                )}
+                  );
+                })()}
 
                 {/* Freehand Brush Capture Surface */}
                 {isBrushActive && isCurrentPage && (
@@ -2314,7 +2778,7 @@ export default function StageCanvas({
             left: `${Math.min(contextMenu.x, (typeof window !== 'undefined' ? window.innerWidth : 1200) - 210)}px`,
             top: `${Math.min(contextMenu.y, (typeof window !== 'undefined' ? window.innerHeight : 800) - 290)}px`,
           }}
-          className="studio-popover origin-top-left fixed z-[1000] w-48 space-y-0.5 rounded-[13px] border border-[#262626] bg-[#141414]/98 p-1.5 text-[11.5px] text-white shadow-[0_24px_60px_rgba(0,0,0,0.85)] backdrop-blur-xl"
+          className="studio-popover origin-top-left fixed z-[1000] w-48 select-none space-y-0.5 rounded-[13px] border border-[#303036] bg-[#16161a]/98 p-1.5 text-[11.5px] text-white backdrop-blur-xl"
         >
           {ctxLayer ? (
             <>

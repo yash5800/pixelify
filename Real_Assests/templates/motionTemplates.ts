@@ -579,7 +579,7 @@ export const MOTION_TEMPLATES: StudioTemplateDefinition[] = [
     tags: ['motion', 'product', 'ecommerce', 'instagram', 'linkedin'],
     ratio: '4:5',
     platforms: ['instagram', 'linkedin', 'facebook'],
-    previewImage: '/template-assets/sneaker-studio.svg',
+    previewImage: 'https://huggingface.co/datasets/Pixelify/assets/resolve/main/template-assets/sneaker-studio.svg',
     layers: [
       t('Eyebrow', 'NEW ARRIVAL · 240G', 0.08, 0.07, 0.6, 0.04, 'Space Mono', 0.022, '#0099FF', '700', {
         letterSpacing: 1.5,
@@ -588,7 +588,7 @@ export const MOTION_TEMPLATES: StudioTemplateDefinition[] = [
         lineHeight: 1.0,
         animation: 'slide',
       }),
-      img('Product visual', '/template-assets/sneaker-studio.svg', 0.12, 0.32, 0.76, 0.4, {
+      img('Product visual', 'https://huggingface.co/datasets/Pixelify/assets/resolve/main/template-assets/sneaker-studio.svg', 0.12, 0.32, 0.76, 0.4, {
         objectFit: 'contain',
         animation: 'float',
       }),

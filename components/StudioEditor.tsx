@@ -79,6 +79,7 @@ import {
   type StudioComment,
   type StudioDocContent,
   type StudioLayer,
+  type StudioModel3DSpec,
   type StudioPage,
   type StudioProjectState,
   type StudioShapeSpec,
@@ -94,6 +95,8 @@ import {
 import { resolveAnimatedIconSvgMarkup } from '@/lib/animatedIcons';
 import { buildStudioIconDataUri } from '@/lib/studioIcons';
 import { buildStudioShapeDataUri } from '@/lib/studioShapes';
+import { getBadgeAspect } from '@/lib/studioBadges';
+import { renderFormToSvg } from '@/lib/studioFormRenderer';
 import type { IconRecord } from '@/data/icons';
 import type { IconStyleOptions } from '@/components/icons/icon-utils';
 import type { PixabotsInsertPayload } from '@/lib/pixabotsAssets';
@@ -110,12 +113,13 @@ import { PRINT_DPI, printBleedPx } from '@/lib/printMarks';
 import { formatBytes } from '@/lib/bgUtils';
 import { exportExtensionForBlobType } from '@/lib/studioSvgExport';
 import {
+  ELEMENT_PRESETS,
   FONT_FAMILIES,
   type ElementPreset,
   type FontCombination,
   type FontPreset,
 } from '@/components/bgremove/DesignAssets';
-import type { DepthTextPreset } from '@/components/bgremove/ElementShelves';
+import type { StudioDepthTextPreset } from '@/lib/depthTextCatalog';
 import type { SignatureResult } from '@/components/bgremove/SignaturePad';
 import type { IconScoutAsset } from '@/components/bgremove/IconScoutLibrary';
 import type { StrokePoint } from '@/components/bgremove/elementSpecs';
@@ -125,22 +129,49 @@ import { runObjectRemover } from '@/utils/ai/pipelines';
 import type { MaskData } from '@/utils/ai/tensor';
 
 import {
+  applyKitToPage,
+  createNewKit,
   DEFAULT_USER_KIT,
+  deleteKitFromCollection,
+  exportKitToJson,
+  getActiveKit,
   getKitDisplayName,
-  loadUserKit,
+  importKitFromJson,
+  loadUserKitCollection,
   propagateKitBackgroundToPages,
   propagateKitFontToPages,
   propagateKitPrimaryColorToPages,
-  saveUserKit,
+  saveUserKitCollection,
   type UserKit,
+  type UserKitCollection,
+  type UserKitLogo,
 } from '@/lib/yourKit';
+import {
+  createUploadFolderRecord,
+  loadUploadFolders,
+  loadUploadMeta,
+  saveUploadFolders,
+  saveUploadMeta,
+  type UploadFolder,
+  type UploadMetaMap,
+} from '@/lib/uploadOrganization';
+import { hasSheetOrTableLayer, recommendExportFormat } from '@/lib/exportRecommendations';
+import { ensureFontsLoaded } from '@/lib/lazyFonts';
 
 import EditorTopBar from './editor/EditorTopBar';
 import EditorLeftRail from './editor/EditorLeftRail';
 import PositionDrawer from './editor/PositionDrawer';
 import ElementsDrawer, { type ElementCategoryId, type FramePreset } from './editor/ElementsDrawer';
 import TextDrawer from './editor/TextDrawer';
+import FontDrawer from './editor/FontDrawer';
+import ColorDrawer, { type ColorDrawerTarget } from './editor/ColorDrawer';
+import AnimateDrawer from './editor/AnimateDrawer';
+import EffectsDrawer from './editor/EffectsDrawer';
+import DepthTextDrawer from './editor/DepthTextDrawer';
+import Model3DInspector from './editor/Model3DInspector';
+import UploadsDrawer from './editor/UploadsDrawer';
 import YourKitDrawer from './editor/YourKitDrawer';
+import SignaturePad from '@/components/bgremove/SignaturePad';
 import {
   AppsDrawer,
   BulkFillDialog,
@@ -149,7 +180,6 @@ import {
   STUDIO_TEMPLATES,
   TemplateFillDialog,
   TemplatesDrawer,
-  UploadsDrawer,
   type StarterTemplateId,
 } from './editor/StudioSideDrawers';
 import { getTemplateAspectRatio, getTemplatePages, type StudioTemplateDefinition } from '@/Real_Assests/templates/studioTemplates';
@@ -167,18 +197,35 @@ import DrawToolsToolbar, {
 } from './editor/DrawToolsToolbar';
 import StageCanvas from './editor/StageCanvas';
 import DocWorkspace, { type DocWorkspaceHandle } from './editor/DocWorkspace';
+import type { UniverCanvasWorkspaceHandle } from './editor/UniverCanvasWorkspace';
+import type { TableCanvasWorkspaceHandle } from './editor/TableCanvasWorkspace';
 import CropPanel, { type CropDraft } from './editor/CropPanel';
 import PixelEraserPanel from './editor/PixelEraserPanel';
 import type { TableSelectionRange } from './editor/TableElement';
+import ChartInspectorPanel from './editor/ChartInspectorPanel';
+import TableInspectorPanel from './editor/TableInspectorPanel';
+import SheetInspectorPanel from './editor/SheetInspectorPanel';
+import FormInspectorPanel from './editor/FormInspectorPanel';
+import MockupInspectorPanel from './editor/MockupInspectorPanel';
+import CollageInspectorPanel from './editor/CollageInspectorPanel';
 import CommentsPanel from './editor/CommentsPanel';
 import CanvasFooter, { PageMiniPreview } from './editor/CanvasFooter';
 import ShareDialog from './workspace/ShareDialog';
 import PresentMode, { type PresentSlide } from './workspace/PresentMode';
+import { createCollageSpec } from '@/lib/studioCollageGrids';
+import { studioTableToSheetSpec } from '@/lib/studioSheets';
 
 const InlineUpscalerWorkspace = dynamic(() => import('@/components/ai/InlineUpscalerWorkspace'), { ssr: false });
 const FaceEnhancerWorkspace = dynamic(() => import('@/components/ai/FaceEnhancerWorkspace'), { ssr: false });
 const ObjectRemoverWorkspace = dynamic(() => import('@/components/ai/ObjectRemoverWorkspace'), { ssr: false });
 const PhotoColorizerWorkspace = dynamic(() => import('@/components/ai/PhotoColorizerWorkspace'), { ssr: false });
+const ChartEditorModal = dynamic(() => import('./editor/ChartEditorModal'), { ssr: false });
+const SheetEditorModal = dynamic(() => import('./editor/SheetEditorModal'), { ssr: false });
+const FormEditorModal = dynamic(() => import('./editor/FormEditorModal'), { ssr: false });
+const MockupEditorModal = dynamic(() => import('./editor/MockupEditorModal'), { ssr: false });
+const DataTableModal = dynamic(() => import('./editor/DataTableModal'), { ssr: false });
+const UniverCanvasWorkspace = dynamic(() => import('./editor/UniverCanvasWorkspace'), { ssr: false });
+const TableCanvasWorkspace = dynamic(() => import('./editor/TableCanvasWorkspace'), { ssr: false });
 
 type InlineAiTool = 'upscaler' | 'face-enhancer' | 'object-remover' | 'photo-colorizer';
 
@@ -356,12 +403,37 @@ export default function StudioEditor() {
   const [height, setHeight] = useState(initialSize.height);
   const [formatId, setFormatId] = useState<string | null>(initialSize.formatId);
   const [docMode, setDocMode] = useState<'auto' | null>(initialSize.docMode);
+  const lastSearchSizeKeyRef = useRef(
+    `${initialSize.width}x${initialSize.height}:${initialSize.formatId || ''}:${initialSize.docMode || ''}`
+  );
+  useEffect(() => {
+    const nextKey = `${initialSize.width}x${initialSize.height}:${initialSize.formatId || ''}:${initialSize.docMode || ''}`;
+    if (nextKey === lastSearchSizeKeyRef.current) return;
+    lastSearchSizeKeyRef.current = nextKey;
+    setWidth(initialSize.width);
+    setHeight(initialSize.height);
+    setFormatId(initialSize.formatId);
+    setDocMode(initialSize.docMode);
+    setResizeWidth(String(initialSize.width));
+    setResizeHeight(String(initialSize.height));
+    setResizeFormatId(initialSize.formatId);
+    setResizeDocMode(initialSize.docMode);
+    setPageFlow(initialSize.docMode === 'auto' ? 'vertical' : 'single');
+  }, [initialSize.width, initialSize.height, initialSize.formatId, initialSize.docMode]);
   const [docContent, setDocContent] = useState<StudioDocContent>(
     initialTemplateDef?.docContent || DEFAULT_STUDIO_DOC_CONTENT
   );
   const [docTemplateKey, setDocTemplateKey] = useState(0);
   const [outlineOpen, setOutlineOpen] = useState(false);
   const docWorkspaceRef = useRef<DocWorkspaceHandle>(null);
+  const univerWorkspaceRef = useRef<UniverCanvasWorkspaceHandle>(null);
+  const tableWorkspaceRef = useRef<TableCanvasWorkspaceHandle>(null);
+  const [stageWorkspace, setStageWorkspace] = useState<{
+    kind: 'sheet' | 'table' | 'chart' | 'form';
+    layerId: string;
+  } | null>(null);
+  const stageWorkspaceRef = useRef(stageWorkspace);
+  stageWorkspaceRef.current = stageWorkspace;
   const [fileName, setFileName] = useState('Untitled design');
   const [comments, setComments] = useState<StudioComment[]>([]);
 
@@ -388,6 +460,43 @@ export default function StudioEditor() {
   const [shareOpen, setShareOpen] = useState(false);
   const [presentOpen, setPresentOpen] = useState(false);
   const [presentSlides, setPresentSlides] = useState<PresentSlide[]>([]);
+  const [chartEditorLayerId, setChartEditorLayerId] = useState<string | null>(null);
+  const [sheetEditorLayerId, setSheetEditorLayerId] = useState<string | null>(null);
+  const [formEditorLayerId, setFormEditorLayerId] = useState<string | null>(null);
+  const [mockupEditorLayerId, setMockupEditorLayerId] = useState<string | null>(null);
+  const [dataTableLayerId, setDataTableLayerId] = useState<string | null>(null);
+  const [autoExpand, setAutoExpand] = useState<boolean>(
+    search.get('autoExpand') === '1' ||
+      ['sheet', 'form', 'table'].includes(search.get('starter') || '')
+  );
+  const [inspectorTarget, setInspectorTarget] = useState<
+    | 'chart'
+    | 'sheet'
+    | 'table'
+    | 'form'
+    | 'mockup'
+    | 'collage'
+    | 'font'
+    | 'color'
+    | 'animate'
+    | 'effects'
+    | 'depth'
+    | 'model3d'
+    | 'toolbar'
+    | 'signature'
+    | null
+  >(null);
+  const [colorDrawerTarget, setColorDrawerTarget] = useState<ColorDrawerTarget>('text');
+  const [recentFonts, setRecentFonts] = useState<string[]>([]);
+  const [uploadFolders, setUploadFolders] = useState<UploadFolder[]>([]);
+  const [uploadMeta, setUploadMeta] = useState<UploadMetaMap>({});
+  const [signatureBackTab, setSignatureBackTab] = useState<ToolTab | null>(null);
+  const [selectedSheetCell, setSelectedSheetCell] = useState<{ row: number; col: number } | null>({
+    row: 1,
+    col: 0,
+  });
+  const [selectedFormFieldIdx, setSelectedFormFieldIdx] = useState<number | null>(0);
+  const [selectedCollageCellId, setSelectedCollageCellId] = useState<string | null>(null);
 
   // Drawing / copy style / query state
   const [activeDrawTool, setActiveDrawTool] = useState<ActiveDrawTool>('select');
@@ -413,7 +522,11 @@ export default function StudioEditor() {
     fields: TemplateField[];
   } | null>(null);
   const [saveAsTemplateOpen, setSaveAsTemplateOpen] = useState(false);
-  const [userKit, setUserKit] = useState<UserKit>(DEFAULT_USER_KIT);
+  const [kitCollection, setKitCollection] = useState<UserKitCollection>({
+    activeKitId: DEFAULT_USER_KIT.id,
+    kits: [DEFAULT_USER_KIT],
+  });
+  const userKit = useMemo(() => getActiveKit(kitCollection), [kitCollection]);
   const [kitLiveSync, setKitLiveSync] = useState(true);
   const [kitSavedLabel, setKitSavedLabel] = useState<string | null>(null);
   const kitToastTimerRef = useRef<number | null>(null);
@@ -496,6 +609,7 @@ export default function StudioEditor() {
   const [cropDraft, setCropDraft] = useState<CropDraft | null>(null);
   const [cropBusy, setCropBusy] = useState(false);
   const [eraserLayerId, setEraserLayerId] = useState<string | null>(null);
+  const [rotate3DLayerId, setRotate3DLayerId] = useState<string | null>(null);
   const [eraserMode, setEraserMode] = useState<'erase' | 'restore'>('erase');
   const [eraserSize, setEraserSize] = useState(31);
   const [aiEraserRunning, setAiEraserRunning] = useState(false);
@@ -566,11 +680,12 @@ export default function StudioEditor() {
       pageIndex,
       width,
       height,
+      autoExpand,
       comments,
       docMode,
       docContent: docMode === 'auto' ? docContent : undefined,
     }),
-    [pages, pageIndex, width, height, comments, docMode, docContent]
+    [pages, pageIndex, width, height, autoExpand, comments, docMode, docContent]
   );
 
   const currentSignature = useMemo(
@@ -624,10 +739,15 @@ export default function StudioEditor() {
 
   useEffect(() => {
     void listLocalProjects('studio').then(setLocalProjects);
+    const initialMeta = loadUploadMeta();
+    setUploadMeta(initialMeta);
+    setUploadFolders(loadUploadFolders());
     void listStudioUploads().then((items) => {
       setUploads(
         items.map((item) => ({
           ...item,
+          starred: Boolean(initialMeta[item.id]?.starred),
+          folderId: initialMeta[item.id]?.folderId ?? null,
           url: URL.createObjectURL(item.blob),
         }))
       );
@@ -654,7 +774,13 @@ export default function StudioEditor() {
     } catch {
       // Ignore storage failures
     }
-    setUserKit(loadUserKit());
+    setKitCollection(loadUserKitCollection());
+    try {
+      const savedRecentFonts = window.localStorage.getItem('pixelify.studio.recent_fonts.v1');
+      if (savedRecentFonts) setRecentFonts(JSON.parse(savedRecentFonts));
+    } catch {
+      // ignore
+    }
     return () => {
       if (kitToastTimerRef.current) window.clearTimeout(kitToastTimerRef.current);
       if (kitBadgeTimerRef.current) window.clearTimeout(kitBadgeTimerRef.current);
@@ -721,14 +847,56 @@ export default function StudioEditor() {
 
   const updateLayer = useCallback(
     (layerId: string, changes: Partial<StudioLayer>) => {
-      setPages((cur) =>
-        cur.map((page) => ({
+      let growTargetPageIdx = -1;
+      let nextPageHeight = height;
+      let prevPageHeight = height;
+      let pageHasOverride = false;
+
+      setPages((cur) => {
+        const mapped = cur.map((page, pIdx) => ({
           ...page,
-          layers: page.layers.map((l) => (l.id === layerId ? { ...l, ...changes } : l)),
-        }))
-      );
+          layers: page.layers.map((l) => {
+            if (l.id !== layerId) return l;
+            const updated = { ...l, ...changes };
+            if (autoExpand && pIdx === pageIndex && updated.y + updated.h > 0.94) {
+              const effSize = resolvePageSize(page, { width, height });
+              prevPageHeight = effSize.height;
+              pageHasOverride = validatePageSize(page);
+              const neededBottomPx = (updated.y + updated.h) * prevPageHeight + 140;
+              if (neededBottomPx > prevPageHeight && prevPageHeight < MAX_SIDE) {
+                const candidate = Math.min(MAX_SIDE, Math.round(Math.max(prevPageHeight + 220, neededBottomPx)));
+                nextPageHeight = pageHasOverride ? clampPageHeight(effSize.width, candidate) : candidate;
+                growTargetPageIdx = pIdx;
+              }
+            }
+            return updated;
+          }),
+        }));
+
+        if (growTargetPageIdx !== -1 && nextPageHeight > prevPageHeight) {
+          const yScale = prevPageHeight / Math.max(1, nextPageHeight);
+          return mapped.map((page, pIdx) =>
+            pIdx === growTargetPageIdx
+              ? {
+                  ...page,
+                  ...(pageHasOverride ? { height: nextPageHeight } : {}),
+                  layers: page.layers.map((l) => ({
+                    ...l,
+                    y: l.y * yScale,
+                    h: l.h * yScale,
+                  })),
+                }
+              : page
+          );
+        }
+        return mapped;
+      });
+
+      if (growTargetPageIdx !== -1 && nextPageHeight > prevPageHeight && !pageHasOverride) {
+        setHeight(nextPageHeight);
+      }
     },
-    []
+    [autoExpand, height, pageIndex, width]
   );
 
   const batchUpdateLayers = useCallback(
@@ -898,6 +1066,13 @@ export default function StudioEditor() {
       textShadow: selectedLayer.textShadow,
       depth: selectedLayer.depth,
       depthColor: selectedLayer.depthColor,
+      depthEndColor: selectedLayer.depthEndColor,
+      depthLayerColors: selectedLayer.depthLayerColors,
+      depthAngle: selectedLayer.depthAngle,
+      depthLayers: selectedLayer.depthLayers,
+      depthFade: selectedLayer.depthFade,
+      depthStyle: selectedLayer.depthStyle,
+      hollowFace: selectedLayer.hollowFace,
       opacity: selectedLayer.opacity,
       borderRadius: selectedLayer.borderRadius,
       strokeColor: selectedLayer.strokeColor,
@@ -1009,12 +1184,114 @@ export default function StudioEditor() {
     [addLayer, docMode, height, pushToast, saveHistory, updateLayer, width, activePageSize.width, activePageSize.height]
   );
 
+  const starterAppliedRef = useRef(false);
+  useEffect(() => {
+    if (starterAppliedRef.current) return;
+    const starter = search.get('starter');
+    const projectParam = search.get('project');
+    if (!starter || projectParam) return;
+    if (starter !== 'sheet' && starter !== 'form' && starter !== 'table') return;
+    starterAppliedRef.current = true;
+    setAutoExpand(true);
+
+    const layerId = uid();
+    let layer: StudioLayer | null = null;
+    if (starter === 'table') {
+      layer = {
+        id: layerId,
+        kind: 'table',
+        name: 'Auto-size Data Table',
+        x: 0.06,
+        y: 0.08,
+        w: 0.88,
+        h: 0.56,
+        color: '#ffffff',
+        table: createDefaultTable(6, 4, '#2e3446', '#ffffff'),
+        aspectLocked: false,
+      };
+      setFileName('Untitled Table');
+    } else if (starter === 'sheet') {
+      const preset = ELEMENT_PRESETS.find((p) => p.kind === 'sheet');
+      layer = {
+        id: layerId,
+        kind: 'element',
+        name: preset?.name || 'Auto-size Spreadsheet',
+        elementType: 'shape',
+        elementKind: 'sheet',
+        elementKey: preset?.key || 'sheet-budget',
+        x: 0.06,
+        y: 0.06,
+        w: 0.88,
+        h: 0.64,
+        color: '#22c55e',
+        sheet: preset?.sheet || {
+          title: 'Budget & Totals',
+          columns: ['Category', 'Q1', 'Q2', 'Total'],
+          rows: [
+            ['Design', '1200', '1450', '=B2+C2'],
+            ['Marketing', '2400', '2900', '=B3+C3'],
+            ['Hosting', '480', '520', '=B4+C4'],
+            ['Grand Total', '=SUM(B2:B4)', '=SUM(C2:C4)', '=SUM(D2:D4)'],
+          ],
+          showGridLetters: true,
+          theme: 'auto',
+        },
+        aspectLocked: false,
+      };
+      setFileName('Untitled Spreadsheet');
+    } else if (starter === 'form') {
+      const preset = ELEMENT_PRESETS.find((p) => p.kind === 'form');
+      layer = {
+        id: layerId,
+        kind: 'element',
+        name: preset?.name || 'Interactive Form',
+        elementType: 'shape',
+        elementKind: 'form',
+        elementKey: preset?.key || 'form-contact',
+        x: 0.1,
+        y: 0.06,
+        w: 0.8,
+        h: 0.78,
+        color: '#a855f7',
+        form: preset?.form || {
+          title: 'Lead Registration Form',
+          description: 'Design once, publish as a 24-hour hosted link, or export JSON and visual templates.',
+          variant: 'card',
+          tone: 'auto',
+          columns: 1,
+          accentColor: '#a855f7',
+          borderRadius: 14,
+          fields: [
+            { id: 'name', kind: 'text', label: 'Full Name', placeholder: 'Enter name', required: true },
+            { id: 'email', kind: 'email', label: 'Email Address', placeholder: 'name@company.com', required: true, validation: 'email' },
+            { id: 'plan', kind: 'select', label: 'Plan Interest', options: ['Starter', 'Pro', 'Team'], required: true },
+            { id: 'notes', kind: 'textarea', label: 'Notes', placeholder: 'Tell us more...' },
+            { id: 'submit', kind: 'button', label: 'Submit Response' },
+          ],
+        },
+        aspectLocked: false,
+      };
+      setFileName('Untitled Form');
+    }
+
+    if (layer) {
+      setPages([{ id: uid(), title: '', background: '#0e1015', layers: [layer] }]);
+      setSelectedIds([layer.id]);
+      setInspectorTarget(starter);
+      setDrawerCollapsed(starter === 'sheet' || starter === 'table');
+      if (starter === 'sheet' || starter === 'table') {
+        setStageWorkspace({ kind: starter, layerId: layer.id });
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handoffHandledRef = useRef<string | null>(null);
   useEffect(() => {
     const token = search.get('handoff');
-    if (!token) return;
-    let cancelled = false;
+    if (!token || handoffHandledRef.current === token) return;
+    handoffHandledRef.current = token;
     void takeHandoff(token).then((received) => {
-      if (cancelled) return;
       const url = new URL(window.location.href);
       url.searchParams.delete('handoff');
       window.history.replaceState({}, '', `${url.pathname}${url.search}`);
@@ -1029,15 +1306,20 @@ export default function StudioEditor() {
         })
       );
     });
-    return () => {
-      cancelled = true;
-    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleSaveProject = useCallback(
     async (asCopy = false, silent = false) => {
       if (!activePage || projectBusy) return;
+      const activeWs = stageWorkspaceRef.current;
+      if (activeWs?.kind === 'sheet' && univerWorkspaceRef.current) {
+        const latestSheet = univerWorkspaceRef.current.getSnapshotSpec();
+        updateLayer(activeWs.layerId, { sheet: latestSheet });
+      } else if (activeWs?.kind === 'table' && tableWorkspaceRef.current) {
+        const latestTable = tableWorkspaceRef.current.getTableData();
+        updateLayer(activeWs.layerId, { table: latestTable });
+      }
       const cleanName = fileName.trim() || 'Untitled design';
 
       if (!asCopy && currentProjectId && currentSignature === lastSavedSignature) {
@@ -1232,6 +1514,30 @@ export default function StudioEditor() {
       ) {
         event.preventDefault();
         duplicateSelectedLayers();
+        return;
+      }
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'g' && !typing && mode === 'editing') {
+        event.preventDefault();
+        if (event.shiftKey) {
+          if (hasGroupSelected) handleUngroupSelected();
+        } else if (selectedIds.length > 1) {
+          handleGroupSelected();
+        }
+        return;
+      }
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'a' && !typing && mode === 'editing' && docMode !== 'auto') {
+        event.preventDefault();
+        const selectable = (activePage?.layers || [])
+          .filter((l) => l.visible !== false && !l.locked)
+          .map((l) => l.id);
+        setSelectedIds(selectable);
+        return;
+      }
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'l' && !typing && mode === 'editing' && selectedLayers.length > 0) {
+        event.preventDefault();
+        saveHistory();
+        const allLocked = selectedLayers.every((l) => l.locked);
+        batchUpdateLayers(selectedLayers.map((l) => ({ id: l.id, changes: { locked: !allLocked } })));
         return;
       }
       if (
@@ -1436,21 +1742,36 @@ export default function StudioEditor() {
 
   const addFontCombination = (combo: FontCombination) => {
     if (mode !== 'editing') return;
+    ensureFontsLoaded(combo.lines.map((l) => l.fontFamily));
     saveHistory();
     // Group multi-line font combinations so they move & resize together as one unit (can be ungrouped anytime)
     const groupId = combo.lines.length > 1 ? uid() : undefined;
-    const created: StudioLayer[] = combo.lines.map((line) => {
+    // Compute clean non-overlapping vertical layout based on actual font sizes & line heights
+    const lineHeightsNorm = combo.lines.map((line) => {
+      const fsPx = Math.max(20, Math.round((line.fontSize / 480) * activePageSize.width));
+      const lh = line.lineHeight || 1.18;
+      return Math.max(0.06, (fsPx * lh * 1.25) / Math.max(1, activePageSize.height));
+    });
+    const totalStackH =
+      lineHeightsNorm.reduce((acc, h) => acc + h, 0) +
+      Math.max(0, combo.lines.length - 1) * 0.012;
+    let cursorY = Math.max(0.06, Math.min(0.88 - totalStackH, 0.5 - totalStackH / 2));
+
+    const created: StudioLayer[] = combo.lines.map((line, idx) => {
       const hasBg = Boolean(line.bgPill && line.bgPill !== 'none');
       const adaptedColor = hasBg ? line.color : adaptColorForBackground(line.color, pageBg);
+      const lineH = lineHeightsNorm[idx];
+      const y = Math.max(0.05, Math.min(0.92 - lineH, cursorY));
+      cursorY += lineH + 0.012;
       return {
         id: uid(),
         groupId,
         kind: 'text',
         name: line.text,
-        x: 0.14,
-        y: Math.max(0.08, Math.min(0.84, 0.44 + line.yOffset / 100)),
-        w: 0.72,
-        h: 0.13,
+        x: 0.12,
+        y,
+        w: 0.76,
+        h: lineH,
         text: line.text,
         fontFamily: line.fontFamily,
         fontSize: Math.max(20, Math.round((line.fontSize / 480) * activePageSize.width)),
@@ -1481,29 +1802,46 @@ export default function StudioEditor() {
     );
   };
 
-  const addDepthText = (preset: DepthTextPreset) => {
+  const addDepthText = (preset: StudioDepthTextPreset) => {
     const hasBg = Boolean(preset.bgPill && preset.bgPill !== 'none');
+    const preserveColor =
+      hasBg ||
+      Boolean(preset.gradientFill) ||
+      Boolean(preset.hollowFace) ||
+      preset.depthStyle === 'rainbow';
     addLayer({
       kind: 'text',
       name: preset.name,
-      x: 0.15,
+      x: 0.12,
       y: 0.38,
-      w: 0.7,
-      h: 0.18,
+      w: 0.76,
+      h: 0.2,
       text: preset.text,
       fontFamily: preset.fontFamily,
       fontSize: Math.max(28, Math.round((preset.fontSize / 480) * activePageSize.width)),
       fontWeight: preset.fontWeight,
       bold: true,
+      italic: preset.italic,
       letterSpacing: preset.letterSpacing,
       uppercase: preset.uppercase,
-      color: hasBg ? preset.color : adaptColorForBackground(preset.color, pageBg),
+      color: preserveColor ? preset.color : adaptColorForBackground(preset.color, pageBg),
+      gradientFill: preset.gradientFill,
+      glow: preset.glow,
+      textShadow: preset.textShadow,
       align: 'center',
       bgPill: preset.bgPill || 'none',
       strokeColor: preset.strokeColor,
       strokeWidth: preset.strokeWidth,
       depth: preset.depth,
       depthColor: preset.depthColor,
+      depthEndColor: preset.depthEndColor,
+      depthLayerColors: preset.depthLayerColors,
+      depthAngle: preset.depthAngle,
+      depthLayers: preset.depthLayers,
+      depthFade: preset.depthFade,
+      depthStyle: preset.depthStyle,
+      hollowFace: preset.hollowFace,
+      animation: preset.animation,
     });
   };
 
@@ -1668,6 +2006,41 @@ export default function StudioEditor() {
     );
   };
 
+  const updateModel3DSpec = useCallback(
+    (layerId: string, patch: Partial<StudioModel3DSpec>, commit = false) => {
+      if (commit) saveHistory();
+      setPages((cur) =>
+        cur.map((page) => ({
+          ...page,
+          layers: page.layers.map((l) =>
+            l.id === layerId && l.model3d
+              ? { ...l, model3d: { ...l.model3d, ...patch } }
+              : l
+          ),
+        }))
+      );
+    },
+    [saveHistory]
+  );
+
+  const addModel3D = (spec: StudioModel3DSpec) => {
+    const wNorm = 0.28;
+    const hNorm = (wNorm * activePageSize.width) / Math.max(1, activePageSize.height);
+    addLayer({
+      kind: 'model3d',
+      name: spec.label,
+      x: (1 - wNorm) / 2,
+      y: (1 - hNorm) / 2,
+      w: wNorm,
+      h: hNorm,
+      color: '#ffffff',
+      aspectLocked: true,
+      model3d: spec,
+    });
+    setRotate3DLayerId(null);
+    pushToast('success', `Added ${spec.label}`, 'Switch Angle/Style or click “3D Mesh” to orbit');
+  };
+
   const addRasterIllustration = (payload: {
     item: { label: string; format: string; width: number; height: number };
     url: string;
@@ -1737,13 +2110,28 @@ export default function StudioEditor() {
         table,
         aspectLocked: false,
       });
+      setInspectorTarget('table');
+      setDrawerCollapsed(false);
       recordRecentElement(preset.key);
       return;
     }
 
-    const wNorm = Math.min(0.55, Math.max(0.18, preset.defaultSize / 680));
+    const wNorm = ['chart', 'sheet', 'form', 'mockup'].includes(preset.kind || '')
+      ? 0.56
+      : Math.min(0.55, Math.max(0.18, preset.defaultSize / 680));
     const canvasAspect = activePageSize.width / Math.max(1, activePageSize.height);
-    const hNorm = preset.type === 'badge' ? wNorm * 0.42 : wNorm * canvasAspect;
+    // Compute natural zero-scroll height for Form elements from renderFormToSvg.
+    let hNorm =
+      preset.kind === 'form'
+        ? 0.68
+        : preset.type === 'badge'
+          ? wNorm / (preset.badgeAspect || getBadgeAspect(preset.badgeStyleId))
+          : Math.min(0.75, wNorm * canvasAspect);
+    if (preset.kind === 'form' && preset.form) {
+      const targetPxW = Math.max(300, Math.round(wNorm * activePageSize.width));
+      const measured = renderFormToSvg(preset.form, targetPxW, pageBg);
+      hNorm = Math.min(1.6, Math.max(0.32, (measured.height / Math.max(1, activePageSize.height)) * 1.04));
+    }
     addLayer({
       kind: 'element',
       name: preset.name,
@@ -1754,8 +2142,11 @@ export default function StudioEditor() {
       y: (1 - hNorm) / 2,
       w: wNorm,
       h: hNorm,
-      color: adaptColorForBackground(preset.defaultColor, pageBg),
+      color: preset.type === 'badge' ? preset.defaultColor : adaptColorForBackground(preset.defaultColor, pageBg),
       badgeText: preset.badgeText,
+      badgeSubtext: preset.badgeSubtext,
+      badgeStyleId: preset.badgeStyleId,
+      badgeFontId: preset.badgeFontId,
       path: preset.path,
       chart: preset.chart,
       grid: preset.grid,
@@ -1764,8 +2155,17 @@ export default function StudioEditor() {
       mockup: preset.mockup,
       audio: preset.audio,
       animation: preset.animation,
-      aspectLocked: true,
+      aspectLocked: !['chart', 'sheet', 'form', 'mockup'].includes(preset.kind || ''),
     });
+    if (
+      preset.kind === 'chart' ||
+      preset.kind === 'sheet' ||
+      preset.kind === 'form' ||
+      preset.kind === 'mockup'
+    ) {
+      setInspectorTarget(preset.kind);
+      setDrawerCollapsed(false);
+    }
     recordRecentElement(preset.key);
   };
 
@@ -1837,12 +2237,28 @@ export default function StudioEditor() {
   };
 
   const addFrameOrGrid = (preset: FramePreset) => {
+    if (preset.kind === 'collage' && preset.collageLayoutId) {
+      addLayer({
+        kind: 'collage',
+        name: preset.name,
+        x: 0.14,
+        y: 0.16,
+        w: 0.72,
+        h: 0.68,
+        color: '#1c1c1c',
+        collage: createCollageSpec(preset.collageLayoutId),
+        aspectLocked: false,
+      });
+      setInspectorTarget('collage');
+      setDrawerCollapsed(false);
+      return;
+    }
     if (preset.slot) {
       // Placeholder photo slot (Task 11): an image layer whose frame stays
       // fixed while the occupant photo swaps via Replace / Reset.
       addLayer({
         kind: 'image',
-        name: 'Photo slot',
+        name: preset.name || 'Photo slot',
         x: 0.3,
         y: 0.3,
         w: 0.4,
@@ -1852,11 +2268,12 @@ export default function StudioEditor() {
         strokeWidth: 2,
         borderRadius: preset.borderRadius || 0,
         imageMask:
-          preset.kind === 'circle'
+          preset.imageMask ??
+          (preset.kind === 'circle'
             ? 'circle'
             : preset.borderRadius && preset.borderRadius < 999
               ? 'rounded'
-              : undefined,
+              : undefined),
         objectFit: 'cover',
         slot: { fit: 'cover' },
       });
@@ -1916,7 +2333,66 @@ export default function StudioEditor() {
     pushToast('success', 'Photo slot reset to placeholder');
   };
 
+  const handleDropImageIntoLayer = useCallback(
+    (layerId: string, fileOrUrl: File | string) => {
+      const target = activePage?.layers.find((l) => l.id === layerId);
+      if (!target) return;
+      const applyDataUrl = (url: string) => {
+        saveHistory();
+        if (target.kind === 'image' && isSlotLayer(target)) {
+          updateLayer(layerId, {
+            src: url,
+            slot: { ...(target.slot || { fit: 'cover' }), offsetX: 0, offsetY: 0, zoom: 1, rotation: 0 },
+          });
+          pushToast('success', 'Photo placed in frame');
+        } else if (target.kind === 'element' && target.elementKind === 'mockup' && target.mockup) {
+          updateLayer(layerId, {
+            mockup: {
+              ...target.mockup,
+              screenSrc: url,
+              screenOffsetX: 0,
+              screenOffsetY: 0,
+              screenZoom: 1,
+            },
+          });
+          pushToast('success', 'Screen updated in mockup');
+        }
+      };
+
+      if (typeof fileOrUrl === 'string') {
+        applyDataUrl(fileOrUrl);
+        return;
+      }
+      if (target.kind === 'image' && isSlotLayer(target)) {
+        addImageFile(fileOrUrl, layerId);
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === 'string') applyDataUrl(reader.result);
+      };
+      reader.readAsDataURL(fileOrUrl);
+    },
+    [activePage?.layers, addImageFile, pushToast, saveHistory, updateLayer]
+  );
+
   const addSignature = (result: SignatureResult) => {
+    if (result.imageDataUrl) {
+      addLayer({
+        kind: 'image',
+        name: 'Signature',
+        x: 0.3,
+        y: 0.65,
+        w: 0.4,
+        h: 0.16,
+        color: '#ffffff',
+        src: result.imageDataUrl,
+        objectFit: 'contain',
+        aspectLocked: true,
+      });
+      pushToast('success', 'Signature added to canvas');
+      return;
+    }
     const safeColor = adaptColorForBackground(result.color, pageBg);
     if (result.path) {
       const vbW = result.viewBoxWidth || 240;
@@ -1940,8 +2416,10 @@ export default function StudioEditor() {
         h: hNorm,
         color: safeColor,
       });
+      pushToast('success', 'Drawn signature added to canvas');
       return;
     }
+    ensureFontsLoaded([result.fontFamily || 'Great Vibes']);
     addLayer({
       kind: 'text',
       name: 'Signature',
@@ -1950,11 +2428,12 @@ export default function StudioEditor() {
       w: 0.5,
       h: 0.12,
       text: result.text || 'Signature',
-      fontFamily: result.fontFamily || 'Caveat',
-      fontSize: Math.max(28, Math.round(activePageSize.width * 0.05)),
+      fontFamily: result.fontFamily || 'Great Vibes',
+      fontSize: Math.max(28, Math.round(activePageSize.width * 0.055)),
       color: safeColor,
       align: 'center',
     });
+    pushToast('success', 'Signature added to canvas');
   };
 
   const addIconScout = (asset: IconScoutAsset, imageDataUrl: string) => {
@@ -2148,6 +2627,9 @@ export default function StudioEditor() {
       setPageIndex(restoredState.pageIndex);
       setWidth(restoredState.width);
       setHeight(restoredState.height);
+      if (typeof project.state.autoExpand === 'boolean') {
+        setAutoExpand(project.state.autoExpand);
+      }
       const matched = findMatchingStudioFormat(restoredState.width, restoredState.height);
       const restoredDocMode = restoredState.docMode ?? matched?.docMode ?? null;
       setFormatId(matched?.id ?? null);
@@ -2799,8 +3281,10 @@ export default function StudioEditor() {
       const a = document.createElement('a');
       a.href = url;
       a.download = `${fileName || 'pixelify-design'}.${ext}`;
+      document.body.appendChild(a);
       a.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1500);
       // Item 3: SVG export emits no image filters/vignette — qualify the
       // toast instead of claiming unqualified success when they were dropped.
       if (format === 'svg' && pagesHaveNonNeutralImageFilters([activePage])) {
@@ -2930,6 +3414,53 @@ export default function StudioEditor() {
       }
     } catch (err) {
       pushToast('error', 'ZIP export failed', err instanceof Error ? err.message : undefined);
+    } finally {
+      setNotice('');
+    }
+  };
+
+  const handleExportXlsx = async () => {
+    setNotice('Building Excel workbook (.xlsx)…');
+    try {
+      const { exportStudioSheetsToXlsxBlob } = await import('@/lib/officeExporter');
+      const { blob, sheetCount } = await exportStudioSheetsToXlsxBlob({
+        pages,
+        selectedLayer,
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${fileName || 'pixelify-sheet'}.xlsx`;
+      a.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      pushToast('success', 'Exported Excel workbook', `${sheetCount} sheet${sheetCount === 1 ? '' : 's'} · ${formatBytes(blob.size)}`);
+    } catch (err) {
+      pushToast('error', 'Excel export failed', err instanceof Error ? err.message : undefined);
+    } finally {
+      setNotice('');
+    }
+  };
+
+  const handleExportPptx = async () => {
+    setNotice('Building PowerPoint deck (.pptx)…');
+    try {
+      const { exportStudioPagesToPptxBlob } = await import('@/lib/officeExporter');
+      const { blob, slideCount } = await exportStudioPagesToPptxBlob({
+        pages,
+        width: activePageSize.width,
+        height: activePageSize.height,
+        title: fileName || 'Pixelify Presentation',
+        onProgress: (c, t) => setNotice(`Rendering slide ${c} of ${t}…`),
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${fileName || 'pixelify-slides'}.pptx`;
+      a.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      pushToast('success', 'Exported PowerPoint deck', `${slideCount} slide${slideCount === 1 ? '' : 's'} · ${formatBytes(blob.size)}`);
+    } catch (err) {
+      pushToast('error', 'PowerPoint export failed', err instanceof Error ? err.message : undefined);
     } finally {
       setNotice('');
     }
@@ -3555,7 +4086,33 @@ export default function StudioEditor() {
       return;
     }
 
-    const starterPages = buildStarterPages(tplId, width, filledValues);
+    let nextW = width;
+    let nextH = height;
+    let resizedNotice: string | null = null;
+    if (strategy === 'replace' && tpl?.ratio === 'A4' && (width !== 2480 || height !== 3508)) {
+      nextW = 2480;
+      nextH = 3508;
+      setWidth(nextW);
+      setHeight(nextH);
+      setFormatId('doc-a4');
+      syncUrlDimensions(nextW, nextH, 'doc-a4', null);
+      resizedNotice = 'Switched to A4 Portrait — zoom in to edit any field';
+    } else if (
+      strategy === 'replace' &&
+      tpl?.ratio === '16:9' &&
+      (tpl.id.startsWith('sheet-dash-') || tpl.id.startsWith('depth-')) &&
+      (width / Math.max(1, height) < 1.65 || width / Math.max(1, height) > 1.9)
+    ) {
+      nextW = 1920;
+      nextH = 1080;
+      setWidth(nextW);
+      setHeight(nextH);
+      setFormatId('yt-thumbnail');
+      syncUrlDimensions(nextW, nextH, 'yt-thumbnail', null);
+      resizedNotice = 'Switched to 16:9 widescreen';
+    }
+
+    const starterPages = buildStarterPages(tplId, nextW, filledValues);
     const starter = starterPages[0];
     if (strategy === 'new-page') {
       setPages((cur) => [...cur, ...starterPages]);
@@ -3565,17 +4122,15 @@ export default function StudioEditor() {
       return;
     }
     if (tpl?.additionalPages?.length) {
-      // Multi-page (converted) templates replace the whole document —
-      // one page per template page, each with its own background (R10).
       setPages(starterPages);
       setPageIndex(0);
       setSelectedIds([]);
-      pushToast('success', 'Template applied', tpl?.title);
+      pushToast('success', 'Template applied', resizedNotice || tpl?.title);
       return;
     }
     updateCurrentPage(() => starter);
     setSelectedIds([]);
-    pushToast('success', 'Template applied', tpl?.title);
+    pushToast('success', 'Template applied', resizedNotice || tpl?.title);
   };
 
   // Deep-linked smart templates (?template=...) open the fill dialog on
@@ -3596,26 +4151,118 @@ export default function StudioEditor() {
   }, [initialTemplateDef]);
 
   const commitKitUpdate = (updater: (prev: UserKit) => UserKit) => {
-    const next = saveUserKit({ ...updater(userKit), updatedAt: Date.now() });
-    setUserKit(next);
-    const label = `${getKitDisplayName(next)} updated`;
-    setKitSavedLabel(label);
-    if (kitBadgeTimerRef.current) window.clearTimeout(kitBadgeTimerRef.current);
-    kitBadgeTimerRef.current = window.setTimeout(() => setKitSavedLabel(null), 3500);
-    if (kitToastTimerRef.current) window.clearTimeout(kitToastTimerRef.current);
-    kitToastTimerRef.current = window.setTimeout(() => {
-      pushToast('success', label);
-    }, 320);
+    setKitCollection((col) => {
+      const current = getActiveKit(col);
+      const updated: UserKit = { ...updater(current), id: current.id, updatedAt: Date.now() };
+      const nextCol = saveUserKitCollection({
+        activeKitId: col.activeKitId,
+        kits: col.kits.map((k) => (k.id === current.id ? updated : k)),
+      });
+      const label = `${getKitDisplayName(updated)} updated`;
+      setKitSavedLabel(label);
+      if (kitBadgeTimerRef.current) window.clearTimeout(kitBadgeTimerRef.current);
+      kitBadgeTimerRef.current = window.setTimeout(() => setKitSavedLabel(null), 3500);
+      if (kitToastTimerRef.current) window.clearTimeout(kitToastTimerRef.current);
+      kitToastTimerRef.current = window.setTimeout(() => {
+        pushToast('success', label);
+      }, 320);
+      return nextCol;
+    });
   };
+
+  const recordRecentFont = (fontId: string) => {
+    setRecentFonts((prev) => {
+      const next = [fontId, ...prev.filter((id) => id !== fontId)].slice(0, 8);
+      try {
+        window.localStorage.setItem('pixelify.studio.recent_fonts.v1', JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  const documentFonts = useMemo(() => {
+    const used = new Set<string>();
+    pages.forEach((p) =>
+      p.layers.forEach((l) => {
+        if (l.kind === 'text' && l.fontFamily) used.add(l.fontFamily);
+      })
+    );
+    return Array.from(used);
+  }, [pages]);
+
+  const designColors = useMemo(() => {
+    const colors = new Set<string>();
+    if (pageBg && pageBg.startsWith('#')) colors.add(pageBg.toLowerCase());
+    activePage?.layers.forEach((l) => {
+      if (l.color && l.color.startsWith('#')) colors.add(l.color.toLowerCase());
+      if (l.strokeColor && l.strokeColor.startsWith('#')) colors.add(l.strokeColor.toLowerCase());
+      if (l.bgPill && l.bgPill.startsWith('#')) colors.add(l.bgPill.toLowerCase());
+    });
+    return Array.from(colors);
+  }, [activePage?.layers, pageBg]);
+
+  const exportRecommendation = useMemo(
+    () =>
+      recommendExportFormat({
+        pages,
+        selectedLayer,
+        activeFormat: currentFormat,
+        docMode,
+        svgFilterWarning: pagesHaveNonNeutralImageFilters(pages),
+      }),
+    [currentFormat, docMode, pages, selectedLayer]
+  );
+
+  const designHasSheetOrTable = useMemo(
+    () => hasSheetOrTableLayer(pages, selectedLayer),
+    [pages, selectedLayer]
+  );
+
+  const activeInspector = (() => {
+    if (!inspectorTarget) return null;
+    if (inspectorTarget === 'font') return 'font' as const;
+    if (inspectorTarget === 'color') return 'color' as const;
+    if (inspectorTarget === 'animate') return 'animate' as const;
+    if (inspectorTarget === 'effects') return 'effects' as const;
+    if (inspectorTarget === 'depth') return 'depth' as const;
+    if (inspectorTarget === 'signature') return 'signature' as const;
+    if (!selectedLayer) return null;
+    if (inspectorTarget === 'toolbar') return 'toolbar' as const;
+    if (inspectorTarget === 'model3d' && selectedLayer.kind === 'model3d' && selectedLayer.model3d) {
+      return 'model3d' as const;
+    }
+    if (inspectorTarget === 'chart' && selectedLayer.elementKind === 'chart' && selectedLayer.chart) {
+      return 'chart' as const;
+    }
+    if (inspectorTarget === 'sheet' && selectedLayer.elementKind === 'sheet' && selectedLayer.sheet) {
+      return 'sheet' as const;
+    }
+    if (inspectorTarget === 'form' && selectedLayer.elementKind === 'form' && selectedLayer.form) {
+      return 'form' as const;
+    }
+    if (inspectorTarget === 'mockup' && selectedLayer.elementKind === 'mockup' && selectedLayer.mockup) {
+      return 'mockup' as const;
+    }
+    if (inspectorTarget === 'table' && selectedLayer.kind === 'table' && selectedLayer.table) {
+      return 'table' as const;
+    }
+    if (inspectorTarget === 'collage' && selectedLayer.kind === 'collage' && selectedLayer.collage) {
+      return 'collage' as const;
+    }
+    return null;
+  })();
 
   const showDrawer =
     mode === 'editing' &&
     (cropDraft !== null ||
       eraserLayerId !== null ||
+      activeInspector !== null ||
       (activeTab !== null && activeTab !== 'tools' && !drawerCollapsed));
 
   return (
-    <main className="ai-studio fixed inset-0 z-[90] flex h-screen w-screen flex-col overflow-hidden bg-[#090909] text-white">
+    <main className="ai-studio fixed inset-0 z-[90] flex h-screen w-screen select-none flex-col overflow-hidden bg-[#090909] text-white">
       <EditorTopBar
         fileName={fileName}
         onFileNameChange={setFileName}
@@ -3629,6 +4276,8 @@ export default function StudioEditor() {
           setCurrentProjectId(null);
           setLastSavedSignature('');
           setSelectedIds([]);
+          setStageWorkspace(null);
+          setInspectorTarget(null);
           setFormatId(null);
           setDocMode(null);
           setDocContent(DEFAULT_STUDIO_DOC_CONTENT);
@@ -3674,6 +4323,10 @@ export default function StudioEditor() {
         onExportAllPagesZip={(fmt, quality) => void handleExportAllPagesZip(fmt, quality)}
         onExportPrintPdf={() => void handleExportPrintPdf()}
         onExportDoc={(fmt) => void handleExportDoc(fmt)}
+        onExportXlsx={() => void handleExportXlsx()}
+        onExportPptx={() => void handleExportPptx()}
+        hasSheetOrTable={designHasSheetOrTable}
+        exportRecommendation={exportRecommendation}
         svgFilterWarning={pagesHaveNonNeutralImageFilters(pages)}
         onExportProjectJson={() => void handleExportProjectJson()}
         onImportProjectJson={() => projectImportRef.current?.click()}
@@ -3698,11 +4351,10 @@ export default function StudioEditor() {
         <EditorLeftRail
           activeTab={activeTab}
           disabled={mode !== 'editing'}
-          kitName={userKit.name}
-          kitPrimaryColor={userKit.primaryColor}
           onSelectTab={(tab) => {
             setCropDraft(null);
             setEraserLayerId(null);
+            setInspectorTarget(null);
             if (tab === 'tools') {
               setActiveTab((cur) => (cur === 'tools' ? null : 'tools'));
               setDrawerCollapsed(false);
@@ -3730,11 +4382,11 @@ export default function StudioEditor() {
                   setDrawerCollapsed(true);
                 }
               }}
-              className="fixed inset-0 left-[62px] z-30 bg-black/50 backdrop-blur-[1px] md:hidden"
+              className="fixed inset-0 left-[68px] z-30 bg-black/50 backdrop-blur-[1px] md:hidden"
             />
             <aside
-              key={cropDraft ? 'crop' : eraserLayerId ? 'eraser' : activeTab || 'none'}
-              className="fixed inset-y-12 left-[62px] z-40 flex w-[min(300px,calc(100vw-62px))] shrink-0 flex-col border-r border-[#262626] bg-[#141414] shadow-2xl md:static md:inset-auto md:z-20 md:w-[290px] md:shadow-none lg:w-[320px]"
+              key={cropDraft ? 'crop' : eraserLayerId ? 'eraser' : activeInspector || activeTab || 'none'}
+              className="fixed inset-y-12 left-[68px] z-40 flex w-[min(300px,calc(100vw-68px))] shrink-0 flex-col border-r border-[#262626] bg-[#141414] shadow-2xl md:static md:inset-auto md:z-20 md:w-[290px] md:shadow-none lg:w-[320px]"
             >
             {cropDraft ? (
               <CropPanel
@@ -3767,6 +4419,265 @@ export default function StudioEditor() {
                   eraserSessionRef.current = null;
                 }}
               />
+            ) : activeInspector === 'chart' && selectedLayer?.chart ? (
+              <ChartInspectorPanel
+                spec={selectedLayer.chart}
+                onChange={(nextChart, commit = true) => {
+                  if (commit) saveHistory();
+                  updateLayer(selectedLayer.id, { chart: nextChart });
+                }}
+                onClose={() => setInspectorTarget(null)}
+                onExpandFull={() =>
+                  setStageWorkspace({ kind: 'chart', layerId: selectedLayer.id })
+                }
+              />
+            ) : activeInspector === 'sheet' && selectedLayer?.sheet ? (
+              <SheetInspectorPanel
+                spec={selectedLayer.sheet}
+                selectedCell={selectedSheetCell}
+                onChange={(nextSheet) => {
+                  saveHistory();
+                  updateLayer(selectedLayer.id, { sheet: nextSheet });
+                }}
+                onClose={() => setInspectorTarget(null)}
+                onExpandUniver={() =>
+                  setStageWorkspace({ kind: 'sheet', layerId: selectedLayer.id })
+                }
+              />
+            ) : activeInspector === 'table' && selectedLayer?.table ? (
+              <TableInspectorPanel
+                tableData={selectedLayer.table}
+                selection={tableSelection}
+                onChange={(nextTable) => {
+                  saveHistory();
+                  updateLayer(selectedLayer.id, { table: nextTable });
+                }}
+                onClose={() => setInspectorTarget(null)}
+                onExpandGrid={() =>
+                  setStageWorkspace({ kind: 'table', layerId: selectedLayer.id })
+                }
+              />
+            ) : activeInspector === 'form' && selectedLayer?.form ? (
+              <FormInspectorPanel
+                spec={selectedLayer.form}
+                selectedFieldIndex={selectedFormFieldIdx}
+                onSelectField={setSelectedFormFieldIdx}
+                onChange={(nextForm) => {
+                  saveHistory();
+                  updateLayer(selectedLayer.id, { form: nextForm });
+                }}
+                onClose={() => setInspectorTarget(null)}
+                onExpandFull={() =>
+                  setStageWorkspace({ kind: 'form', layerId: selectedLayer.id })
+                }
+                onExportVisual={(fmt) => void handleExport(fmt)}
+              />
+            ) : activeInspector === 'mockup' && selectedLayer?.mockup ? (
+              <MockupInspectorPanel
+                spec={selectedLayer.mockup}
+                onChange={(nextMockup) => {
+                  saveHistory();
+                  updateLayer(selectedLayer.id, { mockup: nextMockup });
+                }}
+                onClose={() => setInspectorTarget(null)}
+              />
+            ) : activeInspector === 'collage' && selectedLayer?.collage ? (
+              <CollageInspectorPanel
+                spec={selectedLayer.collage}
+                selectedCellId={selectedCollageCellId}
+                onSelectCell={setSelectedCollageCellId}
+                onChange={(nextCollage) => {
+                  saveHistory();
+                  updateLayer(selectedLayer.id, { collage: nextCollage });
+                }}
+                onClose={() => setInspectorTarget(null)}
+              />
+            ) : activeInspector === 'font' ? (
+              <FontDrawer
+                fonts={allFonts}
+                selectedLayer={selectedLayer}
+                documentFonts={documentFonts}
+                recentFonts={recentFonts}
+                activeKit={userKit}
+                onSelectFont={(fontId) => {
+                  ensureFontsLoaded([fontId]);
+                  recordRecentFont(fontId);
+                  if (selectedLayer?.kind === 'text') {
+                    saveHistory();
+                    updateLayer(selectedLayer.id, { fontFamily: fontId });
+                    pushToast('success', `Font changed to ${fontId}`);
+                  } else {
+                    addTextBox('Your text', 0.048, { fontFamily: fontId });
+                  }
+                }}
+                onApplyDocumentStyle={(style) => {
+                  if (selectedLayer?.kind === 'text') {
+                    saveHistory();
+                    updateLayer(selectedLayer.id, {
+                      fontFamily: style.fontFamily,
+                      fontSize: Math.max(14, Math.round(activePageSize.width * style.fontSizeRatio)),
+                      fontWeight: style.fontWeight,
+                      bold: style.bold,
+                    });
+                    pushToast('success', `Applied ${style.label} style`);
+                  } else {
+                    addTextBox(style.label, style.fontSizeRatio, {
+                      fontFamily: style.fontFamily,
+                      fontWeight: style.fontWeight,
+                      bold: style.bold,
+                    });
+                  }
+                }}
+                onOpenBrandKit={() => {
+                  setInspectorTarget(null);
+                  setActiveTab('brand');
+                  setDrawerCollapsed(false);
+                }}
+                onUploadFontClick={() => fontInputRef.current?.click()}
+                onDeleteCustomFont={(fontId) => void handleDeleteCustomFont(fontId)}
+                onClose={() => setInspectorTarget(null)}
+              />
+            ) : activeInspector === 'color' ? (
+              <ColorDrawer
+                target={colorDrawerTarget}
+                currentColor={
+                  colorDrawerTarget === 'page-bg'
+                    ? pageBg
+                    : colorDrawerTarget === 'bg'
+                      ? selectedLayer?.bgPill || '#fde047'
+                      : colorDrawerTarget === 'stroke'
+                        ? selectedLayer?.strokeColor || '#0099ff'
+                        : selectedLayer?.color || '#ffffff'
+                }
+                currentGradient={selectedLayer?.gradientFill}
+                designColors={designColors}
+                activeKit={userKit}
+                onSelectColor={(hex) => {
+                  saveHistory();
+                  if (colorDrawerTarget === 'page-bg') {
+                    updateCurrentPage((p) => ({ ...p, background: hex }));
+                    pushToast('success', 'Page background updated', hex);
+                  } else if (selectedLayer) {
+                    if (colorDrawerTarget === 'bg') {
+                      updateLayer(selectedLayer.id, { bgPill: hex });
+                      pushToast('success', 'Background fill updated', hex);
+                    } else if (colorDrawerTarget === 'stroke') {
+                      updateLayer(selectedLayer.id, {
+                        strokeColor: hex,
+                        strokeWidth: selectedLayer.strokeWidth || 2,
+                      });
+                      pushToast('success', 'Border color updated', hex);
+                    } else {
+                      updateLayer(selectedLayer.id, {
+                        color: hex,
+                        gradientFill: undefined,
+                        ...(selectedLayer.elementKind === 'vector-shape' && selectedLayer.shapeSpec
+                          ? { shapeSpec: { ...selectedLayer.shapeSpec, colorMode: 'solid' } }
+                          : {}),
+                      });
+                      pushToast('success', 'Color applied', hex);
+                    }
+                  }
+                }}
+                onSelectGradient={(gradient) => {
+                  if (!selectedLayer) return;
+                  saveHistory();
+                  updateLayer(selectedLayer.id, { gradientFill: gradient });
+                  pushToast('success', 'Gradient applied');
+                }}
+                onClearColor={() => {
+                  if (!selectedLayer) return;
+                  saveHistory();
+                  if (colorDrawerTarget === 'bg') {
+                    updateLayer(selectedLayer.id, { bgPill: 'none' });
+                    pushToast('info', 'Background fill cleared');
+                  } else if (colorDrawerTarget === 'stroke') {
+                    updateLayer(selectedLayer.id, { strokeWidth: 0, strokeColor: undefined });
+                    pushToast('info', 'Border removed');
+                  }
+                }}
+                onOpenBrandKit={() => {
+                  setInspectorTarget(null);
+                  setActiveTab('brand');
+                  setDrawerCollapsed(false);
+                }}
+                onClose={() => setInspectorTarget(null)}
+              />
+            ) : activeInspector === 'animate' ? (
+              <AnimateDrawer
+                selectedLayer={selectedLayer}
+                onUpdateLayerAnimation={(changes) => {
+                  if (!selectedLayer) return;
+                  saveHistory();
+                  updateLayer(selectedLayer.id, changes);
+                  if ('animation' in changes) {
+                    pushToast(
+                      changes.animation ? 'success' : 'info',
+                      changes.animation ? `Animation: ${changes.animation}` : 'Animation removed'
+                    );
+                  } else if ('appearOnClick' in changes) {
+                    pushToast('info', changes.appearOnClick ? 'Appear on click enabled' : 'Appear on click disabled');
+                  }
+                }}
+                onApplyToAllLayers={(animation) => {
+                  saveHistory();
+                  updateCurrentPage((p) => ({
+                    ...p,
+                    layers: p.layers.map((l) => ({ ...l, animation })),
+                  }));
+                  pushToast(
+                    animation ? 'success' : 'info',
+                    animation ? `Page animation: ${animation}` : 'Page animations cleared'
+                  );
+                }}
+                onClose={() => setInspectorTarget(null)}
+              />
+            ) : activeInspector === 'effects' && selectedLayer ? (
+              <EffectsDrawer
+                layer={selectedLayer}
+                onUpdate={(changes, commit = true) => {
+                  if (commit) saveHistory();
+                  updateLayer(selectedLayer.id, changes);
+                  if (commit) pushToast('success', 'Effect applied');
+                }}
+                onClose={() => setInspectorTarget(null)}
+              />
+            ) : activeInspector === 'depth' ? (
+              <DepthTextDrawer
+                onAddDepthText={addDepthText}
+                onClose={() => setInspectorTarget(null)}
+              />
+            ) : activeInspector === 'model3d' && selectedLayer?.kind === 'model3d' && selectedLayer.model3d ? (
+              <Model3DInspector
+                spec={selectedLayer.model3d}
+                onBeginHistoryStep={saveHistory}
+                onUpdateSpec={(patch, commit) => {
+                  updateModel3DSpec(selectedLayer.id, patch, commit);
+                }}
+                onClose={() => setInspectorTarget(null)}
+              />
+            ) : activeInspector === 'toolbar' && selectedLayer ? (
+              <div
+                data-toolbar-rail-slot="true"
+                className="flex h-full min-h-0 flex-col bg-[#141414] text-white"
+              />
+            ) : activeInspector === 'signature' ? (
+              <SignaturePad
+                fullBleed
+                onBack={() => {
+                  setInspectorTarget(null);
+                  if (signatureBackTab) {
+                    setActiveTab(signatureBackTab);
+                    setDrawerCollapsed(false);
+                  }
+                }}
+                onClose={() => setInspectorTarget(null)}
+                onInsert={(res) => {
+                  addSignature(res);
+                  setInspectorTarget(null);
+                }}
+                onNotify={pushToast}
+              />
             ) : (
               <>
             {activeTab === 'templates' && (
@@ -3795,7 +4706,9 @@ export default function StudioEditor() {
                 onAddAnimatedIcon={(spec) => void addAnimatedIcon(spec)}
                 onAddPixabotsAsset={addPixabotsAsset}
                 onAddRasterIllustration={addRasterIllustration}
+                onAddModel3D={addModel3D}
                 onAddDepthText={addDepthText}
+                onOpenDepthTextDrawer={() => setInspectorTarget('depth')}
                 onAddSignature={addSignature}
                 onAddIconScout={addIconScout}
                 onAddStudioIcon={addStudioIcon}
@@ -3818,6 +4731,7 @@ export default function StudioEditor() {
                 onAddDynamicText={addDynamicText}
                 onAddFontCombination={addFontCombination}
                 onAddDepthText={addDepthText}
+                onOpenDepthTextDrawer={() => setInspectorTarget('depth')}
                 onUpdateSelectedText={(changes) => {
                   if (selectedLayer?.kind === 'text') {
                     saveHistory();
@@ -3831,13 +4745,107 @@ export default function StudioEditor() {
 
             {activeTab === 'brand' && (
               <YourKitDrawer
+                kits={kitCollection.kits}
+                activeKitId={kitCollection.activeKitId}
                 kit={userKit}
                 liveSync={kitLiveSync}
-                onLiveSyncChange={setKitLiveSync}
+                onLiveSyncChange={(next) => {
+                  setKitLiveSync(next);
+                  pushToast('info', next ? 'Live canvas sync enabled' : 'Live canvas sync paused');
+                }}
                 fonts={allFonts}
                 selectedLayer={selectedLayer}
                 pageBackground={pageBg}
                 savedLabel={kitSavedLabel}
+                onSelectKit={(kitId) => {
+                  const nextCol = saveUserKitCollection({
+                    ...kitCollection,
+                    activeKitId: kitId,
+                  });
+                  setKitCollection(nextCol);
+                  const chosen = getActiveKit(nextCol);
+                  pushToast('info', `Switched to ${getKitDisplayName(chosen)}`);
+                }}
+                onCreateKit={() => {
+                  const fresh = createNewKit(`Kit ${kitCollection.kits.length + 1}`);
+                  const nextCol = saveUserKitCollection({
+                    activeKitId: fresh.id,
+                    kits: [...kitCollection.kits, fresh],
+                  });
+                  setKitCollection(nextCol);
+                  pushToast('success', `Created ${fresh.name}`);
+                }}
+                onDeleteKit={(kitId) => {
+                  const nextCol = deleteKitFromCollection(kitCollection, kitId);
+                  setKitCollection(nextCol);
+                  pushToast('info', 'Brand kit removed');
+                }}
+                onExportKit={() => {
+                  const json = exportKitToJson(userKit);
+                  const blob = new Blob([json], { type: 'application/json' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = `${(getKitDisplayName(userKit) || 'brand-kit').toLowerCase().replace(/\s+/g, '-')}.json`;
+                  a.click();
+                  window.setTimeout(() => URL.revokeObjectURL(url), 5000);
+                  pushToast('success', 'Brand kit exported (.json)');
+                }}
+                onImportKit={(file) => {
+                  const reader = new FileReader();
+                  reader.onload = () => {
+                    const imported = importKitFromJson(String(reader.result || ''));
+                    if (!imported) {
+                      pushToast('error', 'Invalid kit JSON file');
+                      return;
+                    }
+                    const nextCol = saveUserKitCollection({
+                      activeKitId: imported.id,
+                      kits: [...kitCollection.kits, imported],
+                    });
+                    setKitCollection(nextCol);
+                    pushToast('success', `Imported ${getKitDisplayName(imported)}`);
+                  };
+                  reader.readAsText(file);
+                }}
+                onApplyKitToPage={() => {
+                  if (docMode === 'auto') {
+                    pushToast('info', 'Kit apply works on canvas designs');
+                    return;
+                  }
+                  saveHistory();
+                  setPages((cur) => applyKitToPage(cur, pageIndex, userKit));
+                  pushToast('success', `Applied ${getKitDisplayName(userKit)} to this page`);
+                }}
+                onAddLogo={(logo: UserKitLogo) => {
+                  commitKitUpdate((prev) => ({
+                    ...prev,
+                    logos: [logo, ...prev.logos].slice(0, 12),
+                  }));
+                  pushToast('success', 'Logo added to kit', logo.name);
+                }}
+                onRemoveLogo={(logoId) => {
+                  commitKitUpdate((prev) => ({
+                    ...prev,
+                    logos: prev.logos.filter((l) => l.id !== logoId),
+                  }));
+                  pushToast('info', 'Logo removed from kit');
+                }}
+                onPlaceLogo={(logo) => {
+                  addLayer({
+                    kind: 'image',
+                    name: logo.name,
+                    x: 0.35,
+                    y: 0.35,
+                    w: 0.3,
+                    h: 0.22,
+                    color: '#ffffff',
+                    src: logo.dataUrl,
+                    objectFit: 'contain',
+                    aspectLocked: true,
+                  });
+                  pushToast('success', `Placed ${logo.name} on canvas`);
+                }}
                 onRenameKit={(name) => commitKitUpdate((prev) => ({ ...prev, name }))}
                 onSetBackground={(bg) => {
                   if (kitLiveSync && docMode !== 'auto') {
@@ -3892,9 +4900,10 @@ export default function StudioEditor() {
                   } else {
                     updateLayer(selectedLayer.id, { color: hex });
                   }
-                  pushToast('success', `${getKitDisplayName(userKit)} updated`);
+                  pushToast('success', `${getKitDisplayName(userKit)} color applied`, hex);
                 }}
                 onSetHeadingFont={(fontId) => {
+                  ensureFontsLoaded([fontId]);
                   if (kitLiveSync && docMode !== 'auto') {
                     saveHistory();
                     setPages((cur) =>
@@ -3904,6 +4913,7 @@ export default function StudioEditor() {
                   commitKitUpdate((prev) => ({ ...prev, headingFont: fontId }));
                 }}
                 onSetBodyFont={(fontId) => {
+                  ensureFontsLoaded([fontId]);
                   if (kitLiveSync && docMode !== 'auto') {
                     saveHistory();
                     setPages((cur) => propagateKitFontToPages(cur, 'body', fontId, true));
@@ -3920,10 +4930,14 @@ export default function StudioEditor() {
                   })
                 }
                 onResetKit={() => {
-                  const cleared = saveUserKit({ ...DEFAULT_USER_KIT });
-                  setUserKit(cleared);
+                  commitKitUpdate((prev) => ({
+                    ...DEFAULT_USER_KIT,
+                    id: prev.id,
+                    name: prev.name,
+                    updatedAt: Date.now(),
+                  }));
                   setKitSavedLabel(null);
-                  pushToast('info', 'Your Kit cleared');
+                  pushToast('info', 'Kit choices cleared');
                 }}
               />
             )}
@@ -3931,6 +4945,7 @@ export default function StudioEditor() {
             {activeTab === 'uploads' && (
               <UploadsDrawer
                 uploads={uploads}
+                folders={uploadFolders}
                 onTriggerUpload={() => uploadInputRef.current?.click()}
                 onInsertUpload={(upload) => {
                   if (!upload.url) return;
@@ -3968,6 +4983,95 @@ export default function StudioEditor() {
                   });
                 }}
                 onDeleteUpload={(id) => void handleDeleteUpload(id)}
+                onBulkDeleteUploads={(ids) => {
+                  ids.forEach((id) => void handleDeleteUpload(id));
+                  pushToast('info', `Deleted ${ids.length} upload${ids.length === 1 ? '' : 's'}`);
+                }}
+                onToggleFavorite={(id) => {
+                  const nextStar = !uploads.find((u) => u.id === id)?.starred;
+                  const nextMeta = {
+                    ...uploadMeta,
+                    [id]: { ...uploadMeta[id], starred: nextStar },
+                  };
+                  setUploadMeta(nextMeta);
+                  saveUploadMeta(nextMeta);
+                  setUploads((prev) =>
+                    prev.map((u) => (u.id === id ? { ...u, starred: nextStar } : u))
+                  );
+                  pushToast('success', nextStar ? 'Added to favorites' : 'Removed from favorites');
+                }}
+                onCreateFolder={(name) => {
+                  const folder = createUploadFolderRecord(name);
+                  const nextFolders = [...uploadFolders, folder];
+                  setUploadFolders(nextFolders);
+                  saveUploadFolders(nextFolders);
+                  pushToast('success', `Created folder “${folder.name}”`);
+                  return folder;
+                }}
+                onDeleteFolder={(folderId) => {
+                  const nextFolders = uploadFolders.filter((f) => f.id !== folderId);
+                  setUploadFolders(nextFolders);
+                  saveUploadFolders(nextFolders);
+                  const nextMeta: UploadMetaMap = { ...uploadMeta };
+                  Object.keys(nextMeta).forEach((k) => {
+                    if (nextMeta[k]?.folderId === folderId) {
+                      nextMeta[k] = { ...nextMeta[k], folderId: null };
+                    }
+                  });
+                  setUploadMeta(nextMeta);
+                  saveUploadMeta(nextMeta);
+                  setUploads((prev) =>
+                    prev.map((u) => (u.folderId === folderId ? { ...u, folderId: null } : u))
+                  );
+                  pushToast('info', 'Folder deleted — images kept');
+                }}
+                onMoveUploadsToFolder={(ids, folderId) => {
+                  const nextMeta: UploadMetaMap = { ...uploadMeta };
+                  ids.forEach((id) => {
+                    nextMeta[id] = { ...nextMeta[id], folderId };
+                  });
+                  setUploadMeta(nextMeta);
+                  saveUploadMeta(nextMeta);
+                  setUploads((prev) =>
+                    prev.map((u) => (ids.includes(u.id) ? { ...u, folderId } : u))
+                  );
+                  const folderName = uploadFolders.find((f) => f.id === folderId)?.name || 'Folder';
+                  pushToast(
+                    'success',
+                    folderId
+                      ? `Moved ${ids.length} item${ids.length === 1 ? '' : 's'} to “${folderName}”`
+                      : `Removed ${ids.length} item${ids.length === 1 ? '' : 's'} from folder`
+                  );
+                }}
+                onCopyToBrandKit={(upload) => {
+                  const reader = new FileReader();
+                  reader.onload = () => {
+                    const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+                    if (!dataUrl.startsWith('data:image/')) return;
+                    commitKitUpdate((prev) => ({
+                      ...prev,
+                      logos: [
+                        {
+                          id: `logo-${Date.now().toString(36)}`,
+                          name: upload.name.replace(/\.[^.]+$/, '').slice(0, 48) || 'Logo',
+                          dataUrl,
+                          mimeType: upload.mimeType || 'image/png',
+                        },
+                        ...prev.logos,
+                      ].slice(0, 12),
+                    }));
+                    pushToast('success', 'Copied to Brand Kit logos', upload.name);
+                  };
+                  reader.readAsDataURL(upload.blob);
+                }}
+                onDownloadUpload={(upload) => {
+                  if (!upload.url) return;
+                  const a = document.createElement('a');
+                  a.href = upload.url;
+                  a.download = upload.name || 'pixelify-upload.png';
+                  a.click();
+                  pushToast('success', 'Downloaded image', upload.name);
+                }}
               />
             )}
 
@@ -3997,6 +5101,7 @@ export default function StudioEditor() {
                 onRunBackgroundRemoval={() => void removeBgFromSelected()}
                 onOpenAiTool={(tool) => void openAiTool(tool)}
                 onAddDepthText={addDepthText}
+                onOpenDepthTextDrawer={() => setInspectorTarget('depth')}
                 onAddSignature={addSignature}
                 onAddIconScout={addIconScout}
               />
@@ -4006,12 +5111,16 @@ export default function StudioEditor() {
               <PositionDrawer
                 layers={activePage?.layers || []}
                 selectedLayer={selectedLayer}
+                selectedLayers={selectedLayers}
                 canvasWidth={activePageSize.width}
                 canvasHeight={activePageSize.height}
                 onSelectLayer={(id) => setSelectedIds([id])}
+                onSelectLayers={(ids) => setSelectedIds(ids)}
                 onReorderLayer={handleReorderLayer}
                 onMoveLayer={handleMoveLayer}
                 onUpdateLayer={updateLayer}
+                onBatchUpdateLayers={batchUpdateLayers}
+                onUngroupSelected={handleUngroupSelected}
                 onBeginHistoryStep={saveHistory}
                 onDuplicateLayer={duplicateLayerById}
                 onDeleteLayer={deleteLayerById}
@@ -4053,8 +5162,82 @@ export default function StudioEditor() {
           aria-label="Design canvas"
           className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-[#090909]"
         >
-          {/* Isolated Canvas Viewport + Floating Contextual Bar above artboard */}
-          {docMode === 'auto' ? (
+          {/* Isolated Canvas Viewport + Embedded In-Canvas Workspaces */}
+          {stageWorkspace ? (
+            (() => {
+              const target = activePage?.layers.find(
+                (l) => l.id === stageWorkspace.layerId
+              );
+              if (!target) {
+                return null;
+              }
+              if (stageWorkspace.kind === 'sheet' && target.sheet) {
+                return (
+                  <UniverCanvasWorkspace
+                    ref={univerWorkspaceRef}
+                    spec={target.sheet}
+                    canvasBackground={pageBg}
+                    fonts={allFonts}
+                    onUploadFontClick={() => fontInputRef.current?.click()}
+                    onSync={(nextSheet) =>
+                      updateLayer(target.id, { sheet: nextSheet })
+                    }
+                    onExit={(nextSheet) => {
+                      saveHistory();
+                      updateLayer(target.id, { sheet: nextSheet });
+                      setStageWorkspace(null);
+                    }}
+                  />
+                );
+              }
+              if (stageWorkspace.kind === 'table' && target.table) {
+                return (
+                  <TableCanvasWorkspace
+                    ref={tableWorkspaceRef}
+                    table={target.table}
+                    canvasBackground={pageBg}
+                    onSync={(nextTable) =>
+                      updateLayer(target.id, { table: nextTable })
+                    }
+                    onExit={(nextTable) => {
+                      saveHistory();
+                      updateLayer(target.id, { table: nextTable });
+                      setStageWorkspace(null);
+                    }}
+                  />
+                );
+              }
+              if (stageWorkspace.kind === 'chart' && target.chart) {
+                return (
+                  <ChartEditorModal
+                    embedded
+                    spec={target.chart}
+                    canvasBackground={pageBg}
+                    onSave={(nextChart) => {
+                      saveHistory();
+                      updateLayer(target.id, { chart: nextChart });
+                    }}
+                    onClose={() => setStageWorkspace(null)}
+                  />
+                );
+              }
+              if (stageWorkspace.kind === 'form' && target.form) {
+                return (
+                  <FormEditorModal
+                    embedded
+                    spec={target.form}
+                    canvasBackground={pageBg}
+                    onSave={(nextForm) => {
+                      saveHistory();
+                      updateLayer(target.id, { form: nextForm });
+                    }}
+                    onClose={() => setStageWorkspace(null)}
+                  />
+                );
+              }
+              return null;
+            })()
+          ) : docMode === 'auto' ? (
             <DocWorkspace
               ref={docWorkspaceRef}
               docContent={docContent}
@@ -4090,7 +5273,25 @@ export default function StudioEditor() {
                     onUploadFontClick={() => fontInputRef.current?.click()}
                     onDeleteCustomFont={(id) => void handleDeleteCustomFont(id)}
                     onOpenPosition={() => {
+                      setInspectorTarget(null);
                       setActiveTab('position');
+                      setDrawerCollapsed(false);
+                    }}
+                    onOpenFontDrawer={() => {
+                      setInspectorTarget('font');
+                      setDrawerCollapsed(false);
+                    }}
+                    onOpenColorDrawer={(target) => {
+                      setColorDrawerTarget(target);
+                      setInspectorTarget('color');
+                      setDrawerCollapsed(false);
+                    }}
+                    onOpenAnimateDrawer={() => {
+                      setInspectorTarget('animate');
+                      setDrawerCollapsed(false);
+                    }}
+                    onOpenEffectsDrawer={() => {
+                      setInspectorTarget('effects');
                       setDrawerCollapsed(false);
                     }}
                     onToggleStyleCopy={toggleStyleCopy}
@@ -4102,10 +5303,273 @@ export default function StudioEditor() {
                     onOpenAiTool={(tool) => void openAiTool(tool)}
                     onOpenPixelEraser={() => void openPixelEraserForLayer(selectedLayer.id)}
                     onOpenCrop={() => startCropForLayer(selectedLayer.id)}
+                    onOpenChartEditor={() => {
+                      setInspectorTarget('chart');
+                      setDrawerCollapsed(false);
+                    }}
+                    onOpenSheetEditor={() => {
+                      setStageWorkspace({ kind: 'sheet', layerId: selectedLayer.id });
+                    }}
+                    is3DRotating={rotate3DLayerId === selectedLayer.id}
+                    onToggle3DRotate={() =>
+                      setRotate3DLayerId((cur) => (cur === selectedLayer.id ? null : selectedLayer.id))
+                    }
+                    isModel3DStudioOpen={activeInspector === 'model3d'}
+                    onOpenModel3DStudio={() => {
+                      setInspectorTarget((cur) => (cur === 'model3d' ? null : 'model3d'));
+                      setDrawerCollapsed(false);
+                    }}
+                    onCloseModel3DStudio={() => {
+                      setInspectorTarget((cur) => (cur === 'model3d' ? null : cur));
+                    }}
+                    isToolbarRailOpen={activeInspector === 'toolbar'}
+                    onOpenToolbarRail={() => {
+                      setInspectorTarget('toolbar');
+                      setDrawerCollapsed(false);
+                    }}
+                    onCloseToolbarRail={() => {
+                      setInspectorTarget((cur) => (cur === 'toolbar' ? null : cur));
+                    }}
+                    onOpenFormEditor={() => {
+                      setInspectorTarget('form');
+                      setDrawerCollapsed(false);
+                    }}
+                    onOpenMockupEditor={() => {
+                      setInspectorTarget('mockup');
+                      setDrawerCollapsed(false);
+                    }}
+                    onOpenCollageEditor={() => {
+                      setInspectorTarget('collage');
+                      setDrawerCollapsed(false);
+                    }}
+                    onOpenDataTableEditor={() => {
+                      setStageWorkspace({ kind: 'table', layerId: selectedLayer.id });
+                    }}
+                    onConvertTableToSheet={() => {
+                      if (selectedLayer.kind !== 'table' || !selectedLayer.table) return;
+                      saveHistory();
+                      const sheetSpec = studioTableToSheetSpec(
+                        selectedLayer.table,
+                        selectedLayer.name || 'Converted Sheet'
+                      );
+                      updateLayer(selectedLayer.id, {
+                        kind: 'element',
+                        elementType: 'shape',
+                        elementKind: 'sheet',
+                        table: undefined,
+                        sheet: sheetSpec,
+                      });
+                      setInspectorTarget('sheet');
+                      setDrawerCollapsed(true);
+                      setStageWorkspace({ kind: 'sheet', layerId: selectedLayer.id });
+                      pushToast('success', 'Converted to Univer Sheet', 'Opened full-page sheet workspace');
+                    }}
+                    onDuplicate={duplicateSelectedLayers}
+                    onToggleLock={() => {
+                      saveHistory();
+                      updateLayer(selectedLayer.id, { locked: !selectedLayer.locked });
+                    }}
+                    onAddComment={() => {
+                      if (activePage) {
+                        addCommentAt(
+                          activePage.id,
+                          Math.min(96, Math.max(4, (selectedLayer.x + selectedLayer.w / 2) * 100)),
+                          Math.min(96, Math.max(4, selectedLayer.y * 100)),
+                          selectedLayer.id
+                        );
+                      }
+                    }}
+                    onReorderLayer={(dir) => handleReorderLayer(selectedLayer.id, dir)}
                     onDelete={deleteSelectedLayers}
                   />
-                ) : (
-                  <div className="pointer-events-auto inline-flex items-center gap-2 rounded-full border border-[#262626] bg-[#141414]/92 px-3 py-1 text-[11px] text-[#0099ff] shadow-[0_8px_24px_rgba(0,0,0,0.6)] backdrop-blur-xl">
+                ) : activeInspector === 'font' ? (
+              <FontDrawer
+                fonts={allFonts}
+                selectedLayer={selectedLayer}
+                documentFonts={documentFonts}
+                recentFonts={recentFonts}
+                activeKit={userKit}
+                onSelectFont={(fontId) => {
+                  ensureFontsLoaded([fontId]);
+                  recordRecentFont(fontId);
+                  if (selectedLayer?.kind === 'text') {
+                    saveHistory();
+                    updateLayer(selectedLayer.id, { fontFamily: fontId });
+                    pushToast('success', `Font changed to ${fontId}`);
+                  } else {
+                    addTextBox('Your text', 0.048, { fontFamily: fontId });
+                  }
+                }}
+                onApplyDocumentStyle={(style) => {
+                  if (selectedLayer?.kind === 'text') {
+                    saveHistory();
+                    updateLayer(selectedLayer.id, {
+                      fontFamily: style.fontFamily,
+                      fontSize: Math.max(14, Math.round(activePageSize.width * style.fontSizeRatio)),
+                      fontWeight: style.fontWeight,
+                      bold: style.bold,
+                    });
+                    pushToast('success', `Applied ${style.label} style`);
+                  } else {
+                    addTextBox(style.label, style.fontSizeRatio, {
+                      fontFamily: style.fontFamily,
+                      fontWeight: style.fontWeight,
+                      bold: style.bold,
+                    });
+                  }
+                }}
+                onOpenBrandKit={() => {
+                  setInspectorTarget(null);
+                  setActiveTab('brand');
+                  setDrawerCollapsed(false);
+                }}
+                onUploadFontClick={() => fontInputRef.current?.click()}
+                onDeleteCustomFont={(fontId) => void handleDeleteCustomFont(fontId)}
+                onClose={() => setInspectorTarget(null)}
+              />
+            ) : activeInspector === 'color' ? (
+              <ColorDrawer
+                target={colorDrawerTarget}
+                currentColor={
+                  colorDrawerTarget === 'page-bg'
+                    ? pageBg
+                    : colorDrawerTarget === 'bg'
+                      ? selectedLayer?.bgPill || '#fde047'
+                      : colorDrawerTarget === 'stroke'
+                        ? selectedLayer?.strokeColor || '#0099ff'
+                        : selectedLayer?.color || '#ffffff'
+                }
+                currentGradient={selectedLayer?.gradientFill}
+                designColors={designColors}
+                activeKit={userKit}
+                onSelectColor={(hex) => {
+                  saveHistory();
+                  if (colorDrawerTarget === 'page-bg') {
+                    updateCurrentPage((p) => ({ ...p, background: hex }));
+                    pushToast('success', 'Page background updated', hex);
+                  } else if (selectedLayer) {
+                    if (colorDrawerTarget === 'bg') {
+                      updateLayer(selectedLayer.id, { bgPill: hex });
+                      pushToast('success', 'Background fill updated', hex);
+                    } else if (colorDrawerTarget === 'stroke') {
+                      updateLayer(selectedLayer.id, {
+                        strokeColor: hex,
+                        strokeWidth: selectedLayer.strokeWidth || 2,
+                      });
+                      pushToast('success', 'Border color updated', hex);
+                    } else {
+                      updateLayer(selectedLayer.id, {
+                        color: hex,
+                        gradientFill: undefined,
+                        ...(selectedLayer.elementKind === 'vector-shape' && selectedLayer.shapeSpec
+                          ? { shapeSpec: { ...selectedLayer.shapeSpec, colorMode: 'solid' } }
+                          : {}),
+                      });
+                      pushToast('success', 'Color applied', hex);
+                    }
+                  }
+                }}
+                onSelectGradient={(gradient) => {
+                  if (!selectedLayer) return;
+                  saveHistory();
+                  updateLayer(selectedLayer.id, { gradientFill: gradient });
+                  pushToast('success', 'Gradient applied');
+                }}
+                onClearColor={() => {
+                  if (!selectedLayer) return;
+                  saveHistory();
+                  if (colorDrawerTarget === 'bg') {
+                    updateLayer(selectedLayer.id, { bgPill: 'none' });
+                    pushToast('info', 'Background fill cleared');
+                  } else if (colorDrawerTarget === 'stroke') {
+                    updateLayer(selectedLayer.id, { strokeWidth: 0, strokeColor: undefined });
+                    pushToast('info', 'Border removed');
+                  }
+                }}
+                onOpenBrandKit={() => {
+                  setInspectorTarget(null);
+                  setActiveTab('brand');
+                  setDrawerCollapsed(false);
+                }}
+                onClose={() => setInspectorTarget(null)}
+              />
+            ) : activeInspector === 'animate' ? (
+              <AnimateDrawer
+                selectedLayer={selectedLayer}
+                onUpdateLayerAnimation={(changes) => {
+                  if (!selectedLayer) return;
+                  saveHistory();
+                  updateLayer(selectedLayer.id, changes);
+                  if ('animation' in changes) {
+                    pushToast(
+                      changes.animation ? 'success' : 'info',
+                      changes.animation ? `Animation: ${changes.animation}` : 'Animation removed'
+                    );
+                  } else if ('appearOnClick' in changes) {
+                    pushToast('info', changes.appearOnClick ? 'Appear on click enabled' : 'Appear on click disabled');
+                  }
+                }}
+                onApplyToAllLayers={(animation) => {
+                  saveHistory();
+                  updateCurrentPage((p) => ({
+                    ...p,
+                    layers: p.layers.map((l) => ({ ...l, animation })),
+                  }));
+                  pushToast(
+                    animation ? 'success' : 'info',
+                    animation ? `Page animation: ${animation}` : 'Page animations cleared'
+                  );
+                }}
+                onClose={() => setInspectorTarget(null)}
+              />
+            ) : activeInspector === 'effects' && selectedLayer ? (
+              <EffectsDrawer
+                layer={selectedLayer}
+                onUpdate={(changes, commit = true) => {
+                  if (commit) saveHistory();
+                  updateLayer(selectedLayer.id, changes);
+                  if (commit) pushToast('success', 'Effect applied');
+                }}
+                onClose={() => setInspectorTarget(null)}
+              />
+            ) : activeInspector === 'depth' ? (
+              <DepthTextDrawer
+                onAddDepthText={addDepthText}
+                onClose={() => setInspectorTarget(null)}
+              />
+            ) : activeInspector === 'model3d' && selectedLayer?.kind === 'model3d' && selectedLayer.model3d ? (
+              <Model3DInspector
+                spec={selectedLayer.model3d}
+                onBeginHistoryStep={saveHistory}
+                onUpdateSpec={(patch, commit) => {
+                  updateModel3DSpec(selectedLayer.id, patch, commit);
+                }}
+                onClose={() => setInspectorTarget(null)}
+              />
+            ) : activeInspector === 'toolbar' && selectedLayer ? (
+              <div
+                data-toolbar-rail-slot="true"
+                className="flex h-full min-h-0 flex-col bg-[#141414] text-white"
+              />
+            ) : activeInspector === 'signature' ? (
+              <SignaturePad
+                fullBleed
+                onBack={() => {
+                  setInspectorTarget(null);
+                  if (signatureBackTab) {
+                    setActiveTab(signatureBackTab);
+                    setDrawerCollapsed(false);
+                  }
+                }}
+                onClose={() => setInspectorTarget(null)}
+                onInsert={(res) => {
+                  addSignature(res);
+                  setInspectorTarget(null);
+                }}
+                onNotify={pushToast}
+              />
+            ) : (
+                  <div className="pointer-events-auto inline-flex items-center gap-2 rounded-full border border-[#303036] bg-[#16161a]/95 px-3 py-1 text-[11px] text-[#0099ff] backdrop-blur-xl">
                     <span className="font-medium">
                       {mode === 'viewing'
                         ? 'Viewing mode — edits locked'
@@ -4129,7 +5593,8 @@ export default function StudioEditor() {
                 onQuickAddSticky={addStickyNote}
                 onQuickAddText={() => addTextBox('New text', 0.045)}
                 onOpenSignature={() => {
-                  setActiveTab('apps');
+                  setSignatureBackTab(activeTab);
+                  setInspectorTarget('signature');
                   setDrawerCollapsed(false);
                 }}
                 onQuickAddTable={() => addRealTable(5, 4)}
@@ -4162,9 +5627,12 @@ export default function StudioEditor() {
               showCommentPins={commentsOpen}
               activeCommentId={activeCommentId}
               tableSelection={tableSelection}
+              selectedSheetCell={selectedSheetCell}
+              selectedFormFieldIdx={selectedFormFieldIdx}
               cropDraft={cropDraft}
               eraserTargetLayerId={eraserLayerId}
               eraserSize={eraserSize}
+              rotate3DLayerId={rotate3DLayerId}
               onZoomChange={(z) => setZoom(Math.max(0.25, Math.min(2.5, z)))}
               onDropImageFiles={(files) => {
                 files.forEach((f) => addImageFile(f));
@@ -4175,10 +5643,49 @@ export default function StudioEditor() {
               onUngroupSelected={handleUngroupSelected}
               onChangeCropDraft={setCropDraft}
               onStartCrop={startCropForLayer}
+              onOpenChartEditor={() => {
+                setInspectorTarget('chart');
+                setDrawerCollapsed(false);
+              }}
+              onOpenSheetEditor={(layerId) => {
+                setStageWorkspace({ kind: 'sheet', layerId });
+              }}
+              onOpenUniverWorkspace={(layerId) => {
+                setStageWorkspace({ kind: 'sheet', layerId });
+              }}
+              onOpenFormEditor={() => {
+                setInspectorTarget('form');
+                setDrawerCollapsed(false);
+              }}
+              onOpenMockupEditor={() => {
+                setInspectorTarget('mockup');
+                setDrawerCollapsed(false);
+              }}
+              onDropImageIntoLayer={handleDropImageIntoLayer}
               onEraserPointer={(phase, lId, u, v) => void handleEraserPointer(phase, lId, u, v)}
               onSelectTableRange={setTableSelection}
+              onSelectSheetCell={setSelectedSheetCell}
+              onSelectFormFieldIdx={setSelectedFormFieldIdx}
               onSelectPage={(idx) => setPageIndex(idx)}
-              onSelectLayers={(ids) => setSelectedIds(ids)}
+              onSelectLayers={(ids) => {
+                setSelectedIds(ids);
+                if (ids.length === 0) {
+                  setInspectorTarget(null);
+                } else if (ids.length === 1) {
+                  const clicked = activePage?.layers.find((l) => l.id === ids[0]);
+                  if (clicked && inspectorTarget) {
+                    const matches =
+                      (inspectorTarget === 'chart' && clicked.elementKind === 'chart') ||
+                      (inspectorTarget === 'sheet' && clicked.elementKind === 'sheet') ||
+                      (inspectorTarget === 'form' && clicked.elementKind === 'form') ||
+                      (inspectorTarget === 'mockup' && clicked.elementKind === 'mockup') ||
+                      (inspectorTarget === 'table' && clicked.kind === 'table') ||
+                      (inspectorTarget === 'collage' && clicked.kind === 'collage') ||
+                      (inspectorTarget === 'model3d' && clicked.kind === 'model3d');
+                    if (!matches) setInspectorTarget(null);
+                  }
+                }
+              }}
               onStartInlineEdit={(id) => setInlineEditId(id)}
               onCreateTextAt={(xNorm, yNorm) => {
                 const createdId = addTextBox('Type here', 0.045, {
@@ -4229,6 +5736,8 @@ export default function StudioEditor() {
             docMode={docMode}
             hasSafeZone={Boolean(currentFormat?.safeZone)}
             showSafeZones={showSafeZones}
+            autoExpand={autoExpand}
+            onToggleAutoExpand={() => setAutoExpand((v) => !v)}
             notice={notice}
             onSelectPage={(idx) => {
               setPageIndex(idx);
@@ -4465,7 +5974,193 @@ export default function StudioEditor() {
                         <div key={group.slug} className="overflow-hidden rounded-[10px] border border-[#262626] bg-[#090909]">
                           {resizePresetSearching ? (
                             <div className="flex min-h-[44px] items-center justify-between gap-2 px-2.5" aria-expanded={groupOpen}>{headerContent}</div>
-                          ) : (
+                          ) : activeInspector === 'font' ? (
+              <FontDrawer
+                fonts={allFonts}
+                selectedLayer={selectedLayer}
+                documentFonts={documentFonts}
+                recentFonts={recentFonts}
+                activeKit={userKit}
+                onSelectFont={(fontId) => {
+                  ensureFontsLoaded([fontId]);
+                  recordRecentFont(fontId);
+                  if (selectedLayer?.kind === 'text') {
+                    saveHistory();
+                    updateLayer(selectedLayer.id, { fontFamily: fontId });
+                    pushToast('success', `Font changed to ${fontId}`);
+                  } else {
+                    addTextBox('Your text', 0.048, { fontFamily: fontId });
+                  }
+                }}
+                onApplyDocumentStyle={(style) => {
+                  if (selectedLayer?.kind === 'text') {
+                    saveHistory();
+                    updateLayer(selectedLayer.id, {
+                      fontFamily: style.fontFamily,
+                      fontSize: Math.max(14, Math.round(activePageSize.width * style.fontSizeRatio)),
+                      fontWeight: style.fontWeight,
+                      bold: style.bold,
+                    });
+                    pushToast('success', `Applied ${style.label} style`);
+                  } else {
+                    addTextBox(style.label, style.fontSizeRatio, {
+                      fontFamily: style.fontFamily,
+                      fontWeight: style.fontWeight,
+                      bold: style.bold,
+                    });
+                  }
+                }}
+                onOpenBrandKit={() => {
+                  setInspectorTarget(null);
+                  setActiveTab('brand');
+                  setDrawerCollapsed(false);
+                }}
+                onUploadFontClick={() => fontInputRef.current?.click()}
+                onDeleteCustomFont={(fontId) => void handleDeleteCustomFont(fontId)}
+                onClose={() => setInspectorTarget(null)}
+              />
+            ) : activeInspector === 'color' ? (
+              <ColorDrawer
+                target={colorDrawerTarget}
+                currentColor={
+                  colorDrawerTarget === 'page-bg'
+                    ? pageBg
+                    : colorDrawerTarget === 'bg'
+                      ? selectedLayer?.bgPill || '#fde047'
+                      : colorDrawerTarget === 'stroke'
+                        ? selectedLayer?.strokeColor || '#0099ff'
+                        : selectedLayer?.color || '#ffffff'
+                }
+                currentGradient={selectedLayer?.gradientFill}
+                designColors={designColors}
+                activeKit={userKit}
+                onSelectColor={(hex) => {
+                  saveHistory();
+                  if (colorDrawerTarget === 'page-bg') {
+                    updateCurrentPage((p) => ({ ...p, background: hex }));
+                    pushToast('success', 'Page background updated', hex);
+                  } else if (selectedLayer) {
+                    if (colorDrawerTarget === 'bg') {
+                      updateLayer(selectedLayer.id, { bgPill: hex });
+                      pushToast('success', 'Background fill updated', hex);
+                    } else if (colorDrawerTarget === 'stroke') {
+                      updateLayer(selectedLayer.id, {
+                        strokeColor: hex,
+                        strokeWidth: selectedLayer.strokeWidth || 2,
+                      });
+                      pushToast('success', 'Border color updated', hex);
+                    } else {
+                      updateLayer(selectedLayer.id, {
+                        color: hex,
+                        gradientFill: undefined,
+                        ...(selectedLayer.elementKind === 'vector-shape' && selectedLayer.shapeSpec
+                          ? { shapeSpec: { ...selectedLayer.shapeSpec, colorMode: 'solid' } }
+                          : {}),
+                      });
+                      pushToast('success', 'Color applied', hex);
+                    }
+                  }
+                }}
+                onSelectGradient={(gradient) => {
+                  if (!selectedLayer) return;
+                  saveHistory();
+                  updateLayer(selectedLayer.id, { gradientFill: gradient });
+                  pushToast('success', 'Gradient applied');
+                }}
+                onClearColor={() => {
+                  if (!selectedLayer) return;
+                  saveHistory();
+                  if (colorDrawerTarget === 'bg') {
+                    updateLayer(selectedLayer.id, { bgPill: 'none' });
+                    pushToast('info', 'Background fill cleared');
+                  } else if (colorDrawerTarget === 'stroke') {
+                    updateLayer(selectedLayer.id, { strokeWidth: 0, strokeColor: undefined });
+                    pushToast('info', 'Border removed');
+                  }
+                }}
+                onOpenBrandKit={() => {
+                  setInspectorTarget(null);
+                  setActiveTab('brand');
+                  setDrawerCollapsed(false);
+                }}
+                onClose={() => setInspectorTarget(null)}
+              />
+            ) : activeInspector === 'animate' ? (
+              <AnimateDrawer
+                selectedLayer={selectedLayer}
+                onUpdateLayerAnimation={(changes) => {
+                  if (!selectedLayer) return;
+                  saveHistory();
+                  updateLayer(selectedLayer.id, changes);
+                  if ('animation' in changes) {
+                    pushToast(
+                      changes.animation ? 'success' : 'info',
+                      changes.animation ? `Animation: ${changes.animation}` : 'Animation removed'
+                    );
+                  } else if ('appearOnClick' in changes) {
+                    pushToast('info', changes.appearOnClick ? 'Appear on click enabled' : 'Appear on click disabled');
+                  }
+                }}
+                onApplyToAllLayers={(animation) => {
+                  saveHistory();
+                  updateCurrentPage((p) => ({
+                    ...p,
+                    layers: p.layers.map((l) => ({ ...l, animation })),
+                  }));
+                  pushToast(
+                    animation ? 'success' : 'info',
+                    animation ? `Page animation: ${animation}` : 'Page animations cleared'
+                  );
+                }}
+                onClose={() => setInspectorTarget(null)}
+              />
+            ) : activeInspector === 'effects' && selectedLayer ? (
+              <EffectsDrawer
+                layer={selectedLayer}
+                onUpdate={(changes, commit = true) => {
+                  if (commit) saveHistory();
+                  updateLayer(selectedLayer.id, changes);
+                  if (commit) pushToast('success', 'Effect applied');
+                }}
+                onClose={() => setInspectorTarget(null)}
+              />
+            ) : activeInspector === 'depth' ? (
+              <DepthTextDrawer
+                onAddDepthText={addDepthText}
+                onClose={() => setInspectorTarget(null)}
+              />
+            ) : activeInspector === 'model3d' && selectedLayer?.kind === 'model3d' && selectedLayer.model3d ? (
+              <Model3DInspector
+                spec={selectedLayer.model3d}
+                onBeginHistoryStep={saveHistory}
+                onUpdateSpec={(patch, commit) => {
+                  updateModel3DSpec(selectedLayer.id, patch, commit);
+                }}
+                onClose={() => setInspectorTarget(null)}
+              />
+            ) : activeInspector === 'toolbar' && selectedLayer ? (
+              <div
+                data-toolbar-rail-slot="true"
+                className="flex h-full min-h-0 flex-col bg-[#141414] text-white"
+              />
+            ) : activeInspector === 'signature' ? (
+              <SignaturePad
+                fullBleed
+                onBack={() => {
+                  setInspectorTarget(null);
+                  if (signatureBackTab) {
+                    setActiveTab(signatureBackTab);
+                    setDrawerCollapsed(false);
+                  }
+                }}
+                onClose={() => setInspectorTarget(null)}
+                onInsert={(res) => {
+                  addSignature(res);
+                  setInspectorTarget(null);
+                }}
+                onNotify={pushToast}
+              />
+            ) : (
                             <button
                               type="button"
                               aria-expanded={groupOpen}
@@ -4622,6 +6317,9 @@ export default function StudioEditor() {
                 ['Undo / Redo', 'Ctrl / Cmd + Z / + Shift + Z'],
                 ['Copy / Paste layers', 'Ctrl / Cmd + C / V'],
                 ['Duplicate selection', 'Ctrl / Cmd + D'],
+                ['Group / Ungroup', 'Ctrl / Cmd + G / + Shift + G'],
+                ['Select all layers', 'Ctrl / Cmd + A'],
+                ['Lock / Unlock selection', 'Ctrl / Cmd + L'],
                 ['Delete selection', 'Delete / Backspace'],
                 ['Nudge 1px / 10px', 'Arrow keys / Shift + Arrow'],
                 ['Multi-select', 'Shift + Click or Drag Marquee'],
@@ -4922,6 +6620,94 @@ export default function StudioEditor() {
         title={fileName || 'Pixelify Studio'}
         notesKey={`studio:${currentProjectId || fileName}`}
       />
+
+      {(() => {
+        const chartTarget = chartEditorLayerId
+          ? activePage?.layers.find((l) => l.id === chartEditorLayerId)
+          : null;
+        if (!chartTarget?.chart) return null;
+        return (
+          <ChartEditorModal
+            spec={chartTarget.chart}
+            onSave={(nextChart) => {
+              saveHistory();
+              updateLayer(chartTarget.id, { chart: nextChart });
+            }}
+            onClose={() => setChartEditorLayerId(null)}
+          />
+        );
+      })()}
+
+      {(() => {
+        const sheetTarget = sheetEditorLayerId
+          ? activePage?.layers.find((l) => l.id === sheetEditorLayerId)
+          : null;
+        if (!sheetTarget?.sheet) return null;
+        return (
+          <SheetEditorModal
+            spec={sheetTarget.sheet}
+            fonts={allFonts}
+            onUploadFontClick={() => fontInputRef.current?.click()}
+            onSave={(nextSheet) => {
+              saveHistory();
+              updateLayer(sheetTarget.id, { sheet: nextSheet });
+            }}
+            onClose={() => setSheetEditorLayerId(null)}
+          />
+        );
+      })()}
+
+      {(() => {
+        const formTarget = formEditorLayerId
+          ? activePage?.layers.find((l) => l.id === formEditorLayerId)
+          : null;
+        if (!formTarget?.form) return null;
+        return (
+          <FormEditorModal
+            spec={formTarget.form}
+            onSave={(nextForm) => {
+              saveHistory();
+              updateLayer(formTarget.id, { form: nextForm });
+            }}
+            onClose={() => setFormEditorLayerId(null)}
+          />
+        );
+      })()}
+
+      {(() => {
+        const mockupTarget = mockupEditorLayerId
+          ? activePage?.layers.find((l) => l.id === mockupEditorLayerId)
+          : null;
+        if (!mockupTarget?.mockup) return null;
+        return (
+          <MockupEditorModal
+            spec={mockupTarget.mockup}
+            uploads={uploads}
+            onSave={(nextMockup) => {
+              saveHistory();
+              updateLayer(mockupTarget.id, { mockup: nextMockup });
+            }}
+            onClose={() => setMockupEditorLayerId(null)}
+          />
+        );
+      })()}
+
+      {(() => {
+        const tableTarget = dataTableLayerId
+          ? activePage?.layers.find((l) => l.id === dataTableLayerId)
+          : null;
+        if (!tableTarget?.table) return null;
+        return (
+          <DataTableModal
+            table={tableTarget.table}
+            onSave={(nextTable) => {
+              saveHistory();
+              updateLayer(tableTarget.id, { table: nextTable });
+            }}
+            onClose={() => setDataTableLayerId(null)}
+          />
+        );
+      })()}
 
       {/* Hidden File Inputs */}
       <input

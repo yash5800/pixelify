@@ -227,7 +227,11 @@ function buildAnimationTimeline(
 function waitAnimationStep(ms: number): Promise<void> {
   return new Promise((resolve) => {
     window.setTimeout(() => {
-      window.requestAnimationFrame(() => resolve());
+      if (ms > 0) {
+        window.requestAnimationFrame(() => resolve());
+      } else {
+        resolve();
+      }
     }, ms);
   });
 }
@@ -246,6 +250,7 @@ async function runFrameCaptureLoop(
   const canvas = document.createElement('canvas');
   canvas.width = timeline.exportW;
   canvas.height = timeline.exportH;
+  canvas.getContext('2d', { willReadFrequently: true });
   // Off-basis segments render here at their own aspect, then composite
   // contain-fit onto the shared frame (see below).
   const segmentCanvas = document.createElement('canvas');
@@ -402,7 +407,7 @@ export async function exportStudioPagesToGifBlob(
     false,
     onProgress,
     async (canvas) => {
-      const ctx = canvas.getContext('2d');
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
       if (!ctx) return;
       const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
       captured.push({ rgba: new Uint8ClampedArray(imgData.data), delayMs });

@@ -23,6 +23,11 @@ export const IMAGE_MASK_OPTIONS: { value: ImageMask; label: string }[] = [
   { value: 'heart', label: 'Heart' },
   { value: 'blob', label: 'Blob' },
   { value: 'arch', label: 'Arch' },
+  { value: 'squircle', label: 'Squircle' },
+  { value: 'oval', label: 'Oval Portrait' },
+  { value: 'ticket', label: 'Ticket Stub' },
+  { value: 'stamp', label: 'Postage Stamp' },
+  { value: 'seal', label: 'Scallop Seal' },
 ];
 
 function starPoints(): NormalizedPoint[] {
@@ -84,6 +89,79 @@ function archPoints(): NormalizedPoint[] {
   return points;
 }
 
+function squirclePoints(): NormalizedPoint[] {
+  const points: NormalizedPoint[] = [];
+  const exp = 0.55;
+  for (let i = 0; i < 40; i += 1) {
+    const t = (i / 40) * Math.PI * 2;
+    const cx = Math.cos(t);
+    const sy = Math.sin(t);
+    const x = 0.5 + 0.5 * Math.sign(cx) * Math.pow(Math.abs(cx), exp);
+    const y = 0.5 + 0.5 * Math.sign(sy) * Math.pow(Math.abs(sy), exp);
+    points.push([x, y]);
+  }
+  return points;
+}
+
+function ovalPoints(): NormalizedPoint[] {
+  const points: NormalizedPoint[] = [];
+  for (let i = 0; i < 40; i += 1) {
+    const t = (i / 40) * Math.PI * 2;
+    points.push([0.5 + 0.42 * Math.cos(t), 0.5 + 0.5 * Math.sin(t)]);
+  }
+  return points;
+}
+
+function ticketPoints(): NormalizedPoint[] {
+  const pts: NormalizedPoint[] = [[0.06, 0], [0.94, 0], [1, 0.06], [1, 0.36]];
+  const r = 0.12;
+  for (let i = 0; i <= 8; i += 1) {
+    const a = -Math.PI / 2 - (i / 8) * Math.PI;
+    pts.push([1 + r * Math.cos(a), 0.5 + r * Math.sin(a)]);
+  }
+  pts.push([1, 0.94], [0.94, 1], [0.06, 1], [0, 0.94], [0, 0.64]);
+  for (let i = 0; i <= 8; i += 1) {
+    const a = Math.PI / 2 - (i / 8) * Math.PI;
+    pts.push([0 + r * Math.cos(a), 0.5 + r * Math.sin(a)]);
+  }
+  pts.push([0, 0.06]);
+  return pts;
+}
+
+function stampPoints(): NormalizedPoint[] {
+  const pts: NormalizedPoint[] = [];
+  const steps = 6;
+  const r = 0.045;
+  for (let i = 0; i < steps; i += 1) {
+    const x = (i + 0.5) / steps;
+    pts.push([x - r, 0], [x, r * 1.15], [x + r, 0]);
+  }
+  for (let i = 0; i < steps; i += 1) {
+    const y = (i + 0.5) / steps;
+    pts.push([1, y - r], [1 - r * 1.15, y], [1, y + r]);
+  }
+  for (let i = steps - 1; i >= 0; i -= 1) {
+    const x = (i + 0.5) / steps;
+    pts.push([x + r, 1], [x, 1 - r * 1.15], [x - r, 1]);
+  }
+  for (let i = steps - 1; i >= 0; i -= 1) {
+    const y = (i + 0.5) / steps;
+    pts.push([0, y + r], [r * 1.15, y], [0, y - r]);
+  }
+  return pts;
+}
+
+function sealPoints(): NormalizedPoint[] {
+  const pts: NormalizedPoint[] = [];
+  const teeth = 18;
+  for (let i = 0; i < teeth * 2; i += 1) {
+    const radius = i % 2 === 0 ? 0.5 : 0.43;
+    const angle = (i / (teeth * 2)) * Math.PI * 2;
+    pts.push([0.5 + radius * Math.cos(angle), 0.5 + radius * Math.sin(angle)]);
+  }
+  return pts;
+}
+
 const POLYGON_POINTS: Partial<Record<ImageMask, NormalizedPoint[]>> = {
   triangle: [
     [0.5, 0],
@@ -108,6 +186,11 @@ const POLYGON_POINTS: Partial<Record<ImageMask, NormalizedPoint[]>> = {
   heart: heartPoints(),
   blob: blobPoints(),
   arch: archPoints(),
+  squircle: squirclePoints(),
+  oval: ovalPoints(),
+  ticket: ticketPoints(),
+  stamp: stampPoints(),
+  seal: sealPoints(),
 };
 
 /** Normalized polygon points for polygonal masks; null for none/circle/rounded. */

@@ -422,7 +422,7 @@ const DocWorkspace = forwardRef<DocWorkspaceHandle, DocWorkspaceProps>(function 
           ref={toolbarRef}
           className="pointer-events-none absolute left-1/2 top-1.5 z-40 flex w-full max-w-[calc(100%-16px)] -translate-x-1/2 justify-center px-2"
         >
-          <div className="pointer-events-auto relative flex max-w-full flex-nowrap items-center gap-0.5 rounded-[12px] border border-[#262626] bg-[#141414]/95 px-1.5 py-0.5 text-[11px] text-white shadow-[0_12px_34px_rgba(0,0,0,0.72)] backdrop-blur-xl">
+          <div className="pointer-events-auto relative flex max-w-full flex-nowrap items-center gap-0.5 rounded-[12px] border border-[#2c2c32] bg-[#141418]/95 px-1.5 py-0.5 text-[11px] text-white backdrop-blur-xl">
             {/* Heading / Body Dropdown */}
             <div className="relative">
               <button
@@ -787,7 +787,7 @@ const DocWorkspace = forwardRef<DocWorkspaceHandle, DocWorkspaceProps>(function 
             {slashOpen && mode === 'editing' && (
               <div
                 style={{ top: `${slashPos.top}px`, left: `${slashPos.left}px` }}
-                className="studio-popover origin-top-left absolute z-50 max-h-72 w-64 overflow-y-auto rounded-[14px] border border-[#262626] bg-[#141414] p-1.5 text-white shadow-[0_24px_60px_rgba(0,0,0,0.85)]"
+                className="studio-popover origin-top-left absolute z-50 max-h-72 w-64 overflow-y-auto rounded-[14px] border border-[#303036] bg-[#16161a] p-1.5 text-white"
               >
                 <div className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#666666]">
                   Insert block

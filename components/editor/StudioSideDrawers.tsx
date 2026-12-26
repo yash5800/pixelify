@@ -28,7 +28,8 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { DEPTH_TEXT_PRESETS, type DepthTextPreset } from '@/components/bgremove/ElementShelves';
+import type { StudioDepthTextPreset } from '@/lib/depthTextCatalog';
+import DepthTextPreview from './DepthTextPreview';
 import SignaturePad, { type SignatureResult } from '@/components/bgremove/SignaturePad';
 import IconScoutLibrary, { type IconScoutAsset } from '@/components/bgremove/IconScoutLibrary';
 import {
@@ -273,7 +274,23 @@ export function TemplatesDrawer({
   onApplyUserTemplate?: (templateId: string) => void;
 }) {
   const hasContext = Boolean(activeFormat || docMode === 'auto');
-  const [filterId, setFilterId] = useState<string>(hasContext ? 'for-format' : 'All');
+  const matchesContext = (t: (typeof STUDIO_TEMPLATES)[number]) => {
+    if (docMode === 'auto') return t.ratio === 'doc' || Boolean(t.platforms?.includes('docs'));
+    if (!activeFormat) return true;
+    const platMatch = Boolean(t.platforms?.includes(activeFormat.platform));
+    const ratioMatch = t.ratio === activeFormat.ratio;
+    return platMatch || ratioMatch;
+  };
+  const formatMatchCount = useMemo(() => {
+    if (!hasContext) return 0;
+    return STUDIO_TEMPLATES.filter((t) => {
+      if (docMode === 'auto') return t.ratio === 'doc' || Boolean(t.platforms?.includes('docs'));
+      if (!activeFormat) return true;
+      return Boolean(t.platforms?.includes(activeFormat.platform)) || t.ratio === activeFormat.ratio;
+    }).length;
+  }, [activeFormat, docMode, hasContext]);
+  const hasMatchingContext = hasContext && formatMatchCount > 0;
+  const [filterId, setFilterId] = useState<string>(hasMatchingContext ? 'for-format' : 'All');
   const [searchTagFilter, setSearchTagFilter] = useState<string>('all');
   const [searchDropdownOpen, setSearchDropdownOpen] = useState(false);
   const [infoCardId, setInfoCardId] = useState<string | null>(null);
@@ -290,8 +307,8 @@ export function TemplatesDrawer({
   }, [filterId, searchTagFilter, query]);
 
   useEffect(() => {
-    setFilterId(hasContext ? 'for-format' : 'All');
-  }, [activeFormat?.id, docMode, hasContext]);
+    setFilterId(hasMatchingContext ? 'for-format' : 'All');
+  }, [activeFormat?.id, docMode, hasMatchingContext]);
 
   useEffect(() => {
     try {
@@ -346,14 +363,6 @@ export function TemplatesDrawer({
       document.removeEventListener('keydown', onKeyDown);
     };
   }, [infoCardId, searchDropdownOpen]);
-
-  const matchesContext = (t: (typeof STUDIO_TEMPLATES)[number]) => {
-    if (docMode === 'auto') return t.ratio === 'doc' || Boolean(t.platforms?.includes('docs'));
-    if (!activeFormat) return true;
-    const platMatch = Boolean(t.platforms?.includes(activeFormat.platform));
-    const ratioMatch = t.ratio === activeFormat.ratio;
-    return platMatch || ratioMatch;
-  };
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -419,7 +428,7 @@ export function TemplatesDrawer({
       <div className="border-b border-[#262626] p-3.5">
         <div ref={searchDropdownRef} className="relative">
           <div className="flex items-center gap-1.5">
-            <label className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-[10px] border border-[#262626] bg-[#090909] px-2.5 transition-colors focus-within:border-[#0099ff]">
+            <label className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-[10px] border border-[#262626] bg-[#090909] px-2.5 transition-colors focus-within:border-[#f0c142]">
               <Search size={14} className="shrink-0 text-[#999999]" />
               <input
                 value={query}
@@ -446,8 +455,8 @@ export function TemplatesDrawer({
               aria-label="Filter templates by type"
               className={`studio-no-focus-ring flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-[10px] border px-2.5 text-[11.5px] font-medium transition-colors ${
                 searchTagFilter !== 'all' || searchDropdownOpen
-                  ? 'border-[#0099ff] bg-[#0099ff]/15 text-[#0099ff]'
-                  : 'border-[#262626] bg-[#1c1c1c] text-white hover:border-[#3a3a3a] hover:bg-[#262626]'
+                  ? 'border-[#f0c142] bg-[#f0c142]/15 text-[#f0c142]'
+                  : 'border-[#262626] bg-[#1c1c1c] text-white hover:border-[#f0c142]/60 hover:bg-[#262626]'
               }`}
             >
               <SlidersHorizontal size={13} className="shrink-0" />
@@ -466,7 +475,7 @@ export function TemplatesDrawer({
             <div
               role="listbox"
               aria-label="Template type filters"
-              className="studio-popover origin-top-right absolute right-0 top-[calc(100%+6px)] z-30 w-40 rounded-[12px] border border-[#262626] bg-[#141414] p-1 shadow-[0_16px_40px_rgba(0,0,0,0.75)]"
+              className="studio-popover origin-top-right absolute right-0 top-[calc(100%+6px)] z-30 w-40 rounded-[12px] border border-[#303036] bg-[#16161a] p-1"
             >
               <button
                 type="button"
@@ -514,7 +523,7 @@ export function TemplatesDrawer({
           arrowVariant="plain"
           stripClassName="flex gap-1.5 overflow-x-auto py-0.5 scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
-          {TEMPLATE_FILTER_PILLS.filter((p) => p.id !== 'for-format' || hasContext).map((item) => (
+          {TEMPLATE_FILTER_PILLS.filter((p) => p.id !== 'for-format' || hasMatchingContext).map((item) => (
             <button
               key={item.id}
               type="button"
@@ -522,7 +531,7 @@ export function TemplatesDrawer({
               aria-pressed={filterId === item.id}
               className={`inline-flex h-7 shrink-0 cursor-pointer items-center rounded-full px-3 text-[12px] font-medium tracking-[-0.01em] whitespace-nowrap transition-colors active:scale-[0.98] ${
                 filterId === item.id
-                  ? 'bg-white font-semibold text-[#0a0a0a]'
+                  ? 'bg-[#f0c142] font-semibold text-[#0a0a0a]'
                   : 'bg-[#1b1b20] text-[#b4b4bc] hover:bg-[#26262d] hover:text-white'
               }`}
             >
@@ -562,7 +571,7 @@ export function TemplatesDrawer({
                   <button
                     type="button"
                     onClick={() => onApplyUserTemplate(tpl.id)}
-                    className="mt-2 inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-full bg-white px-4 text-[12px] font-semibold text-black transition duration-150 hover:bg-white/90 active:scale-[0.98]"
+                    className="mt-2 inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-full bg-[#f0c142] px-4 text-[12px] font-semibold text-black transition duration-150 hover:brightness-110 active:scale-[0.98]"
                   >
                     Apply
                   </button>
@@ -644,7 +653,7 @@ export function TemplatesDrawer({
                     {isInfoOpen && (
                       <div
                         onClick={(e) => e.stopPropagation()}
-                        className={`studio-popover absolute top-8 z-30 w-52 rounded-[11px] border border-[#34343f] bg-[#17171c] p-2.5 text-left shadow-[0_18px_40px_rgba(0,0,0,0.85)] ${
+                        className={`studio-popover absolute top-8 z-30 w-52 rounded-[11px] border border-[#34343f] bg-[#17171c] p-2.5 text-left ${
                           isRightCol ? 'right-1.5 origin-top-right' : 'left-1.5 origin-top-left'
                         }`}
                       >
@@ -1258,9 +1267,15 @@ export function UploadsDrawer({
               >
                 <button
                   type="button"
+                  draggable={Boolean(upload.url)}
+                  onDragStart={(e) => {
+                    if (!upload.url) return;
+                    e.dataTransfer.effectAllowed = 'copy';
+                    e.dataTransfer.setData('application/x-pixelify-image', upload.url);
+                  }}
                   onClick={() => onInsertUpload(upload)}
                   className="block aspect-square w-full cursor-pointer overflow-hidden bg-[#090909]"
-                  title={`Add ${upload.name} to canvas`}
+                  title={`Click to add or drag ${upload.name} onto a frame/mockup`}
                 >
                   {upload.url && (
                     <img
@@ -1573,6 +1588,7 @@ export function ProjectsDrawer({
   const [confirmDeleteFolderId, setConfirmDeleteFolderId] = useState<string | null>(null);
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
   const [bulkMoveFolderId, setBulkMoveFolderId] = useState('');
+  const [bulkCreateOpen, setBulkCreateOpen] = useState(false);
 
   const refreshOrg = async () => {
     // Auto-purge permanent trash past the 30-day retention window on list.
@@ -1655,109 +1671,112 @@ export function ProjectsDrawer({
     return (
       <div
         key={project.id}
-        className={`group rounded-[12px] border p-2 transition-colors duration-150 motion-reduce:transition-none ${
+        className={`group rounded-[12px] border px-2.5 py-2 transition-colors duration-150 motion-reduce:transition-none ${
           isCurrent
             ? 'border-[#0099ff]/60 bg-[#0099ff]/10'
-            : 'border-[#262626] bg-[#1c1c1c] hover:border-[#3a3a3a]'
+            : 'border-[#262626] bg-[#1a1a1f] hover:border-[#3a3a3a]'
         }`}
       >
-        <div className="flex items-center gap-0.5">
-          <label
-            className="grid h-11 w-11 shrink-0 cursor-pointer place-items-center"
+        {/* Row 1: Checkbox + Full Project Name + Open badge */}
+        <div className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={isSelected}
+            disabled={orgDisabled}
             aria-label={`Select ${project.name} for bulk actions`}
-          >
-            <input
-              type="checkbox"
-              checked={isSelected}
-              disabled={orgDisabled}
-              onChange={() => toggleSelected(project.id)}
-              className="h-4 w-4 cursor-pointer accent-[#0099ff]"
-            />
-          </label>
+            onChange={() => toggleSelected(project.id)}
+            className="h-3.5 w-3.5 shrink-0 cursor-pointer accent-[#0099ff]"
+          />
           <button
             type="button"
             disabled={projectBusy || trashedView}
             onClick={() => onOpenProject(project.id)}
-            className="min-w-0 flex-1 cursor-pointer text-left disabled:opacity-50"
+            title={project.name}
+            className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left disabled:opacity-50"
           >
-            <div className="flex items-center gap-1.5">
-              <span className="truncate text-[12px] font-semibold text-white">{project.name}</span>
-              {isCurrent && (
-                <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[#0099ff]/20 px-1.5 py-0.5 text-[9px] font-semibold text-[#66c2ff]">
-                  <Check size={9} /> Open
-                </span>
-              )}
-            </div>
-            <p className="mt-1 truncate text-[10px] text-[#888888]">
-              {project.width && project.height ? `${project.width}×${project.height} · ` : ''}
-              {project.pageCount ? `${project.pageCount}p · ` : ''}
-              {trashedView && project.trashedAt
-                ? `Trashed ${new Date(project.trashedAt).toLocaleDateString()} · `
-                : ''}
-              {folderName ? `${folderName} · ` : ''}
-              {new Date(project.updatedAt).toLocaleDateString()}
-            </p>
+            <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-white">
+              {project.name}
+            </span>
+            {isCurrent && (
+              <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[#0099ff]/20 px-1.5 py-0.5 text-[9.5px] font-semibold text-[#66c2ff]">
+                <Check size={9} /> Open
+              </span>
+            )}
           </button>
-          {!trashedView && (
-            <button
-              type="button"
-              disabled={orgDisabled}
-              onClick={() => void runOrg(() => setProjectStarred(project.id, !project.starred), project.starred ? 'Removed from saved.' : 'Saved.')}
-              aria-pressed={Boolean(project.starred)}
-              aria-label={project.starred ? `Unsave ${project.name}` : `Save ${project.name}`}
-              title={project.starred ? 'Unsave' : 'Save'}
-              className={`grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full transition-colors duration-150 motion-reduce:transition-none ${
-                project.starred ? 'text-white' : 'text-[#888888] hover:text-white'
-              }`}
-            >
-              <Bookmark size={16} fill={project.starred ? 'currentColor' : 'none'} />
-            </button>
-          )}
-          <button
-            type="button"
-            disabled={orgDisabled}
-            onClick={() => setHistoryProject(project)}
-            aria-label={`Version history for ${project.name}`}
-            title="Version history"
-            className="grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full text-[#888888] transition-colors duration-150 hover:text-white motion-reduce:transition-none"
-          >
-            <History size={16} />
-          </button>
-          {trashedView ? (
-            <>
+        </div>
+
+        {/* Row 2: Compact metadata + crisp action icons */}
+        <div className="mt-1.5 flex items-center justify-between gap-2 pl-5">
+          <p className="min-w-0 truncate text-[10.5px] text-[#888888]">
+            {project.width && project.height ? `${project.width}×${project.height}` : ''}
+            {project.pageCount ? ` · ${project.pageCount}p` : ''}
+            {folderName ? ` · ${folderName}` : ''}
+            {trashedView && project.trashedAt
+              ? ` · Trashed ${new Date(project.trashedAt).toLocaleDateString()}`
+              : ` · ${new Date(project.updatedAt).toLocaleDateString()}`}
+          </p>
+          <div className="flex shrink-0 items-center gap-0.5">
+            {!trashedView && (
               <button
                 type="button"
                 disabled={orgDisabled}
-                onClick={() => void runOrg(() => restoreProject(project.id), 'Restored to projects.')}
-                aria-label={`Restore ${project.name}`}
-                title="Restore"
-                className="grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full text-[#888888] transition-colors duration-150 hover:text-white motion-reduce:transition-none"
+                onClick={() => void runOrg(() => setProjectStarred(project.id, !project.starred), project.starred ? 'Removed from saved.' : 'Saved.')}
+                aria-pressed={Boolean(project.starred)}
+                aria-label={project.starred ? `Unsave ${project.name}` : `Save ${project.name}`}
+                title={project.starred ? 'Unsave' : 'Bookmark'}
+                className={`grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-md transition-colors duration-150 hover:bg-white/10 motion-reduce:transition-none ${
+                  project.starred ? 'text-[#0099ff]' : 'text-[#888888] hover:text-white'
+                }`}
               >
-                <RotateCcw size={16} />
+                <Bookmark size={13} fill={project.starred ? 'currentColor' : 'none'} />
               </button>
+            )}
+            <button
+              type="button"
+              disabled={orgDisabled}
+              onClick={() => setHistoryProject(project)}
+              aria-label={`Version history for ${project.name}`}
+              title="Version history"
+              className="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-md text-[#888888] transition-colors duration-150 hover:bg-white/10 hover:text-white motion-reduce:transition-none"
+            >
+              <History size={13} />
+            </button>
+            {trashedView ? (
+              <>
+                <button
+                  type="button"
+                  disabled={orgDisabled}
+                  onClick={() => void runOrg(() => restoreProject(project.id), 'Restored to projects.')}
+                  aria-label={`Restore ${project.name}`}
+                  title="Restore"
+                  className="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-md text-[#888888] transition-colors duration-150 hover:bg-white/10 hover:text-white motion-reduce:transition-none"
+                >
+                  <RotateCcw size={13} />
+                </button>
+                <button
+                  type="button"
+                  disabled={orgDisabled}
+                  onClick={() => setConfirmDeleteId(isConfirming ? null : project.id)}
+                  aria-label={`Delete ${project.name} forever`}
+                  title="Delete forever"
+                  className="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-md text-[#888888] transition-colors duration-150 hover:bg-[#ff5577]/20 hover:text-[#ff5577] motion-reduce:transition-none"
+                >
+                  <Trash2 size={13} />
+                </button>
+              </>
+            ) : (
               <button
                 type="button"
                 disabled={orgDisabled}
                 onClick={() => setConfirmDeleteId(isConfirming ? null : project.id)}
-                aria-label={`Delete ${project.name} forever`}
-                title="Delete forever"
-                className="grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full text-[#888888] transition-colors duration-150 hover:bg-[#ff5577]/20 hover:text-[#ff5577] motion-reduce:transition-none"
+                aria-label={`Move ${project.name} to trash`}
+                title="Move to trash"
+                className="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-md text-[#888888] transition-colors duration-150 hover:bg-[#ff5577]/20 hover:text-[#ff5577] motion-reduce:transition-none"
               >
-                <Trash2 size={16} />
+                <Trash2 size={13} />
               </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              disabled={orgDisabled}
-              onClick={() => setConfirmDeleteId(isConfirming ? null : project.id)}
-              aria-label={`Move ${project.name} to trash`}
-              title="Move to trash"
-              className="grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full text-[#888888] transition-colors duration-150 hover:bg-[#ff5577]/20 hover:text-[#ff5577] motion-reduce:transition-none"
-            >
-              <Trash2 size={16} />
-            </button>
-          )}
+            )}
+          </div>
         </div>
 
         {isConfirming && trashedView && (
@@ -1820,17 +1839,26 @@ export function ProjectsDrawer({
 
   return (
     <div className="flex h-full flex-col">
-      <div className="border-b border-[#262626] p-4">
-        <h2 className="text-[15px] font-semibold tracking-tight text-white">Projects</h2>
-        <div className="mt-3 flex gap-2">
+      <div className="border-b border-[#262626] p-3.5">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-[14px] font-semibold tracking-tight text-white">Projects</h2>
+          <span
+            className="inline-flex items-center gap-1 text-[10.5px] text-[#7c7c88]"
+            title={STUDIO_STORAGE_LABEL}
+          >
+            <HardDrive size={11} className="text-[#0099ff]" />
+            <span>Saved locally</span>
+          </span>
+        </div>
+        <div className="mt-2.5 flex gap-2">
           <button
             type="button"
             disabled={projectBusy}
             onClick={() => onSave(false)}
-            className="flex h-9 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-white text-[12px] font-semibold text-black transition hover:bg-white/90 disabled:opacity-50"
+            className="flex h-8 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-white text-[12px] font-semibold text-black transition hover:bg-white/90 disabled:opacity-50"
           >
-            <Save size={13} />
-            <span>{projectBusy ? 'Saving…' : currentProjectId ? 'Update project' : 'Save project'}</span>
+            <Save size={12} />
+            <span>{projectBusy ? 'Saving…' : currentProjectId ? 'Save changes' : 'Save project'}</span>
           </button>
           {currentProjectId && (
             <button
@@ -1838,64 +1866,28 @@ export function ProjectsDrawer({
               disabled={projectBusy || !hasUnsavedChanges}
               onClick={() => onSave(true)}
               title="Save as a separate copy"
-              className="h-9 cursor-pointer rounded-full border border-[#262626] bg-[#1c1c1c] px-3 text-[11px] font-medium text-white hover:border-[#3a3a3a] disabled:opacity-40"
+              className="h-8 cursor-pointer rounded-full border border-[#262626] bg-[#1c1c1c] px-3 text-[11px] font-medium text-white hover:border-[#3a3a3a] disabled:opacity-40"
             >
               Copy
             </button>
           )}
         </div>
-        <div className="mt-3 flex items-start gap-2 rounded-[10px] border border-[#262626] bg-[#090909] p-2.5 text-[10.5px] leading-relaxed text-[#999999]">
-          <HardDrive size={13} className="mt-0.5 shrink-0 text-[#0099ff]" />
-          <div>
-            <span className="font-medium text-white">Storage location:</span> {STUDIO_STORAGE_LABEL}
-            {lastSaveMessage && (
-              <p className="mt-1 text-[#22c55e]">{lastSaveMessage}</p>
-            )}
-          </div>
-        </div>
-        {onBulkFillFromCsv && smartTemplates.length > 0 && (
-          <div className="mt-4 border-t border-[#262626] pt-4">
-            <label htmlFor="bulk-fill-template" className="block text-[12px] font-semibold text-white">
-              Bulk fill from CSV
-            </label>
-            <p className="mt-1 text-[11px] leading-relaxed text-[#999999]">
-              Create one project per row (up to {BULK_CSV_ROW_CAP}) from a fillable template.
-            </p>
-            <select
-              id="bulk-fill-template"
-              value={selectedBulkTemplateId}
-              onChange={(e) => setBulkTemplateId(e.target.value)}
-              disabled={projectBusy}
-              className="mt-2.5 h-11 w-full cursor-pointer rounded-[10px] border border-[#262626] bg-[#090909] px-3 text-[12.5px] text-white outline-none transition-colors duration-150 [color-scheme:dark] focus:border-[#0099ff] disabled:opacity-50"
-            >
-              {smartTemplates.map((template) => (
-                <option key={template.id} value={template.id}>
-                  {template.title}
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              disabled={projectBusy || !selectedBulkTemplateId}
-              onClick={() => selectedBulkTemplateId && onBulkFillFromCsv(selectedBulkTemplateId)}
-              className="mt-2 inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-[#262626] bg-[#1c1c1c] px-4 text-[12px] font-medium text-white transition-colors duration-150 hover:border-white/40 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <Upload size={13} />
-              <span>Bulk fill from CSV</span>
-            </button>
-          </div>
+        {lastSaveMessage && (
+          <p className="mt-2 truncate text-[10.5px] text-[#4ade80]" title={lastSaveMessage}>
+            {lastSaveMessage.split('→')[0]?.trim()}
+          </p>
         )}
       </div>
 
-      <div className="studio-hover-scroll min-h-0 flex-1 space-y-2 overflow-y-auto p-4">
+      <div className="studio-hover-scroll min-h-0 flex-1 space-y-2 overflow-y-auto p-3.5">
         <div className="flex items-center gap-1.5">
-          <div className="flex min-w-0 flex-1 flex-wrap gap-1.5" role="group" aria-label="Filter projects">
+          <div className="flex min-w-0 flex-1 flex-wrap gap-1" role="group" aria-label="Filter projects">
             {[
-              { id: 'all', label: `All · ${projects.length}` },
-              { id: 'starred', label: `Saved · ${savedCount}` },
-              ...folders.map((f) => ({ id: f.id, label: `${f.name} · ${folderCounts.get(f.id) || 0}` })),
-              { id: 'unfiled', label: `Unfiled · ${unfiledCount}` },
-              { id: 'trash', label: `Trash · ${trashed.length}` },
+              { id: 'all', label: `All (${projects.length})` },
+              { id: 'starred', label: `Saved (${savedCount})` },
+              ...folders.map((f) => ({ id: f.id, label: `${f.name} (${folderCounts.get(f.id) || 0})` })),
+              { id: 'unfiled', label: `Unfiled (${unfiledCount})` },
+              { id: 'trash', label: `Trash (${trashed.length})` },
             ].map((chip) => (
               <button
                 key={chip.id}
@@ -1906,7 +1898,7 @@ export function ProjectsDrawer({
                   setConfirmDeleteId(null);
                 }}
                 aria-pressed={orgFilter === chip.id}
-                className={`inline-flex min-h-[44px] shrink-0 cursor-pointer items-center rounded-full px-3.5 text-[12px] font-medium transition-colors duration-150 motion-reduce:transition-none ${
+                className={`inline-flex h-7 shrink-0 cursor-pointer items-center rounded-full px-2.5 text-[11px] font-medium transition-colors duration-150 motion-reduce:transition-none ${
                   orgFilter === chip.id
                     ? 'bg-white font-semibold text-black'
                     : 'bg-[#1c1c1c] text-[#999999] hover:text-white'
@@ -1922,11 +1914,58 @@ export function ProjectsDrawer({
             onClick={() => setCreatingFolder((v) => !v)}
             aria-label="Create folder"
             title="New folder"
-            className="grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full border border-[#262626] bg-[#1c1c1c] text-white transition-colors duration-150 hover:border-white/40 disabled:opacity-40 motion-reduce:transition-none"
+            className="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-full border border-[#262626] bg-[#1c1c1c] text-white transition-colors duration-150 hover:border-white/40 disabled:opacity-40 motion-reduce:transition-none"
           >
-            <FolderPlus size={16} />
+            <FolderPlus size={13} />
           </button>
         </div>
+
+        {/* Collapsible Batch Create (CSV mail-merge) — tucked neatly out of the way */}
+        {onBulkFillFromCsv && smartTemplates.length > 0 && (
+          <div className="rounded-[10px] border border-[#262626] bg-[#141418]">
+            <button
+              type="button"
+              onClick={() => setBulkCreateOpen((v) => !v)}
+              aria-expanded={bulkCreateOpen}
+              className="flex w-full cursor-pointer items-center justify-between px-2.5 py-2 text-left text-[11px] font-medium text-[#b4b4bc] hover:text-white"
+            >
+              <span className="flex items-center gap-1.5">
+                <Upload size={12} className="text-[#0099ff]" />
+                <span>Batch create from CSV</span>
+              </span>
+              <span className="text-[10px] text-[#666672]">{bulkCreateOpen ? 'Hide' : 'Show'}</span>
+            </button>
+            {bulkCreateOpen && (
+              <div className="space-y-2 border-t border-[#222228] px-2.5 pb-2.5 pt-2">
+                <p className="text-[10.5px] leading-snug text-[#888894]">
+                  Generate one project per CSV row (up to {BULK_CSV_ROW_CAP}) from a template with placeholder fields (e.g. name, date).
+                </p>
+                <select
+                  id="bulk-fill-template"
+                  value={selectedBulkTemplateId}
+                  onChange={(e) => setBulkTemplateId(e.target.value)}
+                  disabled={projectBusy}
+                  className="h-8 w-full cursor-pointer rounded-[8px] border border-[#2c2c34] bg-[#090909] px-2.5 text-[11.5px] text-white outline-none [color-scheme:dark] focus:border-[#0099ff] disabled:opacity-50"
+                >
+                  {smartTemplates.map((template) => (
+                    <option key={template.id} value={template.id}>
+                      {template.title}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  disabled={projectBusy || !selectedBulkTemplateId}
+                  onClick={() => selectedBulkTemplateId && onBulkFillFromCsv(selectedBulkTemplateId)}
+                  className="inline-flex h-8 w-full cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[#2c2c34] bg-[#1e1e26] px-3 text-[11.5px] font-medium text-white transition-colors hover:border-white/40 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Upload size={12} />
+                  <span>Upload CSV &amp; create</span>
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
         {creatingFolder && (
           <form
@@ -2219,6 +2258,7 @@ export function AppsDrawer({
   onRunBackgroundRemoval,
   onOpenAiTool,
   onAddDepthText,
+  onOpenDepthTextDrawer,
   onAddSignature,
   onAddIconScout,
 }: {
@@ -2227,7 +2267,8 @@ export function AppsDrawer({
   backgroundRemovalProgress: number;
   onRunBackgroundRemoval: () => void;
   onOpenAiTool: (tool: 'upscaler' | 'face-enhancer' | 'object-remover' | 'photo-colorizer') => void;
-  onAddDepthText: (preset: DepthTextPreset) => void;
+  onAddDepthText: (preset: StudioDepthTextPreset) => void;
+  onOpenDepthTextDrawer?: () => void;
   onAddSignature: (result: SignatureResult) => void;
   onAddIconScout: (asset: IconScoutAsset, imageDataUrl: string) => void;
 }) {
@@ -2247,10 +2288,16 @@ export function AppsDrawer({
             <button
               key={tab.id}
               type="button"
-              onClick={() => setSubApp(tab.id)}
+              onClick={() => {
+                if (tab.id === 'depth' && onOpenDepthTextDrawer) {
+                  onOpenDepthTextDrawer();
+                  return;
+                }
+                setSubApp(tab.id);
+              }}
               className={`cursor-pointer rounded-full border py-1.5 text-[11px] font-medium transition ${
                 subApp === tab.id
-                  ? 'border-white bg-white font-semibold text-black'
+                  ? 'border-[#e879f9] bg-[#e879f9]/18 font-semibold text-white'
                   : 'border-[#262626] bg-[#1c1c1c] text-[#999999] hover:text-white'
               }`}
             >
@@ -2319,32 +2366,12 @@ export function AppsDrawer({
         )}
 
         {subApp === 'depth' && (
-          <div className="grid grid-cols-2 gap-2">
-            {DEPTH_TEXT_PRESETS.map((preset) => (
-              <button
-                key={preset.id}
-                type="button"
-                onClick={() => onAddDepthText(preset)}
-                className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[12px] border border-[#262626] bg-[#1c1c1c] p-3 hover:border-[#0099ff]"
-              >
-                <span
-                  className="text-[15px] font-black leading-none"
-                  style={{ color: preset.color, textShadow: `2px 2px 0 ${preset.depthColor}` }}
-                >
-                  {preset.text}
-                </span>
-                <span className="text-[10px] text-[#999999]">{preset.name}</span>
-              </button>
-            ))}
-          </div>
+          <DepthTextPreview onSelect={onAddDepthText} />
         )}
 
         {subApp === 'signature' && (
-          <div className="space-y-2">
-            <p className="flex items-center gap-1.5 text-[11px] text-[#888888]">
-              <PenLine size={12} className="text-[#0099ff]" /> Draw or type a crisp vector signature.
-            </p>
-            <SignaturePad onInsert={onAddSignature} />
+          <div className="-m-4">
+            <SignaturePad fullBleed onInsert={onAddSignature} />
           </div>
         )}
 

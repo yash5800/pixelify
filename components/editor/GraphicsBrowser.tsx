@@ -3,12 +3,13 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ELEMENT_PRESETS, type ElementPreset } from '@/components/bgremove/DesignAssets';
 import type { PixabotsInsertPayload } from '@/lib/pixabotsAssets';
-import type { StudioShapeSpec } from '@/lib/studioTypes';
+import type { StudioModel3DSpec, StudioShapeSpec } from '@/lib/studioTypes';
 import HorizontalPillScroll from './HorizontalPillScroll';
+import HfAssetGallery from './HfAssetGallery';
 import IllustrationsBrowser, { type RasterIllustrationPayload } from './IllustrationsBrowser';
 import PixabotsGallery from './PixabotsGallery';
 
-export type GraphicsTab = 'gifs' | 'illustrations' | 'mockups';
+export type GraphicsTab = '3dicons' | 'kitbitz' | 'illustrations' | 'gifs' | 'mockups';
 
 interface GraphicsBrowserProps {
   query: string;
@@ -17,12 +18,15 @@ interface GraphicsBrowserProps {
   onAddPixabotsAsset: (asset: PixabotsInsertPayload) => void;
   onAddVectorIllustration: (spec: StudioShapeSpec) => void;
   onAddRasterIllustration: (payload: RasterIllustrationPayload) => void;
+  onAddModel3D?: (spec: StudioModel3DSpec) => void;
   onFilterChange?: () => void;
 }
 
 const TABS: { id: GraphicsTab; label: string }[] = [
-  { id: 'gifs', label: 'Moving GIFs' },
   { id: 'illustrations', label: 'Illustrations' },
+  { id: '3dicons', label: '3D Icons' },
+  { id: 'kitbitz', label: 'Kitbitz' },
+  { id: 'gifs', label: 'Moving GIFs' },
   { id: 'mockups', label: 'Mockups' },
 ];
 
@@ -36,6 +40,7 @@ export default function GraphicsBrowser({
   onAddPixabotsAsset,
   onAddVectorIllustration,
   onAddRasterIllustration,
+  onAddModel3D,
   onFilterChange,
 }: GraphicsBrowserProps) {
   const [tab, setTab] = useState<GraphicsTab>(initialTab);
@@ -85,6 +90,43 @@ export default function GraphicsBrowser({
 
       {tab === 'gifs' ? (
         <PixabotsGallery mode="gif" query={query} onSelect={onAddPixabotsAsset} />
+      ) : tab === '3dicons' ? (
+        <HfAssetGallery
+          collection="3dicons-models"
+          query={query}
+          tileBgClass="bg-[#0e0e0e]"
+          onAddVectorShape={onAddVectorIllustration}
+          onAddModel3D={onAddModel3D}
+          onAddRasterAsset={(payload) =>
+            onAddPixabotsAsset({
+              id: payload.id,
+              kind: 'png',
+              url: payload.url,
+              label: payload.label,
+              width: payload.width,
+              height: payload.height,
+            })
+          }
+          onFilterChange={onFilterChange}
+        />
+      ) : tab === 'kitbitz' ? (
+        <HfAssetGallery
+          collection="kitbitz-svg"
+          query={query}
+          tileBgClass="bg-[#f4f4f6]"
+          onAddVectorShape={onAddVectorIllustration}
+          onAddRasterAsset={(payload) =>
+            onAddPixabotsAsset({
+              id: payload.id,
+              kind: 'png',
+              url: payload.url,
+              label: payload.label,
+              width: payload.width,
+              height: payload.height,
+            })
+          }
+          onFilterChange={onFilterChange}
+        />
       ) : tab === 'illustrations' ? (
         <IllustrationsBrowser
           query={query}

@@ -7,6 +7,7 @@ import {
   getPixabotsAssetUrl,
   type PixabotsInsertPayload,
 } from '@/lib/pixabotsAssets';
+import { AssetTileImage } from './AssetGridSkeleton';
 
 interface PixabotsGalleryProps {
   mode: 'gif' | 'png';
@@ -97,12 +98,10 @@ export default function PixabotsGallery({
                   title={`Add Pixabot #${id} (${mode.toUpperCase()})`}
                   className="group flex cursor-pointer flex-col items-center gap-1 rounded-[12px] border border-[#262626] bg-[#1c1c1c] p-2 text-center transition-[border-color,background-color,transform] duration-150 hover:border-[#0099ff]/60 hover:bg-[#242424] active:scale-[0.97]"
                 >
-                  <span className="flex aspect-square w-full items-center justify-center overflow-hidden rounded-[8px] bg-[#0e0e0e] p-1">
-                    <img
+                  <span className="relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-[8px] bg-[#0e0e0e] p-1">
+                    <AssetTileImage
                       src={url}
                       alt={`Pixabot #${id}`}
-                      loading="lazy"
-                      decoding="async"
                       className="h-full w-full object-contain transition-transform duration-150 group-hover:scale-105"
                     />
                   </span>

@@ -23,17 +23,12 @@ export interface CreateNavItem {
 }
 
 export const CREATE_NAV_ITEMS: CreateNavItem[] = [
-  { id: 'home', label: 'Home', href: '/', section: 'main' },
   { id: 'create', label: 'Create', href: '/create', section: 'main' },
+  { id: 'social', label: 'Social media', href: '/create?category=social', section: 'main' },
+  { id: 'presentations', label: 'Presentations', href: '/create?category=presentation', section: 'main' },
   { id: 'templates', label: 'Templates', href: '/editor?tab=templates', section: 'main' },
-  { id: 'projects', label: 'Your projects', href: '#your-projects', section: 'main', anchor: true },
+  { id: 'projects', label: 'Your projects', href: '/projects', section: 'main' },
   { id: 'brand-kit', label: 'Brand Kit', href: '/editor?tab=brand', section: 'main' },
-  { id: 'apps-ai', label: 'Apps & AI', href: '/editor?tab=apps', section: 'main' },
-  { id: 'upscaler', label: 'Upscaler', href: '/upscaler', section: 'ai-tools' },
-  { id: 'bg-remover', label: 'BG Remover', href: '/bg_remove', section: 'ai-tools' },
-  { id: 'object-remover', label: 'Object Remover', href: '/object-remover', section: 'ai-tools' },
-  { id: 'face-enhancer', label: 'Face Enhancer', href: '/face-enhancer', section: 'ai-tools' },
-  { id: 'colorizer', label: 'Colorizer', href: '/photo-colorizer', section: 'ai-tools' },
 ];
 
 export interface CreateQuickAction {
@@ -47,10 +42,11 @@ export interface CreateQuickAction {
 export const CREATE_QUICK_ACTIONS: CreateQuickAction[] = [
   { id: 'quick-instagram-post', label: 'Instagram post', presetId: 'instagram-post' },
   { id: 'quick-instagram-story', label: 'Story', presetId: 'instagram-story' },
-  { id: 'quick-youtube-thumbnail', label: 'YouTube thumbnail', presetId: 'youtube-thumbnail' },
+  { id: 'quick-youtube-thumbnail', label: 'YouTube', presetId: 'youtube-thumbnail' },
   { id: 'quick-presentation', label: 'Presentation', presetId: 'presentation-16-9' },
-  { id: 'quick-flyer', label: 'Poster / Flyer', presetId: 'flyer-a4' },
+  { id: 'quick-doc-a4', label: 'Document', presetId: 'doc-a4' },
   { id: 'quick-resume', label: 'Resume', presetId: 'resume-a4' },
+  { id: 'quick-flyer', label: 'Poster / Flyer', presetId: 'flyer-a4' },
   { id: 'quick-custom-size', label: 'Custom size', customSize: true },
 ];
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { resolveMigratedAssetUrl } from '@/lib/studioAssetsCdn';
 import {
   AlignCenterHorizontal,
   AlignCenterVertical,
@@ -8,6 +9,8 @@ import {
   AlignEndVertical,
   AlignStartHorizontal,
   AlignStartVertical,
+  AlignHorizontalSpaceAround,
+  AlignVerticalSpaceAround,
   ArrowDown,
   ArrowDownToLine,
   ArrowUp,
@@ -15,19 +18,24 @@ import {
   Copy,
   Eye,
   EyeOff,
+  FolderOpen,
   Image as ImageIcon,
   Layers,
+  LayoutGrid,
   Lock,
   LockOpen,
   PenTool,
   Shapes,
   Trash2,
   Type,
+  Ungroup,
   Unlock,
   X,
 } from 'lucide-react';
 import {
   alignLayerToPage,
+  alignLayersToSelection,
+  distributeLayers,
   resizeLayerDimensions,
   type StudioLayer,
 } from '@/lib/studioTypes';
@@ -36,12 +44,16 @@ import { IMAGE_MASK_OPTIONS } from '@/lib/studioMasks';
 interface PositionDrawerProps {
   layers: StudioLayer[];
   selectedLayer: StudioLayer | null;
+  selectedLayers?: StudioLayer[];
   canvasWidth: number;
   canvasHeight: number;
   onSelectLayer: (id: string) => void;
+  onSelectLayers?: (ids: string[]) => void;
   onReorderLayer: (id: string, direction: 'forward' | 'backward' | 'front' | 'back') => void;
   onMoveLayer: (id: string, targetIndex: number) => void;
   onUpdateLayer: (id: string, changes: Partial<StudioLayer>) => void;
+  onBatchUpdateLayers?: (updates: { id: string; changes: Partial<StudioLayer> }[]) => void;
+  onUngroupSelected?: () => void;
   onBeginHistoryStep: () => void;
   onDuplicateLayer: (id: string) => void;
   onDeleteLayer: (id: string) => void;
@@ -51,12 +63,16 @@ interface PositionDrawerProps {
 export default function PositionDrawer({
   layers,
   selectedLayer,
+  selectedLayers: selectedLayersProp,
   canvasWidth,
   canvasHeight,
   onSelectLayer,
+  onSelectLayers,
   onReorderLayer,
   onMoveLayer,
   onUpdateLayer,
+  onBatchUpdateLayers,
+  onUngroupSelected,
   onBeginHistoryStep,
   onDuplicateLayer,
   onDeleteLayer,
@@ -66,6 +82,8 @@ export default function PositionDrawer({
   const [layerFilter, setLayerFilter] = useState<'all' | 'overlapping'>('all');
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
+  const selectedLayers = selectedLayersProp ?? (selectedLayer ? [selectedLayer] : []);
 
   const selectedIndex = selectedLayer ? layers.findIndex((l) => l.id === selectedLayer.id) : -1;
   const canForward = selectedIndex !== -1 && selectedIndex < layers.length - 1;
@@ -95,6 +113,7 @@ export default function PositionDrawer({
   const LayerIcon = (layer: StudioLayer) => {
     if (layer.kind === 'text') return Type;
     if (layer.kind === 'image') return ImageIcon;
+    if (layer.kind === 'collage') return LayoutGrid;
     if (layer.elementKind === 'stroke') return PenTool;
     return Shapes;
   };
@@ -186,6 +205,64 @@ export default function PositionDrawer({
                   <span>To back</span>
                 </button>
               </div>
+
+              {/* Multi-Selection Align & Distribute */}
+              {selectedLayers.length > 1 && onBatchUpdateLayers && (
+                <div>
+                  <h3 className="mb-2.5 text-[12px] font-semibold text-white">
+                    Align selection ({selectedLayers.length})
+                  </h3>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {([
+                      { edge: 'left' as const, label: 'Left', Icon: AlignStartVertical },
+                      { edge: 'center' as const, label: 'Center', Icon: AlignCenterVertical },
+                      { edge: 'right' as const, label: 'Right', Icon: AlignEndVertical },
+                      { edge: 'top' as const, label: 'Top', Icon: AlignStartHorizontal },
+                      { edge: 'middle' as const, label: 'Middle', Icon: AlignCenterHorizontal },
+                      { edge: 'bottom' as const, label: 'Bottom', Icon: AlignEndHorizontal },
+                    ]).map(({ edge, label, Icon }) => (
+                      <button
+                        key={edge}
+                        type="button"
+                        onClick={() => {
+                          onBeginHistoryStep();
+                          onBatchUpdateLayers(alignLayersToSelection(selectedLayers, edge));
+                        }}
+                        className="flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[9px] border border-[#262626] bg-[#1c1c1c] px-2 text-[11px] font-medium text-white hover:border-[#0099ff]"
+                      >
+                        <Icon size={13} className="text-[#0099ff]" />
+                        <span>{label}</span>
+                      </button>
+                    ))}
+                  </div>
+                  {selectedLayers.length >= 3 && (
+                    <div className="mt-2 grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onBeginHistoryStep();
+                          onBatchUpdateLayers(distributeLayers(selectedLayers, 'horizontal'));
+                        }}
+                        className="flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[9px] border border-[#262626] bg-[#1c1c1c] px-2 text-[11px] font-medium text-white hover:border-[#0099ff]"
+                      >
+                        <AlignHorizontalSpaceAround size={13} className="text-[#0099ff]" />
+                        <span>Distribute H</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onBeginHistoryStep();
+                          onBatchUpdateLayers(distributeLayers(selectedLayers, 'vertical'));
+                        }}
+                        className="flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[9px] border border-[#262626] bg-[#1c1c1c] px-2 text-[11px] font-medium text-white hover:border-[#0099ff]"
+                      >
+                        <AlignVerticalSpaceAround size={13} className="text-[#0099ff]" />
+                        <span>Distribute V</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Align to page 2x3 grid */}
               <div>
@@ -389,14 +466,57 @@ export default function PositionDrawer({
               </p>
             ) : (
               <div className="space-y-1.5">
-                {stackedLayers.map((layer) => {
-                  const Icon = LayerIcon(layer);
-                  const isSelected = selectedLayer?.id === layer.id;
-                  const hidden = layer.visible === false;
-                  const orderIndex = layers.findIndex((candidate) => candidate.id === layer.id);
-                  return (
+                {(() => {
+                  const renderedGroupHeaders = new Set<string>();
+                  return stackedLayers.map((layer) => {
+                    const Icon = LayerIcon(layer);
+                    const isSelected =
+                      selectedLayers.some((s) => s.id === layer.id) ||
+                      selectedLayer?.id === layer.id;
+                    const hidden = layer.visible === false;
+                    const orderIndex = layers.findIndex((candidate) => candidate.id === layer.id);
+                    const gId = layer.groupId;
+                    const groupPeers = gId ? layers.filter((l) => l.groupId === gId) : [];
+                    const showGroupHeader = Boolean(gId && groupPeers.length > 1 && !renderedGroupHeaders.has(gId));
+                    if (gId && showGroupHeader) renderedGroupHeaders.add(gId);
+                    const isGroupCollapsed = Boolean(gId && collapsedGroups[gId]);
+
+                    return (
+                      <div key={layer.id} className="space-y-1">
+                        {showGroupHeader && gId && (
+                          <div className="flex items-center justify-between rounded-[10px] border border-[#0099ff]/30 bg-[#0099ff]/10 px-2.5 py-1.5 text-[11px]">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCollapsedGroups((prev) => ({ ...prev, [gId]: !prev[gId] }));
+                                onSelectLayers?.(groupPeers.map((p) => p.id));
+                              }}
+                              className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left font-semibold text-[#66c2ff]"
+                            >
+                              <FolderOpen size={12} />
+                              <span className="truncate">Group ({groupPeers.length} layers)</span>
+                              <span className="text-[10px] opacity-75">
+                                {isGroupCollapsed ? '▸' : '▾'}
+                              </span>
+                            </button>
+                            {onUngroupSelected && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onSelectLayers?.(groupPeers.map((p) => p.id));
+                                  onUngroupSelected();
+                                }}
+                                title="Ungroup layers"
+                                className="inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-[10px] text-[#cccccc] hover:bg-[#1c1c1c] hover:text-white"
+                              >
+                                <Ungroup size={11} />
+                                <span>Ungroup</span>
+                              </button>
+                            )}
+                          </div>
+                        )}
+                        {!isGroupCollapsed && (
                     <div
-                      key={layer.id}
                       draggable
                       onDragStart={(event) => { setDraggedId(layer.id); event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', layer.id); }}
                       onDragEnd={() => setDraggedId(null)}
@@ -404,6 +524,8 @@ export default function PositionDrawer({
                       onDrop={(event) => { event.preventDefault(); const moving = event.dataTransfer.getData('text/plain') || draggedId; if (moving && moving !== layer.id) onMoveLayer(moving, orderIndex); setDraggedId(null); }}
                       onClick={() => onSelectLayer(layer.id)}
                       className={`group flex cursor-pointer items-center gap-2 rounded-[12px] border px-2.5 py-2 transition-colors ${
+                        gId && groupPeers.length > 1 ? 'ml-3' : ''
+                      } ${
                         isSelected
                           ? 'border-[#0099ff] bg-[#1c1c1c]'
                           : 'border-[#262626] bg-[#141414] hover:border-[#3a3a3a] hover:bg-[#1c1c1c]'
@@ -411,7 +533,7 @@ export default function PositionDrawer({
                     >
                       <span className="grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-[8px] border border-[#262626] bg-[#090909] text-[#0099ff]">
                         {layer.kind === 'image' && layer.src ? (
-                          <img src={layer.src} alt="" className="h-full w-full object-cover" />
+                          <img src={resolveMigratedAssetUrl(layer.src)} alt="" className="h-full w-full object-cover" />
                         ) : (
                           <Icon size={14} />
                         )}
@@ -484,8 +606,11 @@ export default function PositionDrawer({
                         </button>
                       </div>
                     </div>
-                  );
-                })}
+                        )}
+                      </div>
+                    );
+                  });
+                })()}
               </div>
             )}
           </div>

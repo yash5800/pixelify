@@ -1,31 +1,36 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import ToggleSwitch from './ToggleSwitch';
 import {
   Check,
+  ChevronDown,
+  Download,
   Palette,
-  Pencil,
   Plus,
   RotateCcw,
+  Trash2,
   Type,
-  UserRound,
+  Upload,
+  Wand2,
   X,
 } from 'lucide-react';
 import { COLOR_PALETTE, type FontPreset } from '@/components/bgremove/DesignAssets';
 import { ModernFontPicker } from '@/components/bgremove/ModernDesignControls';
+import { RAIL_THEMES } from '@/lib/studioRailTheme';
 import { getContrastInk, type StudioLayer } from '@/lib/studioTypes';
-import {
-  getSavedDisplayName,
-  requestDisplayNameEdit,
-  VISITOR_PROFILE_UPDATED_EVENT,
-} from '@/lib/visitor-profile';
 import {
   getKitDisplayName,
   hasAnyKitChoice,
   type UserKit,
+  type UserKitLogo,
 } from '@/lib/yourKit';
 
+const BRAND_THEME = RAIL_THEMES.brand;
+
 interface YourKitDrawerProps {
+  kits: UserKit[];
+  activeKitId: string;
   kit: UserKit;
   liveSync: boolean;
   onLiveSyncChange: (next: boolean) => void;
@@ -33,6 +38,15 @@ interface YourKitDrawerProps {
   selectedLayer: StudioLayer | null;
   pageBackground: string;
   savedLabel: string | null;
+  onSelectKit: (kitId: string) => void;
+  onCreateKit: () => void;
+  onDeleteKit: (kitId: string) => void;
+  onExportKit: () => void;
+  onImportKit: (file: File) => void;
+  onApplyKitToPage: () => void;
+  onAddLogo: (logo: UserKitLogo) => void;
+  onRemoveLogo: (logoId: string) => void;
+  onPlaceLogo: (logo: UserKitLogo) => void;
   onRenameKit: (name: string) => void;
   onSetBackground: (bg: string) => void;
   onSetPrimaryColor: (hex: string) => void;
@@ -60,11 +74,11 @@ const BACKGROUND_SWATCHES = [
 ];
 
 const QUICK_COLOR_SWATCHES = [
+  '#f472b6',
   '#0099ff',
-  '#6a4cf5',
-  '#d44df0',
+  '#a855f7',
   '#ff5577',
-  '#ff7a3d',
+  '#fb923c',
   '#22c55e',
   '#f59e0b',
   '#ffffff',
@@ -73,6 +87,8 @@ const QUICK_COLOR_SWATCHES = [
 ];
 
 export default function YourKitDrawer({
+  kits,
+  activeKitId,
   kit,
   liveSync,
   onLiveSyncChange,
@@ -80,6 +96,15 @@ export default function YourKitDrawer({
   selectedLayer,
   pageBackground,
   savedLabel,
+  onSelectKit,
+  onCreateKit,
+  onDeleteKit,
+  onExportKit,
+  onImportKit,
+  onApplyKitToPage,
+  onAddLogo,
+  onRemoveLogo,
+  onPlaceLogo,
   onRenameKit,
   onSetBackground,
   onSetPrimaryColor,
@@ -94,158 +119,241 @@ export default function YourKitDrawer({
   onAddKitHeadline,
   onResetKit,
 }: YourKitDrawerProps) {
-  const [displayName, setDisplayName] = useState('');
-  const [editingKitName, setEditingKitName] = useState(false);
+  const [kitDropdownOpen, setKitDropdownOpen] = useState(false);
   const [kitNameDraft, setKitNameDraft] = useState(kit.name);
   const [colorApplyTarget, setColorApplyTarget] = useState<'fill' | 'border'>('fill');
   const [headingPickerOpen, setHeadingPickerOpen] = useState(Boolean(kit.headingFont));
   const [bodyPickerOpen, setBodyPickerOpen] = useState(Boolean(kit.bodyFont));
 
+  const dropdownRef = useRef<HTMLDivElement>(null);
+  const logoInputRef = useRef<HTMLInputElement>(null);
+  const importKitInputRef = useRef<HTMLInputElement>(null);
+  const bodyScrollRef = useRef<HTMLDivElement>(null);
   const colorsSectionRef = useRef<HTMLDivElement>(null);
   const fontsSectionRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const syncName = () => setDisplayName(getSavedDisplayName());
-    syncName();
-    window.addEventListener(VISITOR_PROFILE_UPDATED_EVENT, syncName);
-    return () => window.removeEventListener(VISITOR_PROFILE_UPDATED_EVENT, syncName);
-  }, []);
+  const scrollToSection = (target: HTMLElement | null) => {
+    const container = bodyScrollRef.current;
+    if (!container || !target) return;
+    const top =
+      target.getBoundingClientRect().top -
+      container.getBoundingClientRect().top +
+      container.scrollTop -
+      12;
+    container.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+  };
 
   useEffect(() => {
-    if (!editingKitName) setKitNameDraft(kit.name);
-  }, [editingKitName, kit.name]);
+    setKitNameDraft(kit.name);
+  }, [kit.id, kit.name]);
 
   useEffect(() => {
     if (kit.headingFont) setHeadingPickerOpen(true);
     if (kit.bodyFont) setBodyPickerOpen(true);
   }, [kit.bodyFont, kit.headingFont]);
 
-  const kitTitle = getKitDisplayName(kit);
+  useEffect(() => {
+    if (!kitDropdownOpen) return;
+    const onDown = (e: PointerEvent) => {
+      if (!dropdownRef.current?.contains(e.target as Node)) setKitDropdownOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setKitDropdownOpen(false);
+    };
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [kitDropdownOpen]);
+
+  const activeIdx = Math.max(
+    0,
+    kits.findIndex((k) => k.id === activeKitId)
+  );
+  const kitTitle = getKitDisplayName(kit, activeIdx);
   const hasChoices = hasAnyKitChoice(kit);
   const previewBg = kit.backgroundColor || pageBackground || '#141414';
   const previewInk = getContrastInk(previewBg);
   const headingColor = kit.primaryColor || previewInk;
-  const accentColor = kit.accentColor || kit.primaryColor || '#0099ff';
-  const avatarInitial = displayName ? displayName.slice(0, 1).toUpperCase() : '';
+  const accentColor = kit.accentColor || kit.primaryColor || BRAND_THEME.color;
   const allColors = Array.from(
     new Set(
       [kit.primaryColor, kit.accentColor, ...kit.colors].filter((c): c is string => Boolean(c))
     )
   );
 
-  const commitKitName = () => {
-    onRenameKit(kitNameDraft.replace(/\s+/g, ' ').trim());
-    setEditingKitName(false);
+  const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+      if (!dataUrl.startsWith('data:image/')) return;
+      onAddLogo({
+        id: `logo-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+        name: file.name.replace(/\.[^.]+$/, '').slice(0, 48) || 'Logo',
+        dataUrl,
+        mimeType: file.type || 'image/png',
+      });
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleImportKitFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    onImportKit(file);
   };
 
   return (
     <div className="flex h-full flex-col">
-      {/* Identity Header: Avatar + Name + Editable Kit Title */}
+      {/* Header: Brand Kit Switcher + Create New Kit (NO leaderboard display name) */}
       <div className="border-b border-[#262626] p-3.5">
-        <div className="flex items-center gap-2.5">
-          <div
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-[#262626] text-[13px] font-bold text-white shadow-sm"
-            style={{
-              background:
-                kit.primaryColor && kit.accentColor
-                  ? `linear-gradient(135deg, ${kit.primaryColor}, ${kit.accentColor})`
-                  : kit.primaryColor || '#1c1c1c',
-              color: kit.primaryColor ? getContrastInk(kit.primaryColor) : '#ffffff',
-            }}
-            aria-hidden="true"
-          >
-            {avatarInitial || <UserRound size={16} />}
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1 text-[10.5px] text-[#999999]">
-              <span className="truncate font-medium">
-                {displayName || 'Your studio'}
-              </span>
-              <button
-                type="button"
-                onClick={requestDisplayNameEdit}
-                title="Edit your display name"
-                aria-label="Edit your display name"
-                className="studio-no-focus-ring inline-flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded text-[#777777] transition-colors hover:text-white"
-              >
-                <Pencil size={10} />
-              </button>
-            </div>
-            {editingKitName ? (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  commitKitName();
-                }}
-                className="mt-0.5 flex items-center gap-1"
-              >
-                <input
-                  autoFocus
-                  value={kitNameDraft}
-                  maxLength={36}
-                  onChange={(e) => setKitNameDraft(e.target.value)}
-                  onBlur={commitKitName}
-                  placeholder="Name your kit (e.g. Acme 2026)"
-                  className="studio-no-focus-ring h-6 min-w-0 flex-1 rounded-[7px] border border-[#0099ff] bg-[#090909] px-2 text-[12.5px] font-semibold text-white outline-none placeholder:text-[#666666]"
-                />
-                <button
-                  type="submit"
-                  aria-label="Save kit name"
-                  className="studio-no-focus-ring grid h-6 w-6 shrink-0 cursor-pointer place-items-center rounded-[7px] bg-white text-black"
-                >
-                  <Check size={12} />
-                </button>
-              </form>
-            ) : (
-              <div className="flex items-center gap-1.5">
-                <h2 className="truncate text-[14.5px] font-semibold tracking-tight text-white">
-                  {kitTitle}
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setKitNameDraft(kit.name);
-                    setEditingKitName(true);
-                  }}
-                  title="Rename your kit"
-                  aria-label="Rename your kit"
-                  className="studio-no-focus-ring inline-flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded text-[#777777] transition-colors hover:bg-[#1c1c1c] hover:text-white"
-                >
-                  <Pencil size={11} />
-                </button>
-              </div>
-            )}
-          </div>
+        <div className="mb-2.5 flex items-center justify-between">
+          <h2 className="flex items-center gap-1.5 text-[15px] font-semibold tracking-tight text-white">
+            <Palette size={15} style={{ color: BRAND_THEME.color }} />
+            <span>Brand Kit</span>
+          </h2>
+          {savedLabel && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-[#22c55e]/30 bg-[#22c55e]/10 px-2 py-0.5 text-[10px] font-medium text-[#22c55e]">
+              <Check size={10} />
+              <span>{savedLabel}</span>
+            </span>
+          )}
         </div>
 
-        {savedLabel && (
-          <div className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-[#22c55e]/30 bg-[#22c55e]/10 px-2.5 py-0.5 text-[10.5px] font-medium text-[#22c55e]">
-            <Check size={11} />
-            <span>{savedLabel}</span>
-          </div>
-        )}
+        {/* Multi-kit Switcher Dropdown + "+" Create Button */}
+        <div ref={dropdownRef} className="relative flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setKitDropdownOpen((v) => !v)}
+            aria-haspopup="listbox"
+            aria-expanded={kitDropdownOpen}
+            className="flex h-9 min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 rounded-[10px] border border-[#323238] bg-[#1c1c1c] px-3 text-left text-[12.5px] font-medium text-white transition hover:border-[#f472b6]/60"
+          >
+            <span className="flex min-w-0 items-center gap-2">
+              <span
+                className="h-3 w-3 shrink-0 rounded-full border border-white/25"
+                style={{ backgroundColor: kit.primaryColor || BRAND_THEME.color }}
+              />
+              <span className="truncate">{kitTitle}</span>
+            </span>
+            <ChevronDown
+              size={14}
+              className={`shrink-0 text-[#999999] transition-transform ${
+                kitDropdownOpen ? 'rotate-180' : ''
+              }`}
+            />
+          </button>
+
+          <button
+            type="button"
+            onClick={onCreateKit}
+            title="Create new brand kit"
+            aria-label="Create new brand kit"
+            className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-[10px] border border-[#323238] bg-[#1c1c1c] text-white transition hover:border-[#f472b6] hover:bg-[#f472b6]/15 hover:text-[#f472b6]"
+          >
+            <Plus size={15} />
+          </button>
+
+          {kitDropdownOpen && (
+            <div
+              role="listbox"
+              aria-label="Select brand kit"
+              className="studio-popover origin-top absolute inset-x-0 top-[calc(100%+6px)] z-40 max-h-60 space-y-0.5 overflow-y-auto rounded-[12px] border border-[#303036] bg-[#16161a] p-1.5"
+            >
+              {kits.map((item, idx) => {
+                const selected = item.id === activeKitId;
+                const label = getKitDisplayName(item, idx);
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="option"
+                    aria-selected={selected}
+                    onClick={() => {
+                      onSelectKit(item.id);
+                      setKitDropdownOpen(false);
+                    }}
+                    className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-[9px] px-2.5 py-2 text-left text-[12px] transition-colors ${
+                      selected
+                        ? 'bg-[#1c1c1c] font-semibold text-white'
+                        : 'text-[#a1a1aa] hover:bg-[#1c1c1c] hover:text-white'
+                    }`}
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span
+                        className="h-3 w-3 shrink-0 rounded-full border border-white/20"
+                        style={{ backgroundColor: item.primaryColor || '#52525b' }}
+                      />
+                      <span className="truncate">{label}</span>
+                    </span>
+                    {selected && <Check size={13} style={{ color: BRAND_THEME.color }} />}
+                  </button>
+                );
+              })}
+              <div className="my-1 h-px bg-[#262626]" />
+              <button
+                type="button"
+                onClick={() => {
+                  onCreateKit();
+                  setKitDropdownOpen(false);
+                }}
+                className="flex w-full cursor-pointer items-center gap-2 rounded-[9px] px-2.5 py-1.5 text-[12px] font-medium transition-colors hover:bg-[#1c1c1c]"
+                style={{ color: BRAND_THEME.color }}
+              >
+                <Plus size={13} />
+                <span>Create new kit</span>
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Inline Kit Name Field (updates kit name INSIDE only — left rail stays "Your Kit") */}
+        <label className="mt-3 block">
+          <span className="mb-1 block text-[11px] font-medium text-[#999999]">Kit name</span>
+          <input
+            value={kitNameDraft}
+            maxLength={36}
+            onChange={(e) => setKitNameDraft(e.target.value)}
+            onBlur={() => {
+              const cleaned = kitNameDraft.replace(/\s+/g, ' ').trim();
+              if (cleaned !== kit.name) onRenameKit(cleaned);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.currentTarget.blur();
+              }
+            }}
+            placeholder="Name your kit (e.g. Acme 2026)"
+            className="studio-no-focus-ring h-9 w-full rounded-[10px] border border-[#262626] bg-[#090909] px-3 text-[12.5px] font-medium text-white outline-none transition focus:border-[#f472b6] placeholder:text-[#555555]"
+          />
+        </label>
       </div>
 
       {/* Scrollable Body */}
-      <div className="studio-templates-scroll min-h-0 flex-1 space-y-5 overflow-y-auto p-3.5">
-        {/* 1. Live Preview Strip — Leads with their choices, or invites first mark */}
-        <section aria-label="Your Kit preview">
+      <div
+        ref={bodyScrollRef}
+        className="studio-templates-scroll min-h-0 flex-1 space-y-5 overflow-y-auto p-3.5"
+      >
+        {/* Live Preview Strip */}
+        <section aria-label="Brand Kit preview">
           {!hasChoices ? (
             <div className="rounded-[14px] border border-dashed border-[#262626] bg-[#090909] p-4 text-center">
-              <Palette size={16} className="mx-auto text-[#0099ff]" />
-              <p className="mt-2 text-[13px] font-medium text-white">
-                Make this space yours
-              </p>
+              <Palette size={17} className="mx-auto" style={{ color: BRAND_THEME.color }} />
+              <p className="mt-2 text-[13px] font-medium text-white">Make this kit yours</p>
               <p className="mt-1 text-[11px] leading-relaxed text-[#999999]">
-                Pick a font or color to make this yours.
+                Add colors, fonts, or logos to apply your brand in one click.
               </p>
               <div className="mt-3 flex items-center justify-center gap-2">
                 <button
                   type="button"
-                  onClick={() =>
-                    colorsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-                  }
-                  className="studio-no-focus-ring cursor-pointer rounded-full border border-[#262626] bg-[#1c1c1c] px-3 py-1 text-[11px] font-medium text-white transition-colors hover:border-[#0099ff]"
+                  onClick={() => scrollToSection(colorsSectionRef.current)}
+                  className="studio-no-focus-ring cursor-pointer rounded-full border border-[#262626] bg-[#1c1c1c] px-3 py-1 text-[11px] font-medium text-white transition-colors hover:border-[#f472b6]"
                 >
                   Pick a color
                 </button>
@@ -253,9 +361,10 @@ export default function YourKitDrawer({
                   type="button"
                   onClick={() => {
                     setHeadingPickerOpen(true);
-                    fontsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    window.requestAnimationFrame(() => scrollToSection(fontsSectionRef.current));
                   }}
-                  className="studio-no-focus-ring cursor-pointer rounded-full bg-white px-3 py-1 text-[11px] font-semibold text-black transition-colors hover:bg-white/90"
+                  className="studio-no-focus-ring cursor-pointer rounded-full px-3 py-1 text-[11px] font-semibold text-black transition-colors hover:brightness-110"
+                  style={{ backgroundColor: BRAND_THEME.color }}
                 >
                   Pick a font
                 </button>
@@ -297,7 +406,7 @@ export default function YourKitDrawer({
                   fontFamily: kit.headingFont || 'Inter',
                 }}
               >
-                {kit.headingFont ? `${kit.headingFont}` : 'Your headline style'}
+                {kit.headingFont ? kit.headingFont : 'Your headline style'}
               </p>
               <p
                 className="mt-1 truncate text-[11.5px]"
@@ -309,9 +418,7 @@ export default function YourKitDrawer({
               >
                 {kit.bodyFont
                   ? `Body in ${kit.bodyFont}`
-                  : kit.headingFont
-                    ? 'Pair with your body font below'
-                    : 'Your colors & fonts live here'}
+                  : 'Pair with your body font below'}
               </p>
 
               <button
@@ -331,36 +438,24 @@ export default function YourKitDrawer({
           )}
         </section>
 
-        {/* Live Sync Switch */}
-        <div className="flex items-center justify-between rounded-[11px] border border-[#262626] bg-[#141414] px-3 py-2">
-          <div className="min-w-0 pr-2">
-            <p className="text-[11.5px] font-medium text-white">Live canvas sync</p>
-            <p className="text-[10px] text-[#888888]">
-              Updates canvas live as you pick
-            </p>
+        {/* Live Canvas Sync Switch — crisp white pill, knob travels FULL left-to-right inside */}
+        <div className="flex items-center justify-between gap-3 rounded-[12px] border border-[#262626] bg-[#1c1c1c] px-3 py-2.5">
+          <div className="min-w-0">
+            <p className="text-[12px] font-semibold text-white">Live canvas sync</p>
+            <p className="text-[10.5px] text-[#999999]">Updates canvas live as you pick</p>
           </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={liveSync}
-            onClick={() => onLiveSyncChange(!liveSync)}
-            className={`studio-no-focus-ring relative h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors ${
-              liveSync ? 'bg-[#0099ff]' : 'bg-[#262626]'
-            }`}
-          >
-            <span
-              className={`block h-4 w-4 rounded-full bg-white transition-transform ${
-                liveSync ? 'translate-x-[18px]' : 'translate-x-[2px]'
-              }`}
-            />
-          </button>
+          <ToggleSwitch
+            checked={liveSync}
+            ariaLabel="Toggle live canvas sync"
+            onChange={onLiveSyncChange}
+          />
         </div>
 
-        {/* 2. Separated Canvas Background Section (affects ONLY background) */}
+        {/* Canvas Background Section */}
         <section className="space-y-2.5">
           <div className="flex items-center justify-between">
             <h3 className="flex items-center gap-1.5 text-[12px] font-semibold text-white">
-              <Palette size={13} className="text-[#0099ff]" />
+              <Palette size={13} style={{ color: BRAND_THEME.color }} />
               <span>Your background</span>
             </h3>
             <span className="text-[10px] text-[#777777]">Canvas only</span>
@@ -368,7 +463,7 @@ export default function YourKitDrawer({
           <div className="flex flex-wrap items-center gap-1.5">
             <label
               title="Pick custom canvas background"
-              className="relative flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-[#262626] bg-gradient-to-tr from-[#0099ff] via-[#d44df0] to-[#22c55e]"
+              className="relative flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-[#262626] bg-gradient-to-tr from-[#f472b6] via-[#a855f7] to-[#22c55e]"
             >
               <Plus size={12} className="text-white" />
               <input
@@ -393,7 +488,7 @@ export default function YourKitDrawer({
                   onClick={() => onSetBackground(hex)}
                   title={`Set canvas background to ${hex}`}
                   className={`studio-no-focus-ring h-7 w-7 cursor-pointer rounded-lg border border-[#262626] transition-transform hover:scale-105 ${
-                    active ? 'ring-2 ring-[#0099ff] ring-offset-2 ring-offset-[#141414]' : ''
+                    active ? 'ring-2 ring-[#f472b6] ring-offset-2 ring-offset-[#141414]' : ''
                   }`}
                   style={{ backgroundColor: hex }}
                 />
@@ -402,10 +497,10 @@ export default function YourKitDrawer({
           </div>
         </section>
 
-        {/* 3. Separated Colors Section (For fonts, borders & shapes) */}
+        {/* Brand Colors Section */}
         <section ref={colorsSectionRef} className="space-y-3 border-t border-[#262626] pt-4">
           <div className="flex items-center justify-between">
-            <h3 className="text-[12px] font-semibold text-white">Your colors</h3>
+            <h3 className="text-[12px] font-semibold text-white">Brand colors</h3>
             {selectedLayer && (
               <div className="flex rounded-[8px] border border-[#262626] bg-[#090909] p-0.5 text-[10px]">
                 {(['fill', 'border'] as const).map((target) => (
@@ -426,58 +521,51 @@ export default function YourKitDrawer({
             )}
           </div>
 
-          {/* Primary & Accent */}
           <div className="grid grid-cols-2 gap-2">
-            <label className="flex cursor-pointer items-center gap-2 rounded-[10px] border border-[#262626] bg-[#1c1c1c] p-2 transition-colors hover:border-[#3a3a3a]">
+            <label className="flex cursor-pointer items-center gap-2 rounded-[10px] border border-[#262626] bg-[#1c1c1c] p-2 transition-colors hover:border-[#f472b6]/50">
               <span className="relative h-6 w-6 shrink-0 overflow-hidden rounded-md border border-white/20">
                 <span
                   className="block h-full w-full"
                   style={{
                     background:
-                      kit.primaryColor ||
-                      'linear-gradient(135deg, #262626 45%, #3a3a3a 55%)',
+                      kit.primaryColor || 'linear-gradient(135deg, #262626 45%, #3a3a3a 55%)',
                   }}
                 />
                 <input
                   type="color"
-                  value={kit.primaryColor || '#0099ff'}
+                  value={kit.primaryColor || '#f472b6'}
                   onChange={(e) => onSetPrimaryColor(e.target.value)}
-                  aria-label="Your primary color"
+                  aria-label="Primary brand color"
                   className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
                 />
               </span>
               <span className="min-w-0">
-                <span className="block truncate text-[10.5px] font-medium text-white">
-                  Your primary color
-                </span>
+                <span className="block truncate text-[10.5px] font-medium text-white">Primary</span>
                 <span className="block truncate font-mono text-[9.5px] text-[#888888]">
                   {kit.primaryColor || 'Pick color'}
                 </span>
               </span>
             </label>
 
-            <label className="flex cursor-pointer items-center gap-2 rounded-[10px] border border-[#262626] bg-[#1c1c1c] p-2 transition-colors hover:border-[#3a3a3a]">
+            <label className="flex cursor-pointer items-center gap-2 rounded-[10px] border border-[#262626] bg-[#1c1c1c] p-2 transition-colors hover:border-[#f472b6]/50">
               <span className="relative h-6 w-6 shrink-0 overflow-hidden rounded-md border border-white/20">
                 <span
                   className="block h-full w-full"
                   style={{
                     background:
-                      kit.accentColor ||
-                      'linear-gradient(135deg, #262626 45%, #3a3a3a 55%)',
+                      kit.accentColor || 'linear-gradient(135deg, #262626 45%, #3a3a3a 55%)',
                   }}
                 />
                 <input
                   type="color"
-                  value={kit.accentColor || '#d44df0'}
+                  value={kit.accentColor || '#a855f7'}
                   onChange={(e) => onSetAccentColor(e.target.value)}
-                  aria-label="Your accent color"
+                  aria-label="Accent brand color"
                   className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
                 />
               </span>
               <span className="min-w-0">
-                <span className="block truncate text-[10.5px] font-medium text-white">
-                  Your accent color
-                </span>
+                <span className="block truncate text-[10.5px] font-medium text-white">Accent</span>
                 <span className="block truncate font-mono text-[9.5px] text-[#888888]">
                   {kit.accentColor || 'Pick color'}
                 </span>
@@ -485,29 +573,26 @@ export default function YourKitDrawer({
             </label>
           </div>
 
-          {/* Add your colors (Saved swatches for fonts, borders, shapes) */}
           <div className="space-y-2">
             <div className="flex items-center justify-between text-[11px] text-[#999999]">
-              <span>Add your colors</span>
+              <span>Saved swatches</span>
               <span className="text-[10px] text-[#666666]">
-                {selectedLayer
-                  ? `Click to set ${colorApplyTarget === 'border' ? 'border' : 'color'}`
-                  : 'For fonts, borders & shapes'}
+                {selectedLayer ? `Click to apply ${colorApplyTarget}` : 'Click to set primary'}
               </span>
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
               <label
                 title="Add a color to your kit"
-                className="flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-dashed border-[#3a3a3a] bg-[#090909] px-2 text-[10.5px] font-medium text-[#cccccc] transition-colors hover:border-[#0099ff] hover:text-white"
+                className="flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-dashed border-[#3a3a3a] bg-[#090909] px-2 text-[10.5px] font-medium text-[#cccccc] transition-colors hover:border-[#f472b6] hover:text-white"
               >
                 <Plus size={12} />
                 <span>Add</span>
                 <input
                   type="color"
-                  value={kit.primaryColor || '#0099ff'}
+                  value={kit.primaryColor || '#f472b6'}
                   onChange={(e) => onAddCustomColor(e.target.value)}
-                  aria-label="Add your color"
+                  aria-label="Add brand swatch color"
                   className="sr-only"
                 />
               </label>
@@ -521,18 +606,14 @@ export default function YourKitDrawer({
                         ? onApplyColorToSelected(hex, colorApplyTarget)
                         : onSetPrimaryColor(hex)
                     }
-                    title={
-                      selectedLayer
-                        ? `Apply ${hex} to ${colorApplyTarget}`
-                        : `Set ${hex} as your primary color`
-                    }
+                    title={selectedLayer ? `Apply ${hex}` : `Set ${hex} as primary`}
                     className="studio-no-focus-ring h-7 w-7 cursor-pointer rounded-lg border border-[#262626] transition-transform hover:scale-105"
                     style={{ backgroundColor: hex }}
                   />
                   <button
                     type="button"
                     onClick={() => onRemoveCustomColor(hex)}
-                    aria-label={`Remove ${hex} from your colors`}
+                    aria-label={`Remove ${hex}`}
                     className="studio-no-focus-ring absolute -right-1 -top-1 hidden h-3.5 w-3.5 cursor-pointer place-items-center rounded-full bg-[#141414] text-[#cccccc] ring-1 ring-[#262626] hover:text-white group-hover:grid"
                   >
                     <X size={8} />
@@ -549,7 +630,7 @@ export default function YourKitDrawer({
                     key={hex}
                     type="button"
                     onClick={() => onAddCustomColor(hex)}
-                    title={`Save ${hex} to your colors`}
+                    title={`Save ${hex} to kit`}
                     className="studio-no-focus-ring h-5 w-5 cursor-pointer rounded-md border border-[#262626] transition-transform hover:scale-110"
                     style={{ backgroundColor: hex }}
                   />
@@ -559,28 +640,28 @@ export default function YourKitDrawer({
           </div>
         </section>
 
-        {/* 4. Your Typography (Live Project Font Propagation) */}
+        {/* Brand Fonts Section (with "Import font from computer..." links matching reference image) */}
         <section ref={fontsSectionRef} className="space-y-3 border-t border-[#262626] pt-4">
           <div className="flex items-center justify-between">
             <h3 className="flex items-center gap-1.5 text-[12px] font-semibold text-white">
-              <Type size={13} className="text-[#0099ff]" />
-              <span>Your fonts</span>
+              <Type size={13} style={{ color: BRAND_THEME.color }} />
+              <span>Brand fonts</span>
             </h3>
             <span className="text-[10px] text-[#777777]">
-              {liveSync ? 'Shifts project text live' : 'Saved to kit'}
+              {liveSync ? 'Live sync' : 'Saved to kit'}
             </span>
           </div>
 
           <div className="space-y-1.5">
-            <p className="text-[11px] font-medium text-[#cccccc]">Your heading font</p>
+            <p className="text-[11px] font-medium text-[#cccccc]">Heading font</p>
             {!kit.headingFont && !headingPickerOpen ? (
               <button
                 type="button"
                 onClick={() => setHeadingPickerOpen(true)}
-                className="studio-no-focus-ring flex w-full cursor-pointer items-center justify-between rounded-[10px] border border-dashed border-[#323232] bg-[#090909] px-3 py-2.5 text-left text-[12px] text-[#999999] transition-colors hover:border-[#0099ff] hover:text-white"
+                className="studio-no-focus-ring flex w-full cursor-pointer items-center justify-between rounded-[10px] border border-dashed border-[#323232] bg-[#090909] px-3 py-2.5 text-left text-[12px] text-[#999999] transition-colors hover:border-[#f472b6] hover:text-white"
               >
-                <span>Pick a font to make this yours.</span>
-                <Plus size={13} className="text-[#0099ff]" />
+                <span>Choose heading font</span>
+                <Plus size={13} style={{ color: BRAND_THEME.color }} />
               </button>
             ) : (
               <ModernFontPicker
@@ -592,18 +673,25 @@ export default function YourKitDrawer({
                 compact
               />
             )}
+            <button
+              type="button"
+              onClick={onUploadFontClick}
+              className="cursor-pointer text-[11px] font-medium text-[#d4d4dc] underline decoration-[#52525b] underline-offset-2 transition hover:text-[#f472b6] hover:decoration-[#f472b6]"
+            >
+              Import font from computer…
+            </button>
           </div>
 
           <div className="space-y-1.5">
-            <p className="text-[11px] font-medium text-[#cccccc]">Your body font</p>
+            <p className="text-[11px] font-medium text-[#cccccc]">Body font</p>
             {!kit.bodyFont && !bodyPickerOpen ? (
               <button
                 type="button"
                 onClick={() => setBodyPickerOpen(true)}
-                className="studio-no-focus-ring flex w-full cursor-pointer items-center justify-between rounded-[10px] border border-dashed border-[#323232] bg-[#090909] px-3 py-2.5 text-left text-[12px] text-[#999999] transition-colors hover:border-[#0099ff] hover:text-white"
+                className="studio-no-focus-ring flex w-full cursor-pointer items-center justify-between rounded-[10px] border border-dashed border-[#323232] bg-[#090909] px-3 py-2.5 text-left text-[12px] text-[#999999] transition-colors hover:border-[#f472b6] hover:text-white"
               >
-                <span>Pick a body font to match.</span>
-                <Plus size={13} className="text-[#0099ff]" />
+                <span>Choose body font</span>
+                <Plus size={13} style={{ color: BRAND_THEME.color }} />
               </button>
             ) : (
               <ModernFontPicker
@@ -615,17 +703,133 @@ export default function YourKitDrawer({
                 compact
               />
             )}
+            <button
+              type="button"
+              onClick={onUploadFontClick}
+              className="cursor-pointer text-[11px] font-medium text-[#d4d4dc] underline decoration-[#52525b] underline-offset-2 transition hover:text-[#f472b6] hover:decoration-[#f472b6]"
+            >
+              Import font from computer…
+            </button>
           </div>
         </section>
 
+        {/* Logos Section (matches reference image: click to place) */}
+        <section className="space-y-2.5 border-t border-[#262626] pt-4">
+          <div className="flex items-center justify-between">
+            <h3 className="text-[12px] font-semibold text-white">Logos</h3>
+            <span className="text-[10px] text-[#777777]">Click to place</span>
+          </div>
+          <input
+            ref={logoInputRef}
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/svg+xml"
+            onChange={handleLogoUpload}
+            className="hidden"
+          />
+          <div className="grid grid-cols-3 gap-2">
+            <button
+              type="button"
+              onClick={() => logoInputRef.current?.click()}
+              title="Upload logo to kit"
+              className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-[11px] border border-dashed border-[#3a3a3a] bg-[#090909] text-[#a1a1aa] transition hover:border-[#f472b6] hover:text-white"
+            >
+              <Upload size={15} />
+              <span className="text-[9.5px] font-medium">Upload</span>
+            </button>
+            {kit.logos.map((logo) => (
+              <div
+                key={logo.id}
+                className="group relative aspect-square overflow-hidden rounded-[11px] border border-[#262626] bg-[#1c1c1c]"
+              >
+                <button
+                  type="button"
+                  onClick={() => onPlaceLogo(logo)}
+                  title={`Place ${logo.name} on canvas`}
+                  className="flex h-full w-full cursor-pointer items-center justify-center p-2 transition hover:bg-[#242424]"
+                >
+                  <img
+                    src={logo.dataUrl}
+                    alt={logo.name}
+                    className="max-h-full max-w-full object-contain"
+                  />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onRemoveLogo(logo.id)}
+                  aria-label={`Remove logo ${logo.name}`}
+                  className="absolute right-1 top-1 hidden h-5 w-5 cursor-pointer place-items-center rounded-full bg-black/80 text-white hover:bg-[#ff5577] group-hover:grid"
+                >
+                  <X size={10} />
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Apply to this page button */}
+        <div className="border-t border-[#262626] pt-4">
+          <button
+            type="button"
+            disabled={!hasChoices}
+            onClick={onApplyKitToPage}
+            className="flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-full text-[12.5px] font-semibold text-black shadow-sm transition hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
+            style={{ backgroundColor: BRAND_THEME.color }}
+          >
+            <Wand2 size={14} />
+            <span>Apply to this page</span>
+          </button>
+        </div>
+
+        {/* JSON Export / Import / Delete Kit (matches reference image) */}
+        <section className="space-y-2.5 border-t border-[#262626] pt-4">
+          <p className="text-[11px] leading-relaxed text-[#888888]">
+            Your kit is a portable JSON file. Back it up or share it with a teammate.
+          </p>
+          <input
+            ref={importKitInputRef}
+            type="file"
+            accept=".json,application/json"
+            onChange={handleImportKitFile}
+            className="hidden"
+          />
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={onExportKit}
+              className="flex h-9 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-[#323238] bg-[#1c1c1c] text-[12px] font-medium text-white transition hover:border-[#f472b6]/60 hover:bg-[#242424]"
+            >
+              <Download size={13} />
+              <span>Export</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => importKitInputRef.current?.click()}
+              className="flex h-9 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-[#323238] bg-[#1c1c1c] text-[12px] font-medium text-white transition hover:border-[#f472b6]/60 hover:bg-[#242424]"
+            >
+              <Upload size={13} />
+              <span>Import</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onDeleteKit(kit.id)}
+              title={kits.length > 1 ? 'Delete this kit' : 'Reset kit'}
+              aria-label="Delete kit"
+              className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-[10px] border border-[#323238] bg-[#1c1c1c] text-[#a1a1aa] transition hover:border-[#ff5577]/60 hover:bg-[#ff5577]/15 hover:text-[#ff7a96]"
+            >
+              <Trash2 size={14} />
+            </button>
+          </div>
+        </section>
+
+        {/* Styled Clear Kit Choices Button */}
         {(hasChoices || kit.name.trim()) && (
-          <div className="border-t border-[#262626] pt-3">
+          <div className="pb-2 pt-1">
             <button
               type="button"
               onClick={onResetKit}
-              className="studio-no-focus-ring inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-[#777777] transition-colors hover:text-[#ff5577]"
+              className="studio-no-focus-ring flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-[#ff5577]/40 bg-[#ff5577]/10 text-[12.5px] font-semibold text-[#ff8aa3] transition hover:border-[#ff5577]/70 hover:bg-[#ff5577]/20 active:scale-[0.98]"
             >
-              <RotateCcw size={12} />
+              <RotateCcw size={13} />
               <span>Clear kit choices</span>
             </button>
           </div>
