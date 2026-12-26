@@ -16,8 +16,9 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '@/components/ui/toast';
 import { takeHandoff } from '@/lib/workspaceHandoff';
+import { notifyTaskCompleted, primeAudio } from '@/utils/notifications';
 import {
   buildStudioEditorUrlParams,
   filterPresetGroups,
@@ -729,10 +730,7 @@ export default function StudioEditor() {
   const pushToast = useCallback(
     (tone: 'success' | 'info' | 'warning' | 'error', title: string, detail?: string) => {
       setNotice(detail ? `${title} — ${detail}` : title);
-      if (tone === 'success') toast.success(title, detail ? { description: detail } : undefined);
-      else if (tone === 'warning') toast.warning(title, detail ? { description: detail } : undefined);
-      else if (tone === 'error') toast.error(title, detail ? { description: detail } : undefined);
-      else toast.info(title, detail ? { description: detail } : undefined);
+      toast.add({ title, description: detail, type: tone });
     },
     []
   );
@@ -3087,6 +3085,7 @@ export default function StudioEditor() {
   // eraser session. Success replaces the layer with an undo snapshot first
   // and clears the mask; failure leaves the pixel-erase composite intact.
   const runAiEraserRemoval = async () => {
+    primeAudio();
     const layerId = eraserLayerId;
     if (!layerId || aiEraserRunning) return;
     const target = activePage?.layers.find((l) => l.id === layerId);
@@ -3178,6 +3177,7 @@ export default function StudioEditor() {
         /* result is already applied; a stale session re-inits on next paint */
       }
       pushToast('success', 'Painted area removed', 'Use Undo anytime to revert.');
+      notifyTaskCompleted();
     } catch (err) {
       if ((err as { name?: string })?.name === 'AbortError' || controller.signal.aborted) {
         pushToast('info', 'AI removal cancelled');
@@ -3198,6 +3198,7 @@ export default function StudioEditor() {
   };
 
   const removeBgFromSelected = async () => {
+    primeAudio();
     const target = selectedImageLayer;
     if (!target?.src || backgroundRemovalRunning) return;
     setBackgroundRemovalRunning(true);
@@ -3212,6 +3213,7 @@ export default function StudioEditor() {
         'chopper'
       );
       applyImageBlobToLayer(res.blob, target.id);
+      notifyTaskCompleted();
     } catch (err) {
       pushToast('error', 'Background removal failed', err instanceof Error ? err.message : undefined);
     } finally {
@@ -3223,6 +3225,7 @@ export default function StudioEditor() {
 
   const handleExport = async (format: 'png' | 'jpeg' | 'webp' | 'svg' | 'pdf' | 'gif' | 'mp4', quality = 0.94) => {
     if (!activePage) return;
+    primeAudio();
     setNotice(
       format === 'pdf'
         ? 'Preparing PDF pages…'
@@ -3296,6 +3299,7 @@ export default function StudioEditor() {
       } else {
         pushToast('success', `Exported ${ext.toUpperCase()}`, detail);
       }
+      if (format === 'gif' || format === 'mp4') notifyTaskCompleted();
     } catch (err) {
       pushToast('error', 'Export failed', err instanceof Error ? err.message : undefined);
     } finally {
@@ -4386,7 +4390,7 @@ export default function StudioEditor() {
             />
             <aside
               key={cropDraft ? 'crop' : eraserLayerId ? 'eraser' : activeInspector || activeTab || 'none'}
-              className="fixed inset-y-12 left-[68px] z-40 flex w-[min(300px,calc(100vw-68px))] shrink-0 flex-col border-r border-[#262626] bg-[#141414] shadow-2xl md:static md:inset-auto md:z-20 md:w-[290px] md:shadow-none lg:w-[320px]"
+              className="pw-scale fixed inset-y-12 left-[68px] z-40 flex w-[min(300px,calc(100vw-68px))] shrink-0 flex-col border-r border-[#262626] bg-[#141414] shadow-2xl md:static md:inset-auto md:z-20 md:w-[290px] md:shadow-none lg:w-[320px]"
             >
             {cropDraft ? (
               <CropPanel
@@ -6434,7 +6438,7 @@ export default function StudioEditor() {
               setInlineAiSourceFile(null);
             }}
             aria-label="Return to design canvas"
-            className="fixed right-3 top-3 z-[120] grid h-9 w-9 cursor-pointer place-items-center rounded-full border border-[#262626] bg-[#141414] text-white shadow-lg hover:bg-[#1c1c1c]"
+            className="fixed right-3 top-3 z-[120] grid h-10 w-10 cursor-pointer place-items-center rounded-[12px] bg-[#1b1b1e] text-[#9a9aa0] shadow-lg transition-colors hover:bg-[#202024] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/25"
           >
             <X size={17} />
           </button>

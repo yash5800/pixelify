@@ -6,6 +6,12 @@ const vm = require('node:vm');
 
 const serviceWorkerPath = path.join(__dirname, '..', 'public', 'sw.js');
 
+/** The app-shell cache the shipped service worker currently writes into. */
+const currentCacheName = /CACHE_NAME\s*=\s*'([^']+)'/.exec(
+  fs.readFileSync(serviceWorkerPath, 'utf8')
+)[1];
+
+
 /** Runs public/sw.js in a VM and returns its registered event listeners. */
 function loadServiceWorker(overrides = {}) {
   const listeners = new Map();
@@ -41,16 +47,18 @@ function loadServiceWorker(overrides = {}) {
 
 test('service worker activation retires old app-shell caches but preserves AI model caches', async () => {
   const deleted = [];
+  // Every app-shell cache except the one the worker currently owns must go.
+  // Derive the list from CACHE_NAME so a version bump cannot leave this stale.
+  const appShellCaches = [
+    'pixelify-cache-v1',
+    'pixelify-cache-v2',
+    'pixelify-cache-v3',
+    'pixelify-cache-v4',
+    currentCacheName,
+  ];
   const { listeners } = loadServiceWorker({
     caches: {
-      keys: async () => [
-        'pixelify-cache-v1',
-        'pixelify-cache-v2',
-        'pixelify-cache-v3',
-        'pixelify-cache-v4',
-        'litert-upscaler-models-v2',
-        'onnx-models',
-      ],
+      keys: async () => [...appShellCaches, 'litert-upscaler-models-v2', 'onnx-models'],
       delete: async (name) => { deleted.push(name); return true; },
       open: async () => ({ addAll: async () => {}, put: async () => {}, match: async () => null }),
       match: async () => null,
@@ -61,7 +69,7 @@ test('service worker activation retires old app-shell caches but preserves AI mo
   listeners.get('activate')({ waitUntil: (promise) => { activation = promise; } });
   await activation;
 
-  assert.deepEqual(deleted, ['pixelify-cache-v1', 'pixelify-cache-v2', 'pixelify-cache-v3']);
+  assert.deepEqual(deleted, appShellCaches.filter((name) => name !== currentCacheName));
 });
 
 test('service worker never caches dynamic API responses', () => {

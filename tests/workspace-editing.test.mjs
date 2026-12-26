@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isWorkspaceEditing } from '../lib/workspaceEditing.ts';
+import { isWorkspaceEditing, isToolTab } from '../lib/workspaceEditing.ts';
 
 const base = {
   activeTab: 'home',
@@ -43,6 +43,19 @@ test('upscaler hides the navbar only after the upload step', () => {
     isWorkspaceEditing({ ...base, activeTab: 'upscaler', upscalerStep: 'config' }),
     true
   );
+});
+
+test('tool tabs use the dark feature canvas behind the transparent navbar', () => {
+  // Feature pages paint opaque #090909; the app shell behind the transparent
+  // navbar is #050507 — on tool tabs the shell matches the page canvas so
+  // the navbar strip (space reserved for the navbar) shows no seam. The
+  // navbar itself stays transparent (glossy pills only).
+  for (const activeTab of ['upscaler', 'bg_remove', 'objectRemover', 'faceEnhancer', 'photoColorizer']) {
+    assert.equal(isToolTab(activeTab), true, `${activeTab} is a tool tab`);
+  }
+  for (const activeTab of ['home', 'blog', 'static', 'prompts', 'batch']) {
+    assert.equal(isToolTab(activeTab), false, `${activeTab} keeps the shell canvas`);
+  }
 });
 
 test('other tabs never hide the navbar via workspace state', () => {

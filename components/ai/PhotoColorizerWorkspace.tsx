@@ -23,6 +23,8 @@ import { RailSection } from '@/components/ai/RailSection';
 import ErrorNote from '@/components/ai/ErrorNote';
 import AiWorkspaceFrame from '@/components/ai/AiWorkspaceFrame';
 import AiActionBar from '@/components/ai/AiActionBar';
+import Footer from '@/components/Footer';
+import { TuneSlider } from '@/components/TuneControls';
 import { useHeadlineCycle } from '@/components/ai/landing/useHeadlineCycle';
 import {
   applyColorAdjustments,
@@ -39,7 +41,7 @@ import {
   type ImageDownloadFormat,
 } from '@/utils/ai/image';
 import { createAiProgressTicker, type AiProgressTicker } from '@/utils/ai/progress';
-import { playSuccessChime, primeAudio } from '@/utils/notifications';
+import { notifyTaskCompleted, primeAudio } from '@/utils/notifications';
 import { awardPoint } from '@/lib/visitor';
 
 type PhotoColorizerJobSettings = PhotoColorizerAdjustments;
@@ -103,7 +105,7 @@ interface AdjustmentSliderProps {
   onChange: (value: number) => void;
 }
 
-/** Compact rail slider that matches the existing Color strength control. */
+/** Tune-row rail slider (label + value inside the row). */
 function AdjustmentSlider({
   label,
   value,
@@ -111,27 +113,17 @@ function AdjustmentSlider({
   onChange,
 }: AdjustmentSliderProps) {
   return (
-    <label className="block">
-      <span className="mb-2 flex items-center justify-between gap-3">
-        <span className="text-[12px] font-medium tracking-[-0.12px] text-[#999999]">
-          {label}
-        </span>
-        <span className="text-[12px] font-medium tabular-nums tracking-[-0.12px] text-[#ffffff]">
-          {Math.round(value)}
-        </span>
-      </span>
-      <input
-        type="range"
-        min={0}
-        max={100}
-        step={1}
-        value={value}
-        disabled={disabled}
-        aria-label={label}
-        onChange={(event) => onChange(Number(event.target.value))}
-        className="ai-range"
-      />
-    </label>
+    <TuneSlider
+      id={`colorizer-${label.toLowerCase().replace(/\s+/g, '-')}`}
+      label={label}
+      value={value}
+      min={0}
+      max={100}
+      step={1}
+      valueLabel={String(Math.round(value))}
+      disabled={disabled}
+      onChange={onChange}
+    />
   );
 }
 
@@ -166,7 +158,7 @@ interface PhotoColorizerWorkspaceProps {
 
 export default function PhotoColorizerWorkspace({ initialFile, onApplyToCanvas, inlineMode, landing }: PhotoColorizerWorkspaceProps = {}) {
   const meta = AI_TOOLS.photoColorizer;
-  const { addToast, setAiWorkspaceEditing } = useApp();
+  const { addToast, setAiWorkspaceEditing, navigateTo } = useApp();
   const {
     jobs,
     selectedId,
@@ -399,7 +391,7 @@ export default function PhotoColorizerWorkspace({ initialFile, onApplyToCanvas, 
         });
         void awardPoint('photo_colorization', window.crypto.randomUUID());
         addToast('success', 'Color restored.');
-        playSuccessChime();
+        notifyTaskCompleted();
       } catch (runError) {
         progress.stop();
         if ((runError as { name?: string })?.name === 'AbortError') {
@@ -509,6 +501,7 @@ export default function PhotoColorizerWorkspace({ initialFile, onApplyToCanvas, 
   if (!activeJob) {
     return (
       <div className="w-full">
+        <div className="mx-auto w-full max-w-[1280px] px-2 sm:px-4 lg:px-6">
         <AiStudioUpload
           title={
             <ColorizerHeadline />
@@ -540,7 +533,9 @@ export default function PhotoColorizerWorkspace({ initialFile, onApplyToCanvas, 
           maxSizeMB={meta.maxFileMB}
           trust={['On-device', 'Full resolution', 'No account']}
         />
+        </div>
         {landing}
+        <Footer onTabChange={navigateTo} />
       </div>
     );
   }
@@ -569,7 +564,6 @@ export default function PhotoColorizerWorkspace({ initialFile, onApplyToCanvas, 
 
   return (
     <AiWorkspaceFrame
-      workspace="photo-colorizer"
       onApplyToCanvas={onApplyToCanvas}
       inlineMode={inlineMode}
       resultCanvas={activeJob.result?.canvas ?? null}
@@ -589,6 +583,14 @@ export default function PhotoColorizerWorkspace({ initialFile, onApplyToCanvas, 
       onAddFiles={handleAddFiles}
       accept={AI_ACCEPTED_TYPES}
       onReset={handleReset}
+      resetDisabled={
+        !activeJob.error &&
+        strength === DEFAULT_PHOTO_COLORIZER_ADJUSTMENTS.strength &&
+        brightness === DEFAULT_PHOTO_COLORIZER_ADJUSTMENTS.brightness &&
+        contrast === DEFAULT_PHOTO_COLORIZER_ADJUSTMENTS.contrast &&
+        saturation === DEFAULT_PHOTO_COLORIZER_ADJUSTMENTS.saturation
+      }
+      onExport={handleDownload}
       stage={
         activeJob.result ? (
           <CompareSlider
@@ -621,38 +623,21 @@ export default function PhotoColorizerWorkspace({ initialFile, onApplyToCanvas, 
           <RailSection
             title="Color strength"
             info="Controls how much predicted chroma is blended into the original luminance."
-            aside={
-              <span className="text-[12px] font-medium tabular-nums tracking-[-0.12px] text-[#ffffff]">
-                {Math.round(strength)}%
-              </span>
-            }
           >
-            <label className="block">
-              <span className="sr-only">Color strength</span>
-              <input
-                type="range"
-                min={20}
-                max={100}
-                step={5}
-                value={strength}
-                disabled={Boolean(processing)}
-                aria-label="Color strength"
-                onChange={(event) =>
-                  handleAdjustmentInput(
-                    'strength',
-                    Number(event.target.value)
-                  )
-                }
-                className="ai-range"
-              />
-              <span className="mt-3 flex items-center justify-between text-[12px] font-normal tracking-[-0.12px] text-[#999999]">
-                <span>Subtle</span>
-                <span>Vivid</span>
-              </span>
-            </label>
+            <TuneSlider
+              id="colorizer-strength"
+              label="Color strength"
+              value={strength}
+              min={20}
+              max={100}
+              step={5}
+              valueLabel={`${Math.round(strength)}%`}
+              disabled={Boolean(processing)}
+              onChange={(value) => handleAdjustmentInput('strength', value)}
+            />
           </RailSection>
 
-          <div className="space-y-4">
+          <div className="flex flex-col gap-2">
             <AdjustmentSlider
               label="Brightness"
               value={brightness}
@@ -684,18 +669,13 @@ export default function PhotoColorizerWorkspace({ initialFile, onApplyToCanvas, 
       }
       action={
         <AiActionBar
-          primaryLabel={hasResult ? 'Download' : 'Run Photo Colorizer'}
-          primaryIcon={hasResult ? Download : Palette}
-          onPrimary={hasResult ? () => handleDownload('png') : handleRun}
-          primaryDisabled={hasResult ? false : otherProcessing}
+          primaryLabel={hasResult ? 'Re-run colorize' : 'Run Photo Colorizer'}
+          primaryIcon={hasResult ? RotateCcw : Palette}
+          onPrimary={handleRun}
+          primaryDisabled={otherProcessing}
           busy={Boolean(processing)}
           busyLabel="Colorizing…"
           onCancel={processing ? cancelRun : undefined}
-          secondaryLabel={hasResult ? 'Run again' : undefined}
-          secondaryIcon={RotateCcw}
-          onSecondary={hasResult ? handleRun : undefined}
-          secondaryDisabled={otherProcessing}
-          onDownloadAs={hasResult ? handleDownload : undefined}
         />
       }
     />

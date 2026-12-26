@@ -7,7 +7,7 @@ export async function generateMetadata({
   params: { lang: string };
 }): Promise<Metadata> {
   return {
-    title: 'My Activity | Pixelify',
+    title: 'My Activity | Pixelify.me',
     description: 'Review your personal Pixelify image processing activity, points, and achievements.',
     robots: { index: false, follow: false },
     alternates: { canonical: localizedHref(params.lang, '/leaderboard/activity/') },

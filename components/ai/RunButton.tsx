@@ -26,7 +26,7 @@ export default function RunButton({
         type="button"
         onClick={onClick}
         disabled={disabled || busy}
-        className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-white text-sm font-semibold text-black transition-transform duration-200 hover:scale-[1.01] active:scale-[0.99] disabled:pointer-events-none disabled:opacity-40"
+        className="inline-flex h-[46px] w-full items-center justify-center gap-2 rounded-[10px] bg-white text-[14px] font-medium text-black transition-colors duration-150 hover:bg-[#ededed] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 disabled:pointer-events-none disabled:opacity-40"
       >
         {busy ? (
           <Loader2 size={16} className="animate-spin" />

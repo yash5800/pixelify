@@ -14,7 +14,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const lang = params.lang;
   return {
-    title: 'Terms of Service | Pixelify',
+    title: 'Terms of Service | Pixelify.me',
     description:
       'Terms of Service for using Pixelify, the free on-device AI photo editor: fair use of the AI upscaler and background remover, liability and copyright guidelines.',
     alternates: { canonical: localizedHref(lang, '/terms/') },

@@ -271,6 +271,17 @@ const sessions = new Map<AiModelKey, SessionEntry>();
 const initPromises = new Map<AiModelKey, Promise<SessionEntry>>();
 let lastActiveModel: AiModelKey | null = null;
 
+interface InitParams {
+  modelUrl: string;
+  preferredEngine: AiEngine;
+  forceWasm: boolean;
+  skipWebgpu: boolean;
+}
+
+/** Last INIT params per model, so a run whose session was evicted after
+ *  INIT-ready can lazily re-initialize instead of failing outright. */
+const lastInitParams = new Map<AiModelKey, InitParams>();
+
 /** Serialize ORT session creation/execution so concurrent models don't contend on ORT globals. */
 let ortExecMutex: Promise<void> = Promise.resolve();
 function withOrtMutex<T>(fn: () => Promise<T>): Promise<T> {
@@ -700,7 +711,21 @@ async function runInference(
     if (inflight) {
       entry = await inflight;
     } else {
-      throw new Error(`The ${modelKey} model has not been initialized yet.`);
+      const params = lastInitParams.get(modelKey);
+      if (!params) {
+        throw new Error(`The ${modelKey} model has not been initialized yet.`);
+      }
+      // The session existed at INIT-ready time but was evicted before this
+      // run executed (another heavy model took the shared slot, or a
+      // dispose landed in between). Re-initialize from the last INIT
+      // params rather than failing the user's run.
+      entry = await ensureModelInit(
+        modelKey,
+        params.modelUrl,
+        params.preferredEngine,
+        params.forceWasm,
+        params.skipWebgpu
+      );
     }
   }
 
@@ -830,6 +855,12 @@ worker.addEventListener('message', (event: MessageEvent<AiWorkerRequest>) => {
 
   if (data.type === 'INIT') {
     lastActiveModel = data.model;
+    lastInitParams.set(data.model, {
+      modelUrl: data.modelUrl,
+      preferredEngine: data.preferredEngine,
+      forceWasm: data.forceWasm === true,
+      skipWebgpu: data.skipWebgpu === true,
+    });
     void enqueueForModel(data.model, () =>
       ensureModelInit(
         data.model,

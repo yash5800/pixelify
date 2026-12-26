@@ -68,10 +68,29 @@ export async function runPass(
   // main thread busy for a noticeable time per tile, so yielding only every
   // few tiles still makes the whole page appear frozen on slower devices.
   const yieldToBrowser = () => new Promise<void>((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      resolve();
+    };
+    // requestAnimationFrame never fires in a hidden/minimized/background
+    // tab, so awaiting it alone deadlocks this loop until the tab is
+    // visible again. There is nothing to paint while hidden (and the
+    // worker await between tiles already yields on the worker path),
+    // so don't gate on a frame there.
+    if (typeof document !== 'undefined' && document.hidden) {
+      finish();
+      return;
+    }
     if (typeof requestAnimationFrame === 'function') {
-      requestAnimationFrame(() => setTimeout(resolve, 0));
+      requestAnimationFrame(() => setTimeout(finish, 0));
+      // If the tab is hidden right after scheduling, the rAF callback
+      // above is suspended indefinitely; this timer (clamped to ~1s
+      // while hidden by the browser) still guarantees progress.
+      setTimeout(finish, 50);
     } else {
-      setTimeout(resolve, 0);
+      setTimeout(finish, 0);
     }
   });
   await yieldToBrowser();

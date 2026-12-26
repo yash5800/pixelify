@@ -355,6 +355,24 @@
   padding-bottom: clamp(88px, 10vw, 140px);
 }
 
+/* Face-style shell: section content centered in a 1259px column
+   with 30px gutters (18px on small phones), like .pxface-shell. */
+.pxc-sphere > *,
+.pxc-folder > * {
+  width: 100%;
+  max-width: 1259px;
+  margin-inline: auto;
+  padding-inline: 30px;
+  box-sizing: border-box;
+}
+
+@media (max-width: 620px) {
+  .pxc-sphere > *,
+  .pxc-folder > * {
+    padding-inline: 18px;
+  }
+}
+
 .pxc-folder-stage {
   position: relative;
   display: flex;

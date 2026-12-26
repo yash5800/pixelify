@@ -245,7 +245,7 @@ export default function EditorTopBar({
   };
 
   return (
-    <header className="relative z-50 flex h-[54px] shrink-0 select-none items-center justify-between gap-2 border-b border-[#262626] bg-[#141414] px-2.5 text-white sm:px-4">
+    <header className="pw-scale relative z-50 flex h-[54px] shrink-0 select-none items-center justify-between gap-2 border-b border-[#262626] bg-[#141414] px-2.5 text-white sm:px-4">
       {/* Left Cluster: Home, File, Resize, Mode, Undo/Redo, Save Status */}
       <div className="flex min-w-0 items-center gap-1 sm:gap-1.5">
         <button

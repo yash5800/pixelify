@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'My Activity | Pixelify',
+  title: 'My Activity | Pixelify.me',
   description: 'Review your personal Pixelify image processing activity, points, and achievements.',
   robots: { index: false, follow: false },
   alternates: { canonical: '/leaderboard/activity/' },

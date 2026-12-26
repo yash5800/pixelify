@@ -14,9 +14,9 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const lang = params.lang;
   return {
-    title: 'Pixelify Products: AI Upscaler & Background Remover',
+    title: 'Pixelify Products: AI Upscaler, Background Remover, Colorizer, Object Remover & Face Enhancer',
     description:
-      'Explore the Pixelify product suite: the 8× AI image upscaler studio and the Chopper neural background remover. Full specifications, privacy guarantees and everything you can build with them.',
+      'Explore the Pixelify product suite: five free on-device AI photo tools — 8× upscaler, background remover, photo colorizer, object remover and face enhancer. Full specifications, limits and pricing.',
     alternates: { canonical: localizedHref(lang, '/products/') },
   };
 }

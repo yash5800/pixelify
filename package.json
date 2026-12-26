@@ -68,6 +68,7 @@
   },
   "dependencies": {
     "@animateicons/react": "^0.13.1",
+    "@base-ui/react": "^1.9.0",
     "@emailjs/browser": "^5.0.3",
     "@hookform/resolvers": "^7.0.21",
     "@litertjs/core": "^2.6.0",
@@ -98,6 +99,7 @@
     "ag-grid-react": "^37.0.0",
     "blobshape": "^1.0.0",
     "border-beam": "^1.4.1",
+    "clsx": "^2.1.1",
     "coolshapes-react": "^1.0.1",
     "docx": "^9.16.2",
     "echarts": "^6.1.0",
@@ -120,6 +122,7 @@
     "react-useanimations": "^3.1.1",
     "rxjs": "^7.8.2",
     "sonner": "^2.0.8",
+    "tailwind-merge": "^3.7.3",
     "thinking-orbs": "^0.3.1",
     "three": "^0.185.1",
     "xlsx": "^0.18.5",

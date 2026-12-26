@@ -1,0 +1,46 @@
+# Pixelify
+
+> Pixelify is a free AI photo editor that runs entirely in your browser with no uploads and no account: 4x/8x image upscaling, instant background removal, object removal, face enhancement and black-and-white photo colorization on-device via WebGPU/WASM.
+
+Pixelify is free to use with unlimited use: no subscription, no credit system, no watermark and no account to create. All processing runs on the user's device in the browser; photos are never uploaded to a server. Canonical domain: https://www.pixelify.me/
+
+## Tools
+
+- [AI Image Upscaler](https://www.pixelify.me/upscaler/): upscale images 2x/4x/8x in the browser. PNG/JPEG/WebP up to 15 MB input, exports up to 16,384 x 16,384 px. Models (1.9-67 MB) download once and are cached.
+- [Background Remover](https://www.pixelify.me/bg_remove/): instant neural subject segmentation with transparent PNG export. Up to 20 MB per image.
+- [Photo Colorizer](https://www.pixelify.me/photo-colorizer/): turn black-and-white and faded photos into colour with the on-device Mjolnir model while preserving original detail. JPG/PNG/WebP/AVIF up to 25 MB, longest side 2,560 px; model is about 110 MB, downloaded once. Colour is predicted, not recovered.
+- [Object Remover](https://www.pixelify.me/object-remover/): brush over an unwanted object, person or blemish and the on-device Eren model rebuilds the area behind it. Up to 25 MB, longest side 3,072 px; model is about 101 MB, downloaded once.
+- [Face Enhancer](https://www.pixelify.me/face-enhancer/): a face detector aligns faces and the Visage model restores detail, sharpness and natural skin texture. Up to 25 MB, longest side 3,072 px; models are about 162 MB, downloaded once. Restored faces can differ from the real person.
+
+## Pricing and privacy
+
+- [Pricing](https://www.pixelify.me/pricing/): free, unlimited, no account, no watermark, no subscription for every tool.
+- [Privacy Policy](https://www.pixelify.me/privacy/): photos stay in browser memory and are not uploaded; no accounts; an anonymous browser ID records page views and leaderboard points; Google AdSense ads set their own cookies.
+- [Terms of Service](https://www.pixelify.me/terms/): includes the AI-output caveat that face restoration moves a blurry face toward a learned ideal, not necessarily the original person.
+
+## Comparisons and guides
+
+- [All comparisons](https://www.pixelify.me/compare/): fair comparisons checked against each vendor's own pricing pages (24 Dec 2026).
+- [Free Remove.bg alternatives](https://www.pixelify.me/alternatives/remove-bg/)
+- [Upscayl alternatives that run in the browser](https://www.pixelify.me/alternatives/upscayl/)
+- [Free Photoroom alternatives](https://www.pixelify.me/alternatives/photoroom/)
+- [Pixelify vs Upscayl](https://www.pixelify.me/vs/upscayl/)
+- [Pixelify vs Topaz Gigapixel](https://www.pixelify.me/vs/topaz-gigapixel/)
+- [Restore a faded scanned photo without uploading it](https://www.pixelify.me/restore-old-photos/): scan well, clean up, fix faces and colour, print sizes, honest limits.
+
+## Docs
+
+- [Documentation](https://www.pixelify.me/docs/): guides for every tool, models and performance, privacy and security, and troubleshooting.
+- [AI Upscaler guide](https://www.pixelify.me/docs/ai-upscaler/)
+- [Background Remover guide](https://www.pixelify.me/docs/background-remover/)
+- [Photo Colorizer guide](https://www.pixelify.me/docs/photo-colorizer/)
+- [Object Remover guide](https://www.pixelify.me/docs/object-remover/)
+- [Face Enhancer guide](https://www.pixelify.me/docs/face-enhancer/)
+- [Models and performance](https://www.pixelify.me/docs/models-and-performance/)
+- [Privacy and security](https://www.pixelify.me/docs/privacy-and-security/)
+
+## Notes
+
+- There is no paid plan and nothing to upgrade to; compute runs on the user's device.
+- WebGPU is used when available, with a WebAssembly fallback that is slower.
+- Pixelify.me is not the unrelated pixel-art app at pixelify.app or the Shopify app of the same name.

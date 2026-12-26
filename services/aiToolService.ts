@@ -549,12 +549,34 @@ class PersistentAiToolClient implements AiToolClient {
       throw new DOMException('The operation was cancelled.', 'AbortError');
     }
 
-    await this.init({ priority: 'user' });
-    if (options?.signal?.aborted) {
-      throw new DOMException('The operation was cancelled.', 'AbortError');
+    // The shared worker keeps one heavy model at a time: our session can
+    // be evicted between init() resolving and the worker executing RUN
+    // (another heavy model initializing, or a dispose landing in the gap).
+    // Retry with a fresh init instead of surfacing "unloaded" /
+    // "not initialized" for a user-initiated run. Feeds are re-copied per
+    // attempt because postRun transfers (detaches) their buffers.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        await this.init({ priority: 'user' });
+        if (options?.signal?.aborted) {
+          throw new DOMException('The operation was cancelled.', 'AbortError');
+        }
+        const freshFeeds = feeds.map((feed) => ({
+          name: feed.name,
+          dims: feed.dims,
+          data: new Float32Array(feed.data),
+        }));
+        return await this.pool.postRun(this.model, freshFeeds, outputNames, options);
+      } catch (error) {
+        const message = errorMessage(error);
+        const evicted =
+          message.includes('unloaded for another tool') ||
+          message.includes('has not been initialized yet');
+        if (!evicted || attempt === 2 || options?.signal?.aborted) throw error;
+        this.ready = false;
+      }
     }
-
-    return this.pool.postRun(this.model, feeds, outputNames, options);
+    throw new Error('AI inference failed.');
   }
 
   public dispose(): void {

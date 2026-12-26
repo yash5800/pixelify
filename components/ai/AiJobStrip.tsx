@@ -54,16 +54,17 @@ export default function AiJobStrip({
         }}
       />
 
-      <div className="flex max-w-full items-center justify-start gap-2.5 overflow-x-auto rounded-[20px] border border-[#262626] bg-[#141414] p-2">
+      <div className="flex max-w-full items-center justify-start gap-2.5 overflow-x-auto overflow-y-hidden rounded-[20px] border border-[#262626] bg-[#141414] p-2 lg:border-0 lg:bg-transparent">
         <button
           type="button"
           onClick={() => inputRef.current?.click()}
           disabled={disabled}
           title="Add another image"
-          className="group flex h-[68px] w-[68px] shrink-0 cursor-pointer flex-col items-center justify-center rounded-[10px] border border-dashed border-[#3a3a3a] bg-[#090909] text-[#999999] transition-colors hover:border-[#5a5a5a] hover:bg-[#1c1c1c] hover:text-[#ffffff] disabled:pointer-events-none disabled:opacity-40"
+          className="group flex h-14 w-14 shrink-0 cursor-pointer flex-col items-center justify-center rounded-[10px] border border-dashed border-[#3a3a3a] bg-[#090909] text-[#999999] transition-colors hover:border-[#5a5a5a] hover:bg-[#1c1c1c] hover:text-[#ffffff] disabled:pointer-events-none disabled:opacity-40 lg:h-[68px] lg:w-[68px] lg:rounded-[15px] lg:border-solid lg:border-[#262626] lg:bg-[#141414] lg:hover:border-[#363636] lg:hover:text-white"
         >
-          <Plus size={18} strokeWidth={2} />
-          <span className="mt-1 text-[11px] font-medium tracking-[-0.11px]">
+          <span className="hidden text-2xl font-light leading-none lg:block" aria-hidden="true">+</span>
+          <Plus className="lg:hidden" size={18} strokeWidth={2} />
+          <span className="mt-1 text-[11px] font-medium tracking-[-0.11px] lg:hidden">
             {addLabel}
           </span>
         </button>
@@ -82,9 +83,9 @@ export default function AiJobStrip({
                 aria-label={`Show ${job.source.name}`}
                 aria-current={selected ? 'true' : undefined}
                 title={job.source.name}
-                className={`relative block h-[68px] w-[68px] cursor-pointer overflow-hidden rounded-[10px] transition-all ${
+                className={`relative block h-14 w-14 cursor-pointer overflow-hidden rounded-[10px] transition-all lg:h-[68px] lg:w-[68px] lg:rounded-[15px] ${
                   selected
-                    ? 'border border-[#0099ff] shadow-[0_0_0_3px_rgba(0,153,255,0.16)]'
+                    ? 'border border-[#0099ff] shadow-[0_0_0_3px_rgba(0,153,255,0.16)] lg:shadow-[0_0_0_1px_rgba(0,153,255,0.45)]'
                     : 'border border-[#262626] opacity-70 hover:border-[#444444] hover:opacity-100'
                 }`}
               >

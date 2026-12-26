@@ -38,6 +38,14 @@ const STATIC_ROUTES: RouteConfig[] = [
   { path: '/blog/', changeFrequency: 'weekly', priority: 0.8 },
   { path: '/docs/', changeFrequency: 'monthly', priority: 0.7 },
   { path: '/products/', changeFrequency: 'monthly', priority: 0.6 },
+  { path: '/pricing/', changeFrequency: 'monthly', priority: 0.7 },
+  { path: '/compare/', changeFrequency: 'monthly', priority: 0.6 },
+  { path: '/alternatives/remove-bg/', changeFrequency: 'monthly', priority: 0.7 },
+  { path: '/alternatives/upscayl/', changeFrequency: 'monthly', priority: 0.7 },
+  { path: '/alternatives/photoroom/', changeFrequency: 'monthly', priority: 0.7 },
+  { path: '/vs/upscayl/', changeFrequency: 'monthly', priority: 0.6 },
+  { path: '/vs/topaz-gigapixel/', changeFrequency: 'monthly', priority: 0.6 },
+  { path: '/restore-old-photos/', changeFrequency: 'monthly', priority: 0.7 },
   { path: '/leaderboard/', changeFrequency: 'daily', priority: 0.5 },
   { path: '/about/', changeFrequency: 'monthly', priority: 0.5 },
   { path: '/story/', changeFrequency: 'monthly', priority: 0.5 },
@@ -53,9 +61,22 @@ const NON_DEFAULT_LANGUAGES = SITE_LANGUAGES.filter(({ code }) => code !== DEFAU
  * Docs are English-only, and blog indexes use `/blog/<lang>/` instead of
  * `/<lang>/blog/`, so neither belongs in the generic localized set.
  */
+/**
+ * Docs, the blog index, and the comparison/guide pages are English-only, so
+ * they are excluded from the localized set (no `/<lang>/...` URLs are emitted).
+ */
 const LOCALIZED_ROUTES = STATIC_ROUTES.filter(
-  ({ path }) => path !== '/docs/' && path !== '/blog/'
+  ({ path }) =>
+    path !== '/docs/' &&
+    path !== '/blog/' &&
+    path !== '/compare/' &&
+    path !== '/restore-old-photos/' &&
+    !path.startsWith('/alternatives/') &&
+    !path.startsWith('/vs/')
 );
+
+/** Date the static/docs content last substantively changed; bump on content edits. */
+const CONTENT_UPDATED = new Date('2026-12-24');
 
 const absolute = (path: string) => `${SITE_URL}${path}`;
 
@@ -76,6 +97,7 @@ const alternatesFor = (path: string) => {
 const staticEntries: MetadataRoute.Sitemap = STATIC_ROUTES.map(
   ({ path, changeFrequency, priority }) => ({
     url: absolute(path),
+    lastModified: CONTENT_UPDATED,
     changeFrequency,
     priority,
     alternates: alternatesFor(path),
@@ -85,6 +107,7 @@ const staticEntries: MetadataRoute.Sitemap = STATIC_ROUTES.map(
 const localizedEntries: MetadataRoute.Sitemap = NON_DEFAULT_LANGUAGES.flatMap(({ code }) =>
   LOCALIZED_ROUTES.map(({ path, changeFrequency, priority }) => ({
     url: absolute(localizedHref(code, path)),
+    lastModified: CONTENT_UPDATED,
     changeFrequency,
     priority: Math.max(0.3, Number((priority - 0.2).toFixed(1))),
     alternates: {
@@ -96,6 +119,7 @@ const localizedEntries: MetadataRoute.Sitemap = NON_DEFAULT_LANGUAGES.flatMap(({
 // Docs are authored in English only; every article has a static route at /docs/<slug>/.
 const docsEntries: MetadataRoute.Sitemap = Object.values(articles).map((article) => ({
   url: absolute(`/docs/${article.slug}/`),
+  lastModified: CONTENT_UPDATED,
   changeFrequency: 'monthly',
   priority: article.featured ? 0.7 : 0.6,
 }));

@@ -12,7 +12,7 @@ export async function generateMetadata({
   params: { lang: string };
 }): Promise<Metadata> {
   return {
-    title: 'Face Enhancer: AI Face Restoration, On-Device | Pixelify',
+    title: 'Face Enhancer: AI Face Restoration, On-Device | Pixelify.me',
     description:
       'The face detector finds and aligns every face, then Visage Model restores detail, sharpness and natural skin texture. Everything runs on your device with WebGPU or WASM.',
     alternates: { canonical: `/${params.lang}/face-enhancer/` },

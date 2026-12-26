@@ -1038,7 +1038,7 @@ export default function Navbar({
                                   />
                                 </span>
                                 <span
-                                  className={`min-w-0 flex-1 truncate text-[13.5px] font-semibold leading-none tracking-[-0.01em] transition-colors duration-150 ${isActive ? 'text-white' : 'text-white/90 group-hover/more:text-white'}`}
+                                  className={`min-w-0 flex-1 truncate text-[13px] lg:text-[12.5px] xl:text-sm font-semibold leading-none tracking-[-0.01em] transition-colors duration-150 ${isActive ? 'text-white' : 'text-white/90 group-hover/more:text-white'}`}
                                 >
                                   {itemLabel}
                                 </span>

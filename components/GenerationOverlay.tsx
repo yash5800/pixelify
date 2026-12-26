@@ -19,7 +19,7 @@
    and static gradients. No canvas, no shader, no GPU readback, and
    nothing to download — it paints on the very first frame of a run.
 
-   A status card (bottom-right) shows the live phase label, the
+   A status card (bottom-right) shows the phase label, the
    progress stat and a slim progress track. The accent shifts from
    amber (weights / session prep) to blue (inference) so the two
    phases read differently at a glance.
@@ -191,39 +191,36 @@ export default function GenerationOverlay({
         reducedMotion={reducedMotion}
       />
 
-      {/* STATUS CARD — bottom-right. Phase line, then stat + track. */}
+      {/* STATUS CARD — bottom-right. Label + percent on one row over a
+          full-width track; static (no live/blinking indicators). */}
       <div
         data-phase={phase}
-        className="generation-status absolute bottom-3 right-3 z-20 w-[264px] max-w-[calc(100%-24px)] rounded-xl border border-white/10 bg-black/65 px-3 py-2.5 shadow-[0_12px_32px_rgba(0,0,0,0.55)] backdrop-blur-xl"
+        className="generation-status absolute right-3 bottom-3 z-20 w-[280px] max-w-[calc(100%-24px)] rounded-2xl border border-[#262626] bg-[#141414]/90 px-4 py-3 shadow-[0_16px_40px_rgba(0,0,0,0.55)] backdrop-blur-xl"
       >
-        <div className="flex items-center gap-2">
-          <span aria-hidden="true" className="relative flex h-1.5 w-1.5 shrink-0">
-            <span className="absolute inset-0 animate-ping rounded-full bg-[var(--generation-accent)] motion-reduce:hidden" />
-            <span className="relative h-1.5 w-1.5 rounded-full bg-[var(--generation-accent)]" />
-          </span>
-          <span className="min-w-0 flex-1 truncate text-[11px] font-medium leading-none text-white/70">
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium leading-tight text-white/85">
             {label}
           </span>
-        </div>
-        {progressValue != null && (
-          <div className="mt-2 flex items-center gap-2.5">
-            <span className="w-[42px] shrink-0 font-mono text-[15px] font-semibold leading-none tabular-nums text-white">
+          {progressValue != null && (
+            <span className="shrink-0 font-mono text-[13px] font-semibold leading-none tabular-nums text-white">
               {progressValue}
               <span className="ml-0.5 align-super text-[9px] font-bold text-white/50">%</span>
             </span>
+          )}
+        </div>
+        {progressValue != null && (
+          <div
+            role="progressbar"
+            aria-label={label}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={progressValue}
+            className="mt-2.5 h-[5px] w-full overflow-hidden rounded-full bg-white/10"
+          >
             <div
-              role="progressbar"
-              aria-label={label}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={progressValue}
-              className="h-[3px] flex-1 overflow-hidden rounded-full bg-white/10"
-            >
-              <div
-                className="generation-status-fill h-full w-full rounded-full"
-                style={{ transform: `scaleX(${Math.max(0.02, progressValue / 100)})` }}
-              />
-            </div>
+              className="generation-status-fill h-full w-full rounded-full"
+              style={{ transform: `scaleX(${Math.max(0.02, progressValue / 100)})` }}
+            />
           </div>
         )}
       </div>

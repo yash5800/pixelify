@@ -10,6 +10,7 @@ const TOC = [
   { id: 'lineup', label: 'The lineup' },
   { id: 'upscaler', label: 'AI Image Upscaler' },
   { id: 'bgremove', label: 'Background Remover' },
+  { id: 'creative-suite', label: 'Creative Enhancement Suite' },
   { id: 'blog', label: 'Blog & Guides' },
   { id: 'requirements', label: 'Requirements' },
   { id: 'pricing', label: 'Pricing' },
@@ -44,19 +45,18 @@ export default function ProductsPage({ onTabChange }: Props) {
     <PageShell
       eyebrow="Products"
       title="Pixelify Products"
-      description="Two neural image tools and a publication, everything running locally in your browser,
+      description="Five neural image tools and a publication, everything running locally in your browser,
       free, with no account and no watermark."
-      updated="Last updated: October 12, 2026"
+      updated="Last updated: December 24, 2026"
       toc={TOC}
-      documentTitle="Pixelify Products: Upscaler, Background Remover & Guides"
-      metaDescription="The full Pixelify lineup: AI Image Upscaler (Vitality, Pixel-Dance,
-      Alpha-Satoru), Background Remover (Chopper), and the Blog & Guides: specs, formats and requirements."
+      documentTitle="Pixelify Products: Upscaler, Background Remover, Colorizer, Object Remover & Face Enhancer"
+      metaDescription="The full Pixelify lineup: AI Image Upscaler, Background Remover, Photo Colorizer, Object Remover and Face Enhancer — free, on-device in your browser, no account and no watermark. Specs, limits and pricing."
       onTabChange={onTabChange}
     >
       <Section id="lineup" num={1} title="The lineup">
         <P>
-          Pixelify is one site with three surfaces. The two tools share the same rules: your images
-          never leave your device, output is never watermarked, and there is no account to create.
+          Pixelify is one site with five tools and a publication. All five share the same rules: your
+          images never leave your device, output is never watermarked, and there is no account to create.
         </P>
         <UL
           items={[
@@ -67,6 +67,18 @@ export default function ProductsPage({ onTabChange }: Props) {
             <>
               <strong>Background Remover:</strong> automatic subject segmentation with a
               full canvas editor on top.
+            </>,
+            <>
+              <strong>Photo Colorizer:</strong> turn black-and-white and faded photos into colour
+              while keeping the original detail.
+            </>,
+            <>
+              <strong>Object Remover:</strong> brush over an unwanted object, person or blemish
+              and the area behind it is rebuilt.
+            </>,
+            <>
+              <strong>Face Enhancer:</strong> restore detail and sharpness to soft faces in old
+              or blurry photos.
             </>,
             <>
               <strong>Blog &amp; Guides:</strong> deep-dives on the models, the privacy story and
@@ -150,7 +162,29 @@ export default function ProductsPage({ onTabChange }: Props) {
         </Callout>
       </Section>
 
-      <Section id="blog" num={4} title="Blog & Guides">
+      <Section id="creative-suite" num={4} title="Creative Enhancement Suite">
+        <P>
+          Three more on-device tools for old and scanned photos. Each downloads its model once,
+          runs entirely in your browser, and is free with no account and no watermark.
+        </P>
+        <UL
+          items={[
+            'Photo Colorizer (Mjolnir, ~110 MB): predicts colour for black-and-white and faded photos while preserving the original luminance, grain and detail. Input up to 25 MB, longest side up to 2,560 px. Colour is predicted, not recovered.',
+            'Object Remover (Eren, ~101 MB): paint over an unwanted object, person or blemish and the model rebuilds the background behind it. Input up to 25 MB, longest side up to 3,072 px.',
+            'Face Enhancer (Visage, ~162 MB): a face detector aligns each face and the model restores detail, sharpness and natural skin texture. Input up to 25 MB, longest side up to 3,072 px. Restored faces can differ from the real person — keep the original scan.',
+          ]}
+        />
+        <Callout title="Try them">
+          <p>
+            Open the <a href="/photo-colorizer/">Photo Colorizer</a>,{' '}
+            <a href="/object-remover/">Object Remover</a> or{' '}
+            <a href="/face-enhancer/">Face Enhancer</a>. Full instructions are in the{' '}
+            <a href="/docs/">docs</a>.
+          </p>
+        </Callout>
+      </Section>
+
+      <Section id="blog" num={5} title="Blog & Guides">
         <P>
           The <a href="/blog/">blog</a> is where we write at length: how the models work, what
           super-resolution actually reconstructs versus invents, how WebGPU differs from WASM on
@@ -160,28 +194,31 @@ export default function ProductsPage({ onTabChange }: Props) {
         </P>
       </Section>
 
-      <Section id="requirements" num={5} title="Requirements">
+      <Section id="requirements" num={6} title="Requirements">
         <UL
           items={[
             'Any modern browser. WebGPU (Chrome/Edge 113+, Safari 17+ over HTTPS) gives full speed; everything else falls back to WebAssembly automatically.',
             'Firefox works via WASM. It is functional, but expect slower large-image runs.',
             'Mobile browsers are supported; WebAssembly is used there deliberately, because mobile WebGPU memory limits can crash the tab on large models.',
             'A desktop-class GPU and 8 GB+ RAM is recommended for 8× runs on large images; output is capped at 16,384 px per side regardless of hardware.',
-            'First visit downloads the model you pick (1.9MB to 67MB, or about 40MB for the remover). Your browser caches it, so subsequent visits start instantly.',
+            'First visit downloads the model you pick (1.9MB to 162MB depending on the tool). Your browser caches it, so subsequent visits start instantly.',
           ]}
         />
       </Section>
 
-      <Section id="pricing" num={6} title="Pricing">
+      <Section id="pricing" num={7} title="Pricing">
         <Callout title="Free, genuinely">
           <p>
-            Both tools are free with unlimited use: no credits, no subscription, no trial timer,
+            All five tools are free with unlimited use: no credits, no subscription, no trial timer,
             no watermark, no account. There is nothing to upgrade to, because the compute is yours.
+            See the <a href="/pricing/">pricing page</a> for the full terms and per-tool limits.
           </p>
         </Callout>
         <P>
           If the site ever changes that model, the <a href="/terms/">Terms of Service</a> will be
-          updated before any paid feature takes effect, and this page will say so plainly.
+          updated before any paid feature takes effect, and this page will say so plainly. Comparing
+          tools? See the <a href="/compare/">comparisons</a> and the{' '}
+          <a href="/restore-old-photos/">guide to restoring old scanned photos</a>.
         </P>
       </Section>
     </PageShell>

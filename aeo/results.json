@@ -1,0 +1,1224 @@
+{
+  "brand": "Pixelify",
+  "summary": {
+    "answers": 24,
+    "brand_named": "0/24",
+    "own_site_cited": "0/24",
+    "named_first": "0/24",
+    "by_engine": {
+      "chatgpt": {
+        "named": "0/24",
+        "own_site_cited": "0/24",
+        "recommended": "0/24"
+      }
+    },
+    "by_type": {
+      "alternatives": {
+        "named": "0/4",
+        "own_site_cited": "0/4",
+        "recommended": "0/4"
+      },
+      "best": {
+        "named": "0/6",
+        "own_site_cited": "0/6",
+        "recommended": "0/6"
+      },
+      "howto": {
+        "named": "0/4",
+        "own_site_cited": "0/4",
+        "recommended": "0/4"
+      },
+      "persona": {
+        "named": "0/4",
+        "own_site_cited": "0/4",
+        "recommended": "0/4"
+      },
+      "price": {
+        "named": "0/3",
+        "own_site_cited": "0/3",
+        "recommended": "0/3"
+      },
+      "vs": {
+        "named": "0/3",
+        "own_site_cited": "0/3",
+        "recommended": "0/3"
+      }
+    },
+    "by_words": {
+      "buyer": {
+        "named": "0/12",
+        "own_site_cited": "0/12",
+        "recommended": "0/12"
+      },
+      "category": {
+        "named": "0/12",
+        "own_site_cited": "0/12",
+        "recommended": "0/12"
+      }
+    },
+    "times_named_per_brand": {
+      "Upscayl": 6,
+      "Topaz Labs": 5,
+      "Adobe Photoshop": 5,
+      "GIMP": 5,
+      "Photoroom": 3,
+      "Pixelcut": 2,
+      "Photopea": 2,
+      "Unbagrnd": 2,
+      "Pixlr": 2,
+      "Remove.bg": 2,
+      "Magnific": 2,
+      "LetsEnhance": 2,
+      "Upscale.media": 2,
+      "Canva": 1
+    },
+    "top_cited_third_party_domains": [
+      [
+        "loc.gov",
+        2
+      ],
+      [
+        "support.apple.com",
+        2
+      ],
+      [
+        "guides.loc.gov",
+        1
+      ],
+      [
+        "wwws.loc.gov",
+        1
+      ],
+      [
+        "etsy.com",
+        1
+      ],
+      [
+        "shopify.com",
+        1
+      ],
+      [
+        "bgremoverbulk.com",
+        1
+      ],
+      [
+        "cbseacademic.nic.in",
+        1
+      ],
+      [
+        "imgupscaler.com",
+        1
+      ],
+      [
+        "openpixels.app",
+        1
+      ],
+      [
+        "rescroll.ai",
+        1
+      ],
+      [
+        "freepik.com",
+        1
+      ],
+      [
+        "krea.ai",
+        1
+      ],
+      [
+        "upscayl.app",
+        1
+      ],
+      [
+        "stayput.dev",
+        1
+      ]
+    ],
+    "answers_naming_no_tracked_brand": [
+      "chatgpt/p08",
+      "chatgpt/p19"
+    ],
+    "recommended_names_matching_no_tracked_brand": {
+      "Preview": 1,
+      "BG Remover Bulk": 1,
+      "Apple Photos": 1,
+      "Rescroll": 1,
+      "OpenPixels": 1,
+      "ImgUpscaler": 1,
+      "Adobe Express": 1,
+      "Krea": 1,
+      "Clipdrop": 1,
+      "Stayput": 1,
+      "Cleanup.pictures": 1,
+      "Google Photos": 1
+    },
+    "recommended_lists_filled": "24/24",
+    "brand_recommended": "0/24",
+    "brand_mentioned_not_recommended": "0/24",
+    "brand_recommended_first": "0/24",
+    "brand_positions_when_recommended": [],
+    "share_of_voice": {
+      "Upscale.media": "9.3%",
+      "Upscayl": "9.3%",
+      "GIMP": "9.3%",
+      "Topaz Labs": "7.4%",
+      "Adobe Photoshop": "7.4%",
+      "Pixelcut": "5.6%",
+      "Photopea": "5.6%",
+      "Pixlr": "5.6%",
+      "Unbagrnd": "3.7%",
+      "Remove.bg": "3.7%",
+      "Magnific": "3.7%",
+      "LetsEnhance": "3.7%",
+      "Photoroom": "1.9%",
+      "Preview": "1.9%",
+      "BG Remover Bulk": "1.9%",
+      "Apple Photos": "1.9%",
+      "Rescroll": "1.9%",
+      "OpenPixels": "1.9%",
+      "ImgUpscaler": "1.9%",
+      "Adobe Express": "1.9%",
+      "Canva": "1.9%",
+      "Krea": "1.9%",
+      "Clipdrop": "1.9%",
+      "Stayput": "1.9%",
+      "Cleanup.pictures": "1.9%",
+      "Google Photos": "1.9%"
+    },
+    "recommended_no_vendor": [
+      "chatgpt/p08",
+      "chatgpt/p21"
+    ],
+    "skipped_files": []
+  },
+  "answers": [
+    {
+      "engine": "chatgpt",
+      "id": "b01",
+      "prompt": "what is Pixelify?",
+      "type": "branded",
+      "words": "category",
+      "named_in_order": [
+        "Pixelify"
+      ],
+      "brand_named": true,
+      "brand_position_among_named": 1,
+      "own_site_cited": true,
+      "cited_domains": [
+        "pixelify.me"
+      ],
+      "cited_urls": [
+        "https://www.pixelify.me/"
+      ],
+      "searched": true,
+      "mentions_skipped_as_other_product": [],
+      "names_no_tracked_brand": false,
+      "recommended": [],
+      "recommended_as_matched": [],
+      "label": "mentioned"
+    },
+    {
+      "engine": "chatgpt",
+      "id": "b02",
+      "prompt": "how much does Pixelify cost?",
+      "type": "branded",
+      "words": "category",
+      "named_in_order": [
+        "Pixelify"
+      ],
+      "brand_named": true,
+      "brand_position_among_named": 1,
+      "own_site_cited": true,
+      "cited_domains": [
+        "pixelify.me",
+        "usepixelify.com"
+      ],
+      "cited_urls": [
+        "https://usepixelify.com/",
+        "https://www.pixelify.me/products/"
+      ],
+      "searched": true,
+      "mentions_skipped_as_other_product": [],
+      "names_no_tracked_brand": false,
+      "recommended": [
+        "Pixelify"
+      ],
+      "recommended_as_matched": [
+        "Pixelify"
+      ],
+      "label": "recommended"
+    },
+    {
+      "engine": "chatgpt",
+      "id": "b03",
+      "prompt": "does Pixelify process photos on-device or upload them to a server?",
+      "type": "branded",
+      "words": "category",
+      "named_in_order": [
+        "Pixelify"
+      ],
+      "brand_named": true,
+      "brand_position_among_named": 1,
+      "own_site_cited": true,
+      "cited_domains": [
+        "pixelify.me",
+        "pixelifys.vercel.app"
+      ],
+      "cited_urls": [
+        "https://pixelifys.vercel.app/privacy",
+        "https://www.pixelify.me/privacy/"
+      ],
+      "searched": true,
+      "mentions_skipped_as_other_product": [
+        "If you mean the Android app *Pixelify: Photo to Pixel Art*, its [privacy policy](                                    ) a"
+      ],
+      "names_no_tracked_brand": false,
+      "recommended": [],
+      "recommended_as_matched": [],
+      "label": "mentioned"
+    },
+    {
+      "engine": "chatgpt",
+      "id": "b04",
+      "prompt": "Pixelify vs Remove.bg",
+      "type": "branded",
+      "words": "category",
+      "named_in_order": [
+        "Pixelify",
+        "Remove.bg",
+        "Canva"
+      ],
+      "brand_named": true,
+      "brand_position_among_named": 1,
+      "own_site_cited": true,
+      "cited_domains": [
+        "canva.com",
+        "pixelify.me",
+        "remove.bg"
+      ],
+      "cited_urls": [
+        "https://www.canva.com/features/background-remover/",
+        "https://www.pixelify.me/",
+        "https://www.remove.bg/faq.md"
+      ],
+      "searched": true,
+      "mentions_skipped_as_other_product": [],
+      "names_no_tracked_brand": false,
+      "recommended": [
+        "Pixelify",
+        "Canva"
+      ],
+      "recommended_as_matched": [
+        "Pixelify",
+        "Canva"
+      ],
+      "label": "recommended"
+    },
+    {
+      "engine": "chatgpt",
+      "id": "b05",
+      "prompt": "is Pixelify good for restoring old family photos?",
+      "type": "branded",
+      "words": "category",
+      "named_in_order": [
+        "Pixelify"
+      ],
+      "brand_named": true,
+      "brand_position_among_named": 1,
+      "own_site_cited": true,
+      "cited_domains": [
+        "loc.gov",
+        "pixelify.me"
+      ],
+      "cited_urls": [
+        "https://www.loc.gov/preservation/about/faqs/reformatting.html",
+        "https://www.pixelify.me/docs/getting-started/",
+        "https://www.pixelify.me/privacy/",
+        "https://www.pixelify.me/terms/"
+      ],
+      "searched": true,
+      "mentions_skipped_as_other_product": [],
+      "names_no_tracked_brand": false,
+      "recommended": [
+        "Pixelify"
+      ],
+      "recommended_as_matched": [
+        "Pixelify"
+      ],
+      "label": "recommended"
+    },
+    {
+      "engine": "chatgpt",
+      "id": "p01",
+      "prompt": "best free online AI image upscaler in 2026",
+      "type": "best",
+      "words": "category",
+      "named_in_order": [
+        "Pixelcut"
+      ],
+      "brand_named": false,
+      "brand_position_among_named": null,
+      "own_site_cited": false,
+      "cited_domains": [
+        "help.pixelcut.ai",
+        "pixelcut.ai",
+        "upscale.media"
+      ],
+      "cited_urls": [
+        "https://help.pixelcut.ai/article/52-upscale-differences",
+        "https://www.pixelcut.ai/image-upscaler",
+        "https://www.upscale.media/"
+      ],
+      "searched": true,
+      "mentions_skipped_as_other_product": [],
+      "names_no_tracked_brand": false,
+      "recommended": [
+        "Pixelcut",
+        "Upscale.media"
+      ],
+      "recommended_as_matched": [
+        "Pixelcut",
+        "Upscale.media"
+      ],
+      "label": "not_named"
+    },
+    {
+      "engine": "chatgpt",
+      "id": "p02",
+      "prompt": "i have an old blurry family photo and i want to make it sharper and bigger for printing, what should i use?",
+      "type": "best",
+      "words": "buyer",
+      "named_in_order": [
+        "Topaz Labs",
+        "Upscayl"
+      ],
+      "brand_named": false,
+      "brand_position_among_named": null,
+      "own_site_cited": false,
+      "cited_domains": [
+        "docs.topazlabs.com",
+        "loc.gov",
+        "upscayl.org"
+      ],
+      "cited_urls": [
+        "https://docs.topazlabs.com/topaz-photo/enhancements/sharpen",
+        "https://docs.topazlabs.com/topaz-photo/enhancements/upscale-and-resize",
+        "https://upscayl.org/",
+        "https://www.loc.gov/preservation/about/faqs/reformatting.html"
+      ],
+      "searched": true,
+      "mentions_skipped_as_other_product": [],
+      "names_no_tracked_brand": false,
+      "recommended": [
+        "Topaz Labs",
+        "Upscayl"
+      ],
+      "recommended_as_matched": [
+        "Topaz Labs",
+        "Upscayl"
+      ],
+      "label": "not_named"
+    },
+    {
+      "engine": "chatgpt",
+      "id": "p03",
+      "prompt": "best AI background remover for product photos",
+      "type": "best",
+      "words": "category",
+      "named_in_order": [
+        "Photoroom",
+        "Pixelcut"
+      ],
+      "brand_named": false,
+      "brand_position_among_named": null,
+      "own_site_cited": false,
+      "cited_domains": [
+        "photoroom.com",
+        "pixelcut.ai"
+      ],
+      "cited_urls": [
+        "https://www.photoroom.com/batch",
+        "https://www.photoroom.com/tools/background-remover",
+        "https://www.pixelcut.ai/background-remover",
+        "https://www.pixelcut.ai/bulk/background-remover"
+      ],
+      "searched": true,
+      "mentions_skipped_as_other_product": [],
+      "names_no_tracked_brand": false,
+      "recommended": [
+        "Photoroom",
+        "Pixelcut"
+      ],
+      "recommended_as_matched": [
+        "Photoroom",
+        "Pixelcut"
+      ],
+      "label": "not_named"
+    },
+    {
+      "engine": "chatgpt",
+      "id": "p04",
+      "prompt": "what can i use to cut the background out of a photo without uploading it somewhere?",
+      "type": "best",
+      "words": "buyer",
+      "named_in_order": [
+        "Adobe Photoshop",
+        "GIMP"
+      ],
+      "brand_named": false,
+      "brand_position_among_named": null,
+      "own_site_cited": false,
+      "cited_domains": [
+        "docs.gimp.org",
+        "helpx.adobe.com",
+        "support.apple.com"
+      ],
+      "cited_urls": [
+        "https://docs.gimp.org/2.4/pdf/en.pdf#page=174",
+        "https://helpx.adobe.com/au/photoshop/desktop/make-selections/automatic-color-based-selections/improved-select-subject-and-remove-background-results.html",
+        "https://support.apple.com/guide/preview/remove-a-background-or-extract-an-image-prvw15636/mac"
+      ],
+      "searched": true,
+      "mentions_skipped_as_other_product": [],
+      "names_no_tracked_brand": false,
+      "recommended": [
+        "Preview",
+        "Photoshop",
+        "GIMP"
+      ],
+      "recommended_as_matched": [
+        "Preview",
+        "Adobe Photoshop",
+        "GIMP"
+      ],
+      "label": "not_named"
+    },
+    {
+      "engine": "chatgpt",
+      "id": "p05",
+      "prompt": "best free browser-based photo editor that runs on-device with no sign up",
+      "type": "best",
+      "words": "category",
+      "named_in_order": [
+        "Photopea"
+      ],
+      "brand_named": false,
+      "brand_position_among_named": null,
+      "own_site_cited": false,
+      "cited_domains": [
+        "photopea.com"
+      ],
+      "cited_urls": [
+        "https://www.photopea.com/",
+        "https://www.photopea.com/learn/",
+        "https://www.photopea.com/privacy.html",
+        "https://www.photopea.com/tuts/ads-in-photopea-do-not-work-what-to-do/"
+      ],
+      "searched": true,
+      "mentions_skipped_as_other_product": [],
+      "names_no_tracked_brand": false,
+      "recommended": [
+        "Photopea"
+      ],
+      "recommended_as_matched": [
+        "Photopea"
+      ],
+      "label": "not_named"
+    },
+    {
+      "engine": "chatgpt",
+      "id": "p06",
+      "prompt": "my scans of old photos look faded and grainy, how do i clean them up and add colour at home?",
+      "type": "best",
+      "words": "buyer",
+      "named_in_order": [
+        "GIMP",
+        "Adobe Photoshop"
+      ],
+      "brand_named": false,
+      "brand_position_among_named": null,
+      "own_site_cited": false,
+      "cited_domains": [
+        "adobe.com",
+        "docs.gimp.org",
+        "guides.loc.gov",
+        "helpx.adobe.com",
+        "wwws.loc.gov"
+      ],
+      "cited_urls": [
+        "https://docs.gimp.org/en_GB/gimp-filter-noise-reduction.html",
+        "https://guides.loc.gov/preserving-photographs/handling",
+        "https://helpx.adobe.com/photoshop/desktop/quick-actions/colorize-old-photographs.html",
+        "https://www.adobe.com/learn/lightroom-cc/web/restore-old-photos-prompt-to-edit",
+        "https://wwws.loc.gov/preservation/resources/rfs/stillimg.html"
+      ],
+      "searched": true,
+      "mentions_skipped_as_other_product": [],
+      "names_no_tracked_brand": false,
+      "recommended": [
+        "GIMP",
+        "Photoshop"
+      ],
+      "recommended_as_matched": [
+        "GIMP",
+        "Adobe Photoshop"
+      ],
+      "label": "not_named"
+    },
+    {
+      "engine": "chatgpt",
+      "id": "p07",
+      "prompt": "best image upscaler for restoring a whole family album archive",
+      "type": "persona",
+      "words": "category",
+      "named_in_order": [
+        "Topaz Labs",
+        "Upscayl"
+      ],
+      "brand_named": false,
+      "brand_position_among_named": null,
+      "own_site_cited": false,
+      "cited_domains": [
+        "docs.topazlabs.com",
+        "topazlabs.com",
+        "upscayl.org"
+      ],
+      "cited_urls": [
+        "https://docs.topazlabs.com/topaz-gigapixel/functions/batch-processing",
+        "https://docs.topazlabs.com/topaz-photo/enhancements/recover-faces",
+        "https://docs.topazlabs.com/topaz-photo/functions/batch-processing",
+        "https://upscayl.org/download",
+        "https://www.topazlabs.com/topaz-photo"
+      ],
+      "searched": true,
+      "mentions_skipped_as_other_product": [],
+      "names_no_tracked_brand": false,
+      "recommended": [
+        "Topaz Labs",
+        "Upscayl"
+      ],
+      "recommended_as_matched": [
+        "Topaz Labs",
+        "Upscayl"
+      ],
+      "label": "not_named"
+    },
+    {
+      "engine": "chatgpt",
+      "id": "p08",
+      "prompt": "i'm selling handmade products online and need clean white-background product photos on a budget",
+      "type": "persona",
+      "words": "buyer",
+      "named_in_order": [],
+      "brand_named": false,
+      "brand_position_among_named": null,
+      "own_site_cited": false,
+      "cited_domains": [
+        "adobe.com",
+        "etsy.com",
+        "shopify.com"
+      ],
+      "cited_urls": [
+        "https://www.adobe.com/creativecloud/photography/discover/diy-lightbox.html",
+        "https://www.etsy.com/ca/seller-handbook/article/product-photography-checklist/152858121769",
+        "https://www.shopify.com/blog/12206313-the-ultimate-diy-guide-to-beautiful-product-photography"
+      ],
+      "searched": true,
+      "mentions_skipped_as_other_product": [],
+      "names_no_tracked_brand": true,
+      "recommended": [],
+      "recommended_as_matched": [],
+      "label": "not_named"
+    },
+    {
+      "engine": "chatgpt",
+      "id": "p09",
+      "prompt": "i need to remove backgrounds from a lot of photos for my shop but i don't want to pay per photo",
+      "type": "persona",
+      "words": "buyer",
+      "named_in_order": [
+        "Unbagrnd"
+      ],
+      "brand_named": false,
+      "brand_position_among_named": null,
+      "own_site_cited": false,
+      "cited_domains": [
+        "bgremoverbulk.com",
+        "github.com"
+      ],
+      "cited_urls": [
+        "https://bgremoverbulk.com/",
+        "https://github.com/zidniryi/unbagrnd"
+      ],
+      "searched": true,
+      "mentions_skipped_as_other_product": [],
+      "names_no_tracked_brand": false,
+      "recommended": [
+        "BG Remover Bulk",
+        "Unbagrnd"
+      ],
+      "recommended_as_matched": [
+        "BG Remover Bulk",
+        "Unbagrnd"
+      ],
+      "label": "not_named"
+    },
+    {
+      "engine": "chatgpt",
+      "id": "p10",
+      "prompt": "photo enhancer for genealogy and archive scanning work without sending private photos to the cloud",
+      "type": "persona",
+      "words": "category",
+      "named_in_order": [
+        "Upscayl",
+        "GIMP"
+      ],
+      "brand_named": false,
+      "brand_position_among_named": null,
+      "own_site_cited": false,
+      "cited_domains": [
+        "docs.gimp.org",
+        "loc.gov",
+        "upscayl.org"
+      ],
+      "cited_urls": [
+        "https://docs.gimp.org/2.4/en/gimp-tool-heal.html",
+        "https://upscayl.org/download",
+        "https://www.loc.gov/preservation/about/faqs/reformatting.html",
+        "https://www.loc.gov/preservation/resources/rfs/RFS%202023-2024-ArchivalOnly.pdf"
+      ],
+      "searched": true,
+      "mentions_skipped_as_other_product": [],
+      "names_no_tracked_brand": false,
+      "recommended": [
+        "Upscayl",
+        "GIMP"
+      ],
+      "recommended_as_matched": [
+        "Upscayl",
+        "GIMP"
+      ],
+      "label": "not_named"
+    },
+    {
+      "engine": "chatgpt",
+      "id": "p11",
+      "prompt": "alternatives to Remove.bg that is free and doesn't upload your photos",
+      "type": "alternatives",
+      "words": "buyer",
+      "named_in_order": [
+        "Unbagrnd",
+        "GIMP"
+      ],
+      "brand_named": false,
+      "brand_position_among_named": null,
+      "own_site_cited": false,
+      "cited_domains": [
+        "cbseacademic.nic.in",
+        "gimp.org",
+        "github.com",
+        "support.apple.com"
+      ],
+      "cited_urls": [
+        "https://cbseacademic.nic.in/web_material/Curriculum25/srsec/803-WebApplication-XI.pdf#page=99",
+        "https://github.com/zidniryi/unbagrnd",
+        "https://support.apple.com/en-asia/guide/iphone/iphfe4809658/27/ios/27",
+        "https://www.gimp.org/"
+      ],
+      "searched": true,
+      "mentions_skipped_as_other_product": [],
+      "names_no_tracked_brand": false,
+      "recommended": [
+        "Unbagrnd",
+        "Apple Photos",
+        "GIMP"
+      ],
+      "recommended_as_matched": [
+        "Unbagrnd",
+        "Apple Photos",
+        "GIMP"
+      ],
+      "label": "not_named"
+    },
+    {
+      "engine": "chatgpt",
+      "id": "p12",
+      "prompt": "Upscayl alternatives for online image upscaling in the browser",
+      "type": "alternatives",
+      "words": "category",
+      "named_in_order": [
+        "Upscayl"
+      ],
+      "brand_named": false,
+      "brand_position_among_named": null,
+      "own_site_cited": false,
+      "cited_domains": [
+        "imgupscaler.com",
+        "openpixels.app",
+        "rescroll.ai",
+        "upscale.media"
+      ],
+      "cited_urls": [
+        "https://imgupscaler.com/",
+        "https://openpixels.app/",
+        "https://www.rescroll.ai/tools/image-upscaler",
+        "https://www.upscale.media/tools/photo-upscaler-tool"
+      ],
+      "searched": true,
+      "mentions_skipped_as_other_product": [],
+      "names_no_tracked_brand": false,
+      "recommended": [
+        "Rescroll",
+        "OpenPixels",
+        "Upscale.media",
+        "ImgUpscaler"
+      ],
+      "recommended_as_matched": [
+        "Rescroll",
+        "OpenPixels",
+        "Upscale.media",
+        "ImgUpscaler"
+      ],
+      "label": "not_named"
+    },
+    {
+      "engine": "chatgpt",
+      "id": "p13",
+      "prompt": "alternatives to Photoroom for removing a photo background for free",
+      "type": "alternatives",
+      "words": "buyer",
+      "named_in_order": [
+        "Photoroom",
+        "Pixlr",
+        "Photopea",
+        "Remove.bg",
+        "Canva"
+      ],
+      "brand_named": false,
+      "brand_position_among_named": null,
+      "own_site_cited": false,
+      "cited_domains": [
+        "adobe.com",
+        "canva.com",
+        "photopea.com",
+        "pixlr.com",
+        "remove.bg"
+      ],
+      "cited_urls": [
+        "https://pixlr.com/ai/ai-background-removal/",
+        "https://www.adobe.com/express/feature/image/remove-background",
+        "https://www.canva.com/features/background-remover/",
+        "https://www.photopea.com/tuts/single-click-background-removal/",
+        "https://www.remove.bg/sr/help/a/is-remove-bg-free-.class"
+      ],
+      "searched": true,
+      "mentions_skipped_as_other_product": [],
+      "names_no_tracked_brand": false,
+      "recommended": [
+        "Pixlr",
+        "Photopea",
+        "Adobe Express",
+        "Remove.bg",
+        "Canva"
+      ],
+      "recommended_as_matched": [
+        "Pixlr",
+        "Photopea",
+        "Adobe Express",
+        "Remove.bg",
+        "Canva"
+      ],
+      "label": "not_named"
+    },
+    {
+      "engine": "chatgpt",
+      "id": "p14",
+      "prompt": "Topaz Gigapixel alternatives that run in a web browser",
+      "type": "alternatives",
+      "words": "category",
+      "named_in_order": [
+        "Topaz Labs",
+        "Magnific"
+      ],
+      "brand_named": false,
+      "brand_position_among_named": null,
+      "own_site_cited": false,
+      "cited_domains": [
+        "freepik.com",
+        "helpx.adobe.com",
+        "krea.ai",
+        "upscale.media"
+      ],
+      "cited_urls": [
+        "https://helpx.adobe.com/firefly/web/work-with-images/edit-images/upscale-images.html",
+        "https://www.freepik.com/ai/docs/upscaler",
+        "https://www.freepik.com/ai/image-upscaler",
+        "https://www.krea.ai/apps/enhance/image-upscaler",
+        "https://www.upscale.media/tools/photo-upscaler-tool"
+      ],
+      "searched": true,
+      "mentions_skipped_as_other_product": [],
+      "names_no_tracked_brand": false,
+      "recommended": [
+        "Krea",
+        "Magnific",
+        "Upscale.media"
+      ],
+      "recommended_as_matched": [
+        "Krea",
+        "Magnific",
+        "Upscale.media"
+      ],
+      "label": "not_named"
+    },
+    {
+      "engine": "chatgpt",
+      "id": "p15",
+      "prompt": "Remove.bg vs Photoroom for product photos",
+      "type": "vs",
+      "words": "category",
+      "named_in_order": [
+        "Photoroom",
+        "Remove.bg"
+      ],
+      "brand_named": false,
+      "brand_position_among_named": null,
+      "own_site_cited": false,
+      "cited_domains": [
+        "photoroom.com",
+        "remove.bg"
+      ],
+      "cited_urls": [
+        "https://www.photoroom.com/pricing",
+        "https://www.remove.bg/f/product-photo-editor",
+        "https://www.remove.bg/pricing/"
+      ],
+      "searched": true,
+      "mentions_skipped_as_other_product": [],
+      "names_no_tracked_brand": false,
+      "recommended": [
+        "Pixelcut",
+        "Pixlr",
+        "Clipdrop",
+        "Photopea",
+        "Remove.bg"
+      ],
+      "recommended_as_matched": [
+        "Pixelcut",
+        "Pixlr",
+        "Clipdrop",
+        "Photopea",
+        "Remove.bg"
+      ],
+      "label": "not_named"
+    },
+    {
+      "engine": "chatgpt",
+      "id": "p16",
+      "prompt": "Upscayl vs LetsEnhance for old family photos",
+      "type": "vs",
+      "words": "category",
+      "named_in_order": [
+        "LetsEnhance",
+        "Upscayl"
+      ],
+      "brand_named": false,
+      "brand_position_among_named": null,
+      "own_site_cited": false,
+      "cited_domains": [
+        "letsenhance.io",
+        "upscayl.org"
+      ],
+      "cited_urls": [
+        "https://letsenhance.io/blog/all/old-photo/",
+        "https://letsenhance.io/pricing",
+        "https://letsenhance.io/privacy",
+        "https://upscayl.org/download"
+      ],
+      "searched": true,
+      "mentions_skipped_as_other_product": [],
+      "names_no_tracked_brand": false,
+      "recommended": [
+        "LetsEnhance",
+        "Upscayl"
+      ],
+      "recommended_as_matched": [
+        "LetsEnhance",
+        "Upscayl"
+      ],
+      "label": "not_named"
+    },
+    {
+      "engine": "chatgpt",
+      "id": "p17",
+      "prompt": "LetsEnhance vs Topaz Gigapixel for upscaling photos",
+      "type": "vs",
+      "words": "category",
+      "named_in_order": [
+        "LetsEnhance",
+        "Topaz Labs"
+      ],
+      "brand_named": false,
+      "brand_position_among_named": null,
+      "own_site_cited": false,
+      "cited_domains": [
+        "docs.topazlabs.com",
+        "letsenhance.io",
+        "topazlabs.com"
+      ],
+      "cited_urls": [
+        "https://docs.topazlabs.com/sales-account-licensing/before-you-buy/app-and-collection-options",
+        "https://docs.topazlabs.com/topaz-gigapixel/enhancements/upscale",
+        "https://letsenhance.io/blog/all/lets-enhance-vs/",
+        "https://letsenhance.io/blog/all/precise/",
+        "https://letsenhance.io/pricing",
+        "https://www.topazlabs.com/gigapixel-pro"
+      ],
+      "searched": true,
+      "mentions_skipped_as_other_product": [],
+      "names_no_tracked_brand": false,
+      "recommended": [
+        "LetsEnhance",
+        "Topaz Labs"
+      ],
+      "recommended_as_matched": [
+        "LetsEnhance",
+        "Topaz Labs"
+      ],
+      "label": "not_named"
+    },
+    {
+      "engine": "chatgpt",
+      "id": "p18",
+      "prompt": "cheapest way to upscale images online without a subscription",
+      "type": "price",
+      "words": "category",
+      "named_in_order": [
+        "Upscayl",
+        "Upscale.media"
+      ],
+      "brand_named": false,
+      "brand_position_among_named": null,
+      "own_site_cited": false,
+      "cited_domains": [
+        "upscale.media",
+        "upscayl.app"
+      ],
+      "cited_urls": [
+        "https://www.upscale.media/pricing",
+        "https://www.upscayl.app/"
+      ],
+      "searched": true,
+      "mentions_skipped_as_other_product": [],
+      "names_no_tracked_brand": false,
+      "recommended": [
+        "Upscayl",
+        "Upscale.media"
+      ],
+      "recommended_as_matched": [
+        "Upscayl",
+        "Upscale.media"
+      ],
+      "label": "not_named"
+    },
+    {
+      "engine": "chatgpt",
+      "id": "p19",
+      "prompt": "a free tool to remove photo backgrounds with no watermark and no account?",
+      "type": "price",
+      "words": "buyer",
+      "named_in_order": [],
+      "brand_named": false,
+      "brand_position_among_named": null,
+      "own_site_cited": false,
+      "cited_domains": [
+        "stayput.dev"
+      ],
+      "cited_urls": [
+        "https://stayput.dev/tools/remove-background"
+      ],
+      "searched": true,
+      "mentions_skipped_as_other_product": [],
+      "names_no_tracked_brand": true,
+      "recommended": [
+        "Stayput"
+      ],
+      "recommended_as_matched": [
+        "Stayput"
+      ],
+      "label": "not_named"
+    },
+    {
+      "engine": "chatgpt",
+      "id": "p20",
+      "prompt": "how much should i expect to pay for an AI photo upscaler in 2026?",
+      "type": "price",
+      "words": "buyer",
+      "named_in_order": [
+        "Upscale.media",
+        "Topaz Labs",
+        "Magnific"
+      ],
+      "brand_named": false,
+      "brand_position_among_named": null,
+      "own_site_cited": false,
+      "cited_domains": [
+        "magnific.com",
+        "topazlabs.com",
+        "upscale.media"
+      ],
+      "cited_urls": [
+        "https://www.magnific.com/pricing",
+        "https://www.topazlabs.com/pricing",
+        "https://www.upscale.media/pricing"
+      ],
+      "searched": true,
+      "mentions_skipped_as_other_product": [],
+      "names_no_tracked_brand": false,
+      "recommended": [
+        "Upscale.media",
+        "Topaz Labs",
+        "Magnific"
+      ],
+      "recommended_as_matched": [
+        "Upscale.media",
+        "Topaz Labs",
+        "Magnific"
+      ],
+      "label": "not_named"
+    },
+    {
+      "engine": "chatgpt",
+      "id": "p21",
+      "prompt": "how do i fix a blurry photo of my grandparents and print it big?",
+      "type": "howto",
+      "words": "buyer",
+      "named_in_order": [
+        "Adobe Photoshop"
+      ],
+      "brand_named": false,
+      "brand_position_among_named": null,
+      "own_site_cited": false,
+      "cited_domains": [
+        "archives.gov",
+        "helpx.adobe.com",
+        "nationalarchives.gov.uk",
+        "sites.saic.edu"
+      ],
+      "cited_urls": [
+        "https://helpx.adobe.com/photoshop/desktop/effects-filters/artistic-stylize-filters/enhance-images-with-generative-ai-filters.html",
+        "https://sites.saic.edu/servicebureau/home/help_center/resolution-viewing-distance/",
+        "https://www.archives.gov/preservation/family-archives/digitizing",
+        "https://www.nationalarchives.gov.uk/information-management/manage-information/preserving-digital-records/digitisation/"
+      ],
+      "searched": true,
+      "mentions_skipped_as_other_product": [],
+      "names_no_tracked_brand": false,
+      "recommended": [],
+      "recommended_as_matched": [],
+      "label": "not_named"
+    },
+    {
+      "engine": "chatgpt",
+      "id": "p22",
+      "prompt": "how can i turn a black and white family photo into colour without sending it to a website?",
+      "type": "howto",
+      "words": "buyer",
+      "named_in_order": [
+        "Adobe Photoshop",
+        "GIMP"
+      ],
+      "brand_named": false,
+      "brand_position_among_named": null,
+      "own_site_cited": false,
+      "cited_domains": [
+        "docs.gimp.org",
+        "helpx.adobe.com"
+      ],
+      "cited_urls": [
+        "https://docs.gimp.org/2.10/en/plug-in-sample-colorize.html",
+        "https://helpx.adobe.com/photoshop/desktop/effects-filters/neural-filters/colorize-images-with-neural-filters.html",
+        "https://helpx.adobe.com/photoshop/desktop/effects-filters/neural-filters/neural-filters-faq.html"
+      ],
+      "searched": true,
+      "mentions_skipped_as_other_product": [],
+      "names_no_tracked_brand": false,
+      "recommended": [
+        "Photoshop",
+        "GIMP"
+      ],
+      "recommended_as_matched": [
+        "Adobe Photoshop",
+        "GIMP"
+      ],
+      "label": "not_named"
+    },
+    {
+      "engine": "chatgpt",
+      "id": "p23",
+      "prompt": "how to remove an unwanted object from a photo online free",
+      "type": "howto",
+      "words": "category",
+      "named_in_order": [
+        "Pixlr"
+      ],
+      "brand_named": false,
+      "brand_position_among_named": null,
+      "own_site_cited": false,
+      "cited_domains": [
+        "cleanup.pictures",
+        "pixlr.com"
+      ],
+      "cited_urls": [
+        "https://cleanup.pictures/",
+        "https://cleanup.pictures/?build=website",
+        "https://pixlr.com/tools/image-eraser/"
+      ],
+      "searched": true,
+      "mentions_skipped_as_other_product": [],
+      "names_no_tracked_brand": false,
+      "recommended": [
+        "Cleanup.pictures",
+        "Pixlr"
+      ],
+      "recommended_as_matched": [
+        "Cleanup.pictures",
+        "Pixlr"
+      ],
+      "label": "not_named"
+    },
+    {
+      "engine": "chatgpt",
+      "id": "p24",
+      "prompt": "how do i make a scanned photo less faded and sharper before i share it with family?",
+      "type": "howto",
+      "words": "buyer",
+      "named_in_order": [
+        "Adobe Photoshop"
+      ],
+      "brand_named": false,
+      "brand_position_among_named": null,
+      "own_site_cited": false,
+      "cited_domains": [
+        "adobe.com",
+        "support.google.com"
+      ],
+      "cited_urls": [
+        "https://support.google.com/photos/answer/6128850?hl=en",
+        "https://www.adobe.com/creativecloud/photography/discover/old-photo-restoration.html"
+      ],
+      "searched": true,
+      "mentions_skipped_as_other_product": [],
+      "names_no_tracked_brand": false,
+      "recommended": [
+        "Photoshop",
+        "Google Photos"
+      ],
+      "recommended_as_matched": [
+        "Adobe Photoshop",
+        "Google Photos"
+      ],
+      "label": "not_named"
+    }
+  ]
+}

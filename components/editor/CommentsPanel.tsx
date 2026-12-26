@@ -49,7 +49,7 @@ export default function CommentsPanel({
   return (
     <aside
       aria-label="Comments"
-      className="z-20 flex w-[280px] shrink-0 flex-col border-l border-[#262626] bg-[#141414] text-white lg:w-[310px]"
+      className="z-20 flex w-[280px] shrink-0 flex-col border-l border-[#262626] bg-[#141414] text-white lg:w-[360px]"
     >
       <div className="flex items-center justify-between border-b border-[#262626] px-4 py-3">
         <div className="flex items-center gap-2">

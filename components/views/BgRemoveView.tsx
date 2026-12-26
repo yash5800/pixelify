@@ -42,7 +42,7 @@ export default function BgRemoveView() {
   );
 
   return (
-    <div className={`px-design-page flex w-full min-h-screen bg-[#090909] text-white ${bgJobs.length > 0 ? 'flex-col' : 'flex-col gap-8 px-2'}`}>
+    <div className={`px-design-page flex w-full min-h-[calc(100vh-72px)] bg-[#090909] text-white ${bgJobs.length > 0 ? 'flex-col' : 'flex-col gap-8 px-2'}`}>
       {bgJobs.length === 0 && <DeviceRecommendationNotice tool="bg_remove" />}
 
       <div className={bgJobs.length > 0 ? 'w-full min-w-0' : 'mx-auto w-full max-w-[1280px] px-2 sm:px-4 lg:px-6'}>

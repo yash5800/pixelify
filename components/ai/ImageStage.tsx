@@ -1,6 +1,7 @@
 'use client';
 
-import type { CSSProperties, PointerEventHandler, ReactNode, RefObject } from 'react';
+import { useState, type CSSProperties, type PointerEventHandler, type ReactNode, type RefObject } from 'react';
+import { STAGE_ARTBOARD_CLASS, useFitSize } from '@/components/StageShell';
 
 interface ImageStageProps {
   src: string;
@@ -20,9 +21,11 @@ interface ImageStageProps {
 }
 
 /**
- * Shared media stage. The in-flow image defines the exact rendered bounds, so
- * every overlay (mask canvas, boxes, cursor) can map client coordinates with a
- * single scale factor instead of guessing at letterboxing.
+ * Shared media stage, BG-Remover style: the image is fitted into the
+ * stage (scaled up or down to fill it, 8px inset inside the stage's
+ * own padding) as an explicit-size artboard, so every overlay (mask
+ * canvas, boxes, cursor) maps client coordinates against the exact
+ * rendered image bounds with a single scale factor.
  */
 export default function ImageStage({
   src,
@@ -40,11 +43,15 @@ export default function ImageStage({
   onPointerEnter,
   onPointerLeave,
 }: ImageStageProps) {
+  const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
+  const [rootRef, fit] = useFitSize(natural?.w, natural?.h);
+
   return (
     <div
+      ref={rootRef}
       role={ariaLabel ? 'group' : undefined}
       aria-label={ariaLabel}
-      className={`relative inline-block max-w-full touch-none select-none overflow-hidden rounded-[15px] bg-[#090909] ${className}`}
+      className={`relative flex h-full w-full touch-none select-none items-center justify-center ${className}`}
       style={{ cursor, ...style }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
@@ -53,15 +60,21 @@ export default function ImageStage({
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
     >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        ref={imageRef}
-        src={src}
-        alt={alt}
-        draggable={false}
-        className="pointer-events-none block h-auto max-h-[52vh] w-auto max-w-full sm:max-h-[min(828px,calc(88vh-2rem))]"
-      />
-      {children}
+      <div
+        className={STAGE_ARTBOARD_CLASS}
+        style={fit ? { width: fit.w, height: fit.h } : undefined}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          ref={imageRef}
+          src={src}
+          alt={alt}
+          draggable={false}
+          onLoad={(e) => setNatural({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
+          className={fit ? 'block h-full w-full' : 'block h-auto max-h-full w-auto max-w-full'}
+        />
+        {children}
+      </div>
     </div>
   );
 }

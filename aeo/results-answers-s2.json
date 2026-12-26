@@ -1,0 +1,402 @@
+{
+  "brand": "Pixelify",
+  "summary": {
+    "answers": 10,
+    "brand_named": "0/10",
+    "own_site_cited": "0/10",
+    "named_first": "0/10",
+    "by_engine": {
+      "chatgpt": {
+        "named": "0/10",
+        "own_site_cited": "0/10"
+      }
+    },
+    "by_type": {
+      "alternatives": {
+        "named": "0/4",
+        "own_site_cited": "0/4"
+      },
+      "price": {
+        "named": "0/3",
+        "own_site_cited": "0/3"
+      },
+      "vs": {
+        "named": "0/3",
+        "own_site_cited": "0/3"
+      }
+    },
+    "by_words": {
+      "buyer": {
+        "named": "0/4",
+        "own_site_cited": "0/4"
+      },
+      "category": {
+        "named": "0/6",
+        "own_site_cited": "0/6"
+      }
+    },
+    "times_named_per_brand": {
+      "Upscayl": 3,
+      "Pixelcut": 2,
+      "Topaz Labs": 2,
+      "Unbagrnd": 1,
+      "GIMP": 1,
+      "Pixlr": 1,
+      "Photoroom": 1,
+      "Canva": 1,
+      "Remove.bg": 1,
+      "Adobe Photoshop": 1,
+      "LetsEnhance": 1
+    },
+    "top_cited_third_party_domains": [
+      [
+        "openpixels.app",
+        2
+      ],
+      [
+        "velmet44.github.io",
+        1
+      ],
+      [
+        "rescroll.ai",
+        1
+      ],
+      [
+        "waifu2x.net",
+        1
+      ],
+      [
+        "microsoft.com",
+        1
+      ],
+      [
+        "support.microsoft.com",
+        1
+      ],
+      [
+        "petapixel.com",
+        1
+      ],
+      [
+        "fal.ai",
+        1
+      ],
+      [
+        "freeupscaler.app",
+        1
+      ],
+      [
+        "stayput.dev",
+        1
+      ]
+    ],
+    "answers_naming_no_tracked_brand": [
+      "chatgpt/p18",
+      "chatgpt/p19"
+    ],
+    "recommended_names_matching_no_tracked_brand": {},
+    "recommended_lists_filled": "0/10",
+    "skipped_files": []
+  },
+  "answers": [
+    {
+      "engine": "chatgpt",
+      "id": "p11",
+      "prompt": "alternatives to Remove.bg that is free and doesn't upload your photos",
+      "type": "alternatives",
+      "words": "buyer",
+      "named_in_order": [
+        "Unbagrnd",
+        "GIMP"
+      ],
+      "brand_named": false,
+      "brand_position_among_named": null,
+      "own_site_cited": false,
+      "cited_domains": [
+        "docs.gimp.org",
+        "gimp.org",
+        "github.com",
+        "velmet44.github.io"
+      ],
+      "cited_urls": [
+        "https://docs.gimp.org/3.0/en/gimp-tool-foreground-select.html",
+        "https://github.com/gserect-gif/cutout-app",
+        "https://github.com/zidniryi/unbagrnd",
+        "https://velmet44.github.io/rmbg/",
+        "https://www.gimp.org/"
+      ],
+      "searched": true,
+      "mentions_skipped_as_other_product": [],
+      "names_no_tracked_brand": false,
+      "recommended": null,
+      "label": null
+    },
+    {
+      "engine": "chatgpt",
+      "id": "p12",
+      "prompt": "Upscayl alternatives for online image upscaling in the browser",
+      "type": "alternatives",
+      "words": "category",
+      "named_in_order": [
+        "Upscayl",
+        "Pixelcut"
+      ],
+      "brand_named": false,
+      "brand_position_among_named": null,
+      "own_site_cited": false,
+      "cited_domains": [
+        "help.pixelcut.ai",
+        "openpixels.app",
+        "pixelcut.ai",
+        "rescroll.ai",
+        "upscale.media",
+        "waifu2x.net"
+      ],
+      "cited_urls": [
+        "https://help.pixelcut.ai/article/52-upscale-differences",
+        "https://openpixels.app/",
+        "https://www.pixelcut.ai/image-upscaler",
+        "https://www.rescroll.ai/tools/image-upscaler",
+        "https://www.upscale.media/",
+        "https://www.upscale.media/tools/ai-image-upscaler",
+        "https://www.waifu2x.net/?lang=en"
+      ],
+      "searched": true,
+      "mentions_skipped_as_other_product": [],
+      "names_no_tracked_brand": false,
+      "recommended": null,
+      "label": null
+    },
+    {
+      "engine": "chatgpt",
+      "id": "p13",
+      "prompt": "alternatives to Photoroom for removing a photo background for free",
+      "type": "alternatives",
+      "words": "buyer",
+      "named_in_order": [
+        "Pixlr"
+      ],
+      "brand_named": false,
+      "brand_position_among_named": null,
+      "own_site_cited": false,
+      "cited_domains": [
+        "microsoft.com",
+        "pixlr.com",
+        "support.microsoft.com"
+      ],
+      "cited_urls": [
+        "https://pixlr.com/ai/ai-background-removal/",
+        "https://support.microsoft.com/en-us/windows/apps/photos/edit-photos-and-videos-in-windows?preview=true",
+        "https://www.microsoft.com/en-us/microsoft-365/microsoft-Designer/"
+      ],
+      "searched": true,
+      "mentions_skipped_as_other_product": [],
+      "names_no_tracked_brand": false,
+      "recommended": null,
+      "label": null
+    },
+    {
+      "engine": "chatgpt",
+      "id": "p14",
+      "prompt": "Topaz Gigapixel alternatives that run in a web browser",
+      "type": "alternatives",
+      "words": "category",
+      "named_in_order": [
+        "Pixelcut"
+      ],
+      "brand_named": false,
+      "brand_position_among_named": null,
+      "own_site_cited": false,
+      "cited_domains": [
+        "adobe.com",
+        "help.pixelcut.ai",
+        "letsenhance.io",
+        "openpixels.app",
+        "pixelcut.ai",
+        "upscale.media"
+      ],
+      "cited_urls": [
+        "https://help.pixelcut.ai/article/52-upscale-differences",
+        "https://letsenhance.io/upscaler",
+        "https://openpixels.app/",
+        "https://www.adobe.com/products/photoshop/image-upscaler.html",
+        "https://www.pixelcut.ai/image-upscaler",
+        "https://www.upscale.media/tools/photo-upscaler-tool"
+      ],
+      "searched": true,
+      "mentions_skipped_as_other_product": [],
+      "names_no_tracked_brand": false,
+      "recommended": null,
+      "label": null
+    },
+    {
+      "engine": "chatgpt",
+      "id": "p15",
+      "prompt": "Remove.bg vs Photoroom for product photos",
+      "type": "vs",
+      "words": "category",
+      "named_in_order": [
+        "Photoroom",
+        "Canva",
+        "Remove.bg"
+      ],
+      "brand_named": false,
+      "brand_position_among_named": null,
+      "own_site_cited": false,
+      "cited_domains": [
+        "canva.com",
+        "help.photoroom.com",
+        "photoroom.com",
+        "remove.bg"
+      ],
+      "cited_urls": [
+        "https://help.photoroom.com/en/articles/12918772-make-pro-product-photos-with-product-beautifier-web-app",
+        "https://www.canva.com/features/bulk-background-remover/",
+        "https://www.photoroom.com/pricing",
+        "https://www.photoroom.com/tools/product-beautifier",
+        "https://www.remove.bg/faq.md"
+      ],
+      "searched": true,
+      "mentions_skipped_as_other_product": [],
+      "names_no_tracked_brand": false,
+      "recommended": null,
+      "label": null
+    },
+    {
+      "engine": "chatgpt",
+      "id": "p16",
+      "prompt": "Upscayl vs LetsEnhance for old family photos",
+      "type": "vs",
+      "words": "category",
+      "named_in_order": [
+        "Upscayl"
+      ],
+      "brand_named": false,
+      "brand_position_among_named": null,
+      "own_site_cited": false,
+      "cited_domains": [
+        "github.com",
+        "help.letsenhance.io",
+        "letsenhance.io"
+      ],
+      "cited_urls": [
+        "https://github.com/upscayl/upscayl",
+        "https://help.letsenhance.io/en/article/which-lets-enhance-model-should-you-use-6fkodr/",
+        "https://letsenhance.io/pricing",
+        "https://letsenhance.io/restore-old-photos"
+      ],
+      "searched": true,
+      "mentions_skipped_as_other_product": [],
+      "names_no_tracked_brand": false,
+      "recommended": null,
+      "label": null
+    },
+    {
+      "engine": "chatgpt",
+      "id": "p17",
+      "prompt": "LetsEnhance vs Topaz Gigapixel for upscaling photos",
+      "type": "vs",
+      "words": "category",
+      "named_in_order": [
+        "Topaz Labs",
+        "Adobe Photoshop"
+      ],
+      "brand_named": false,
+      "brand_position_among_named": null,
+      "own_site_cited": false,
+      "cited_domains": [
+        "letsenhance.io",
+        "petapixel.com",
+        "topazlabs.com"
+      ],
+      "cited_urls": [
+        "https://letsenhance.io/blog/all/lets-enhance-vs/",
+        "https://letsenhance.io/pricing",
+        "https://petapixel.com/2026/07/08/6-best-image-upscalers-tested-photo-upscaling-without-the-plastic-look/",
+        "https://www.topazlabs.com/pricing",
+        "https://www.topazlabs.com/topaz-gigapixel"
+      ],
+      "searched": true,
+      "mentions_skipped_as_other_product": [],
+      "names_no_tracked_brand": false,
+      "recommended": null,
+      "label": null
+    },
+    {
+      "engine": "chatgpt",
+      "id": "p18",
+      "prompt": "cheapest way to upscale images online without a subscription",
+      "type": "price",
+      "words": "category",
+      "named_in_order": [],
+      "brand_named": false,
+      "brand_position_among_named": null,
+      "own_site_cited": false,
+      "cited_domains": [
+        "fal.ai",
+        "freeupscaler.app"
+      ],
+      "cited_urls": [
+        "https://fal.ai/tools/image-upscaler",
+        "https://freeupscaler.app/image-upscaler"
+      ],
+      "searched": true,
+      "mentions_skipped_as_other_product": [],
+      "names_no_tracked_brand": true,
+      "recommended": null,
+      "label": null
+    },
+    {
+      "engine": "chatgpt",
+      "id": "p19",
+      "prompt": "a free tool to remove photo backgrounds with no watermark and no account?",
+      "type": "price",
+      "words": "buyer",
+      "named_in_order": [],
+      "brand_named": false,
+      "brand_position_among_named": null,
+      "own_site_cited": false,
+      "cited_domains": [
+        "stayput.dev"
+      ],
+      "cited_urls": [
+        "https://stayput.dev/tools/remove-background"
+      ],
+      "searched": true,
+      "mentions_skipped_as_other_product": [],
+      "names_no_tracked_brand": true,
+      "recommended": null,
+      "label": null
+    },
+    {
+      "engine": "chatgpt",
+      "id": "p20",
+      "prompt": "how much should i expect to pay for an AI photo upscaler in 2026?",
+      "type": "price",
+      "words": "buyer",
+      "named_in_order": [
+        "Upscayl",
+        "LetsEnhance",
+        "Topaz Labs"
+      ],
+      "brand_named": false,
+      "brand_position_among_named": null,
+      "own_site_cited": false,
+      "cited_domains": [
+        "github.com",
+        "letsenhance.io",
+        "topazlabs.com"
+      ],
+      "cited_urls": [
+        "https://github.com/upscayl/upscayl",
+        "https://letsenhance.io/pricing",
+        "https://www.topazlabs.com/pricing"
+      ],
+      "searched": true,
+      "mentions_skipped_as_other_product": [],
+      "names_no_tracked_brand": false,
+      "recommended": null,
+      "label": null
+    }
+  ]
+}

@@ -12,7 +12,7 @@ export async function generateMetadata({
   params: { lang: string };
 }): Promise<Metadata> {
   return {
-    title: 'Photo Colorizer: AI Photo Colorization, On-Device | Pixelify',
+    title: 'Photo Colorizer: AI Photo Colorization, On-Device | Pixelify.me',
     description:
       'Mjolnir Model predicts natural color for black-and-white and faded photographs while preserving the original detail. Runs privately in your browser.',
     alternates: { canonical: `/${params.lang}/photo-colorizer/` },

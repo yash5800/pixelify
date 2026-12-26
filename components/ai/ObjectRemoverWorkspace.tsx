@@ -32,6 +32,8 @@ import AiGenerationOverlay from '@/components/ai/AiGenerationOverlay';
 import ErrorNote from '@/components/ai/ErrorNote';
 import AiWorkspaceFrame from '@/components/ai/AiWorkspaceFrame';
 import AiActionBar from '@/components/ai/AiActionBar';
+import Footer from '@/components/Footer';
+import { TuneSlider } from '@/components/TuneControls';
 import { useHeadlineCycle } from '@/components/ai/landing/useHeadlineCycle';
 import {
   runObjectRemover,
@@ -47,7 +49,7 @@ import {
   type Rect,
 } from '@/utils/ai/image';
 import { createAiProgressTicker, type AiProgressTicker } from '@/utils/ai/progress';
-import { playSuccessChime, primeAudio } from '@/utils/notifications';
+import { notifyTaskCompleted, primeAudio } from '@/utils/notifications';
 import { awardPoint } from '@/lib/visitor';
 
 const MASK_COLOR = '#0099ff';
@@ -205,7 +207,7 @@ interface ObjectRemoverWorkspaceProps {
 
 export default function ObjectRemoverWorkspace({ initialFile, onApplyToCanvas, inlineMode, landing }: ObjectRemoverWorkspaceProps = {}) {
   const meta = AI_TOOLS.objectRemover;
-  const { addToast, setAiWorkspaceEditing } = useApp();
+  const { addToast, setAiWorkspaceEditing, navigateTo } = useApp();
   const {
     jobs,
     selectedId,
@@ -687,7 +689,7 @@ export default function ObjectRemoverWorkspace({ initialFile, onApplyToCanvas, i
           return next;
         });
         addToast('success', 'Object removed.');
-        playSuccessChime();
+        notifyTaskCompleted();
       } catch (runError) {
         progress.stop();
         if ((runError as { name?: string })?.name === 'AbortError') {
@@ -772,6 +774,7 @@ export default function ObjectRemoverWorkspace({ initialFile, onApplyToCanvas, i
   if (!activeJob) {
     return (
       <div className="w-full">
+        <div className="mx-auto w-full max-w-[1280px] px-2 sm:px-4 lg:px-6">
         <AiStudioUpload
           title={<ObjectHeadline />}
           lede="Brush over anything you want gone. Pixelify rebuilds the surface underneath, locally, in full resolution."
@@ -801,7 +804,9 @@ export default function ObjectRemoverWorkspace({ initialFile, onApplyToCanvas, i
           maxSizeMB={meta.maxFileMB}
           trust={['Runs locally', 'Full resolution', 'Free to try']}
         />
+        </div>
         {landing}
+        <Footer onTabChange={navigateTo} />
       </div>
     );
   }
@@ -834,7 +839,6 @@ export default function ObjectRemoverWorkspace({ initialFile, onApplyToCanvas, i
 
   return (
     <AiWorkspaceFrame
-      workspace="object-remover"
       onApplyToCanvas={onApplyToCanvas}
       inlineMode={inlineMode}
       resultCanvas={activeJob.result?.canvas ?? null}
@@ -854,6 +858,8 @@ export default function ObjectRemoverWorkspace({ initialFile, onApplyToCanvas, i
       onAddFiles={handleAddFiles}
       accept={AI_ACCEPTED_TYPES}
       onReset={handleReset}
+      resetDisabled={brushSize === DEFAULT_BRUSH_SIZE}
+      onExport={handleDownload}
       stage={
         viewingResult && activeJob.result ? (
           <CompareSlider
@@ -912,36 +918,31 @@ export default function ObjectRemoverWorkspace({ initialFile, onApplyToCanvas, i
       panel={
         <>
           <RailSection>
-            <p className="mb-4 flex items-start gap-1.5 text-[12px] font-normal leading-[1.4] tracking-[-0.12px] text-[#999999]">
+            <p className="flex items-start gap-1.5 text-[12px] leading-[1.55] text-[#8e8e94]">
               <Info size={12} className="mt-0.5 shrink-0 text-[#999999]" />
               Paint over the object. Include a little of the surrounding area
               for a cleaner blend.
             </p>
 
-            <label className="block">
-              <span className="flex items-center justify-between text-[13px] font-medium tracking-[-0.13px] text-[#999999]">
-                <span>Brush size</span>
-                <span className="tabular-nums text-[#ffffff]">{brushSize}px</span>
-              </span>
-              <input
-                type="range"
-                min={8}
-                max={120}
-                step={2}
-                value={brushSize}
-                disabled={processing}
-                onChange={(event) => setBrushSize(Number(event.target.value))}
-                className="ai-range mt-2"
-              />
-            </label>
+            <TuneSlider
+              id="object-brush-size"
+              label="Brush size"
+              value={brushSize}
+              min={8}
+              max={120}
+              step={2}
+              valueLabel={`${brushSize}px`}
+              disabled={Boolean(processing)}
+              onChange={setBrushSize}
+            />
 
-            <div className="mt-4 grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-3 gap-2">
               <button
                 type="button"
                 onClick={undo}
                 disabled={strokeCount === 0 || processing}
                 title="Undo the last brush stroke"
-                className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#1c1c1c] text-[13px] font-medium tracking-[-0.13px] text-[#ffffff] transition-colors hover:bg-[#262626] disabled:pointer-events-none disabled:opacity-30"
+                className="inline-flex h-[36px] cursor-pointer items-center justify-center gap-1.5 rounded-[8px] bg-[#1b1b1e] text-[13px] font-medium text-white transition-colors hover:bg-[#202024] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/25 disabled:pointer-events-none disabled:opacity-30"
               >
                 <Undo2 size={13} />
                 Undo
@@ -951,7 +952,7 @@ export default function ObjectRemoverWorkspace({ initialFile, onApplyToCanvas, i
                 onClick={redo}
                 disabled={redoCount === 0 || processing}
                 title="Redo the last undone stroke"
-                className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#1c1c1c] text-[13px] font-medium tracking-[-0.13px] text-[#ffffff] transition-colors hover:bg-[#262626] disabled:pointer-events-none disabled:opacity-30"
+                className="inline-flex h-[36px] cursor-pointer items-center justify-center gap-1.5 rounded-[8px] bg-[#1b1b1e] text-[13px] font-medium text-white transition-colors hover:bg-[#202024] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/25 disabled:pointer-events-none disabled:opacity-30"
               >
                 <Redo2 size={13} />
                 Redo
@@ -961,7 +962,7 @@ export default function ObjectRemoverWorkspace({ initialFile, onApplyToCanvas, i
                 onClick={clearMask}
                 disabled={strokeCount === 0 || processing}
                 title="Clear the whole mask"
-                className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#1c1c1c] text-[13px] font-medium tracking-[-0.13px] text-[#ffffff] transition-colors hover:bg-[#262626] disabled:pointer-events-none disabled:opacity-30"
+                className="inline-flex h-[36px] cursor-pointer items-center justify-center gap-1.5 rounded-[8px] bg-[#1b1b1e] text-[13px] font-medium text-white transition-colors hover:bg-[#202024] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/25 disabled:pointer-events-none disabled:opacity-30"
               >
                 <Trash2 size={13} />
                 Clear
@@ -974,20 +975,10 @@ export default function ObjectRemoverWorkspace({ initialFile, onApplyToCanvas, i
       }
       action={
         <AiActionBar
-          primaryLabel={
-            viewingResult
-              ? 'Download'
-              : hasResult
-                ? 'Remove again'
-                : 'Remove object'
-          }
-          primaryIcon={viewingResult ? Download : Wand2}
-          onPrimary={
-            viewingResult ? () => handleDownload('png') : handleRun
-          }
-          primaryDisabled={
-            viewingResult ? false : !canRun
-          }
+          primaryLabel={hasResult ? 'Remove again' : 'Remove object'}
+          primaryIcon={Wand2}
+          onPrimary={handleRun}
+          primaryDisabled={!canRun}
           busy={Boolean(processing)}
           busyLabel="Removing…"
           onCancel={processing ? cancelRun : undefined}
@@ -1001,12 +992,6 @@ export default function ObjectRemoverWorkspace({ initialFile, onApplyToCanvas, i
           secondaryIcon={isEditing ? Eye : Pencil}
           onSecondary={hasResult ? toggleEditing : undefined}
           secondaryDisabled={otherProcessing}
-          onDownloadAs={viewingResult ? handleDownload : undefined}
-          hint={
-            viewingResult || hasMask
-              ? undefined
-              : 'Paint over the object to enable removal.'
-          }
         />
       }
     />

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { Crop as CropIcon } from 'lucide-react';
 import GenerationOverlay, { GENERATION_FADE_MS } from './GenerationOverlay';
+import StageShell from './StageShell';
 import { useTranslation } from '@/locales';
 import FabricImageEditor, {
   FabricEditMode,
@@ -478,8 +479,8 @@ export default function BGComparator({
     if (rw && rh) artboardRatio = rw / rh;
   }
 
-  const maxW = Math.max(200, containerSize.width - 48);
-  const maxH = Math.max(200, containerSize.height - 48);
+  const maxW = Math.max(200, containerSize.width - 16);
+  const maxH = Math.max(200, containerSize.height - 16);
 
   let artboardDisplayWidth = maxW;
   let artboardDisplayHeight = Math.round(maxW / artboardRatio);
@@ -1056,11 +1057,11 @@ export default function BGComparator({
   };
 
   return (
-    <div className="relative w-full flex flex-col items-center justify-center select-none">
+    <div className="relative flex w-full flex-col items-center justify-center select-none lg:min-h-0 lg:flex-1">
       {/* =========================================================
           STAGE CONTAINER (WORKSPACE MATTE)
          ========================================================= */}
-      <div
+      <StageShell
         ref={containerRef}
         onClick={() => {
           if (!hasPannedRef.current) onSelectLayer?.(null);
@@ -1070,10 +1071,9 @@ export default function BGComparator({
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
         onWheel={handleWheel}
-        className={`relative h-[460px] w-full rounded-3xl overflow-hidden border border-white/[0.08] shadow-2xl flex items-center justify-center p-4 sm:h-[540px] sm:p-6 lg:h-[640px] transition-all duration-300 isolate bg-[#0d0f17] select-none ${canPanStage
-            ? isPanning ? 'cursor-grabbing' : 'cursor-grab'
-            : ''
-          }`}
+        padClass="p-2"
+        cursorClass={canPanStage ? isPanning ? 'cursor-grabbing' : 'cursor-grab' : ''}
+        className="h-[460px] w-full sm:h-[540px] lg:flex-1 lg:min-h-0 transition-all duration-300"
       >
         {/* Clean, authentic stage canvas without artificial dot or pixel overlays */}
 
@@ -1095,8 +1095,7 @@ export default function BGComparator({
                 </span>
               ) : isCutoutActive ? (
                 <span className={`flex items-center gap-1.5 ${cutoutTool === 'erase' ? 'text-[#ff5577]' : 'text-[#22c55e]'}`}>
-                  <span className={`h-2 w-2 rounded-full animate-pulse ${cutoutTool === 'erase' ? 'bg-[#ff5577]' : 'bg-[#22c55e]'}`} />
-                  {cutoutTool === 'erase' ? '✂️ Erase Brush Active' : '✦ Restore Brush Active'}
+                  {cutoutTool === 'erase' ? 'Erase Brush Active' : 'Restore Brush Active'}
                 </span>
               ) : isCompareMode ? (
                 <span className="flex items-center gap-1.5 text-[#0099ff]">
@@ -1122,23 +1121,6 @@ export default function BGComparator({
             </div>
           )}
 
-          {/* Quick Stage Controls */}
-          <div className="pointer-events-auto flex items-center gap-2">
-            {job.resultUrl && !isProcessing && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSubjectPos({ x: 0, y: 0 });
-                  onApplyTransform?.(DEFAULT_SUBJECT_TRANSFORM);
-                  onResetSubjectPosition?.();
-                }}
-                className="px-3.5 py-1.5 rounded-full bg-[#141414]/90 hover:bg-[#1c1c1c] active:scale-[0.97] backdrop-blur-xl border border-[#262626] text-[11px] font-medium text-[#999999] hover:text-white transition-[background-color,color,transform] duration-150 shadow-lg flex items-center gap-1.5 cursor-pointer"
-                title="Reset Subject Position"
-              >
-                <span>↺</span> Reset Center
-              </button>
-            )}
-          </div>
         </div>
 
         {/* =========================================================
@@ -1312,7 +1294,7 @@ export default function BGComparator({
                       }}
                       className={`pointer-events-auto rounded-xl shadow-2xl touch-none ${canPanStage
                           ? isPanning ? 'cursor-grabbing' : 'cursor-grab'
-                          : 'cursor-crosshair'
+                          : 'cursor-none'
                         }`}
                       style={{
                         position: 'absolute',
@@ -1766,7 +1748,7 @@ export default function BGComparator({
             )}
           </div>
         )}
-      </div>
+      </StageShell>
 
       {/* =========================================================
           BRUSH CURSOR INDICATOR (PORTAL / FIXED)

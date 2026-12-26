@@ -11,8 +11,6 @@ import React, {
   useSyncExternalStore,
 } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { X } from 'lucide-react';
 import Navbar from './Navbar';
 import MobileSidebar from './MobileSidebar';
 import CookieNotice from './CookieNotice';
@@ -32,8 +30,9 @@ import type {
   ModelDownloadItem,
 } from '../types';
 import { makeId, formatBytes } from '../lib/bgUtils';
+import { toast } from '@/components/ui/toast';
 import { AI_TOOLS, AI_TOOL_BY_PATH } from '../lib/aiTools';
-import { isWorkspaceEditing } from '../lib/workspaceEditing';
+import { isWorkspaceEditing, isToolTab } from '../lib/workspaceEditing';
 import { useLiteRT } from '../hooks/useLiteRT';
 import { useUpscale, cancelUpscale } from '../hooks/useUpscale';
 import { bgRemoverService } from '../services/bgRemoverService';
@@ -51,7 +50,7 @@ import {
   MAX_SOURCE_PIXELS,
 } from '../utils/memoryBudget';
 import {
-  playSuccessChime,
+  notifyTaskCompleted,
   primeAudio,
   requestNotificationPermission,
   sendDesktopNotification,
@@ -174,7 +173,6 @@ export default function AppProvider({ children }: { children: React.ReactNode })
 
   const activeTab = getActiveTab();
 
-  const [toasts, setToasts] = useState<ToastMessage[]>([]);
   // Mobile navigation sidebar (replaces the old bottom nav bar on < md)
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
   // True while a studio tool (object remover / face enhancer / photo
@@ -521,41 +519,11 @@ export default function AppProvider({ children }: { children: React.ReactNode })
     }
   }, []);
 
-  const toastTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
-  const prefersReducedMotion = useReducedMotion();
-
-  const dismissToast = useCallback((id: string) => {
-    const timer = toastTimersRef.current.get(id);
-    if (timer) {
-      clearTimeout(timer);
-      toastTimersRef.current.delete(id);
-    }
-    setToasts((prev) => prev.filter((item) => item.id !== id));
-  }, []);
-
-  const scheduleToastRemoval = useCallback((id: string, delay = 4200) => {
-    const existing = toastTimersRef.current.get(id);
-    if (existing) clearTimeout(existing);
-    const timer = setTimeout(() => {
-      toastTimersRef.current.delete(id);
-      setToasts((prev) => prev.filter((item) => item.id !== id));
-    }, delay);
-    toastTimersRef.current.set(id, timer);
-  }, []);
-
-  const pauseToastTimer = useCallback((id: string) => {
-    const timer = toastTimersRef.current.get(id);
-    if (timer) {
-      clearTimeout(timer);
-      toastTimersRef.current.delete(id);
-    }
-  }, []);
-
+  // Toasts render from the Base UI Toaster in the root layout; this
+  // context API stays the single entry point for app-wide messages.
   const addToast = useCallback((type: ToastMessage['type'], text: string) => {
-    const id = makeId();
-    setToasts((prev) => [...prev.slice(-3), { id, type, text }]);
-    scheduleToastRemoval(id, 4200);
-  }, [scheduleToastRemoval]);
+    toast.add({ title: text, type });
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -1076,8 +1044,9 @@ export default function AppProvider({ children }: { children: React.ReactNode })
         );
         void awardPoint('upscale', operationId);
 
-        // Play pleasant completion chime & send desktop notification
-        playSuccessChime();
+        // Play pleasant completion chime (counts on the favicon/title
+        // when this tab is hidden) & send desktop notification
+        notifyTaskCompleted();
         sendDesktopNotification(
           '✨ Image Upscaled!',
           `${item.name} (${item.options.scale}×) is ready.`,
@@ -1419,7 +1388,8 @@ export default function AppProvider({ children }: { children: React.ReactNode })
     upscalerStep: step,
     aiWorkspaceEditing,
   });
-  const mobileHidden = workspaceEditing;
+  // The site navbar stays visible in every tool workspace, mobile included.
+  const mobileHidden = false;
 
   const value = useMemo<AppContextValue>(() => ({
     activeTab,
@@ -1487,51 +1457,10 @@ export default function AppProvider({ children }: { children: React.ReactNode })
 
   return (
     <AppContext.Provider value={value}>
-      <div className="app-shell min-h-screen font-sans bg-grid-pattern relative flex flex-col">
-        {/* TOAST MESSAGES (Sonner-inspired enter/exit, pause on hover, swipe/click dismiss) */}
-        <div className="toasts" role="region" aria-label="Notifications" aria-live="polite">
-          <AnimatePresence initial={false}>
-            {toasts.map((t) => (
-              <motion.div
-                key={t.id}
-                layout
-                initial={
-                  prefersReducedMotion
-                    ? { opacity: 0 }
-                    : { opacity: 0, y: -14, scale: 0.96 }
-                }
-                animate={
-                  prefersReducedMotion
-                    ? { opacity: 1 }
-                    : { opacity: 1, y: 0, scale: 1 }
-                }
-                exit={
-                  prefersReducedMotion
-                    ? { opacity: 0 }
-                    : { opacity: 0, y: -10, scale: 0.96 }
-                }
-                transition={{ duration: 0.32, ease: [0.23, 1, 0.32, 1] }}
-                onMouseEnter={() => pauseToastTimer(t.id)}
-                onMouseLeave={() => scheduleToastRemoval(t.id, 2400)}
-                className={`toast ${t.type === 'error' ? 'error' : t.type === 'info' ? 'info' : ''}`}
-              >
-                <span className="toast-glyph" aria-hidden="true">
-                  {t.type === 'error' ? '!' : t.type === 'info' ? 'i' : '✓'}
-                </span>
-                <p className="m-0 flex-1 font-medium text-white">{t.text}</p>
-                <button
-                  type="button"
-                  onClick={() => dismissToast(t.id)}
-                  className="toast-close"
-                  aria-label="Dismiss notification"
-                >
-                  <X size={14} />
-                </button>
-              </motion.div>
-            ))}
-          </AnimatePresence>
-        </div>
-
+      <div
+        className={`app-shell min-h-screen font-sans relative flex flex-col ${isToolTab(activeTab) ? '' : 'bg-grid-pattern'}`}
+        style={isToolTab(activeTab) ? { backgroundColor: '#090909' } : undefined}
+      >
         {/* HIDDEN FILE INPUT FOR BG REMOVE */}
         <input
           ref={fileInputRef}
@@ -1545,8 +1474,8 @@ export default function AppProvider({ children }: { children: React.ReactNode })
           }}
         />
 
-        {/* STICKY NAVBAR - hides on mobile while the upscaler workspace owns the screen, and hidden on docs/overview/editor routes and the /create dashboard shell (own app-bar) */}
-        {!workspaceEditing && !(pathname === '/docs' || pathname?.startsWith('/docs/') || pathname === '/overview' || pathname?.startsWith('/overview/') || pathname === '/editor' || pathname?.startsWith('/editor/') || pathname === '/create' || pathname?.startsWith('/create/') || /^\/[a-z]{2}\/(docs|overview|editor|create)(\/|$)/.test(pathname || '')) && (
+        {/* STICKY NAVBAR - visible inside every workspace, mobile included (replaces the old workspace chrome header). Hidden on docs/overview/editor routes and the /create dashboard shell (own app-bar) */}
+        {!(pathname === '/docs' || pathname?.startsWith('/docs/') || pathname === '/overview' || pathname?.startsWith('/overview/') || pathname === '/editor' || pathname?.startsWith('/editor/') || pathname === '/create' || pathname?.startsWith('/create/') || /^\/[a-z]{2}\/(docs|overview|editor|create)(\/|$)/.test(pathname || '')) && (
           <Navbar
             activeTab={activeTab}
             onTabChange={navigateTo}
@@ -1568,7 +1497,7 @@ export default function AppProvider({ children }: { children: React.ReactNode })
         )}
 
         {/* MOBILE NAVIGATION SIDEBAR (replaces the old bottom nav on < md) */}
-        {!workspaceEditing && !(pathname === '/docs' || pathname?.startsWith('/docs/') || pathname === '/overview' || pathname?.startsWith('/overview/') || pathname === '/editor' || pathname?.startsWith('/editor/') || pathname === '/create' || pathname?.startsWith('/create/') || /^\/[a-z]{2}\/(docs|overview|editor|create)(\/|$)/.test(pathname || '')) && (
+        {!(pathname === '/docs' || pathname?.startsWith('/docs/') || pathname === '/overview' || pathname?.startsWith('/overview/') || pathname === '/editor' || pathname?.startsWith('/editor/') || pathname === '/create' || pathname?.startsWith('/create/') || /^\/[a-z]{2}\/(docs|overview|editor|create)(\/|$)/.test(pathname || '')) && (
           <MobileSidebar
             open={isMobileNavOpen}
             onClose={() => setIsMobileNavOpen(false)}

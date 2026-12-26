@@ -537,3 +537,15 @@
   .lb-button,.lb-player,.lb-periods button,.lb-bottom-link a,.activity-page * { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
   .lb-profile-card { transform: none; }
 }
+
+/* Points reward popup (top-right, below the navbar): slides down
+   into view like the Base UI toast stack. */
+@keyframes reward-point-enter {
+  from { opacity: 0; transform: translateY(-8px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+.reward-point-popup { animation: reward-point-enter 280ms cubic-bezier(.22, 1, .36, 1) both; }
+.leaderboard-pending-enter { animation: reward-point-enter 280ms cubic-bezier(.22, 1, .36, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .reward-point-popup, .leaderboard-pending-enter { animation: none; }
+}

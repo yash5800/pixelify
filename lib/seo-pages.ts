@@ -44,7 +44,7 @@ const OG_LOCALES: Record<string, string> = {
 export const PAGE_SEO: Record<SeoPage, Record<string, PageSeo>> = {
   home: {
     en: {
-      title: 'Free AI Photo Editor, Upscaler & BG Remover | Pixelify',
+      title: 'Free AI Photo Editor, Upscaler & BG Remover | Pixelify.me',
       description:
         'Edit photos in your browser with AI: upscale images up to 8×, remove backgrounds instantly, and keep every file on-device. Free, private, no sign-up.',
       keywords: [
@@ -66,7 +66,7 @@ export const PAGE_SEO: Record<SeoPage, Record<string, PageSeo>> = {
       ],
     },
     es: {
-      title: 'Editor de fotos IA gratis: escalar y quitar fondo | Pixelify',
+      title: 'Editor de fotos IA gratis: escalar y quitar fondo | Pixelify.me',
       description:
         'Edita tus fotos en el navegador con IA: escala imágenes hasta 8×, quita el fondo al instante y mantén los archivos en tu dispositivo. Gratis y privado.',
       keywords: [
@@ -88,7 +88,7 @@ export const PAGE_SEO: Record<SeoPage, Record<string, PageSeo>> = {
       ],
     },
     fr: {
-      title: 'Éditeur photo IA gratuit : agrandir et détourer | Pixelify',
+      title: 'Éditeur photo IA gratuit : agrandir et détourer | Pixelify.me',
       description:
         'Retouchez vos photos dans le navigateur grâce à l’IA : agrandissez jusqu’à 8×, supprimez le fond instantanément et gardez vos fichiers sur votre appareil. Gratuit.',
       keywords: [
@@ -110,7 +110,7 @@ export const PAGE_SEO: Record<SeoPage, Record<string, PageSeo>> = {
       ],
     },
     pt: {
-      title: 'Editor de fotos com IA grátis, upscaler e removedor | Pixelify',
+      title: 'Editor de fotos com IA grátis, upscaler e removedor | Pixelify.me',
       description:
         'Edite fotos no navegador com IA: aumente a resolução até 8×, remova o fundo na hora e mantenha seus arquivos no dispositivo. Grátis, privado e sem cadastro.',
       keywords: [
@@ -132,7 +132,7 @@ export const PAGE_SEO: Record<SeoPage, Record<string, PageSeo>> = {
       ],
     },
     zh: {
-      title: 'AI 修图工具：在线抠图与图片高清放大 | Pixelify',
+      title: 'AI 修图工具：在线抠图与图片高清放大 | Pixelify.me',
       description:
         '在浏览器中用 AI 编辑图片：最高 8 倍放大、一键抠图去背景，所有处理都在本地完成，不上传、不联网、免费使用。',
       keywords: [
@@ -154,7 +154,7 @@ export const PAGE_SEO: Record<SeoPage, Record<string, PageSeo>> = {
       ],
     },
     ja: {
-      title: 'AI写真編集・画像高画質化・背景透過ツール | Pixelify',
+      title: 'AI写真編集・画像高画質化・背景透過ツール | Pixelify.me',
       description:
         'ブラウザだけでAI写真編集。画像を最大8倍に高画質化、ワンクリックで背景透過。ファイルは端末内で処理され、アップロード不要・無料で使えます。',
       keywords: [
@@ -176,7 +176,7 @@ export const PAGE_SEO: Record<SeoPage, Record<string, PageSeo>> = {
       ],
     },
     ko: {
-      title: 'AI 사진 편집·이미지 화질 개선·배경 제거 | Pixelify',
+      title: 'AI 사진 편집·이미지 화질 개선·배경 제거 | Pixelify.me',
       description:
         '브라우저에서 AI로 사진을 편집하세요. 최대 8배 화질 개선, 클릭 한 번으로 배경 제거. 모든 처리는 기기 안에서 이뤄지며 업로드 없이 무료로 사용할 수 있습니다.',
       keywords: [
@@ -198,7 +198,7 @@ export const PAGE_SEO: Record<SeoPage, Record<string, PageSeo>> = {
       ],
     },
     hi: {
-      title: 'AI फोटो एडिटर, इमेज अपस्केलर और बैकग्राउंड रिमूवर | Pixelify',
+      title: 'AI फोटो एडिटर, इमेज अपस्केलर और बैकग्राउंड रिमूवर | Pixelify.me',
       description:
         'ब्राउज़र में AI से फोटो एडिट करें: इमेज को 8× तक अपस्केल करें और एक क्लिक में बैकग्राउंड हटाएं। फाइलें आपके डिवाइस पर रहती हैं, अपलोड नहीं होतीं। मुफ्त और निजी।',
       keywords: [
@@ -220,7 +220,7 @@ export const PAGE_SEO: Record<SeoPage, Record<string, PageSeo>> = {
       ],
     },
     ru: {
-      title: 'ИИ-фоторедактор: улучшение фото и удаление фона | Pixelify',
+      title: 'ИИ-фоторедактор: улучшение фото и удаление фона | Pixelify.me',
       description:
         'Редактируйте фото в браузере с помощью ИИ: увеличивайте до 8×, удаляйте фон в один клик. Файлы остаются на устройстве — без загрузки, бесплатно и приватно.',
       keywords: [
@@ -245,7 +245,7 @@ export const PAGE_SEO: Record<SeoPage, Record<string, PageSeo>> = {
 
   upscaler: {
     en: {
-      title: 'AI Image Upscaler: Upscale Photos 4×/8× Free | Pixelify',
+      title: 'AI Image Upscaler: Upscale Photos 4×/8× Free | Pixelify.me',
       description:
         'Upscale images up to 8× in your browser with AI super-resolution. Sharpen low-res photos, restore detail, and export 4K/8K results — free, private, no uploads.',
       keywords: [
@@ -267,7 +267,7 @@ export const PAGE_SEO: Record<SeoPage, Record<string, PageSeo>> = {
       ],
     },
     es: {
-      title: 'Escalar imágenes con IA: mejora la calidad hasta 8× | Pixelify',
+      title: 'Escalar imágenes con IA: mejora la calidad hasta 8× | Pixelify.me',
       description:
         'Aumenta la resolución de tus fotos hasta 8× con IA. Mejora la calidad, recupera detalles y exporta en 4K sin subir tus imágenes a la nube. Gratis y privado.',
       keywords: [
@@ -289,7 +289,7 @@ export const PAGE_SEO: Record<SeoPage, Record<string, PageSeo>> = {
       ],
     },
     fr: {
-      title: 'Agrandir une image avec l’IA : qualité jusqu’à 8× | Pixelify',
+      title: 'Agrandir une image avec l’IA : qualité jusqu’à 8× | Pixelify.me',
       description:
         'Augmentez la résolution de vos images jusqu’à 8× grâce à l’IA. Améliorez la netteté, restaurez les détails et exportez en 4K, sans envoi sur le cloud.',
       keywords: [
@@ -311,7 +311,7 @@ export const PAGE_SEO: Record<SeoPage, Record<string, PageSeo>> = {
       ],
     },
     pt: {
-      title: 'Aumentar resolução de imagem com IA até 8× | Pixelify',
+      title: 'Aumentar resolução de imagem com IA até 8× | Pixelify.me',
       description:
         'Aumente a resolução das suas fotos até 8× com IA. Melhore a qualidade, recupere detalhes e exporte em 4K sem enviar imagens para a nuvem. Grátis e privado.',
       keywords: [
@@ -333,7 +333,7 @@ export const PAGE_SEO: Record<SeoPage, Record<string, PageSeo>> = {
       ],
     },
     zh: {
-      title: '图片高清修复与放大：AI 无损放大至 8 倍 | Pixelify',
+      title: '图片高清修复与放大：AI 无损放大至 8 倍 | Pixelify.me',
       description:
         '用 AI 将图片放大至 8 倍并修复画质，提升清晰度、还原细节，支持 4K 导出，全程在浏览器本地处理，图片不上传，免费使用。',
       keywords: [
@@ -355,7 +355,7 @@ export const PAGE_SEO: Record<SeoPage, Record<string, PageSeo>> = {
       ],
     },
     ja: {
-      title: '画像 高画質化・AI 拡大で最大8倍に | Pixelify',
+      title: '画像 高画質化・AI 拡大で最大8倍に | Pixelify.me',
       description:
         'AIで画像を最大8倍に拡大し、ぼやけやノイズを補正。解像度を上げて4K出力にも対応。ブラウザ内で処理するため画像はアップロードされません。',
       keywords: [
@@ -377,7 +377,7 @@ export const PAGE_SEO: Record<SeoPage, Record<string, PageSeo>> = {
       ],
     },
     ko: {
-      title: '이미지 화질 개선·AI 사진 확대 최대 8배 | Pixelify',
+      title: '이미지 화질 개선·AI 사진 확대 최대 8배 | Pixelify.me',
       description:
         'AI로 이미지를 최대 8배 확대하고 흐림과 노이즈를 개선하세요. 해상도를 높여 4K 출력도 지원하며, 브라우저에서 처리해 사진이 업로드되지 않습니다.',
       keywords: [
@@ -399,7 +399,7 @@ export const PAGE_SEO: Record<SeoPage, Record<string, PageSeo>> = {
       ],
     },
     hi: {
-      title: 'AI इमेज अपस्केलर: फोटो क्वालिटी 8× तक बढ़ाएं | Pixelify',
+      title: 'AI इमेज अपस्केलर: फोटो क्वालिटी 8× तक बढ़ाएं | Pixelify.me',
       description:
         'AI से इमेज को 8× तक बड़ा करें और धुंधलापन सुधारें। रिज़ॉल्यूशन बढ़ाकर 4K में एक्सपोर्ट करें। सारी प्रोसेसिंग ब्राउज़र में होती है, फोटो अपलोड नहीं होती।',
       keywords: [
@@ -421,7 +421,7 @@ export const PAGE_SEO: Record<SeoPage, Record<string, PageSeo>> = {
       ],
     },
     ru: {
-      title: 'Увеличить разрешение фото с ИИ до 8× | Pixelify',
+      title: 'Увеличить разрешение фото с ИИ до 8× | Pixelify.me',
       description:
         'Увеличьте разрешение фото до 8× с помощью ИИ. Улучшите четкость, восстановите детали и экспортируйте в 4K — прямо в браузере, без загрузки на сервер.',
       keywords: [
@@ -446,7 +446,7 @@ export const PAGE_SEO: Record<SeoPage, Record<string, PageSeo>> = {
 
   bg_remove: {
     en: {
-      title: 'Background Remover: Remove Image Backgrounds Free | Pixelify',
+      title: 'Background Remover: Remove Image Backgrounds Free | Pixelify.me',
       description:
         'Remove image backgrounds instantly with AI. Get clean transparent PNG cutouts for portraits, products, and logos — right in your browser, free and private.',
       keywords: [
@@ -468,7 +468,7 @@ export const PAGE_SEO: Record<SeoPage, Record<string, PageSeo>> = {
       ],
     },
     es: {
-      title: 'Quitar fondo de imagen online gratis con IA | Pixelify',
+      title: 'Quitar fondo de imagen online gratis con IA | Pixelify.me',
       description:
         'Quita el fondo de cualquier imagen al instante con IA. Consigue recortes limpios y PNG transparentes para retratos, productos y logos, sin subir archivos.',
       keywords: [
@@ -490,7 +490,7 @@ export const PAGE_SEO: Record<SeoPage, Record<string, PageSeo>> = {
       ],
     },
     fr: {
-      title: 'Supprimer le fond d’une image en ligne gratuit | Pixelify',
+      title: 'Supprimer le fond d’une image en ligne gratuit | Pixelify.me',
       description:
         'Supprimez le fond de n’importe quelle image en quelques secondes grâce à l’IA. Obtenez des PNG transparents nets pour portraits, produits et logos, sans upload.',
       keywords: [
@@ -512,7 +512,7 @@ export const PAGE_SEO: Record<SeoPage, Record<string, PageSeo>> = {
       ],
     },
     pt: {
-      title: 'Remover fundo de imagem online grátis com IA | Pixelify',
+      title: 'Remover fundo de imagem online grátis com IA | Pixelify.me',
       description:
         'Remova o fundo de qualquer imagem em segundos com IA. Crie PNGs transparentes e recortes limpos para retratos, produtos e logos, sem enviar arquivos.',
       keywords: [
@@ -534,7 +534,7 @@ export const PAGE_SEO: Record<SeoPage, Record<string, PageSeo>> = {
       ],
     },
     zh: {
-      title: '在线抠图去背景：AI 一键透明背景 | Pixelify',
+      title: '在线抠图去背景：AI 一键透明背景 | Pixelify.me',
       description:
         '用 AI 一键去除图片背景，生成干净的透明 PNG，适合人像、商品和 logo。全程浏览器本地处理，无需上传，免费且保护隐私。',
       keywords: [
@@ -556,7 +556,7 @@ export const PAGE_SEO: Record<SeoPage, Record<string, PageSeo>> = {
       ],
     },
     ja: {
-      title: '背景透過・背景削除をAIで無料 | Pixelify',
+      title: '背景透過・背景削除をAIで無料 | Pixelify.me',
       description:
         'AIで画像の背景をワンクリック削除。人物・商品・ロゴをきれいに切り抜き、透過PNGで保存できます。ブラウザ内処理でアップロード不要、無料です。',
       keywords: [
@@ -578,7 +578,7 @@ export const PAGE_SEO: Record<SeoPage, Record<string, PageSeo>> = {
       ],
     },
     ko: {
-      title: 'AI 배경 제거·누끼 따기 무료 | Pixelify',
+      title: 'AI 배경 제거·누끼 따기 무료 | Pixelify.me',
       description:
         'AI로 이미지 배경을 한 번에 제거하세요. 인물, 상품, 로고를 깔끔하게 누끼 따서 투명 PNG로 저장할 수 있습니다. 업로드 없이 브라우저에서 무료로 처리됩니다.',
       keywords: [
@@ -600,7 +600,7 @@ export const PAGE_SEO: Record<SeoPage, Record<string, PageSeo>> = {
       ],
     },
     hi: {
-      title: 'AI बैकग्राउंड रिमूवर: फोटो का बैकग्राउंड हटाएं | Pixelify',
+      title: 'AI बैकग्राउंड रिमूवर: फोटो का बैकग्राउंड हटाएं | Pixelify.me',
       description:
         'AI से किसी भी फोटो का बैकग्राउंड सेकंडों में हटाएं और साफ ट्रांसपेरेंट PNG पाएं। पोर्ट्रेट, प्रोडक्ट और लोगो के लिए ब्राउज़र में मुफ्त, बिना अपलोड।',
       keywords: [
@@ -622,7 +622,7 @@ export const PAGE_SEO: Record<SeoPage, Record<string, PageSeo>> = {
       ],
     },
     ru: {
-      title: 'Удалить фон с фото онлайн бесплатно | Pixelify',
+      title: 'Удалить фон с фото онлайн бесплатно | Pixelify.me',
       description:
         'Удалите фон с любого изображения за секунды с помощью ИИ. Получите чистые прозрачные PNG для портретов, товаров и логотипов — без загрузки файлов.',
       keywords: [

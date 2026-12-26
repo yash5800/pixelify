@@ -226,12 +226,29 @@ function buildAnimationTimeline(
 
 function waitAnimationStep(ms: number): Promise<void> {
   return new Promise((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      resolve();
+    };
+    // requestAnimationFrame is suspended while the tab is hidden or the
+    // browser is minimized, so gating frame capture on it freezes the
+    // export until the tab is visible again. Skip the pacing wait while
+    // hidden (live-icon CSS timelines are frozen then anyway, so waiting
+    // cannot advance them) and keep a timer fallback for a tab that
+    // hides mid-wait.
+    if (typeof document !== 'undefined' && document.hidden) {
+      finish();
+      return;
+    }
     window.setTimeout(() => {
-      if (ms > 0) {
-        window.requestAnimationFrame(() => resolve());
-      } else {
-        resolve();
+      if (ms <= 0 || (typeof document !== 'undefined' && document.hidden)) {
+        finish();
+        return;
       }
+      window.requestAnimationFrame(() => finish());
+      window.setTimeout(finish, 50);
     }, ms);
   });
 }

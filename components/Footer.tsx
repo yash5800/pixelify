@@ -106,6 +106,8 @@ export default function Footer({ onTabChange }: FooterProps) {
                 <button onClick={() => onTabChange('upscaler')} className="text-left text-muted transition hover:text-white">{t.footer.upscaler}</button>
                 <button onClick={() => onTabChange('bg_remove')} className="text-left text-muted transition hover:text-white">{t.footer.bgRemover}</button>
                 <Link href={getLangHref('/products')} className="text-muted transition hover:text-white">{t.footer.products}</Link>
+                <Link href={getLangHref('/pricing')} className="text-muted transition hover:text-white">Pricing</Link>
+                <Link href="/compare/" className="text-muted transition hover:text-white">Compare</Link>
               </nav>
 
               <nav aria-label="Resources links" className="flex flex-col items-start gap-2.5">

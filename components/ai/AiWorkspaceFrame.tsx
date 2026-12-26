@@ -11,7 +11,8 @@ import {
 import {
   AlertTriangle,
   Check,
-  Image as ImageIcon,
+  ChevronDown,
+  Download,
   Images,
   RotateCcw,
   Volume2,
@@ -25,15 +26,15 @@ import {
   primeAudio,
   setSoundEnabled,
 } from '@/utils/notifications';
+import { measureCanvasSizes } from '@/lib/downloadSizes';
+import { useFormatSizes } from '@/hooks/useFormatSizes';
+import DownloadFormatRow from '@/components/DownloadFormatMenu';
 import StageZoomControls from '@/components/StageZoomControls';
-import WorkspaceChrome from '@/components/workspace/WorkspaceChrome';
-import type { WorkspaceId } from '@/components/workspace/tools';
+import StageShell from '@/components/StageShell';
 import AiJobStrip, { type AiJobStripItem } from './AiJobStrip';
 
 interface AiWorkspaceFrameProps {
-  /** Which workspace this frame belongs to; enables the shared chrome. */
-  workspace?: WorkspaceId;
-  /** Finished canvas, offered to Share / Present / Send to. */
+  /** Finished canvas, applied to the editor canvas in inline mode. */
   resultCanvas?: HTMLCanvasElement | null;
   /** Apply a finished AI result to the editor that opened this tool. */
   onApplyToCanvas?: (result: Blob) => void | Promise<void>;
@@ -63,6 +64,10 @@ interface AiWorkspaceFrameProps {
   addLabel?: string;
   /** Restores the tool's controls to their defaults. */
   onReset: () => void;
+  /** True when every control is already at its default — Reset is disabled. */
+  resetDisabled?: boolean;
+  /** Header Export pill (standalone pages): downloads the finished result in the chosen format. */
+  onExport?: (format: 'png' | 'webp' | 'jpeg') => void;
 
   /** Media shown inside the zoomable stage. */
   stage: ReactNode;
@@ -83,25 +88,20 @@ function statusBadge(
 ) {
   if (status === 'processing') {
     return (
-      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#0099ff]/30 bg-[#0099ff]/10 h-8 px-2.5 text-[11px] font-medium leading-none tracking-[-0.11px] text-[#0099ff]">
-        <span className="relative flex h-1.5 w-1.5">
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#0099ff] opacity-60 motion-reduce:hidden" />
-          <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#0099ff]" />
-        </span>
+      <span className="inline-flex h-10 shrink-0 items-center rounded-[12px] border border-[#262626] bg-[#141414] px-3.5 text-[12px] font-medium leading-none text-white/75">
         {processingLabel}
       </span>
     );
   }
   if (status === 'completed') {
     return (
-      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#262626] bg-[#141414] h-8 px-2.5 text-[11px] font-medium leading-none tracking-[-0.11px] text-[#22c55e]">
-        <Check size={11} strokeWidth={2.6} />
-        <span>
-          {completedLabel}
-          {modelName ? ` with ${modelName}` : ''}
-        </span>
+      <span className="inline-flex h-10 shrink-0 items-center gap-2 rounded-[12px] border border-[#262626] bg-[#141414] px-3.5 text-[12px] font-medium leading-none text-white/75">
+        <span>{completedLabel}</span>
+        {modelName ? (
+          <span className="text-white/35">· {modelName}</span>
+        ) : null}
         {durationMs != null && durationMs > 0 ? (
-          <span className="tabular-nums text-[#999999]">
+          <span className="tabular-nums text-white/35">
             · {formatDuration(durationMs)}
           </span>
         ) : null}
@@ -110,7 +110,7 @@ function statusBadge(
   }
   if (status === 'error') {
     return (
-      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#ff5577]/25 bg-[#ff5577]/10 h-8 px-2.5 text-[11px] font-medium leading-none tracking-[-0.11px] text-[#ff5577]">
+      <span className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-[12px] border border-[#ff5577]/25 bg-[#ff5577]/10 px-3.5 text-[12px] font-medium leading-none text-[#ff5577]">
         <AlertTriangle size={11} strokeWidth={2.4} />
         Failed
       </span>
@@ -125,12 +125,11 @@ function statusBadge(
  * per-image editor state; this component only owns layout and chrome.
  */
 export default function AiWorkspaceFrame({
-  workspace,
   resultCanvas,
   onApplyToCanvas,
   inlineMode = false,
   title,
-  subtitle,
+  subtitle: _subtitle,
   icon,
   activeSource,
   status,
@@ -146,6 +145,8 @@ export default function AiWorkspaceFrame({
   accept,
   addLabel = 'Add',
   onReset,
+  resetDisabled = false,
+  onExport,
   stage,
   overlay,
   panel,
@@ -155,7 +156,20 @@ export default function AiWorkspaceFrame({
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [panEnabled, setPanEnabled] = useState(false);
   const [isPanning, setIsPanning] = useState(false);
-  const [soundOn, setSoundOn] = useState(true);
+  const [soundOn, setSoundOn] = useState(false);
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  // Exact per-format file sizes for the Download menu, measured from the
+  // result canvas at the same q0.95 downloadCanvas uses. Keyed by canvas
+  // identity so a new result re-measures; computed lazily on open.
+  const { sizes: formatSizes, measuring: formatSizesMeasuring } = useFormatSizes(
+    exportMenuOpen,
+    resultCanvas,
+    async () => {
+      if (!resultCanvas) return {};
+      return measureCanvasSizes(resultCanvas, { webp: 0.95, jpeg: 0.95 });
+    }
+  );
+  const exportMenuRef = useRef<HTMLDivElement | null>(null);
   const [applying, setApplying] = useState(false);
 
   const clipRef = useRef<HTMLDivElement>(null);
@@ -166,6 +180,17 @@ export default function AiWorkspaceFrame({
     panX: number;
     panY: number;
   } | null>(null);
+
+  useEffect(() => {
+    if (!exportMenuOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!exportMenuRef.current?.contains(event.target as Node)) {
+        setExportMenuOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, [exportMenuOpen]);
 
   // Read the shared preference after mount so the server markup (always
   // "on") can never disagree with the stored value.
@@ -301,91 +326,115 @@ export default function AiWorkspaceFrame({
   };
 
   const stageHeader = (
-    <div className="flex w-full flex-wrap items-center justify-between gap-2">
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <span className="inline-flex h-8 min-w-0 max-w-[180px] items-center gap-1.5 rounded-full border border-[#262626] bg-[#141414] px-2.5 text-[12px] font-medium leading-none tracking-[-0.12px] text-[#999999] sm:max-w-xs">
-          <ImageIcon size={12} className="shrink-0" />
+    <div className="pw-scale relative z-40 flex w-full shrink-0 flex-wrap items-center justify-center gap-3 px-2 pt-2 pb-1.5 lg:justify-between lg:px-0 lg:pb-1.5 lg:pt-0">
+      <div className="flex min-w-0 items-center gap-2">
+        <span className="inline-flex h-10 min-w-0 max-w-[180px] items-center rounded-[12px] border border-[#262626] bg-[#141414] px-3.5 text-[12px] font-medium leading-none text-white/85 sm:max-w-xs">
           <span className="truncate">{activeSource.name}</span>
         </span>
         {statusBadge(status, processingLabel, completedLabel, modelName, durationMs)}
       </div>
 
-      <StageZoomControls
-        zoom={zoom}
-        onZoomChange={applyZoom}
-        panEnabled={panEnabled}
-        onPanEnabledChange={(enabled) => {
-          setPanEnabled(enabled);
-          setIsPanning(false);
-          panOriginRef.current = null;
-        }}
-      />
+      <div className="relative z-30 flex shrink-0 items-center gap-2 lg:ml-auto">
+
+        <StageZoomControls
+          zoom={zoom}
+          onZoomChange={applyZoom}
+          panEnabled={panEnabled}
+          onPanEnabledChange={(enabled) => {
+            setPanEnabled(enabled);
+            setIsPanning(false);
+            panOriginRef.current = null;
+          }}
+        />
+        {/* Download (desktop standalone pages, BGRemover-style format menu) */}
+        {!inlineMode ? (
+          <div
+            className="relative hidden lg:block"
+            ref={exportMenuRef}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') setExportMenuOpen(false);
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => setExportMenuOpen((open) => !open)}
+              disabled={status !== 'completed' || !onExport}
+              aria-expanded={exportMenuOpen}
+              aria-haspopup="menu"
+              className="flex h-10 cursor-pointer items-center gap-1.5 rounded-[12px] bg-white px-4 text-[13px] font-medium text-black transition-[background-color,transform,opacity] duration-150 hover:bg-[#ededed] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Download
+              <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${exportMenuOpen ? 'rotate-180' : ''}`} />
+            </button>
+
+            {exportMenuOpen && (
+              <div
+                role="menu"
+                className="absolute left-1/2 top-full z-[100] mt-1.5 flex w-56 -translate-x-1/2 origin-top flex-col gap-0.5 rounded-[15px] border border-[#454552] bg-[#26262e]/95 p-1.5 text-xs font-medium shadow-[0_20px_50px_rgba(0,0,0,0.75)] ring-1 ring-white/10 backdrop-blur-md"
+              >
+                {([
+                  { format: 'png' as const, label: 'PNG Image', tag: 'HD', tagClass: 'text-[#00FF85]' },
+                  { format: 'webp' as const, label: 'WebP Format', tag: 'Web', tagClass: 'text-[#38bdf8]' },
+                  { format: 'jpeg' as const, label: 'JPG Photo', tag: 'Solid', tagClass: 'text-[#fbbf24]' },
+                ]).map((option) => (
+                  <DownloadFormatRow
+                    key={option.format}
+                    option={option}
+                    size={formatSizes[option.format]}
+                    measuring={formatSizesMeasuring}
+                    onSelect={(format) => {
+                      setExportMenuOpen(false);
+                      onExport?.(format);
+                    }}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        ) : null}
+
+      </div>
     </div>
   );
 
   return (
-    <div className="flex w-full flex-col gap-4">
-      {workspace && !inlineMode ? (
-        <WorkspaceChrome
-          workspace={workspace}
-          image={{
-            fileName: activeSource.name,
-            url: activeSource.url,
-            canvas: resultCanvas ?? null,
-          }}
-        >
-          {onApplyToCanvas && resultCanvas ? (
-            <button
-              type="button"
-              onClick={() => void applyToCanvas()}
-              disabled={applying || status === 'processing'}
-              className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white px-3 text-[11px] font-semibold text-black transition hover:bg-white/90 disabled:opacity-50"
-            >
-              <Check size={13} /> {applying ? 'Applying…' : 'Apply to canvas'}
-            </button>
-          ) : null}
-        </WorkspaceChrome>
-      ) : null}
-
+    <div className={`flex w-full flex-col gap-4 pb-28 lg:pb-0 ${inlineMode ? '' : 'px-4 lg:px-6 lg:pt-2.5'}`}>
       {inlineMode && onApplyToCanvas && resultCanvas ? (
         <div className="flex justify-end">
           <button
             type="button"
             onClick={() => void applyToCanvas()}
             disabled={applying || status === 'processing'}
-            className="inline-flex h-9 items-center gap-2 rounded-full bg-white px-4 text-[12px] font-semibold text-black transition hover:bg-white/90 disabled:opacity-50"
+            className="inline-flex h-10 items-center gap-2 rounded-[12px] bg-white px-4 text-[13px] font-medium text-black transition hover:bg-[#ededed] disabled:opacity-40"
           >
             <Check size={14} /> {applying ? 'Applying…' : 'Apply to canvas'}
           </button>
         </div>
       ) : null}
 
-      <div className="flex w-full flex-col gap-5 lg:flex-row lg:items-start">
+      <div className="flex w-full flex-col gap-5 lg:flex-row lg:items-start lg:gap-6">
       {/* ============================================================
           LEFT: stage + filmstrip
          ============================================================ */}
-      <div className="flex w-full min-w-0 flex-1 flex-col gap-4">
+      <div className="flex w-full min-w-0 flex-1 flex-col gap-1.5 lg:sticky lg:z-40 lg:top-[var(--px-workspace-sticky-top)] lg:h-[var(--px-workspace-column-height)]">
         {stageHeader}
 
-        <div
+        <StageShell
           ref={clipRef}
           onWheel={handleWheel}
           onPointerDown={handlePanPointerDown}
           onPointerMove={handlePanPointerMove}
           onPointerUp={endPan}
           onPointerCancel={endPan}
-          className={`relative isolate flex min-h-[320px] w-full select-none items-center justify-center overflow-hidden rounded-[20px] border border-[#262626] bg-[#090909] p-3 sm:p-4 lg:h-[860px] lg:max-h-[88vh] ${
-            panActive
-              ? isPanning
-                ? 'cursor-grabbing touch-none'
-                : 'cursor-grab touch-none'
-              : ''
-          }`}
+          padClass="p-2"
+          cursorClass={panActive ? (isPanning ? 'cursor-grabbing touch-none' : 'cursor-grab touch-none') : ''}
+          className="min-h-[420px] w-full flex-1 lg:min-h-[320px]"
         >
           <div
             ref={contentRef}
             data-stage-zoom={zoom}
-            className={`relative flex h-full w-full origin-center items-center justify-center ${
+            className={`absolute inset-0 flex origin-center items-center justify-center ${
               isPanning ? '' : 'transition-transform duration-150'
             } ${panActive ? 'pointer-events-none' : ''}`}
             style={{
@@ -396,9 +445,9 @@ export default function AiWorkspaceFrame({
           </div>
 
           {overlay}
-        </div>
+        </StageShell>
 
-        <div className="flex w-full items-center justify-center pt-1">
+        <div className="flex w-full shrink-0 items-center justify-center">
           <AiJobStrip
             jobs={jobs}
             selectedId={selectedId}
@@ -415,68 +464,56 @@ export default function AiWorkspaceFrame({
           RIGHT: sticky control rail (fixed header, scrollable panel,
           standalone pinned action footer)
          ============================================================ */}
-      <aside className="flex w-full shrink-0 flex-col rounded-[20px] border border-[#262626] bg-[#141414] p-5 sm:p-6 lg:sticky lg:top-24 lg:max-h-[calc(100vh-120px)] lg:w-[400px] lg:overflow-hidden">
-        <div className="shrink-0 border-b border-[#262626] pb-4">
-          <div className="flex items-center justify-between gap-2.5">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-[#262626] bg-[#1c1c1c] text-[#0099ff]">
-                {icon ?? <Images className="h-4 w-4" />}
-              </div>
-              <div className="min-w-0">
-                <div
-                  className="text-[15px] font-semibold leading-tight tracking-[-0.02em] text-[#ffffff] sm:text-base"
-                  title={title}
-                >
-                  {title}
-                </div>
-                <div
-                  className="mt-0.5 text-[11.5px] font-normal leading-snug tracking-[-0.01em] text-[#999999]"
-                  title={subtitle}
-                >
-                  {subtitle}
-                </div>
-              </div>
+      <aside className="pw-scale flex w-full shrink-0 flex-col overflow-hidden rounded-[24px] bg-[#101012] shadow-[0_16px_40px_rgba(0,0,0,0.75)] lg:sticky lg:top-[var(--px-workspace-sticky-top)] lg:max-h-[var(--px-workspace-column-height)] lg:w-[var(--px-panel-width)]">
+        <div className="flex shrink-0 items-center justify-between gap-3 px-[18px] pb-3 pt-3 lg:pt-4">
+          <div className="flex min-w-0 items-center gap-2.5">
+            {icon ? (
+              <span className="flex shrink-0 items-center justify-center text-[#60a5fa]">
+                {icon}
+              </span>
+            ) : null}
+            <div className="truncate text-[16px] font-medium leading-[22px] text-[#60a5fa]" title={title}>
+              {title}
             </div>
+          </div>
 
-            {/* Sound preference is shared with the rest of the app. */}
-            <div className="flex shrink-0 items-center gap-1.5">
-              <button
-                type="button"
-                onClick={toggleSound}
-                aria-label="Toggle sound effect"
-                title={
-                  soundOn
-                    ? 'Sound chime enabled (click to mute)'
-                    : 'Sound chime muted (click to enable)'
-                }
-                className={`grid h-8 w-8 cursor-pointer place-items-center rounded-full border transition-colors active:scale-[0.97] ${
-                  soundOn
-                    ? 'border-[#262626] bg-[#1c1c1c] text-[#ffffff]'
-                    : 'border-transparent bg-[#090909] text-[#999999] hover:bg-[#1c1c1c] hover:text-[#ffffff]'
-                }`}
-              >
-                {soundOn ? <Volume2 size={14} /> : <VolumeX size={14} />}
-              </button>
+          {/* Sound preference is shared with the rest of the app. */}
+          <div className="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              onClick={toggleSound}
+              aria-label="Toggle sound effect"
+              title={
+                soundOn
+                  ? 'Sound chime enabled (click to mute)'
+                  : 'Sound chime muted (click to enable)'
+              }
+              className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/25 ${
+                soundOn ? 'text-white' : 'text-[#9a9aa0]'
+              }`}
+            >
+              {soundOn ? <Volume2 size={14} /> : <VolumeX size={14} />}
+            </button>
 
-              <button
-                type="button"
-                onClick={onReset}
-                disabled={status === 'processing'}
-                title="Reset the tool controls to their defaults"
-                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-[#1c1c1c] px-2.5 text-[11.5px] font-medium tracking-[-0.12px] text-[#ffffff] transition-colors hover:bg-[#262626] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-30"
-              >
-                <RotateCcw size={12} />
-                <span>Reset</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={onReset}
+              disabled={status === 'processing' || resetDisabled}
+              title="Reset the tool controls to their defaults"
+              className="flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-2 text-[13px] text-[#9a9aa0] transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/25 disabled:cursor-not-allowed disabled:opacity-30"
+            >
+              <RotateCcw size={12} />
+              <span>Reset</span>
+            </button>
           </div>
         </div>
 
-        <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto py-4 pr-0.5 [&>section:first-child]:border-t-0 [&>section:first-child]:pt-0">
+        <div className="mx-3 mb-3 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain rounded-[18px] bg-[#0a0a0c] p-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {panel}
         </div>
 
-        <div className="mt-auto shrink-0 border-t border-[#262626] pt-4">
+        {/* Mobile: docked bottom bar (always visible, like Upscaler). Desktop: pinned footer of the sticky rail. */}
+        <div className="fixed inset-x-0 bottom-0 z-40 shrink-0 border-t border-[#1a1a1a] bg-[#090909]/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(0,0,0,0.5)] backdrop-blur-xl lg:static lg:border-0 lg:bg-transparent lg:px-3 lg:pb-3 lg:pt-1 lg:shadow-none lg:backdrop-blur-none">
           {action}
         </div>
         </aside>

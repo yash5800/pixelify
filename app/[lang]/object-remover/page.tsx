@@ -12,7 +12,7 @@ export async function generateMetadata({
   params: { lang: string };
 }): Promise<Metadata> {
   return {
-    title: 'Object Remover: AI Object Removal, On-Device | Pixelify',
+    title: 'Object Remover: AI Object Removal, On-Device | Pixelify.me',
     description:
       'Paint over an object and Eren Model rebuilds the background with coherent texture. Remove people, logos and clutter in your browser. No uploads, no cloud.',
     alternates: { canonical: `/${params.lang}/object-remover/` },

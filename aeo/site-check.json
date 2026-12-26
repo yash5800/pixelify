@@ -1,0 +1,394 @@
+{
+  "domain": "pixelify.me",
+  "homepage": {
+    "status": 200,
+    "final_url": "https://www.pixelify.me/",
+    "raw_html_text_chars": 11119,
+    "schema_types": [
+      "Answer",
+      "FAQPage",
+      "ImageObject",
+      "Offer",
+      "Organization",
+      "Question",
+      "WebApplication",
+      "WebSite"
+    ],
+    "canonical": "https://www.pixelify.me/"
+  },
+  "robots_txt": {
+    "status": 200,
+    "paths_checked": [
+      "/",
+      "/blog/",
+      "/docs/",
+      "/pricing"
+    ],
+    "blocked_paths": {}
+  },
+  "crawler_fetch": {
+    "OAI-SearchBot": {
+      "status": 200,
+      "challenged": false
+    },
+    "ChatGPT-User": {
+      "status": 200,
+      "challenged": false
+    },
+    "GPTBot": {
+      "status": 200,
+      "challenged": false
+    },
+    "PerplexityBot": {
+      "status": 200,
+      "challenged": false
+    },
+    "Perplexity-User": {
+      "status": 200,
+      "challenged": false
+    },
+    "ClaudeBot": {
+      "status": 200,
+      "challenged": false
+    },
+    "Claude-User": {
+      "status": 200,
+      "challenged": false
+    },
+    "Googlebot": {
+      "status": 200,
+      "challenged": false
+    },
+    "Bingbot": {
+      "status": 200,
+      "challenged": false
+    },
+    "Meta-ExternalAgent": {
+      "status": 200,
+      "challenged": false
+    },
+    "Amazonbot": {
+      "status": 200,
+      "challenged": false
+    },
+    "DuckAssistBot": {
+      "status": 200,
+      "challenged": false
+    },
+    "MistralAI-User": {
+      "status": 200,
+      "challenged": false
+    }
+  },
+  "crawler_fetch_caveat": "The CDN test sends each crawler's user agent from your own IP address. Cloudflare and other CDNs verify real bots by their IP addresses, so this can be wrong both ways: a CDN may block the fake bot while letting the real one in (common for Googlebot and Bingbot), or let the fake one in while blocking the real one. Confirm a block in the CDN's bot settings or server logs before fixing it.",
+  "llms_txt": {
+    "status": 404,
+    "present": false,
+    "lines": 0
+  },
+  "pricing_page": {
+    "url": "https://pixelify.me/pricing",
+    "status": 404,
+    "raw_html_text_chars": 0,
+    "prices_in_raw_html": []
+  },
+  "sitemap": {
+    "sitemaps_found": [
+      "https://www.pixelify.me/sitemap.xml"
+    ],
+    "fetch_errors": [],
+    "urls_counted": 178,
+    "urls_with_lastmod": 72,
+    "newest_lastmod": "2026-11-26",
+    "distinct_lastmod_dates": 8,
+    "note": ""
+  },
+  "subdomain_robots_txt": {},
+  "crawl": [
+    {
+      "url": "https://pixelify.me/",
+      "status": 200,
+      "text_chars": 11119,
+      "canonical": "https://www.pixelify.me/",
+      "noindex": false
+    },
+    {
+      "url": "https://pixelify.me/pricing",
+      "status": 404,
+      "text_chars": 0,
+      "canonical": null,
+      "noindex": false
+    },
+    {
+      "url": "https://www.pixelify.me/blog/",
+      "status": 200,
+      "text_chars": 373,
+      "canonical": "https://www.pixelify.me/blog/",
+      "noindex": false
+    },
+    {
+      "url": "https://www.pixelify.me/docs/",
+      "status": 200,
+      "text_chars": 2644,
+      "canonical": "https://www.pixelify.me/docs/",
+      "noindex": false
+    },
+    {
+      "url": "https://www.pixelify.me/products/",
+      "status": 200,
+      "text_chars": 5178,
+      "canonical": "https://www.pixelify.me/products/",
+      "noindex": false
+    },
+    {
+      "url": "https://www.pixelify.me/es/products/",
+      "status": 200,
+      "text_chars": 5178,
+      "canonical": "https://www.pixelify.me/es/products/",
+      "noindex": false
+    },
+    {
+      "url": "https://www.pixelify.me/fr/products/",
+      "status": 200,
+      "text_chars": 5178,
+      "canonical": "https://www.pixelify.me/fr/products/",
+      "noindex": false
+    },
+    {
+      "url": "https://www.pixelify.me/pt/products/",
+      "status": 200,
+      "text_chars": 5178,
+      "canonical": "https://www.pixelify.me/pt/products/",
+      "noindex": false
+    },
+    {
+      "url": "https://www.pixelify.me/zh/products/",
+      "status": 200,
+      "text_chars": 5178,
+      "canonical": "https://www.pixelify.me/zh/products/",
+      "noindex": false
+    },
+    {
+      "url": "https://www.pixelify.me/ja/products/",
+      "status": 200,
+      "text_chars": 5178,
+      "canonical": "https://www.pixelify.me/ja/products/",
+      "noindex": false
+    },
+    {
+      "url": "https://www.pixelify.me/ko/products/",
+      "status": 200,
+      "text_chars": 5178,
+      "canonical": "https://www.pixelify.me/ko/products/",
+      "noindex": false
+    },
+    {
+      "url": "https://www.pixelify.me/hi/products/",
+      "status": 200,
+      "text_chars": 5178,
+      "canonical": "https://www.pixelify.me/hi/products/",
+      "noindex": false
+    },
+    {
+      "url": "https://www.pixelify.me/ru/products/",
+      "status": 200,
+      "text_chars": 5178,
+      "canonical": "https://www.pixelify.me/ru/products/",
+      "noindex": false
+    },
+    {
+      "url": "https://www.pixelify.me/blog/es/",
+      "status": 200,
+      "text_chars": 334,
+      "canonical": "https://www.pixelify.me/blog/es/",
+      "noindex": false
+    },
+    {
+      "url": "https://www.pixelify.me/docs/ai-upscaler/",
+      "status": 200,
+      "text_chars": 3294,
+      "canonical": "https://www.pixelify.me/docs/ai-upscaler/",
+      "noindex": false
+    },
+    {
+      "url": "https://www.pixelify.me/blog/fr/",
+      "status": 200,
+      "text_chars": 335,
+      "canonical": "https://www.pixelify.me/blog/fr/",
+      "noindex": false
+    },
+    {
+      "url": "https://www.pixelify.me/docs/getting-started/",
+      "status": 200,
+      "text_chars": 3519,
+      "canonical": "https://www.pixelify.me/docs/getting-started/",
+      "noindex": false
+    },
+    {
+      "url": "https://www.pixelify.me/blog/pt/",
+      "status": 200,
+      "text_chars": 336,
+      "canonical": "https://www.pixelify.me/blog/pt/",
+      "noindex": false
+    },
+    {
+      "url": "https://www.pixelify.me/docs/troubleshooting/",
+      "status": 200,
+      "text_chars": 2619,
+      "canonical": "https://www.pixelify.me/docs/troubleshooting/",
+      "noindex": false
+    },
+    {
+      "url": "https://www.pixelify.me/blog/zh/",
+      "status": 200,
+      "text_chars": 329,
+      "canonical": "https://www.pixelify.me/blog/zh/",
+      "noindex": false
+    },
+    {
+      "url": "https://www.pixelify.me/docs/background-remover/",
+      "status": 200,
+      "text_chars": 2913,
+      "canonical": "https://www.pixelify.me/docs/background-remover/",
+      "noindex": false
+    },
+    {
+      "url": "https://www.pixelify.me/blog/ja/",
+      "status": 200,
+      "text_chars": 330,
+      "canonical": "https://www.pixelify.me/blog/ja/",
+      "noindex": false
+    },
+    {
+      "url": "https://www.pixelify.me/docs/models-and-performance/",
+      "status": 200,
+      "text_chars": 3206,
+      "canonical": "https://www.pixelify.me/docs/models-and-performance/",
+      "noindex": false
+    },
+    {
+      "url": "https://www.pixelify.me/blog/ko/",
+      "status": 200,
+      "text_chars": 330,
+      "canonical": "https://www.pixelify.me/blog/ko/",
+      "noindex": false
+    },
+    {
+      "url": "https://www.pixelify.me/blog/hi/",
+      "status": 200,
+      "text_chars": 333,
+      "canonical": "https://www.pixelify.me/blog/hi/",
+      "noindex": false
+    },
+    {
+      "url": "https://www.pixelify.me/blog/ru/",
+      "status": 200,
+      "text_chars": 334,
+      "canonical": "https://www.pixelify.me/blog/ru/",
+      "noindex": false
+    },
+    {
+      "url": "https://www.pixelify.me/blog/pc_vs_mobile_speed_c8d4f2/",
+      "status": 200,
+      "text_chars": 8418,
+      "canonical": "https://www.pixelify.me/blog/pc_vs_mobile_speed_c8d4f2/",
+      "noindex": false
+    },
+    {
+      "url": "https://www.pixelify.me/blog/local_ai_in_browser_d2f9c4/",
+      "status": 200,
+      "text_chars": 9307,
+      "canonical": "https://www.pixelify.me/blog/local_ai_in_browser_d2f9c4/",
+      "noindex": false
+    },
+    {
+      "url": "https://www.pixelify.me/blog/upscaler_advantages_e5a8d3/",
+      "status": 200,
+      "text_chars": 8959,
+      "canonical": "https://www.pixelify.me/blog/upscaler_advantages_e5a8d3/",
+      "noindex": false
+    },
+    {
+      "url": "https://www.pixelify.me/blog/enable_webgpu_guide_b5c9e8/",
+      "status": 200,
+      "text_chars": 13147,
+      "canonical": "https://www.pixelify.me/blog/enable_webgpu_guide_b5c9e8/",
+      "noindex": false
+    },
+    {
+      "url": "https://www.pixelify.me/blog/upscaler_how_it_works_b7c3e1/",
+      "status": 200,
+      "text_chars": 8667,
+      "canonical": "https://www.pixelify.me/blog/upscaler_how_it_works_b7c3e1/",
+      "noindex": false
+    },
+    {
+      "url": "https://www.pixelify.me/blog/bg_remover_advantages_f9d2a6/",
+      "status": 200,
+      "text_chars": 8394,
+      "canonical": "https://www.pixelify.me/blog/bg_remover_advantages_f9d2a6/",
+      "noindex": false
+    },
+    {
+      "url": "https://www.pixelify.me/blog/pixelify_privacy_first_a7f3d9/",
+      "status": 200,
+      "text_chars": 9865,
+      "canonical": "https://www.pixelify.me/blog/pixelify_privacy_first_a7f3d9/",
+      "noindex": false
+    },
+    {
+      "url": "https://www.pixelify.me/blog/data_harvesting_warning_a9e5b7/",
+      "status": 200,
+      "text_chars": 8294,
+      "canonical": "https://www.pixelify.me/blog/data_harvesting_warning_a9e5b7/",
+      "noindex": false
+    },
+    {
+      "url": "https://www.pixelify.me/blog/es/pc_vs_mobile_speed_c8d4f2/",
+      "status": 200,
+      "text_chars": 8444,
+      "canonical": "https://www.pixelify.me/blog/es/pc_vs_mobile_speed_c8d4f2/",
+      "noindex": false
+    },
+    {
+      "url": "https://www.pixelify.me/blog/fr/pc_vs_mobile_speed_c8d4f2/",
+      "status": 200,
+      "text_chars": 8436,
+      "canonical": "https://www.pixelify.me/blog/fr/pc_vs_mobile_speed_c8d4f2/",
+      "noindex": false
+    },
+    {
+      "url": "https://www.pixelify.me/blog/hi/pc_vs_mobile_speed_c8d4f2/",
+      "status": 200,
+      "text_chars": 8426,
+      "canonical": "https://www.pixelify.me/blog/hi/pc_vs_mobile_speed_c8d4f2/",
+      "noindex": false
+    },
+    {
+      "url": "https://www.pixelify.me/blog/ja/pc_vs_mobile_speed_c8d4f2/",
+      "status": 200,
+      "text_chars": 8399,
+      "canonical": "https://www.pixelify.me/blog/ja/pc_vs_mobile_speed_c8d4f2/",
+      "noindex": false
+    },
+    {
+      "url": "https://www.pixelify.me/blog/ko/pc_vs_mobile_speed_c8d4f2/",
+      "status": 200,
+      "text_chars": 8404,
+      "canonical": "https://www.pixelify.me/blog/ko/pc_vs_mobile_speed_c8d4f2/",
+      "noindex": false
+    },
+    {
+      "url": "https://www.pixelify.me/blog/pt/pc_vs_mobile_speed_c8d4f2/",
+      "status": 200,
+      "text_chars": 8432,
+      "canonical": "https://www.pixelify.me/blog/pt/pc_vs_mobile_speed_c8d4f2/",
+      "noindex": false
+    }
+  ],
+  "problems": [
+    "/pricing returned 404. If pricing lives elsewhere, rerun with --pricing <path>.",
+    "https://pixelify.me/pricing returned 404."
+  ],
+  "could_not_fetch": []
+}

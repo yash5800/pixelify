@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React from "react";
 import { Info } from "lucide-react";
 
 interface ParameterSliderProps {
@@ -12,6 +12,13 @@ interface ParameterSliderProps {
   disabled?: boolean;
 }
 
+/**
+ * Tune-row slider (same design as TuneSlider in TuneControls):
+ * 40px row, label left inside, value right inside, grey fill to a
+ * vertical pill thumb (white + taller on hover/focus), ticks in
+ * the middle band only. Whole row is the drag surface via an
+ * invisible native range input.
+ */
 const ParameterSlider: React.FC<ParameterSliderProps> = ({
   label,
   value,
@@ -22,219 +29,89 @@ const ParameterSlider: React.FC<ParameterSliderProps> = ({
   info,
   disabled = false,
 }) => {
-  const sliderRef = useRef<HTMLDivElement>(null);
-  const [dragging, setDragging] = useState(false);
-
-  const percentage =
-    ((value - min) / (max - min)) * 100;
-
-  const clamp = (num: number) =>
-    Math.min(max, Math.max(min, num));
-
-  const updateValue = (clientX: number) => {
-    if (!sliderRef.current || disabled) return;
-
-    const rect = sliderRef.current.getBoundingClientRect();
-
-    const x = clientX - rect.left;
-
-    const percent = clamp(
-      (x / rect.width) * 100
-    );
-
-    const rawValue =
-      min + ((max - min) * percent) / 100;
-
-    const stepped =
-      Math.round((rawValue - min) / step) * step;
-
-    onChange(
-      clamp(
-        Number(
-          (min + stepped).toFixed(2)
-        )
-      )
-    );
-  };
-
-  const handlePointerDown = (
-    e: React.PointerEvent<HTMLDivElement>
-  ) => {
-    if (disabled) return;
-
-    e.currentTarget.setPointerCapture(e.pointerId);
-
-    setDragging(true);
-
-    updateValue(e.clientX);
-  };
-
-  const handlePointerMove = (
-    e: React.PointerEvent<HTMLDivElement>
-  ) => {
-    if (!dragging || disabled) return;
-
-    updateValue(e.clientX);
-  };
-
-  const handlePointerUp = (
-    e: React.PointerEvent<HTMLDivElement>
-  ) => {
-    setDragging(false);
-
-    if (
-      e.currentTarget.hasPointerCapture(
-        e.pointerId
-      )
-    ) {
-      e.currentTarget.releasePointerCapture(
-        e.pointerId
-      );
-    }
-  };
+  const percentage = Math.min(
+    100,
+    Math.max(0, ((value - min) / (max - min)) * 100)
+  );
 
   return (
     <div
       className={`
+        group relative
+        h-[40px]
         w-full
+        shrink-0
+        select-none
+        rounded-[10px]
+        bg-[#1b1b1e]
         ${disabled ? "opacity-40 pointer-events-none" : ""}
       `}
     >
-      {/* LABEL */}
-      <div className="mb-2 flex items-center gap-2">
-        <span className="text-[14px] font-medium text-white/65">
+      {/* filled portion of the track */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-y-0 left-0 rounded-[10px] bg-[#333339]"
+        style={{ width: `${percentage}%` }}
+      />
+
+      {/* tick marks — middle of the track only, clear of label and value */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-y-0 left-[36%] right-[15%] flex items-center justify-between"
+      >
+        {Array.from({ length: 5 }).map((_, i) => (
+          <span
+            key={i}
+            className="h-[9px] w-[2px] rounded-full bg-white/[0.13]"
+          />
+        ))}
+      </div>
+
+      {/* vertical bar thumb at the fill edge */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute top-1/2 z-10 h-[16px] w-[5px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#b9b9bf] shadow-[0_1px_4px_rgba(0,0,0,0.5)] transition-[transform,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:scale-y-[1.35] group-hover:bg-white group-focus-within:scale-y-[1.35] group-focus-within:bg-white"
+        style={{
+          left: `clamp(6px, ${percentage}%, calc(100% - 6px))`,
+        }}
+      />
+
+      {/* label (+ info tooltip) inside the row, left */}
+      <div className="pointer-events-none absolute left-3.5 top-1/2 z-30 flex -translate-y-1/2 items-center gap-1.5">
+        <span className="text-[13px] leading-none text-[#d6d6da]">
           {label}
         </span>
-
         {info && (
-          <div className="group relative">
+          <span className="group/info pointer-events-auto relative flex items-center">
             <Info
               size={13}
               strokeWidth={2}
-              className="text-white/40 hover:text-white/70 transition-colors cursor-help"
+              className="cursor-help text-white/40 transition-colors hover:text-white/70"
             />
-
-            <div
-              className="
-                pointer-events-none
-                absolute
-                bottom-full
-                left-0
-                -translate-x-3
-                z-50
-                mb-2
-                hidden
-                w-64
-                rounded-xl
-                border border-white/15
-                bg-[#18181c]
-                p-3
-                text-[11.5px]
-                leading-relaxed
-                text-white/90
-                shadow-[0_12px_32px_rgba(0,0,0,0.6)]
-                backdrop-blur-md
-                group-hover:block
-              "
-            >
-              <div className="relative z-10">{info}</div>
-              <div className="absolute -bottom-1 left-4 h-2 w-2 rotate-45 border-b border-r border-white/15 bg-[#18181c]" />
-            </div>
-          </div>
+            <span className="pointer-events-none absolute bottom-full left-0 z-50 mb-2 hidden w-64 -translate-x-3 rounded-xl border border-white/15 bg-[#18181c] p-3 text-[11.5px] leading-relaxed text-white/90 shadow-[0_12px_32px_rgba(0,0,0,0.6)] backdrop-blur-md group-hover/info:block">
+              <span className="relative z-10 block">{info}</span>
+              <span className="absolute -bottom-1 left-4 h-2 w-2 rotate-45 border-b border-r border-white/15 bg-[#18181c]" />
+            </span>
+          </span>
         )}
       </div>
 
-      {/* ==================================================
-          SINGLE WIDE SLIDER BOX
-         ================================================== */}
-
-      <div
-        ref={sliderRef}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerUp}
-        className={`
-          relative
-          h-[58px]
-          w-full
-          overflow-hidden
-          rounded-[10px]
-          border
-          border-[#262626]
-          bg-[#141414]
-          cursor-ew-resize
-          touch-none
-          select-none
-          transition-colors duration-150
-          hover:border-[#383838]
-          ${dragging ? "cursor-grabbing border-[#0099ff]/60" : ""}
-        `}
-      >
-        {/* ==================================================
-            LEFT / ACTIVE AREA
-           ================================================== */}
-
-        <div
-          className={`
-            absolute
-            inset-y-0
-            left-0
-            transition-colors duration-150
-            ${dragging ? "bg-[#262626]" : "bg-[#1c1c1c]"}
-          `}
-          style={{
-            width: `${percentage}%`,
-          }}
-        />
-
-        {/* ==================================================
-            VALUE (display only - values are adjusted with the
-            drag bar only, never typed manually)
-           ================================================== */}
-
-        <div
-          className="
-            pointer-events-none
-            absolute
-            left-0
-            top-0
-            z-20
-            flex
-            h-full
-            items-center
-            px-4
-            text-[16px]
-            font-medium
-            text-white/75
-          "
-        >
-          {value}
-        </div>
-
-        {/* ==================================================
-            VERTICAL DRAG HANDLE
-           ================================================== */}
-
-        <div
-          className="
-            pointer-events-none
-            absolute
-            top-1/2
-            z-30
-            h-[32px]
-            w-[3px]
-            -translate-x-1/2
-            -translate-y-1/2
-            rounded-full
-            bg-white
-            shadow-[0_0_8px_rgba(255,255,255,0.18)]
-          "
-          style={{
-            left: `${percentage}%`,
-          }}
-        />
+      {/* value inside the row, right */}
+      <div className="pointer-events-none absolute right-3.5 top-1/2 z-10 -translate-y-1/2 text-[13px] leading-none tabular-nums text-[#ececef]">
+        {value}
       </div>
+
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        disabled={disabled}
+        aria-label={label}
+        onChange={(event) => onChange(Number(event.target.value))}
+        className="absolute inset-0 z-20 h-full w-full cursor-ew-resize opacity-0"
+      />
     </div>
   );
 };

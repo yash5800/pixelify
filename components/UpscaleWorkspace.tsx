@@ -1,6 +1,11 @@
 import React, { useEffect, useRef, useState, useMemo, useCallback } from "react";
-import { MODELS, buildPresetOptions } from "../lib/constants";
+import { createPortal } from "react-dom";
+import { AnimatePresence, motion } from "framer-motion";
+import { MODELS, buildPresetOptions, getDefaultPreset } from "../lib/constants";
 import { formatBytes } from "../lib/bgUtils";
+import { measureImageUrlSizes } from "../lib/downloadSizes";
+import { useFormatSizes } from "../hooks/useFormatSizes";
+import DownloadFormatRow from "./DownloadFormatMenu";
 import { useTranslation } from '@/locales';
 import type {
   ModelKey,
@@ -17,6 +22,8 @@ import GenerationOverlay, {
 import {
   RotateCcw,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Check,
   Download,
   SlidersHorizontal,
@@ -26,7 +33,7 @@ import {
   Images,
 } from "lucide-react";
 import StageZoomControls from "./StageZoomControls";
-import WorkspaceChrome from "./workspace/WorkspaceChrome";
+import StageShell, { STAGE_ARTBOARD_CLASS, useFitSize } from "./StageShell";
 import {
   isSoundEnabled,
   setSoundEnabled,
@@ -160,20 +167,53 @@ function ModelDropdown({
 }: ModelDropdownProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const [menuPos, setMenuPos] = useState<{ top: number; left: number; width: number } | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   // Close dropdown on click outside
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        setOpen(false);
-      }
+      const target = event.target as Node;
+      // The menu is portalled to <body>, so it lives outside
+      // dropdownRef's subtree; treat clicks inside it as inside.
+      if (dropdownRef.current?.contains(target) || menuRef.current?.contains(target)) return;
+      setOpen(false);
     }
     if (open) {
       document.addEventListener("mousedown", handleClickOutside);
     }
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [open]);
+
+  // Popover is fixed-positioned (anchored to the trigger) and portalled
+  // to <body> so the rail well's scrolling/clipping — and the panel's
+  // CSS zoom on small screens, which would multiply the measured rect
+  // a second time — can't distort it; close on scroll/resize.
+  useEffect(() => {
+    if (!open) return;
+    const close = () => setOpen(false);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [open]);
+
+  const toggleOpen = () => {
+    if (!open && dropdownRef.current) {
+      const rect = dropdownRef.current.getBoundingClientRect();
+      const menuH = 184;
+      const below = rect.bottom + 8 + menuH <= window.innerHeight - 8;
+      setMenuPos({
+        top: below ? rect.bottom + 8 : rect.top - menuH - 8,
+        left: rect.left,
+        width: rect.width,
+      });
+    }
+    setOpen((v) => !v);
+  };
 
   const MODEL_METADATA: Record<
     ModelKey,
@@ -208,43 +248,32 @@ function ModelDropdown({
         aria-selected={isSelected}
         onClick={onClick}
         className={`
-          group flex w-full cursor-pointer items-center gap-3 rounded-xl p-3 text-left transition-colors duration-150
+          group flex w-full cursor-pointer items-center gap-3 rounded-[10px] px-3 py-2 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/25
           ${isSelected
-            ? "bg-[#0099ff]/[0.1]"
-            : "hover:bg-[#1c1c1c]"
+            ? "bg-[#333339]"
+            : "hover:bg-[#202024]"
           }
         `}
       >
-        {/* ICON TILE */}
-        <div
-          className={`
-            flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors duration-150
-            ${isSelected
-              ? "border-[#0099ff]/40 bg-[#0099ff]/15 text-[#0099ff]"
-              : "border-[#262626] bg-[#1c1c1c] text-white/85 group-hover:text-white"
-            }
-          `}
-        >
-          <ModelGlyph model={key} className="h-4 w-4" />
-        </div>
+        <ModelGlyph model={key} className={`h-4 w-4 shrink-0 ${isSelected ? "text-white" : "text-[#8e8e94]"}`} />
 
         {/* NAME + SIMPLE 1-LINE DESCRIPTION */}
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[13px] font-semibold text-white" title={meta.full}>
+          <div className="truncate text-[13px] font-bold text-[#ececef]" title={meta.full}>
             {meta.label}
           </div>
-          <div className="mt-0.5 truncate text-[11px] text-[#999999]">
+          <div className="mt-0.5 truncate text-[11px] text-[#8e8e94]">
             {meta.desc}
           </div>
         </div>
 
         {/* RIGHT: POPULAR TAG (top right) + CHECK */}
         {meta.popular && (
-          <span className="shrink-0 rounded-full border border-[#262626] bg-[#1c1c1c] px-2 py-0.5 text-[9.5px] font-semibold text-white/90">
+          <span className="shrink-0 rounded-full bg-[#00FF85] px-2 py-0.5 text-[9.5px] font-bold tracking-wide text-[#052e16]">
             {t.upscaleWorkspace?.popular || "Popular"}
           </span>
         )}
-        {isSelected && <Check className="h-3.5 w-3.5 shrink-0 text-[#0099ff]" />}
+        {isSelected && <Check className="h-3.5 w-3.5 shrink-0 text-white" />}
       </button>
     );
   };
@@ -255,58 +284,30 @@ function ModelDropdown({
       <button
         type="button"
         disabled={disabled}
-        onClick={() => setOpen((v) => !v)}
+        onClick={toggleOpen}
         aria-haspopup="listbox"
         aria-expanded={open}
-        className={`
-          flex w-full items-center gap-3 rounded-xl border p-3 text-left transition-[border-color,background-color,box-shadow] duration-150
-          focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0099ff]
-          ${open
-            ? "border-[#0099ff] bg-[#1c1c1c]"
-            : "border-[#262626] bg-[#141414] hover:border-[#383838] hover:bg-[#1c1c1c]"
-          }
-          ${disabled ? "opacity-40 cursor-not-allowed pointer-events-none" : "cursor-pointer"}
-        `}
+        className={`flex h-[46px] w-full items-center gap-3 rounded-[10px] bg-[#1b1b1e] px-3.5 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/25 ${open ? "bg-[#202024]" : "hover:bg-[#202024]"} ${disabled ? "opacity-40 cursor-not-allowed pointer-events-none" : "cursor-pointer"}`}
       >
-        {/* ICON TILE */}
-        <div
-          className={`
-            flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border
-            ${selectedKey === "vitality"
-              ? "border-[#0099ff]/40 bg-[#0099ff]/15 text-[#0099ff]"
-              : "border-[#262626] bg-[#1c1c1c] text-white/85"
-            }
-          `}
-        >
-          <ModelGlyph model={selectedKey} className="h-4 w-4" />
-        </div>
+        <ModelGlyph model={selectedKey} className="h-4 w-4 shrink-0 text-white" />
 
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-[13px] font-semibold text-white" title={MODEL_METADATA[selectedKey].full}>
-            {MODEL_METADATA[selectedKey].label}
-          </div>
-          <div className="mt-0.5 truncate text-[11px] text-[#999999]">
-            {MODEL_METADATA[selectedKey].desc}
-          </div>
+        <div className="min-w-0 flex-1 truncate text-[14px] font-bold leading-none text-[#d6d6da]" title={MODEL_METADATA[selectedKey].full}>
+          {MODEL_METADATA[selectedKey].label}
         </div>
-
-        {MODEL_METADATA[selectedKey].popular && (
-          <span className="shrink-0 rounded-full border border-[#262626] bg-[#1c1c1c] px-2 py-0.5 text-[9.5px] font-semibold text-white/90">
-            {t.upscaleWorkspace?.popular || "Popular"}
-          </span>
-        )}
 
         <ChevronDown
-          className={`h-4 w-4 shrink-0 text-[#999999] transition-transform duration-200 ${open ? "rotate-180 text-[#0099ff]" : ""
+          className={`h-4 w-4 shrink-0 text-[#6b6b71] transition-transform duration-200 ${open ? "rotate-180" : ""
             }`}
         />
       </button>
 
-      {/* Popover Menu */}
-      {open && (
+      {/* Popover Menu — portalled to <body> (see scroll/resize effect) */}
+      {open && menuPos && createPortal(
         <div
+          ref={menuRef}
           role="listbox"
-          className="origin-top absolute left-0 right-0 top-full z-50 mt-2 flex flex-col gap-0.5 rounded-2xl border border-[#262626] bg-[#141414] p-2 shadow-2xl animate-in fade-in slide-in-from-top-2 duration-150"
+          style={{ position: "fixed", top: menuPos.top, left: menuPos.left, width: menuPos.width }}
+          className="fixed z-[90] flex flex-col gap-0.5 rounded-[14px] border border-[#262626] bg-[#141414] p-1.5 shadow-[0_16px_40px_rgba(0,0,0,0.6)] animate-in fade-in slide-in-from-top-2 duration-150"
         >
           {(Object.keys(MODELS) as ModelKey[]).map((key) =>
             renderRow(key, key === selectedKey, () => {
@@ -314,7 +315,8 @@ function ModelDropdown({
               setOpen(false);
             })
           )}
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );
@@ -345,26 +347,56 @@ export default function UpscaleWorkspace({
 }: UpscaleWorkspaceProps) {
   const { t } = useTranslation();
   const [advancedOpen, setAdvancedOpen] = useState(false);
-  const [soundOn, setSoundOn] = useState(() => isSoundEnabled());
+  const [soundOn, setSoundOn] = useState(false);
+
+  // Sync the stored preference after mount (server markup is always muted).
+  useEffect(() => {
+    setSoundOn(isSoundEnabled());
+  }, []);
 
   // Download-format menu (WebP default, PNG/JPEG on demand) and its busy flag
   // so a large re-encode cannot be triggered twice from a double click.
   const [downloadMenuOpen, setDownloadMenuOpen] = useState(false);
+  const [headerDownloadOpen, setHeaderDownloadOpen] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [applyingToCanvas, setApplyingToCanvas] = useState(false);
   const downloadMenuRef = useRef<HTMLDivElement | null>(null);
+  const headerDownloadRef = useRef<HTMLDivElement | null>(null);
   const downloadingRef = useRef(false);
 
+  // Exact per-format file sizes for the header Download menu, measured by
+  // re-encoding the PNG master the same way AppProvider downloads it
+  // (WebP q0.93 / JPEG q0.92 white-flattened). Measured lazily on open
+  // and cached per result blob.
+  const sizesItem = items.find((i) => i.id === selectedId) || items[0];
+  const { sizes: headerFormatSizes, measuring: headerSizesMeasuring } = useFormatSizes(
+    headerDownloadOpen,
+    sizesItem?.result?.blobUrl ? `${sizesItem.id}:${sizesItem.result.blobUrl}` : null,
+    async () => {
+      const res = sizesItem?.result;
+      if (!res?.blobUrl) return {};
+      return measureImageUrlSizes(res.blobUrl, {
+        width: res.width,
+        height: res.height,
+        knownPngBytes: res.bytes,
+        qualities: { webp: 0.93, jpeg: 0.92 },
+      });
+    }
+  );
+
   useEffect(() => {
-    if (!downloadMenuOpen) return;
+    if (!downloadMenuOpen && !headerDownloadOpen) return;
     const onPointerDown = (event: PointerEvent) => {
       if (!downloadMenuRef.current?.contains(event.target as Node)) {
         setDownloadMenuOpen(false);
       }
+      if (!headerDownloadRef.current?.contains(event.target as Node)) {
+        setHeaderDownloadOpen(false);
+      }
     };
     document.addEventListener("pointerdown", onPointerDown);
     return () => document.removeEventListener("pointerdown", onPointerDown);
-  }, [downloadMenuOpen]);
+  }, [downloadMenuOpen, headerDownloadOpen]);
 
   const handleToggleSound = () => {
     primeAudio();
@@ -568,43 +600,99 @@ export default function UpscaleWorkspace({
     }
   };
 
-  // Stage header bar matching BGRemoveWorkspace style (compact on mobile)
+  // Stage header bar — same style as BGRemover (compact on mobile)
   const stageHeaderBar = (
-    <div className="flex w-full items-center justify-between gap-2 px-1 sm:px-2 pt-1 pb-0">
-      <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-        <span className="text-[10.5px] sm:text-xs font-mono px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full bg-[#141414] text-white border border-[#262626] font-semibold truncate max-w-[130px] sm:max-w-xs">
-          📁 {activeItem?.name || "Untitled Image"}
+    <div className="pw-scale relative z-40 flex w-full shrink-0 flex-wrap items-center justify-center gap-3 px-2 pt-2 pb-1.5 lg:justify-between lg:px-0 lg:pb-1.5 lg:pt-0">
+      <div className="flex min-w-0 items-center gap-2">
+        <span className="flex h-10 min-w-0 max-w-[130px] sm:max-w-xs items-center rounded-[12px] border border-[#262626] bg-[#141414] px-3.5">
+          <span className="truncate text-[12px] font-medium text-white/85">
+            {activeItem?.name || "Untitled Image"}
+          </span>
         </span>
         {activeItem.status === "completed" && !!activeItem.result && (
-          <span className="text-[9.5px] sm:text-[11px] font-mono px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full bg-[#22c55e]/15 text-[#22c55e] border border-[#22c55e]/30 font-semibold shrink-0">
-            ✓ {t.upscaleWorkspace?.enhancedBadge || "Enhanced"} {activeItem?.options?.scale ? `${activeItem.options.scale}x` : ""}{(() => {
-              const ms = activeItem.result?.time;
-              if (!ms || ms <= 0) return "";
-              const totalSeconds = ms / 1000;
-              if (totalSeconds < 60) return ` · ${totalSeconds.toFixed(1)}s`;
-              const minutes = Math.floor(totalSeconds / 60);
-              const seconds = Math.round(totalSeconds % 60);
-              return ` · ${minutes}m ${seconds}s`;
-            })()}
+          <span className="flex h-10 shrink-0 items-center gap-2 rounded-[12px] border border-[#262626] bg-[#141414] px-3.5 text-[12px] font-medium text-white/75">
+            <span>{t.upscaleWorkspace?.enhancedBadge || "Enhanced"}</span>
+            {activeItem?.options?.scale || activeItem.result?.time ? (
+              <span className="text-white/35">
+                {activeItem?.options?.scale ? `${activeItem.options.scale}x` : ""}{(() => {
+                  const ms = activeItem.result?.time;
+                  if (!ms || ms <= 0) return "";
+                  const totalSeconds = ms / 1000;
+                  if (totalSeconds < 60) return ` · ${totalSeconds.toFixed(1)}s`;
+                  const minutes = Math.floor(totalSeconds / 60);
+                  const seconds = Math.round(totalSeconds % 60);
+                  return ` · ${minutes}m ${seconds}s`;
+                })()}
+              </span>
+            ) : null}
           </span>
         )}
         {activeItem.status === "processing" && (
-          <span className="text-[9.5px] sm:text-[11px] font-mono px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full bg-[#0099ff]/15 text-[#0099ff] border border-[#0099ff]/30 font-semibold shrink-0 animate-pulse">
-            ⚡ {t.upscaleWorkspace?.enhancingBadge || "Enhancing..."}
+          <span className="flex h-10 shrink-0 items-center rounded-[12px] border border-[#262626] bg-[#141414] px-3.5 text-[12px] font-medium text-white/75">
+            {t.upscaleWorkspace?.enhancingBadge || "Enhancing..."}
           </span>
         )}
       </div>
 
-      <StageZoomControls
-        zoom={viewportZoom}
-        onZoomChange={updateViewportZoom}
-        panEnabled={panEnabled}
-        onPanEnabledChange={(enabled) => {
-          setPanEnabled(enabled);
-          setIsPanning(false);
-          panOriginRef.current = null;
-        }}
-      />
+      <div className="relative z-30 flex shrink-0 items-center gap-2 lg:ml-auto">
+
+        <StageZoomControls
+          zoom={viewportZoom}
+          onZoomChange={updateViewportZoom}
+          panEnabled={panEnabled}
+          onPanEnabledChange={(enabled) => {
+            setPanEnabled(enabled);
+            setIsPanning(false);
+            panOriginRef.current = null;
+          }}
+        />
+        {/* Download (desktop, BGRemover-style): format type menu */}
+        <div
+          className="relative hidden lg:block"
+          ref={headerDownloadRef}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") setHeaderDownloadOpen(false);
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => setHeaderDownloadOpen((open) => !open)}
+            disabled={activeItem.status !== "completed" || !activeItem.result || downloading || isLoading}
+            aria-expanded={headerDownloadOpen}
+            aria-haspopup="menu"
+            className="flex h-10 cursor-pointer items-center gap-1.5 rounded-[12px] bg-white px-4 text-[13px] font-medium text-black transition-[background-color,transform,opacity] duration-150 hover:bg-[#ededed] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Download
+            <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${headerDownloadOpen ? "rotate-180" : ""}`} />
+          </button>
+
+          {headerDownloadOpen && (
+            <div
+              role="menu"
+              className="absolute left-1/2 top-full z-[100] mt-1.5 flex w-56 -translate-x-1/2 flex-col gap-0.5 rounded-[15px] border border-[#454552] bg-[#26262e]/95 p-1.5 text-xs font-medium shadow-[0_20px_50px_rgba(0,0,0,0.75)] ring-1 ring-white/10 backdrop-blur-md"
+            >
+              {([
+                { format: "png" as const, label: "PNG Image", tag: "HD", tagClass: "text-[#00FF85]" },
+                { format: "webp" as const, label: "WebP Format", tag: "Web", tagClass: "text-[#38bdf8]" },
+                { format: "jpeg" as const, label: "JPG Photo", tag: "Solid", tagClass: "text-[#fbbf24]" },
+              ]).map((option) => (
+                <DownloadFormatRow
+                  key={option.format}
+                  option={option}
+                  size={headerFormatSizes[option.format]}
+                  measuring={headerSizesMeasuring}
+                  onSelect={(format) => {
+                    setHeaderDownloadOpen(false);
+                    void handleDownload(format);
+                  }}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+
+      </div>
     </div>
   );
 
@@ -616,6 +704,23 @@ export default function UpscaleWorkspace({
   const options = activeItem.options;
   const busy = isProcessing || isLoading;
   const model = MODELS[modelKey];
+
+  // Header Reset is disabled when enhancement controls already match
+  // what Reset would restore (the model's default preset values).
+  const enhancementAtDefaults = (() => {
+    const presetName = model?.defaultPreset || getDefaultPreset(modelKey);
+    const defaults = buildPresetOptions(modelKey, presetName, options);
+    return (
+      options.preset === presetName &&
+      (options.sharpness ?? options.sharpenLevel ?? 50) === defaults.sharpness &&
+      (options.denoise ?? options.removeNoiseLevel ?? 50) === defaults.denoise &&
+      (options.faceEnhancement ?? options.faceRestoreLevel ?? 50) === defaults.faceEnhancement &&
+      (options.colorLevel ?? 50) === defaults.colorLevel &&
+      (options.hdrLevel ?? 50) === defaults.hdrLevel &&
+      (options.brightness ?? 50) === defaults.brightness &&
+      (options.contrast ?? 50) === defaults.contrast
+    );
+  })();
 
   /* ----------------------------------------------------------
      GENERATION OVERLAY PROPS
@@ -692,13 +797,13 @@ export default function UpscaleWorkspace({
       {/* Presets - each preset applies real enhancement values. Moving any
           slider manually clears the active preset selection. */}
       {model?.presets && (
-        <div>
-          <div className="flex items-center justify-between mb-2">
-            <div className="text-xs font-medium text-[#999999]">
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-between">
+            <div className="text-[13px] font-medium text-[#8e8e94]">
               {t.upscaleWorkspace?.preset || "Preset"}
             </div>
             {options.preset && (
-              <span className="rounded-full bg-[#0099ff]/15 border border-[#0099ff]/30 px-2 py-0.5 text-[10px] font-semibold text-[#0099ff]">
+              <span className="rounded-full bg-[#26262a] px-2 py-0.5 text-[10px] font-medium text-[#c9c9cd]">
                 {options.preset}
               </span>
             )}
@@ -720,18 +825,18 @@ export default function UpscaleWorkspace({
                     )
                   }
                   className={`
-                    rounded-full
-                    px-3
-                    py-1.5
-                    text-xs
-                    font-medium
-                    transition-[background-color,border-color,color,transform] duration-150
-                    active:scale-[0.97]
-                    disabled:opacity-30
+                    h-[32px]
                     cursor-pointer
+                    rounded-[8px]
+                    px-3
+                    text-[13px]
+                    transition-colors
+                    disabled:cursor-not-allowed
+                    disabled:opacity-30
+                    focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/25
                     ${active
-                      ? "border border-[#0099ff] bg-[#0099ff]/15 text-white font-semibold"
-                      : "border border-[#262626] bg-[#141414] text-[#999999] hover:border-[#383838] hover:bg-[#1c1c1c] hover:text-white"
+                      ? "bg-[#333339] text-white font-medium"
+                      : "bg-[#1b1b1e] text-[#9a9aa0] hover:text-white"
                     }
                   `}
                 >
@@ -857,7 +962,7 @@ export default function UpscaleWorkspace({
       <span>{t.upscaleWorkspace?.advancedSettings || "Advanced Settings"}</span>
 
       <SlidersHorizontal
-        className={`h-4 w-4 ${advancedOpen ? "text-[#0099ff]" : "text-[#999999]"}`}
+        className="h-4 w-4 text-[#8e8e94]"
       />
     </button>
   );
@@ -913,90 +1018,16 @@ export default function UpscaleWorkspace({
   const actionArea = (
     <div className="shrink-0">
       {hasResult ? (
-        <div className="flex items-center gap-2">
-          <div
-            className="relative flex-1"
-            ref={downloadMenuRef}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") setDownloadMenuOpen(false);
-            }}
-          >
-            <div className="flex items-stretch overflow-hidden rounded-full bg-[#ffffff] shadow-[0_8px_24px_rgba(0,0,0,0.45)]">
-              <button
-                type="button"
-                onClick={() => handleDownload("webp")}
-                disabled={downloading}
-                className="
-                  flex flex-1 cursor-pointer items-center justify-center gap-2
-                  whitespace-nowrap px-4 py-3 text-sm font-semibold text-black
-                  transition-[background-color,transform] duration-150 hover:bg-[#ededed] active:scale-[0.97]
-                  disabled:opacity-60 sm:px-5
-                "
-              >
-                <Download className="h-4 w-4" />
-                <span>
-                  {downloading
-                    ? t.upscaleWorkspace?.btnPreparing || "Preparing..."
-                    : t.common?.download || "Download"}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setDownloadMenuOpen((open) => !open)}
-                disabled={downloading}
-                aria-label={t.upscaleWorkspace?.downloadFormat || "Download format"}
-                aria-expanded={downloadMenuOpen}
-                aria-haspopup="menu"
-                className="flex cursor-pointer items-center justify-center border-l border-black/15 px-3 text-black transition-colors duration-150 hover:bg-[#ededed] disabled:opacity-60"
-              >
-                <ChevronDown
-                  className={`h-4 w-4 transition-transform duration-200 ${downloadMenuOpen ? "rotate-180" : ""}`}
-                />
-              </button>
-            </div>
-
-            {downloadMenuOpen && (
-              <div
-                role="menu"
-                className="origin-bottom absolute bottom-full left-0 right-0 z-50 mb-2 flex flex-col gap-0.5 rounded-2xl border border-[#262626] bg-[#141414] p-2 shadow-2xl animate-in fade-in slide-in-from-bottom-2 duration-150"
-              >
-                {downloadOptions.map((option) => (
-                  <button
-                    key={option.format}
-                    type="button"
-                    role="menuitem"
-                    onClick={() => handleDownload(option.format)}
-                    className="flex w-full cursor-pointer flex-col gap-0.5 rounded-xl px-3 py-2 text-left transition-colors duration-150 hover:bg-[#1c1c1c]"
-                  >
-                    <span className="flex items-center justify-between gap-2">
-                      <span className="text-[13px] font-semibold text-white">{option.label}</span>
-                      <span className="rounded-full bg-[#22c55e]/15 px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-wide text-[#22c55e]">
-                        {option.badge}
-                      </span>
-                    </span>
-                    <span className="text-[11px] text-[#999999]">{option.hint}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => onUpscale(activeItem.id)}
-            disabled={busy}
-            title="Run the enhancement again"
-            className="
-              flex cursor-pointer items-center justify-center gap-2 rounded-full
-              border border-[#262626] bg-[#1c1c1c] px-4 py-3 text-sm
-              font-semibold text-white transition-[background-color,transform] duration-150
-              hover:bg-[#262626] active:scale-[0.97] disabled:opacity-30
-            "
-          >
-            <RotateCcw className="h-4 w-4" />
-            <span>{t.upscaleWorkspace?.btnReEnhance || "Re-enhance"}</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => onUpscale(activeItem.id)}
+          disabled={busy}
+          title="Run the enhancement again"
+          className="flex h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] bg-white px-4 text-[14px] font-medium text-black transition-colors duration-150 hover:bg-[#ededed] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          <RotateCcw className="h-4 w-4 shrink-0" />
+          <span>{t.upscaleWorkspace?.btnReEnhance || "Re-enhance"}</span>
+        </button>
       ) : (
         <div className="flex items-center gap-2">
           <button
@@ -1005,13 +1036,13 @@ export default function UpscaleWorkspace({
             disabled={busy}
             className="
               flex flex-1 cursor-pointer items-center justify-center gap-2
-              rounded-full bg-[#ffffff] px-5 py-3 text-sm font-semibold text-black
-              shadow-[0_8px_24px_rgba(0,0,0,0.45)]
+              h-[46px] rounded-[10px] bg-white px-5 text-[14px] font-medium text-black
+              
               transition-[background-color,transform,opacity] duration-150 hover:bg-[#ededed]
               active:scale-[0.97] disabled:cursor-wait disabled:opacity-40
             "
           >
-            <ImageCircleIcon className="h-5 w-5 text-black" />
+            <ImageCircleIcon className="h-4 w-4 text-black" />
             <span>{busy ? (t.upscaleWorkspace?.btnEnhancing || "Enhancing…") : `${t.upscaleWorkspace?.btnUpscale || t.uploadArea?.upscaleTitle || "Upscale"} ${options.scale}x`}</span>
           </button>
 
@@ -1020,12 +1051,7 @@ export default function UpscaleWorkspace({
               type="button"
               onClick={handleCancelProcessing}
               title="Cancel the current enhancement"
-              className="
-                flex cursor-pointer items-center justify-center gap-1.5 rounded-xl
-                border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm
-                font-semibold text-red-300 transition-all duration-200
-                hover:bg-red-500/20 hover:text-red-200 active:scale-[0.98]
-              "
+              className="flex h-[46px] cursor-pointer items-center justify-center gap-1.5 rounded-[10px] bg-[#26262a] px-4 text-[14px] font-medium text-[#c9c9cd] transition-colors hover:bg-[#ef4444] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/25"
             >
               <X className="h-4 w-4" />
               <span>{t.upscaleWorkspace?.btnCancel || t.common.cancel || "Cancel"}</span>
@@ -1044,45 +1070,7 @@ export default function UpscaleWorkspace({
           - Docked bottom action bar: Enhance button is ALWAYS visible!
           - No nested internal scrolling cards.
          ======================================================== */}
-      <div className="lg:hidden fixed inset-x-0 top-[58px] bottom-0 z-40 flex w-full flex-col bg-[#090909]">
-        {/* Workspace status · Sound toggle + exit (the shared studio bar sits above) */}
-        <div className="flex h-12 w-full shrink-0 items-center justify-between px-3 border-b border-[#1a1a1a] bg-[#090909]/95 backdrop-blur-md">
-          <span className="min-w-0 truncate text-[12px] font-medium text-white/70">{activeItem.name || 'Untitled image'}</span>
-
-          <div className="flex items-center gap-2">
-            {/* SOUND EFFECT TOGGLE */}
-            <button
-              type="button"
-              onClick={handleToggleSound}
-              title={soundOn ? "Sound enabled" : "Sound muted"}
-              aria-label="Toggle sound effect"
-              className={`
-                flex h-9 w-9 items-center justify-center rounded-full border transition-[background-color,border-color,color,transform] duration-150 active:scale-95 cursor-pointer
-                ${soundOn
-                  ? "border-[#0099ff]/50 bg-[#0099ff]/15 text-[#0099ff]"
-                  : "border-[#262626] bg-[#141414] text-[#999999]"
-                }
-              `}
-            >
-              {soundOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
-            </button>
-
-            {/* CANCEL / EXIT */}
-            <button
-              type="button"
-              onClick={handleExitWorkspace}
-              title="Back to upscaler home"
-              aria-label="Close and return to upscaler home"
-              className="
-                flex h-9 w-9 cursor-pointer items-center justify-center rounded-full
-                border border-[#262626] bg-[#141414] text-white
-                transition-[background-color,transform] duration-150 active:scale-95 hover:bg-[#1c1c1c]
-              "
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
+      <div className="lg:hidden fixed inset-x-0 top-[72px] bottom-0 z-40 flex w-full flex-col bg-[#090909]">
 
         {/* MAIN SCROLLABLE CONTENT - GLOBAL SCROLL */}
         <div className="flex-1 min-h-0 overflow-y-auto px-3 py-2 space-y-3">
@@ -1093,14 +1081,16 @@ export default function UpscaleWorkspace({
 
           {/* IMAGE SHOWCASE */}
           <div className="w-full">
-            <div
+            <StageShell
               ref={mobileStageRef}
               onWheel={handleStageWheel}
               onPointerDown={handleStagePointerDown}
               onPointerMove={handleStagePointerMove}
               onPointerUp={endStagePan}
               onPointerCancel={endStagePan}
-              className={`relative h-[32vh] max-h-[300px] min-h-[200px] w-full overflow-hidden rounded-[20px] border border-[#262626] bg-[#090909] shadow-2xl isolate select-none ${panActive ? (isPanning ? "cursor-grabbing touch-none" : "cursor-grab touch-none") : ""}`}
+              padClass="p-2"
+              cursorClass={panActive ? (isPanning ? "cursor-grabbing touch-none" : "cursor-grab touch-none") : ""}
+              className="h-[52dvh] max-h-[460px] min-h-[300px] w-full"
             >
               <div
                 className={`relative flex h-full w-full items-center justify-center origin-center ${isPanning ? "" : "transition-transform duration-150"} ${panActive ? "pointer-events-none" : ""}`}
@@ -1115,14 +1105,7 @@ export default function UpscaleWorkspace({
                     isZoomed={viewportZoom > 1}
                   />
                 ) : (
-                  <div className="relative flex h-full w-full items-center justify-center pointer-events-none">
-                    <img
-                      src={imageUrl}
-                      alt={activeItem.name || "Uploaded preview"}
-                      className="block h-full w-full object-contain select-none"
-                      draggable={false}
-                    />
-                  </div>
+                  <FittedPreviewImage src={imageUrl} alt={activeItem.name || "Uploaded preview"} />
                 )}
               </div>
 
@@ -1138,7 +1121,7 @@ export default function UpscaleWorkspace({
                   onFinished={handleGenerationFinished}
                 />
               )}
-            </div>
+            </StageShell>
           </div>
 
           {/* THUMBNAIL STRIP */}
@@ -1153,7 +1136,7 @@ export default function UpscaleWorkspace({
           </div>
 
           {/* ADJUSTMENTS CARD - Flows naturally with the page, no nested internal scrolling */}
-          <div className="w-full rounded-[20px] border border-[#262626] bg-[#141414] p-4 shadow-xl space-y-4">
+          <div className="w-full flex flex-col gap-2 rounded-[20px] bg-[#101012] p-3 shadow-xl">
             {/* INLINE ERROR */}
             {activeItem.status === "error" && activeItem.error && (
               <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-[11px] font-medium text-red-300">
@@ -1161,91 +1144,84 @@ export default function UpscaleWorkspace({
               </div>
             )}
 
-            {/* MODEL SELECTOR */}
-            <div>
-              <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#999999]">
-                {t.upscaleWorkspace?.modelLabel || "Model"}
-              </div>
-              <ModelDropdown
-                selectedKey={modelKey}
-                onChange={(key) => onModelChange(activeItem.id, key)}
-                disabled={busy}
-              />
-            </div>
-
-            {/* SCALE FACTOR */}
-            <div>
-              <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#999999]">
-                {t.upscaleWorkspace?.scaleFactor || "Scale factor"}
-              </div>
-              <div className="flex rounded-full border border-[#262626] bg-[#090909] p-1">
-                {[2, 4, 8].map((s) => {
-                  if (s === 8 && model?.maxScale && model.maxScale < 8) return null;
-                  const active = options.scale === (s as ScaleFactor);
-                  return (
-                    <button
-                      key={s}
-                      type="button"
-                      onClick={() => selectScale(s as ScaleFactor)}
-                      disabled={busy}
-                      className={`
-                        flex-1 rounded-full py-2 text-sm font-semibold transition-[background-color,color,transform] duration-150 active:scale-[0.97]
-                        ${active ? "bg-white text-black shadow-lg" : "text-[#999999] hover:text-white"}
-                        disabled:opacity-30
-                      `}
-                    >
-                      {s}x
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* ADVANCED SETTINGS COLLAPSIBLE */}
-            <div className="pt-1">
-              <button
-                type="button"
-                onClick={() => setAdvancedOpen((v) => !v)}
-                disabled={busy}
-                aria-expanded={advancedOpen}
-                className={`
-                  flex w-full items-center justify-between rounded-xl border p-3 text-left text-sm font-semibold transition-colors duration-150 cursor-pointer disabled:opacity-40
-                  ${advancedOpen
-                    ? "border-[#0099ff]/50 bg-[#1c1c1c] text-white"
-                    : "border-[#262626] bg-[#141414] text-white/90 hover:bg-[#1c1c1c]"
-                  }
-                `}
-              >
-                <div className="flex items-center gap-2">
-                  <SlidersHorizontal className={`h-4 w-4 ${advancedOpen ? "text-[#0099ff]" : "text-[#999999]"}`} />
-                  <span>{t.upscaleWorkspace?.advancedSettings || "Advanced Settings"}</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  {advancedOpen && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        resetEnhancementSettings();
-                      }}
-                      disabled={busy}
-                      title="Reset settings"
-                      className="flex items-center gap-1 rounded-md px-2 py-0.5 text-xs text-[#999999] hover:text-white hover:bg-[#262626]"
-                    >
-                      <RotateCcw className="h-3 w-3" />
-                      <span>{t.upscaleWorkspace?.btnReset || t.common.reset || "Reset"}</span>
-                    </button>
-                  )}
-                  <ChevronDown className={`h-4 w-4 transition-transform duration-200 ${advancedOpen ? "rotate-180 text-[#0099ff]" : "text-[#999999]"}`} />
-                </div>
-              </button>
-
-              {advancedOpen && (
-                <div className="mt-3 space-y-4 rounded-xl border border-[#262626] bg-[#090909] p-3.5">
-                  {advancedControls}
-                </div>
-              )}
-            </div>
+            <AnimatePresence mode="wait">
+            {advancedOpen ? (
+                          <motion.div
+                            key="advanced"
+                            initial={{ opacity: 0, y: 6 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -6 }}
+                            className="flex flex-col gap-3"
+                          >
+                            <div className="flex items-center justify-between">
+                              <button
+                                type="button"
+                                onClick={() => setAdvancedOpen(false)}
+                                disabled={busy}
+                                className="flex h-8 cursor-pointer items-center gap-1 rounded-[8px] px-1 text-[13px] text-[#9a9aa0] transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/25 disabled:opacity-40"
+                              >
+                                <ChevronLeft className="h-4 w-4" />
+                                <span>Back</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={resetEnhancementSettings}
+                                disabled={busy || enhancementAtDefaults}
+                                title="Reset settings"
+                                className="flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-2 text-[13px] text-[#9a9aa0] transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/25 disabled:cursor-not-allowed disabled:opacity-30"
+                              >
+                                <RotateCcw className="h-3.5 w-3.5" />
+                                <span>{t.upscaleWorkspace?.btnReset || t.common.reset || "Reset"}</span>
+                              </button>
+                            </div>
+                            <div className="flex flex-col gap-3">{advancedControls}</div>
+                          </motion.div>
+                        ) : (
+                          <motion.div
+                            key="main"
+                            initial={{ opacity: 0, y: 6 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -6 }}
+                            className="flex flex-col gap-3"
+                          >
+                            <ModelDropdown
+                              selectedKey={modelKey}
+                              onChange={(key) => onModelChange(activeItem.id, key)}
+                              disabled={busy}
+                            />
+                            <div className="flex gap-1 rounded-[10px] bg-[#1b1b1e] p-1">
+                          {[2, 4, 8].map((s) => {
+                            if (s === 8 && model?.maxScale && model.maxScale < 8) return null;
+                            const active = options.scale === (s as ScaleFactor);
+                            return (
+                              <button
+                                key={s}
+                                type="button"
+                                onClick={() => selectScale(s as ScaleFactor)}
+                                disabled={busy}
+                                aria-pressed={active}
+                                className={`h-[36px] flex-1 cursor-pointer rounded-[8px] text-[14px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/25 disabled:cursor-not-allowed disabled:opacity-30 ${active ? "bg-[#333339] text-white" : "text-[#9a9aa0] hover:text-white"}`}
+                              >
+                                {s}x
+                              </button>
+                            );
+                          })}
+                        </div>
+                            <button
+                              type="button"
+                              onClick={() => setAdvancedOpen(true)}
+                              disabled={busy}
+                              className="flex h-[46px] w-full cursor-pointer items-center justify-between rounded-[10px] bg-[#1b1b1e] px-3 text-left text-[14px] text-[#d6d6da] transition-colors hover:bg-[#202024] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/25 disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                              <span className="flex items-center gap-2">
+                                <SlidersHorizontal className="h-4 w-4 text-[#8e8e94]" />
+                                <span>{t.upscaleWorkspace?.advancedSettings || "Advanced Settings"}</span>
+                              </span>
+                              <ChevronRight className="h-4 w-4 shrink-0 text-[#6b6b71]" />
+                            </button>
+                          </motion.div>
+                        )}
+            </AnimatePresence>
           </div>
         </div>
 
@@ -1255,46 +1231,6 @@ export default function UpscaleWorkspace({
         </div>
       </div>
 
-      {/* Shared workspace chrome: switch tools, send the result onward, share */}
-      {!inlineMode ? <div className="w-full">
-        <WorkspaceChrome
-          workspace="upscaler"
-          image={{
-            fileName: activeItem.name,
-            url: resultUrl || imageUrl || null,
-          }}
-          slides={items
-            .filter((item) => Boolean(item.result?.blobUrl))
-            .map((item) => ({
-              id: item.id,
-              label: item.name,
-              src: item.result?.blobUrl as string,
-            }))}
-        >
-          {onApplyToCanvas && resultUrl ? (
-            <button
-              type="button"
-              disabled={applyingToCanvas}
-              onClick={async () => {
-                if (applyingToCanvas) return;
-                setApplyingToCanvas(true);
-                try {
-                  const response = await fetch(resultUrl);
-                  if (!response.ok) throw new Error('Could not read the upscaled image.');
-                  await onApplyToCanvas(await response.blob());
-                } catch (error) {
-                  console.error('Could not apply upscale result to the editor:', error);
-                } finally {
-                  setApplyingToCanvas(false);
-                }
-              }}
-              className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white px-3 text-[11px] font-semibold text-black transition hover:bg-white/90 disabled:opacity-50"
-            >
-              <Check size={13} /> {applyingToCanvas ? 'Applying…' : 'Apply to canvas'}
-            </button>
-          ) : null}
-        </WorkspaceChrome>
-      </div> : null}
       {inlineMode && onApplyToCanvas && resultUrl ? (
         <div className="flex justify-end">
           <button
@@ -1313,7 +1249,7 @@ export default function UpscaleWorkspace({
                 setApplyingToCanvas(false);
               }
             }}
-            className="inline-flex h-9 items-center gap-2 rounded-full bg-white px-4 text-[12px] font-semibold text-black transition hover:bg-white/90 disabled:opacity-50"
+            className="inline-flex h-10 items-center gap-2 rounded-[12px] bg-white px-4 text-[13px] font-medium text-black transition hover:bg-white/90 disabled:opacity-50"
           >
             <Check size={14} /> {applyingToCanvas ? 'Applying…' : 'Apply to canvas'}
           </button>
@@ -1323,23 +1259,25 @@ export default function UpscaleWorkspace({
       {/* ========================================================
           DESKTOP LAYOUT (lg+): unchanged two-column workspace
          ======================================================== */}
-      <div className="hidden lg:flex lg:flex-row w-full gap-6 items-start">
+      <div className="hidden lg:flex lg:flex-row w-full gap-6 items-start px-6 lg:pt-2.5">
         {/* ======================================================
           LEFT SECTION: IMAGE CANVAS + INDIVIDUAL ADD/THUMB STRIP BELOW (Req 5 & 6)
          ====================================================== */}
-        <div className="flex-1 min-w-0 flex flex-col gap-4 w-full">
+        <div className="flex-1 min-w-0 flex flex-col gap-1.5 w-full lg:sticky lg:z-40 lg:top-[var(--px-workspace-sticky-top)] lg:h-[var(--px-workspace-column-height)]">
           {/* STAGE HEADER BAR */}
           {stageHeaderBar}
 
           {/* 5. IMAGE SHOWCASE DIV (Big, properly fits uploaded image in view) */}
-          <div
+          <StageShell
             ref={desktopStageRef}
             onWheel={handleStageWheel}
             onPointerDown={handleStagePointerDown}
             onPointerMove={handleStagePointerMove}
             onPointerUp={endStagePan}
             onPointerCancel={endStagePan}
-            className={`relative w-full h-[620px] lg:h-[760px] max-h-[82vh] rounded-[20px] border border-[#262626] bg-[#090909] flex items-center justify-center overflow-hidden p-3 sm:p-6 shadow-2xl isolate select-none ${panActive ? (isPanning ? "cursor-grabbing touch-none" : "cursor-grab touch-none") : ""}`}
+            padClass="p-2"
+            cursorClass={panActive ? (isPanning ? "cursor-grabbing touch-none" : "cursor-grab touch-none") : ""}
+            className="w-full flex-1 min-h-[280px]"
           >
             {/* Authentic stage canvas */}
 
@@ -1356,20 +1294,7 @@ export default function UpscaleWorkspace({
                   isZoomed={viewportZoom > 1}
                 />
               ) : (
-                <div className="relative flex h-full w-full items-center justify-center pointer-events-none">
-                  <img
-                    src={imageUrl}
-                    alt={activeItem.name || "Uploaded preview"}
-                    className="
-                    block
-                    h-full
-                    w-full
-                    object-contain
-                    select-none
-                  "
-                    draggable={false}
-                  />
-                </div>
+                <FittedPreviewImage src={imageUrl} alt={activeItem.name || "Uploaded preview"} />
               )}
             </div>
 
@@ -1385,10 +1310,10 @@ export default function UpscaleWorkspace({
                 onFinished={handleGenerationFinished}
               />
             )}
-          </div>
+          </StageShell>
 
           {/* 6. INDIVIDUAL '+ ADD' SECTION (Stays still & in middle of image below section) */}
-          <div className="w-full flex items-center justify-center py-1">
+          <div className="w-full flex items-center justify-center py-0.5">
             <UploadStrip
               items={items}
               selectedId={activeItem.id}
@@ -1403,94 +1328,46 @@ export default function UpscaleWorkspace({
           4. RIGHT CONTROL PANEL (Separate container on right)
          ====================================================== */}
         <aside
-          className="
-          w-full
-          lg:w-[410px]
-          shrink-0
-          rounded-2xl
-          border
-          border-[#262626]
-          bg-[#141414]
-          p-5
-          sm:p-6
-          shadow-2xl
-          flex
-          flex-col
-          gap-6
-          sticky
-          top-24
-          max-h-[calc(100vh-120px)]
-          overflow-y-auto
-        "
+          className="pw-scale flex w-full shrink-0 flex-col overflow-hidden rounded-[24px] bg-[#101012] shadow-[0_16px_40px_rgba(0,0,0,0.75)] lg:sticky lg:top-[var(--px-workspace-sticky-top)] lg:max-h-[var(--px-workspace-column-height)] lg:w-[var(--px-panel-width)]"
         >
-          {/* HEADER (With image-circle.svg icon to the left of Upscale) */}
-          <div className="flex items-center justify-between pb-3 border-b border-white/[0.08]">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center">
-                <Images className="h-7 w-7 text-white" />
-              </div>
-              <div>
-                <div className="text-base font-bold text-white tracking-wide">
-                  {t.upscaleWorkspace?.headerTitle || t.uploadArea?.upscaleTitle || "Upscale"}
-                </div>
-                <div className="text-[11px] text-white/45">
-                  {t.upscaleWorkspace?.headerSubtitle || "AI Resolution & Details"}
-                </div>
+          {/* HEADER — plain title, ghost sound + reset (BG Remover style) */}
+          <div className="flex shrink-0 items-center justify-between gap-3 px-[18px] pb-3 pt-3 lg:pt-4">
+            <div className="flex min-w-0 items-center gap-1.5">
+              {advancedOpen ? (
+                <button
+                  type="button"
+                  aria-label="Back"
+                  onClick={() => setAdvancedOpen(false)}
+                  className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-[8px] text-[#9a9aa0] transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/25"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+              ) : null}
+              {!advancedOpen && (
+                <Images className="h-5 w-5 shrink-0 text-[#60a5fa]" />
+              )}
+              <div className="truncate text-[16px] font-medium leading-[22px] text-[#60a5fa]">
+                {advancedOpen
+                  ? t.upscaleWorkspace?.advancedSettings || "Advanced Settings"
+                  : t.upscaleWorkspace?.headerTitle || t.uploadArea?.upscaleTitle || "Upscale"}
               </div>
             </div>
-
-            {/* ACTIONS: SOUND TOGGLE + RESET */}
-            <div className="flex items-center gap-1.5">
-              {/* SOUND EFFECT TOGGLE */}
+            <div className="flex shrink-0 items-center gap-1">
               <button
                 type="button"
                 onClick={handleToggleSound}
                 title={soundOn ? "Sound chime enabled (click to mute)" : "Sound chime muted (click to enable)"}
-                className={`
-                flex
-                h-7
-                w-7
-                items-center
-                justify-center
-                rounded-lg
-                border
-                transition-all
-                cursor-pointer
-                ${soundOn
-                    ? "border-[#0099ff]/50 bg-[#0099ff]/15 text-[#0099ff]"
-                    : "border-[#262626] bg-[#1c1c1c] text-[#999999] hover:text-white"
-                  }
-              `}
                 aria-label="Toggle sound effect"
+                className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/25 ${soundOn ? "text-white" : "text-[#9a9aa0]"}`}
               >
-                {soundOn ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+                {soundOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
               </button>
-
-              {/* RESET BUTTON */}
               <button
                 type="button"
                 onClick={resetEnhancementSettings}
-                disabled={busy}
+                disabled={busy || enhancementAtDefaults}
                 title="Reset enhancement controls to 50"
-                className="
-                flex
-                items-center
-                gap-1.5
-                rounded-lg
-                border
-                border-white/10
-                bg-white/[0.03]
-                px-2.5
-                py-1.5
-                text-xs
-                font-medium
-                text-white/60
-                transition-colors
-                hover:bg-white/[0.06]
-                hover:text-white
-                disabled:opacity-30
-                cursor-pointer
-              "
+                className="flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-2 text-[13px] text-[#9a9aa0] transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/25 disabled:cursor-not-allowed disabled:opacity-30"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 <span>{t.upscaleWorkspace?.btnReset || t.common.reset || "Reset"}</span>
@@ -1498,116 +1375,93 @@ export default function UpscaleWorkspace({
             </div>
           </div>
 
-          {/* 2. MODEL SELECTION (Custom Dropdown with 1-line description) */}
-          <div>
-            <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-white/50">
-              {t.upscaleWorkspace?.modelLabel || "Model"}
-            </div>
+          <div className="mx-3 mb-3 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain rounded-[18px] bg-[#0a0a0c] p-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
 
-            <ModelDropdown
-              selectedKey={modelKey}
-              onChange={(key) => onModelChange(activeItem.id, key)}
-              disabled={busy}
-            />
+          <AnimatePresence mode="wait">
+          {advancedOpen ? (
+                          <motion.div
+                            key="advanced"
+                            initial={{ opacity: 0, y: 6 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -6 }}
+                            className={`flex flex-col gap-2 ${busy ? "opacity-50 pointer-events-none" : ""}`}
+                          >
+                            {advancedControls}
+                          </motion.div>
+                        ) : (
+                          <motion.div
+                            key="main"
+                            initial={{ opacity: 0, y: 6 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -6 }}
+                            className="flex flex-col gap-2"
+                          >
+                            <ModelDropdown
+                              selectedKey={modelKey}
+                              onChange={(key) => onModelChange(activeItem.id, key)}
+                              disabled={busy}
+                            />
+                            <div className="flex gap-1 rounded-[10px] bg-[#1b1b1e] p-1">
+                          {[2, 4, 8].map((s) => {
+                            if (s === 8 && model?.maxScale && model.maxScale < 8) return null;
+                            const active = options.scale === (s as ScaleFactor);
+                            return (
+                              <button
+                                key={s}
+                                type="button"
+                                onClick={() => selectScale(s as ScaleFactor)}
+                                disabled={busy}
+                                aria-pressed={active}
+                                className={`h-[36px] flex-1 cursor-pointer rounded-[8px] text-[14px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/25 disabled:cursor-not-allowed disabled:opacity-30 ${active ? "bg-[#333339] text-white" : "text-[#9a9aa0] hover:text-white"}`}
+                              >
+                                {s}x
+                              </button>
+                            );
+                          })}
+                        </div>
+                            <button
+                              type="button"
+                              onClick={() => setAdvancedOpen(true)}
+                              disabled={busy}
+                              className="flex h-[46px] w-full cursor-pointer items-center justify-between rounded-[10px] bg-[#1b1b1e] px-3 text-left text-[14px] text-[#d6d6da] transition-colors hover:bg-[#202024] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/25 disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                              <span className="flex items-center gap-2">
+                                <SlidersHorizontal className="h-4 w-4 text-[#8e8e94]" />
+                                <span>{t.upscaleWorkspace?.advancedSettings || "Advanced Settings"}</span>
+                              </span>
+                              <ChevronRight className="h-4 w-4 shrink-0 text-[#6b6b71]" />
+                            </button>
+                          </motion.div>
+                        )}
+          </AnimatePresence>
           </div>
 
-          {/* SCALE FACTOR */}
-          <div>
-            <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-white/50">
-              {t.upscaleWorkspace?.scaleFactor || "Scale factor"}
-            </div>
-
-            <div className="flex gap-2">
-              {[2, 4, 8].map((s) => {
-                if (s === 8 && model?.maxScale && model.maxScale < 8) {
-                  return null;
-                }
-
-                const active = options.scale === (s as ScaleFactor);
-
-                return (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => selectScale(s as ScaleFactor)}
-                    disabled={busy}
-                    className={`
-                    flex-1
-                    rounded-xl
-                    py-2.5
-                    text-sm
-                    font-bold
-                    transition-all
-                    ${active
-                        ? "bg-white text-black shadow-lg"
-                        : "bg-white/[0.03] border border-white/10 text-white/70 hover:bg-white/[0.08] hover:text-white"
-                      }
-                    disabled:opacity-30
-                  `}
-                  >
-                    {s}x
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* 7. ADVANCED SETTINGS (Disabled when busy, Requirement 7 & 9) */}
-          <div>
-            <button
-              type="button"
-              onClick={() => setAdvancedOpen((v) => !v)}
-              disabled={busy}
-              className="
-              flex
-              w-full
-              items-center
-              justify-between
-              rounded-xl
-              border
-              border-white/[0.08]
-              bg-white/[0.02]
-              p-3.5
-              text-left
-              text-sm
-              font-semibold
-              text-white/90
-              transition-colors
-              hover:bg-white/[0.05]
-              disabled:opacity-40
-            "
-            >
-              <div className="flex items-center gap-2">
-                <SlidersHorizontal className={`h-4 w-4 ${advancedOpen ? "text-[#0099ff]" : "text-[#999999]"}`} />
-                <span>{t.upscaleWorkspace?.advancedSettings || "Advanced Settings"}</span>
-              </div>
-
-              <ChevronDown
-                className={`
-                h-4
-                w-4
-                text-white/50
-                transition-transform
-                duration-200
-                ${advancedOpen ? "rotate-180 text-[#0099ff]" : "text-[#999999]"}
-              `}
-              />
-            </button>
-
-            {advancedOpen && (
-              <div className={`mt-4 space-y-5 rounded-xl border border-white/[0.06] bg-black/20 p-4 transition-opacity ${busy ? "opacity-50 pointer-events-none" : ""}`}>
-                {advancedControls}
-              </div>
-            )}
-          </div>
-
-          {/* 3. ACTIONS (Upscale & Download Buttons with brand mint color) */}
-          <div className="mt-auto pt-4 border-t border-white/[0.08]">
-            {actionArea}
-          </div>
+          <div className="shrink-0 px-3 pb-3">{actionArea}</div>
         </aside>
       </div>
     </>
+  );
+}
+
+/* Fitted preview artboard (BG Remover style): scales the image to
+   fill the stage content box as a defined card, instead of a bare
+   letterboxed img element. */
+function FittedPreviewImage({ src, alt }: { src: string; alt: string }) {
+  const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
+  const [rootRef, fit] = useFitSize(natural?.w, natural?.h, 0);
+  return (
+    <div ref={rootRef} className="pointer-events-none relative flex h-full w-full items-center justify-center">
+      <div className={STAGE_ARTBOARD_CLASS} style={fit ? { width: fit.w, height: fit.h } : undefined}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={src}
+          alt={alt}
+          draggable={false}
+          onLoad={(e) => setNatural({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
+          className={fit ? "block h-full w-full" : "block h-auto max-h-full w-auto max-w-full"}
+        />
+      </div>
+    </div>
   );
 }
 
@@ -1632,7 +1486,9 @@ function BeforeAfterSlider({
   onStartPan?: (e: React.PointerEvent<HTMLDivElement>) => void;
 }) {
   const { t } = useTranslation();
-  const containerRef = useRef<HTMLDivElement | null>(null);
+  const sizerRef = useRef<HTMLDivElement | null>(null);
+  const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
+  const [rootRef, fit] = useFitSize(natural?.w, natural?.h, 0);
   /* The result lands with the divider in the middle: equal halves of the
      original and the enhanced image, and the handle sits where the eye
      expects it for the before/after drag. */
@@ -1643,7 +1499,7 @@ function BeforeAfterSlider({
      Update slider position
      ---------------------------------------------------------- */
   const updatePosition = (clientX: number) => {
-    const container = containerRef.current;
+    const container = sizerRef.current;
     if (!container) return;
     const rect = container.getBoundingClientRect();
     if (!rect.width) return;
@@ -1678,7 +1534,7 @@ function BeforeAfterSlider({
      Start dragging - clicking anywhere controls the slider
      ---------------------------------------------------------- */
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    const container = containerRef.current;
+    const container = sizerRef.current;
     if (!container) return;
 
     e.preventDefault();
@@ -1713,26 +1569,23 @@ function BeforeAfterSlider({
 
   return (
     <div
-      ref={containerRef}
+      ref={rootRef}
       onPointerDown={handlePointerDown}
-      className="
-        relative
-        h-full
-        w-full
-        overflow-hidden
-        rounded-xl
-        touch-none
-        select-none
-        cursor-ew-resize
-      "
+      className="relative flex h-full w-full touch-none select-none items-center justify-center cursor-ew-resize"
     >
+      <div
+        ref={sizerRef}
+        className={STAGE_ARTBOARD_CLASS}
+        style={fit ? { width: fit.w, height: fit.h } : undefined}
+      >
       <div className="relative h-full w-full flex items-center justify-center">
         {/* NEW / UPSCALED IMAGE */}
         <img
           src={after}
           alt="Enhanced result"
           draggable={false}
-          className="block h-full w-full object-contain select-none"
+          onLoad={(e) => setNatural({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
+          className="block h-full w-full select-none"
         />
 
         {/* OLD / ORIGINAL IMAGE */}
@@ -1824,6 +1677,7 @@ function BeforeAfterSlider({
           left: `${pos}%`,
         }}
       />
+      </div>
     </div>
   );
 }
@@ -1995,7 +1849,7 @@ function UploadStrip({
         className="hidden"
       />
 
-      <div className="flex items-center justify-center gap-3 px-4 py-1.5 max-w-full overflow-x-auto rounded-2xl border border-[#262626] bg-[#141414]/90 backdrop-blur-xl shadow-lg">
+      <div className="flex items-center justify-center gap-3 px-4 pb-0 pt-1 max-w-full overflow-x-auto overflow-y-hidden rounded-2xl border border-[#262626] bg-[#141414]/90 backdrop-blur-xl shadow-lg lg:border-0 lg:bg-transparent lg:shadow-none lg:backdrop-blur-none">
         {/* ==================================================
             ADD BUTTON - Stays still in the middle / anchor
            ================================================== */}
@@ -2005,9 +1859,11 @@ function UploadStrip({
           title="Add another image"
           className="
             flex
-            h-[68px]
-            w-[68px]
+            h-14
+            w-14
             shrink-0
+            lg:h-[68px]
+            lg:w-[68px]
             flex-col
             items-center
             justify-center
@@ -2024,12 +1880,18 @@ function UploadStrip({
             active:scale-[0.97]
             cursor-pointer
             group
+            lg:rounded-[15px]
+            lg:border-solid
+            lg:bg-[#141414]
+            lg:hover:border-[#363636]
+            lg:hover:bg-[#1c1c1c]
+            lg:hover:text-white
           "
         >
           <span className="text-2xl leading-none font-light group-hover:scale-110 transition-transform duration-150">
             +
           </span>
-          <span className="mt-1 text-[10.5px] font-bold tracking-wider uppercase">
+          <span className="mt-1 text-[10.5px] font-bold tracking-wider uppercase lg:hidden">
             {t.upscaleWorkspace?.btnAdd || "Add"}
           </span>
         </button>
@@ -2038,7 +1900,7 @@ function UploadStrip({
             THUMBNAILS
            ================================================== */}
         {items.length > 0 && (
-          <div className="flex items-center gap-2.5 py-1 overflow-x-auto px-2 ">
+          <div className="flex items-center gap-2.5 py-1 overflow-x-auto overflow-y-hidden px-2 ">
             {items.map((item) => {
               const isSelected = item.id === selectedId;
               const isProcessing = item.status === "processing";
@@ -2051,14 +1913,17 @@ function UploadStrip({
                     onClick={() => onSelectId(item.id)}
                     className={`
                       relative
-                      h-[68px]
-                      w-[68px]
+                      h-14
+                      w-14
                       cursor-pointer
+                      lg:h-[68px]
+                      lg:w-[68px]
                       rounded-xl
+                      lg:rounded-[15px]
                       overflow-hidden
                       transition-[border-color,opacity,transform,box-shadow] duration-150
                       ${isSelected
-                        ? "border-2 border-[#0099ff] shadow-[0_0_14px_rgba(0,153,255,0.28)] scale-[1.02]"
+                        ? "border-2 border-[#0099ff] shadow-[0_0_14px_rgba(0,153,255,0.28)] scale-[1.02] lg:border lg:shadow-[0_0_0_1px_rgba(0,153,255,0.45)] lg:scale-100"
                         : "border border-[#262626] opacity-75 hover:opacity-100 hover:border-[#404040]"
                       }
                     `}
@@ -2105,7 +1970,7 @@ function UploadStrip({
                     className="
                       absolute
                       -right-1.5
-                      -top-1.5
+                      -top-1
                       flex
                       h-5
                       w-5

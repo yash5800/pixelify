@@ -80,7 +80,7 @@ export default function UpscalerView() {
   useWorkspaceHandoff((file) => addUpscaleFile(file));
 
   return (
-    <div className={`px-design-page flex flex-col w-full min-h-screen bg-[#090909] text-white ${step === 'upload' ? 'gap-8 px-2' : ''}`}>
+    <div className={`px-design-page flex flex-col w-full min-h-[calc(100vh-72px)] bg-[#090909] text-white ${step === 'upload' ? 'gap-8 px-2' : ''}`}>
       {step === 'upload' && <DeviceRecommendationNotice tool="upscale" />}
 
       {step === 'upload' && (

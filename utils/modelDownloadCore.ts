@@ -175,9 +175,12 @@ export class ModelDownloadScheduler {
   }
 
   public releaseModelDownload(id: string): void {
+    // Capture the job now: a queued release must not land on a replacement
+    // job acquired under the same id before the queue drains.
+    const captured = this.jobs.get(id);
     this.enqueue(() => {
-      const job = this.jobs.get(id);
-      if (!job) return;
+      const job = captured;
+      if (!job || this.jobs.get(id) !== job) return;
       if (job.status === 'queued') {
         rejectGrant(job.grant, new DOMException('Download released.', 'AbortError'));
       }
@@ -189,15 +192,24 @@ export class ModelDownloadScheduler {
   }
 
   public cancelModelDownload(id: string): void {
-    this.enqueue(() => this.cancelJobById(id, new DOMException('Download cancelled.', 'AbortError')));
+    // Capture the job now: switchModel() queues cancels and immediately
+    // re-acquires under the same id in the same tick, so a queued cancel
+    // must only ever cancel the job that existed when it was requested —
+    // never the replacement acquired before the queue drains.
+    const captured = this.jobs.get(id);
+    this.enqueue(() => {
+      if (!captured || this.jobs.get(id) !== captured) return;
+      this.cancelJobById(id, new DOMException('Download cancelled.', 'AbortError'));
+    });
   }
 
   public cancelAllModelDownloads(): void {
+    const captured = [...this.jobs.values()];
     this.enqueue(() => {
-      for (const job of [...this.jobs.values()]) {
+      for (const job of captured) {
+        if (this.jobs.get(job.request.id) !== job) continue;
         this.cancelJob(job, new DOMException('Download cancelled.', 'AbortError'));
       }
-      this.active = null;
       this.bump();
     });
   }
@@ -260,7 +272,10 @@ export class ModelDownloadScheduler {
     if (!signal) return;
     const abort = () => {
       const reason = signal.reason ?? new DOMException('Download cancelled.', 'AbortError');
-      this.enqueue(() => this.cancelJobById(job.request.id, reason));
+      this.enqueue(() => {
+        if (this.jobs.get(job.request.id) !== job) return;
+        this.cancelJobById(job.request.id, reason);
+      });
     };
     if (signal.aborted) {
       abort();

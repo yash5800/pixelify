@@ -9,6 +9,7 @@ import {
   type PointerEvent,
 } from 'react';
 import { ChevronsLeftRight } from 'lucide-react';
+import { STAGE_ARTBOARD_CLASS, useFitSize } from '@/components/StageShell';
 
 interface CompareSliderProps {
   /** Object URL of the original file. Also drives the layout size. */
@@ -35,8 +36,9 @@ export default function CompareSlider({
   initialPosition = 50,
   className = '',
 }: CompareSliderProps) {
-  const rootRef = useRef<HTMLDivElement>(null);
+  const [rootRef, fit] = useFitSize(after.width, after.height);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const sizerRef = useRef<HTMLDivElement>(null);
   const draggingRef = useRef(false);
   const positionRef = useRef(initialPosition);
   const [position, setPosition] = useState(initialPosition);
@@ -68,7 +70,7 @@ export default function CompareSlider({
 
   const updateFromClientX = useCallback(
     (clientX: number) => {
-      const rect = rootRef.current?.getBoundingClientRect();
+      const rect = sizerRef.current?.getBoundingClientRect();
       if (!rect || rect.width <= 0) return;
       applyPosition(((clientX - rect.left) / rect.width) * 100);
     },
@@ -128,20 +130,25 @@ export default function CompareSlider({
       ref={rootRef}
       role="group"
       aria-label="Before and after comparison"
-      className={`group relative inline-block max-w-full cursor-ew-resize touch-none select-none overflow-hidden rounded-[15px] bg-[#090909] ${className}`}
+      className={`group relative flex h-full w-full cursor-ew-resize touch-none select-none items-center justify-center ${className}`}
       style={{ ['--compare-pos' as string]: `${initialPosition}%` }}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
     >
-      {/* In-flow original sets the stage size; the after layer is clipped above it. */}
+      {/* Fitted artboard: the after layer is clipped above the original. */}
+      <div
+        ref={sizerRef}
+        className={`${STAGE_ARTBOARD_CLASS} bg-[#090909]`}
+        style={fit ? { width: fit.w, height: fit.h } : undefined}
+      >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={beforeSrc}
         alt={beforeLabel}
         draggable={false}
-        className="block h-auto max-h-[52vh] w-auto max-w-full sm:max-h-[min(828px,calc(88vh-2rem))]"
+        className={fit ? 'block h-full w-full' : 'block h-auto max-h-full w-auto max-w-full'}
       />
 
       <div
@@ -155,11 +162,11 @@ export default function CompareSlider({
         />
       </div>
 
-      <span className="pointer-events-none absolute left-3 top-3 rounded-full border border-[#262626] bg-[#141414]/90 px-2.5 py-1 text-[12px] font-medium leading-none tracking-[-0.12px] text-[#999999] backdrop-blur-md">
+      <span className="pointer-events-none absolute left-3 top-3 rounded-[10px] border border-[#262626] bg-[#141414]/90 px-2.5 py-1 text-[12px] font-medium leading-none tracking-[-0.12px] text-[#999999] backdrop-blur-md">
         {beforeLabel}
       </span>
-      <span className="pointer-events-none absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-[#262626] bg-[#141414]/90 px-2.5 py-1 text-[12px] font-medium leading-none tracking-[-0.12px] text-[#ffffff] backdrop-blur-md">
-        <span className="h-1.5 w-1.5 rounded-full bg-[#0099ff]" aria-hidden="true" />
+      <span className="pointer-events-none absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-[10px] border border-[#262626] bg-[#141414]/90 px-2.5 py-1 text-[12px] font-medium leading-none tracking-[-0.12px] text-[#ffffff] backdrop-blur-md">
+        <span className="h-1.5 w-1.5 rounded-full bg-white" aria-hidden="true" />
         {afterLabel}
       </span>
 
@@ -180,6 +187,7 @@ export default function CompareSlider({
         style={{ left: 'var(--compare-pos)' }}
       >
         <ChevronsLeftRight size={17} strokeWidth={2.4} />
+      </div>
       </div>
     </div>
   );

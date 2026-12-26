@@ -37,3 +37,19 @@ export function isWorkspaceEditing({
   }
   return false;
 }
+
+/**
+ * True on tool tabs (Upscaler / BG Remover / studio tools), whose pages
+ * paint an opaque #090909 canvas. The app shell behind the transparent
+ * navbar matches that canvas on these tabs so the strip reserved for the
+ * navbar shows no seam — the navbar itself stays transparent.
+ */
+export function isToolTab(activeTab: ViewTab): boolean {
+  return (
+    activeTab === 'upscaler' ||
+    activeTab === 'bg_remove' ||
+    activeTab === 'objectRemover' ||
+    activeTab === 'faceEnhancer' ||
+    activeTab === 'photoColorizer'
+  );
+}

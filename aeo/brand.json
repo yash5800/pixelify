@@ -1,0 +1,106 @@
+{
+  "brand": "Pixelify",
+  "aliases": [],
+  "domain": "pixelify.me",
+  "sells": "free on-device AI photo editor (image upscaler, background remover, object remover, face enhancer, photo colorizer) running in the browser",
+  "description": "Pixelify is a free AI photo editor that runs entirely in your browser with no uploads and no account: 4x image upscaling, instant background removal, object removal, face enhancement and black-and-white photo colorization on-device via WebGPU/WASM.",
+  "buyers": "people restoring old/family photos, casual photo owners with one blurry or faded photo, small online sellers who need product cutouts, and privacy-conscious users who will not upload personal photos to a cloud service",
+  "market": "US",
+  "devtool": false,
+  "docs": "https://www.pixelify.me/docs/",
+  "audiences": [
+    {
+      "title": "Family photo restorers",
+      "blurb": "people scanning old family albums and archive prints who want sharper, colourised copies without damaging originals"
+    },
+    {
+      "title": "Casual photo owners",
+      "blurb": "people with one blurry, faded or black-and-white photo they want to fix and share or print"
+    },
+    {
+      "title": "Small online sellers",
+      "blurb": "makers and small shops needing clean product photos and background removal without per-photo fees"
+    }
+  ],
+  "not_confused_with": [
+    {
+      "name": "Pixelify (photo-to-pixel-art app)",
+      "domain": "pixelify.app",
+      "terms": [
+        "blur video",
+        "pix app",
+        "photo to pixel art",
+        "pixel art app"
+      ]
+    }
+  ],
+  "competitors": {
+    "Remove.bg": {
+      "domain": "remove.bg",
+      "aliases": [
+        "remove.bg"
+      ]
+    },
+    "Upscayl": {
+      "domain": "upscayl.org",
+      "aliases": []
+    },
+    "Photoroom": {
+      "domain": "photoroom.com",
+      "aliases": []
+    },
+    "LetsEnhance": {
+      "domain": "letsenhance.io",
+      "aliases": [
+        "Lets Enhance",
+        "Let's Enhance"
+      ]
+    },
+    "Topaz Labs": {
+      "domain": "topazlabs.com",
+      "aliases": [
+        "Topaz Gigapixel",
+        "Topaz",
+        "Topaz Photo"
+      ]
+    },
+    "Pixelcut": {
+      "domain": "pixelcut.ai",
+      "aliases": []
+    },
+    "Photopea": {
+      "domain": "photopea.com",
+      "aliases": []
+    },
+    "Upscale.media": {
+      "domain": "upscale.media",
+      "aliases": []
+    },
+    "Pixlr": {
+      "domain": "pixlr.com",
+      "aliases": []
+    },
+    "GIMP": {
+      "domain": "gimp.org",
+      "aliases": []
+    },
+    "Magnific": {
+      "domain": "magnific.com",
+      "aliases": []
+    },
+    "Unbagrnd": {
+      "domain": "github.com",
+      "aliases": []
+    },
+    "Adobe Photoshop": {
+      "domain": "adobe.com",
+      "aliases": [
+        "Photoshop"
+      ]
+    },
+    "Canva": {
+      "domain": "canva.com",
+      "aliases": []
+    }
+  }
+}

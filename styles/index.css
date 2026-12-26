@@ -1636,8 +1636,11 @@ html.light .gradient-text {
 
 :root {
     --pixelify-main-header-height: 80px;
+    --px-panel-width: clamp(360px, 34vw, 460px);
+    --px-workspace-column-height: calc(100vh - 88px);
+    --px-workspace-sticky-top: 88px;
     --bgremove-toolbar-height: 56px;
-    --bgremove-settings-width: 430px;
+    --bgremove-settings-width: var(--px-panel-width);
 }
 
 
@@ -1673,8 +1676,8 @@ html.light .gradient-text {
       var(--bgremove-toolbar-height) + 12px
     ); */
 
-    padding-left: 0;
-    padding-right: 0;
+    padding-left: 16px;
+    padding-right: 16px;
 
     box-sizing: border-box;
 }
@@ -1697,7 +1700,7 @@ html.light .gradient-text {
 
     /* Matches Object Remover: the header's bottom padding is removed so this
        gap is the exact space between the toolbar row and the canvas. */
-    gap: 16px;
+    gap: 6px;
 }
 
 
@@ -1718,6 +1721,7 @@ html.light .gradient-text {
  * If BGComparator itself creates the large canvas,
  * keep it within the available grid column.
  */
+
 
 .bgremove-canvas-column canvas {
     max-width: 100%;
@@ -1743,8 +1747,6 @@ html.light .gradient-text {
 
     align-self: start;
 
-    display: flex;
-
     flex-direction: column;
 
     gap: 8px;
@@ -1761,6 +1763,53 @@ html.light .gradient-text {
         calc(100vh - var(--pixelify-main-header-height) - var(--bgremove-toolbar-height) - 28px);
 }
 
+/*
+ * Settings well scrollbar — applied only in the Backdrop tab (the
+ * class is scoped by activeTab in BGRemoveWorkspace; other tabs keep
+ * the hidden scrollbar): a small, faint thumb at rest so it's visible
+ * there's more below, expanding and brightening only when the pointer
+ * reaches it — mouse users without a scroll wheel can still grab and
+ * drag it. Native thumb, so dragging/keyboard scrolling work as usual.
+ */
+.bgremove-settings-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+}
+
+.bgremove-settings-scroll:hover {
+    scrollbar-color: rgba(255, 255, 255, 0.38) transparent;
+}
+
+.bgremove-settings-scroll::-webkit-scrollbar {
+    width: 5px;
+}
+
+.bgremove-settings-scroll:hover::-webkit-scrollbar {
+    width: 10px;
+}
+
+.bgremove-settings-scroll::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.bgremove-settings-scroll::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.16);
+    border-radius: 999px;
+}
+
+.bgremove-settings-scroll:hover::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.38);
+}
+
+/*
+ * Canvas backdrop (shared by BG Remover + Upscaler stages): flat
+ * near-black, matching the reference workspaces — the artwork sits
+ * on it with a thin border instead of a glowing studio gradient.
+ */
+.px-stage-backdrop {
+    background: #0b0b0d;
+}
+
 
 /* ============================================================
    RESPONSIVE - LARGE DESKTOP
@@ -1769,7 +1818,7 @@ html.light .gradient-text {
 @media (min-width: 1440px) {
     .bgremove-workspace-grid {
         grid-template-columns:
-            minmax(0, 1fr) 450px;
+            minmax(0, 1fr) var(--bgremove-settings-width);
 
         gap: 24px;
     }
@@ -1781,15 +1830,25 @@ html.light .gradient-text {
    ============================================================ */
 
 @media (min-width: 1024px) and (max-width: 1439px) {
-    :root {
-        --bgremove-settings-width: 380px;
-    }
-
     .bgremove-workspace-grid {
         grid-template-columns:
-            minmax(0, 1fr) 380px;
+            minmax(0, 1fr) var(--bgremove-settings-width);
 
-        gap: 16px;
+        gap: 24px;
+    }
+
+    /* Controls scale down proportionally with the screen (buttons,
+       paddings, text) instead of staying at full desktop size and
+       crowding the canvas. The canvas column is deliberately not
+       zoomed: Fabric measures it for rendering and pointer mapping. */
+    .pw-scale {
+        zoom: 0.92;
+    }
+}
+
+@media (min-width: 1024px) and (max-width: 1279px) {
+    .pw-scale {
+        zoom: 0.85;
     }
 }
 
@@ -1912,85 +1971,15 @@ html.light .gradient-text {
     max-width: 100%;
 }
 
-/* Canva-style cutout workspace: feature rail → docked shelf → canvas. */
+/* Cutout workspace (≥1024px): canvas left, Cutout settings rail right. */
 @media (min-width: 1024px) {
     .bgremove-workspace-grid {
-        display: grid;
-        align-items: stretch;
-        column-gap: 12px;
-        row-gap: 0;
-        min-height: calc(100vh - 110px);
-        padding: 10px 14px 18px 10px;
+        padding: 10px 24px 0;
     }
 
-    .bgremove-workspace-grid.panel-open {
-        grid-template-columns: 64px minmax(290px, 340px) minmax(0, 1fr);
-    }
-
-    .bgremove-workspace-grid.panel-closed {
-        grid-template-columns: 64px minmax(0, 1fr);
-    }
-
-    .bgremove-feature-rail {
-        grid-column: 1;
-        grid-row: 1;
-        position: sticky;
-        top: 112px;
-        z-index: 20;
-        display: flex;
-        width: 64px;
-        max-height: calc(100vh - 132px);
-        flex-direction: column;
-        align-items: center;
-        gap: 4px;
-        overflow-y: auto;
-        border: 1px solid rgba(255,255,255,.09);
-        border-radius: 18px;
-        background: rgba(20,20,24,.94);
-        padding: 9px 6px;
-        box-shadow: 0 12px 32px rgba(0,0,0,.28), inset 0 1px rgba(255,255,255,.035);
-        scrollbar-width: thin;
-        scrollbar-color: #414149 transparent;
-    }
-
-    .bgremove-feature-button {
-        display: flex;
-        width: 48px;
-        min-height: 53px;
-        flex-shrink: 0;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 3px;
-        border: 1px solid transparent;
-        border-radius: 13px;
-        color: #a4a4ad;
-        background: transparent;
-        transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease, transform 150ms ease;
-    }
-
-    .bgremove-feature-button:hover { color: #fff; background: rgba(255,255,255,.06); }
-    .bgremove-feature-button:active { transform: scale(.97); }
-    .bgremove-feature-button:focus-visible { outline: 2px solid #0099ff; outline-offset: 2px; }
-    .bgremove-feature-button.is-active {
-        color: #fff;
-        border-color: rgba(0,153,255,.68);
-        background: rgba(0,153,255,.12);
-        box-shadow: inset 0 0 0 1px rgba(0,153,255,.12);
-    }
-    .bgremove-feature-button.is-active .bgremove-feature-icon { color: #69c6ff; }
-    .bgremove-feature-icon { display: grid; place-items: center; height: 24px; color: currentColor; }
-    .bgremove-feature-label { max-width: 100%; overflow: hidden; font-size: 8px; line-height: 1.1; text-overflow: ellipsis; white-space: nowrap; }
-    .bgremove-feature-divider { width: 32px; height: 1px; flex-shrink: 0; margin: 4px 0; background: rgba(255,255,255,.1); }
-
-    .bgremove-canvas-column { grid-column: 3; grid-row: 1; min-height: calc(100vh - 126px); }
-    .bgremove-settings-column { grid-column: 2; grid-row: 1; position: sticky; top: 112px; max-height: calc(100vh - 130px); }
-    .bgremove-settings-column > div { max-height: calc(100vh - 130px); }
-    .bgremove-workspace-grid.panel-closed .bgremove-canvas-column { grid-column: 2; }
-}
-
-@media (max-width: 1023px) {
-    .bgremove-feature-rail { display: none !important; }
+    .bgremove-canvas-column { grid-column: 1; grid-row: 1; }
+    .bgremove-settings-column { grid-column: 2; grid-row: 1; top: var(--px-workspace-sticky-top); }
+    .bgremove-settings-column>div { max-height: var(--px-workspace-column-height); }
 }
 
 /* ============================================================
@@ -2394,4 +2383,26 @@ html.light .gradient-text {
     box-shadow: none !important;
     padding: 0 !important;
     animation: none !important;
+}
+
+/* Mobile toasts sit at the top (below the points popup at top-[80px]);
+   Base UI's stacking math is bottom-anchored, so flip it here: toasts
+   anchor to the viewport top and peek-stack downward. Desktop (sm+)
+   keeps the upstream bottom-right stack untouched. */
+@media (max-width: 639px) {
+    [data-slot="toast-viewport"] [data-slot="toast"] {
+        top: 0;
+        bottom: auto;
+        transform-origin: top;
+        --offset-y: calc(var(--toast-swipe-movement-y) + (var(--toast-index) * var(--gap)));
+        transform: translateX(var(--toast-swipe-movement-x)) translateY(calc(var(--toast-swipe-movement-y) + (var(--toast-index) * var(--peek)) + (var(--shrink) * var(--height)))) scale(var(--scale));
+    }
+
+    [data-slot="toast-viewport"] [data-slot="toast"][data-starting-style] {
+        transform: translateY(-150%);
+    }
+
+    [data-slot="toast-viewport"] [data-slot="toast"][data-ending-style]:not([data-limited]):not([data-swipe-direction]) {
+        transform: translateY(-150%);
+    }
 }

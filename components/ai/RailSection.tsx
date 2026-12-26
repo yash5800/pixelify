@@ -13,7 +13,7 @@ interface RailSectionProps {
   className?: string;
 }
 
-/** Hairline-separated control group; keeps the rail flat instead of card-in-card. */
+/** Flat control group inside the rail well; heading row only when a title is given. */
 export function RailSection({
   title,
   info,
@@ -25,13 +25,13 @@ export function RailSection({
 
   return (
     <section
-      className={`border-t border-[#262626] ${hasHeader ? 'pt-5' : 'pt-4'} ${className}`}
+      className={`flex flex-col gap-2 ${className}`}
     >
       {hasHeader ? (
-        <div className="mb-3 flex items-center justify-between gap-3">
+        <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-1.5">
             {title ? (
-              <h2 className="text-[13px] font-medium leading-[1.2] tracking-[-0.13px] text-[#999999]">
+              <h2 className="text-[13px] font-medium leading-[1.2] text-[#8e8e94]">
                 {title}
               </h2>
             ) : null}

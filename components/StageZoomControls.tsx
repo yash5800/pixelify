@@ -41,7 +41,7 @@ export default function StageZoomControls({
 
   return (
     <div
-      className={`flex h-8 shrink-0 items-center gap-0.5 rounded-full border border-[#262626] bg-[#141414] p-px ${className}`}
+      className={`flex h-10 shrink-0 items-center gap-1 rounded-[12px] border border-[#262626] bg-[#141414] p-1 ${className}`}
     >
       <button
         type="button"
@@ -49,7 +49,7 @@ export default function StageZoomControls({
         disabled={disabled || zoom <= MIN_ZOOM}
         aria-label="Zoom out"
         title="Zoom out"
-        className="grid h-7 w-7 cursor-pointer place-items-center rounded-full text-[#999999] transition-colors hover:bg-[#1c1c1c] hover:text-[#ffffff] disabled:cursor-not-allowed disabled:opacity-30"
+        className="grid h-8 w-8 cursor-pointer place-items-center rounded-[8px] text-[#999999] transition-colors hover:bg-[#1c1c1c] hover:text-[#ffffff] disabled:cursor-not-allowed disabled:opacity-30"
       >
         <ZoomOut size={15} />
       </button>
@@ -59,7 +59,7 @@ export default function StageZoomControls({
         disabled={disabled}
         aria-label="Reset zoom"
         title="Reset zoom"
-        className="h-7 min-w-11 cursor-pointer rounded-full px-2 text-center text-[12px] font-medium tabular-nums text-[#ffffff] transition-colors hover:bg-[#1c1c1c] disabled:cursor-not-allowed disabled:opacity-30"
+        className="h-8 min-w-11 cursor-pointer rounded-[8px] px-2 text-center text-[12px] font-medium tabular-nums text-[#ffffff] transition-colors hover:bg-[#1c1c1c] disabled:cursor-not-allowed disabled:opacity-30"
       >
         {Math.round(zoom * 100)}%
       </button>
@@ -69,7 +69,7 @@ export default function StageZoomControls({
         disabled={disabled || zoom >= MAX_ZOOM}
         aria-label="Zoom in"
         title="Zoom in"
-        className="grid h-7 w-7 cursor-pointer place-items-center rounded-full text-[#999999] transition-colors hover:bg-[#1c1c1c] hover:text-[#ffffff] disabled:cursor-not-allowed disabled:opacity-30"
+        className="grid h-8 w-8 cursor-pointer place-items-center rounded-[8px] text-[#999999] transition-colors hover:bg-[#1c1c1c] hover:text-[#ffffff] disabled:cursor-not-allowed disabled:opacity-30"
       >
         <ZoomIn size={15} />
       </button>
@@ -87,7 +87,7 @@ export default function StageZoomControls({
               ? 'Pan enabled — drag to move'
               : 'Pan image'
         }
-        className={`grid h-7 w-7 cursor-pointer place-items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-30 ${
+        className={`grid h-8 w-8 cursor-pointer place-items-center rounded-[8px] transition-colors disabled:cursor-not-allowed disabled:opacity-30 ${
           panEnabled
             ? 'bg-[#262626] text-[#ffffff]'
             : 'text-[#999999] hover:bg-[#1c1c1c] hover:text-[#ffffff]'
@@ -101,7 +101,7 @@ export default function StageZoomControls({
         disabled={disabled}
         aria-label="Reset zoom"
         title="Reset zoom"
-        className="grid h-7 w-7 cursor-pointer place-items-center rounded-full text-[#999999] transition-colors hover:bg-[#1c1c1c] hover:text-[#ffffff] disabled:cursor-not-allowed disabled:opacity-30"
+        className="grid h-8 w-8 cursor-pointer place-items-center rounded-[8px] text-[#999999] transition-colors hover:bg-[#1c1c1c] hover:text-[#ffffff] disabled:cursor-not-allowed disabled:opacity-30"
       >
         <RotateCcw size={15} />
       </button>

@@ -153,6 +153,24 @@ test('snapshot hides queued and fresh jobs and shows paused jobs', async () => {
   await assert.rejects(queued, /cancel/i);
 });
 
+test('a queued cancel does not kill a job acquired right after it under the same id', async () => {
+  const scheduler = new ModelDownloadScheduler();
+  // Mirrors bgRemoverService.switchModel(): cancels for both models are
+  // queued, then the new job is acquired synchronously in the same tick —
+  // before the queued cancels drain.
+  scheduler.cancelModelDownload('bg:chopper');
+  scheduler.cancelModelDownload('bg:diablo');
+  const lease = await scheduler.acquireModelDownload(request('bg:diablo', 'user'));
+  assert.equal(lease.id, 'bg:diablo');
+});
+
+test('cancelAll does not kill a job acquired right after it', async () => {
+  const scheduler = new ModelDownloadScheduler();
+  scheduler.cancelAllModelDownloads();
+  const lease = await scheduler.acquireModelDownload(request('bg:diablo', 'user'));
+  assert.equal(lease.id, 'bg:diablo');
+});
+
 test('the snapshot object is stable until something changes', async () => {
   const scheduler = new ModelDownloadScheduler();
   await scheduler.acquireModelDownload(request('a', 'user'));

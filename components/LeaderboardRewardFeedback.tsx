@@ -66,10 +66,15 @@ export default function LeaderboardRewardFeedback() {
   }, [pendingCount]);
 
   useEffect(() => {
-    if (!popup) return;
+    // Hold a still-pending popup until its sync lands: dismissing it at 3s
+    // flashed the "waiting to sync" pill, then the late synced event
+    // resurrected a second "+1 earned" popup. A saved popup (or a pending
+    // one whose queue emptied without a synced event, e.g. a dropped
+    // reward) still auto-dismisses after 3s.
+    if (!popup || (popup.status !== 'saved' && pendingCount > 0)) return;
     const dismissTimer = window.setTimeout(() => setPopup(null), 3000);
     return () => window.clearTimeout(dismissTimer);
-  }, [popup?.id]);
+  }, [popup?.id, popup?.status, pendingCount]);
 
   const pointLabel = popup
     ? popup.amount === 1
@@ -85,19 +90,19 @@ export default function LeaderboardRewardFeedback() {
   return (
     <>
       {popup && (
-        <div className="pointer-events-none fixed bottom-5 right-4 z-[120] sm:right-5" aria-live="polite">
-          <div key={popup.id} role="status" className="reward-point-popup flex max-w-[min(18rem,calc(100vw-2rem))] items-center gap-2.5 rounded-xl border border-[#6c5ce7]/35 bg-[#12121e]/95 px-3 py-2.5 text-white shadow-[0_8px_28px_rgba(0,0,0,0.4)] backdrop-blur-xl">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#fdcb6e]/12 text-[#fdcb6e]">
-              {popup.status === 'saved' ? <Trophy size={16} aria-hidden="true" /> : <Coins size={16} aria-hidden="true" />}
+        <div className="pointer-events-none fixed top-[80px] right-4 z-[130] sm:right-5" aria-live="polite">
+          <div key={popup.id} role="status" className="reward-point-popup flex max-w-[min(15rem,calc(100vw-2rem))] items-center gap-2 rounded-2xl border border-[#262626] bg-[#141414]/90 px-3 py-2 text-white shadow-[0_16px_40px_rgba(0,0,0,0.55)] backdrop-blur-xl sm:max-w-[min(15.5rem,calc(100vw-2rem))] sm:gap-2.5 sm:px-3.5 sm:py-2.5">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#fdcb6e]/12 text-[#fdcb6e] sm:h-8 sm:w-8">
+              {popup.status === 'saved' ? <Trophy className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" /> : <Coins className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />}
             </span>
             <div className="min-w-0">
               <p className="flex items-baseline gap-2 leading-none">
-                <span className="font-mono text-lg font-bold text-[#fdcb6e]">+{popup.amount}</span>
-                <span className="truncate text-[10px] font-semibold uppercase tracking-[0.12em] text-white">
+                <span className="font-mono text-base font-bold text-[#fdcb6e]">+{popup.amount}</span>
+                <span className="truncate text-[9px] font-semibold uppercase tracking-[0.12em] text-white sm:text-[10px]">
                   {pointLabel}
                 </span>
               </p>
-              <p className="mt-1 truncate text-[11px] leading-tight text-[#a4a4b8]">
+              <p className="mt-0.5 truncate text-[10px] leading-tight text-[#a4a4b8] sm:mt-1 sm:text-[11px]">
                 {popup.status === 'saved'
                   ? (lb?.addedToLeaderboard || 'Added to leaderboard')
                   : (lb?.savedOnDevice || 'Saved on this device')}
@@ -107,7 +112,7 @@ export default function LeaderboardRewardFeedback() {
         </div>
       )}
       {pendingCount > 0 && !popup && (
-        <div role="status" className="leaderboard-pending-enter fixed bottom-5 right-5 z-[120] flex items-center gap-2 rounded-xl border border-[#2a2a3e] bg-[#12121e]/95 px-3 py-2 text-xs font-medium text-[#c6c6d5] shadow-xl backdrop-blur-xl">
+        <div role="status" className="leaderboard-pending-enter fixed top-[80px] right-5 z-[130] flex items-center gap-1.5 rounded-2xl border border-[#262626] bg-[#141414]/90 px-3 py-2 text-[11px] font-medium text-[#c6c6d5] shadow-[0_16px_40px_rgba(0,0,0,0.55)] backdrop-blur-xl sm:gap-2 sm:px-3.5 sm:py-2.5 sm:text-xs">
           <Wifi size={14} className="text-[#fdcb6e]" aria-hidden="true" />
           {syncLabel}
         </div>
