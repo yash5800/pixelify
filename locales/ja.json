@@ -1344,5 +1344,12 @@
         "category": "ポスター"
       }
     }
+  },
+  "balloonPlayground": {
+    "canvasLabel": "インタラクティブな 3D PIXELIFY 風船文字",
+    "fallbackNote": "このブラウザでは 3D プレイグラウンドを開始できませんでした。平面の PIXELIFY ロゴを表示しています。",
+    "announceSelected": "{letter} を選択しました",
+    "announceHomed": "{letter} が元の位置に戻りました",
+    "announceReset": "すべての文字を開始位置に戻しました"
   }
 }

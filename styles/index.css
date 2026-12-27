@@ -178,27 +178,6 @@ html.light .bg-white\/10:hover {
     box-shadow: 0 24px 70px rgba(0, 255, 133, 0.15);
 }
 
-/* Giant Typography for Footer (matching reference image) */
-.footer-giant-title {
-    width: 100%;
-    white-space: nowrap;
-    font-size: clamp(2rem, 15.5vw, 16rem);
-    font-weight: 900;
-    line-height: 0.85;
-    letter-spacing: -0.04em;
-    text-transform: uppercase;
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.2) 60%, rgba(255, 255, 255, 0.02) 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    user-select: none;
-}
-
-html.light .footer-giant-title {
-    background: linear-gradient(180deg, rgba(15, 23, 42, 0.95) 0%, rgba(15, 23, 42, 0.3) 60%, rgba(15, 23, 42, 0.05) 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-}
-
 /* Gradient Text Utilities */
 .gradient-text {
     background: linear-gradient(135deg, #FFFFFF 0%, #A1A1AA 100%);

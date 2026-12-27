@@ -1344,5 +1344,12 @@
         "category": "EDITORIAL"
       }
     }
+  },
+  "balloonPlayground": {
+    "canvasLabel": "Letras de globo PIXELIFY interactivas en 3D",
+    "fallbackNote": "El parque 3D no pudo iniciarse en este navegador. Aquí tienes el logotipo PIXELIFY plano.",
+    "announceSelected": "{letter} seleccionada",
+    "announceHomed": "{letter} volvió a su sitio",
+    "announceReset": "Todas las letras volvieron a su posición inicial"
   }
 }

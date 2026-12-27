@@ -1344,5 +1344,12 @@
         "category": "ПРЕССА"
       }
     }
+  },
+  "balloonPlayground": {
+    "canvasLabel": "Интерактивные 3D-буквы-шарики PIXELIFY",
+    "fallbackNote": "В этом браузере не удалось запустить 3D-площадку. Вот плоский логотип PIXELIFY.",
+    "announceSelected": "{letter} выбрана",
+    "announceHomed": "{letter} вернулась на место",
+    "announceReset": "Все буквы возвращены на исходные места"
   }
 }

@@ -1344,5 +1344,12 @@
         "category": "海报"
       }
     }
+  },
+  "balloonPlayground": {
+    "canvasLabel": "可交互的 3D PIXELIFY 气球字母",
+    "fallbackNote": "此浏览器无法启动 3D 游乐场。这里显示平面的 PIXELIFY 标志。",
+    "announceSelected": "已选中 {letter}",
+    "announceHomed": "{letter} 已弹回原位",
+    "announceReset": "所有字母已重置到起始位置"
   }
 }

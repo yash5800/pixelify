@@ -11,6 +11,7 @@ import PixelifyStory from './PixelifyStory';
 import Testimonials from './TestimonialsSection';
 import HomeFaq from './HomeFaq';
 import { CustomerLogos } from './home/CustomerLogos';
+import { BalloonPlayground } from './home/BalloonPlayground';
 import { StudioIntro } from './home/StudioIntro';
 import { WorkflowSection } from './home/WorkflowSection';
 import { PlatformBento } from './home/PlatformBento';
@@ -21,6 +22,7 @@ import { InstantDemos } from './home/InstantDemos';
 import { FinalCta } from './home/FinalCta';
 import '@/styles/framer-home.css';
 import '@/styles/truck-hero.css';
+import '@/styles/balloon-playground.css';
 
 interface HomePageProps {
   onLaunchUpscaler: () => void;
@@ -56,6 +58,7 @@ export default function HomePage({
 
       <div id="home-content" className="relative z-10">
         <CustomerLogos />
+        <BalloonPlayground />
         <StudioIntro />
         <BGRemoverSection onLaunchBGRemove={onLaunchBGRemove} />
         <AIUpscalerSection onLaunchUpscaler={onLaunchUpscaler} />

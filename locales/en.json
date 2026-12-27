@@ -1344,5 +1344,12 @@
         "category": "POLITICAL"
       }
     }
+  },
+  "balloonPlayground": {
+    "canvasLabel": "Interactive 3D PIXELIFY balloon letters",
+    "fallbackNote": "The 3D playground could not start in this browser. Here is the flat PIXELIFY wordmark instead.",
+    "announceSelected": "{letter} selected",
+    "announceHomed": "{letter} bounced home",
+    "announceReset": "All letters reset to their starting positions"
   }
 }

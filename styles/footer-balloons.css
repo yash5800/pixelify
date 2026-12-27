@@ -1,0 +1,92 @@
+/* ==========================================================================
+   footer-balloons.css
+   Footer balloon wordmark: eight inflated 3D PIXELIFY letters in one row.
+   Selectors are scoped under .fb- / .footer-balloons so other styles stay
+   untouched.
+   ========================================================================== */
+
+.footer-balloons {
+  position: relative;
+  width: 100%;
+}
+
+.footer-balloons-sr {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+.fb-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 17 / 5;
+  min-height: 64px;
+  background: transparent;
+  border: 0;
+  overflow: hidden;
+  isolation: isolate;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.fb-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.45s ease;
+}
+
+.fb-stage[data-phase='ready'] .fb-canvas {
+  opacity: 1;
+}
+
+.fb-flat {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  opacity: 0.55;
+  transition: opacity 0.4s ease;
+}
+
+.fb-stage[data-phase='ready'] .fb-flat {
+  opacity: 0;
+}
+
+.fb-stage[data-phase='failed'] .fb-flat {
+  opacity: 1;
+}
+
+.fb-flat-logo {
+  transform: scale(1.15);
+  transform-origin: center;
+}
+
+@media (max-width: 640px) {
+  .fb-flat-logo {
+    transform: scale(0.55);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fb-canvas,
+  .fb-flat {
+    transition: none !important;
+  }
+}

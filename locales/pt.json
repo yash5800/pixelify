@@ -1344,5 +1344,12 @@
         "category": "EDITORIAL"
       }
     }
+  },
+  "balloonPlayground": {
+    "canvasLabel": "Letras-balão PIXELIFY 3D interativas",
+    "fallbackNote": "O playground 3D não pôde iniciar neste navegador. Aqui está o logotipo PIXELIFY plano.",
+    "announceSelected": "{letter} selecionada",
+    "announceHomed": "{letter} voltou para casa",
+    "announceReset": "Todas as letras foram redefinidas para as posições iniciais"
   }
 }

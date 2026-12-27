@@ -1344,5 +1344,12 @@
         "category": "포스터"
       }
     }
+  },
+  "balloonPlayground": {
+    "canvasLabel": "상호작용형 3D PIXELIFY 풍선 글자",
+    "fallbackNote": "이 브라우저에서는 3D 놀이터를 시작할 수 없습니다. 대신 평면 PIXELIFY 로고를 보여 드립니다.",
+    "announceSelected": "{letter} 선택됨",
+    "announceHomed": "{letter} 제자리로 돌아감",
+    "announceReset": "모든 글자를 시작 위치로 되돌렸습니다"
   }
 }

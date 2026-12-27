@@ -1344,5 +1344,12 @@
         "category": "ÉDITORIAL"
       }
     }
+  },
+  "balloonPlayground": {
+    "canvasLabel": "Lettres ballon PIXELIFY 3D interactives",
+    "fallbackNote": "Le terrain de jeu 3D n'a pas pu démarrer dans ce navigateur. Voici le logo PIXELIFY à plat.",
+    "announceSelected": "{letter} sélectionnée",
+    "announceHomed": "{letter} est revenue à sa place",
+    "announceReset": "Toutes les lettres ont été remises à leur place"
   }
 }

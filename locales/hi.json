@@ -1344,5 +1344,12 @@
         "category": "एडिटोरियल"
       }
     }
+  },
+  "balloonPlayground": {
+    "canvasLabel": "इंटरैक्टिव 3D PIXELIFY गुब्बारा अक्षर",
+    "fallbackNote": "इस ब्राउज़र में 3D खेल मैदान शुरू नहीं हो सका। यह फ्लैट PIXELIFY लोगो है।",
+    "announceSelected": "{letter} चुना गया",
+    "announceHomed": "{letter} वापस अपनी जगह पहुंचा",
+    "announceReset": "सभी अक्षर शुरुआती जगह पर रीसेट हो गए"
   }
 }

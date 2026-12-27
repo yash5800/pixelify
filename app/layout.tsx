@@ -14,6 +14,7 @@ import '@/styles/app.css';
 import '@/styles/upscaler-sections.css';
 import '@/styles/not-found.css';
 import '@/styles/bgremove-sections.css';
+import '@/styles/footer-balloons.css';
 
 import '@/styles/docs.css';
 import '@/styles/leaderboard.css';

@@ -6,6 +6,7 @@ import type { ViewTab } from '../types';
 import { useTranslation } from '../locales';
 import { useApp } from './AppProvider';
 import { SITE_LANGUAGES } from '../lib/i18n';
+import { FooterBalloons } from './home/FooterBalloons';
 
 interface FooterProps {
   onTabChange: (tab: ViewTab) => void;
@@ -159,11 +160,9 @@ export default function Footer({ onTabChange }: FooterProps) {
             </div>
           </div>
 
-          {/* MIDDLE SECTION: GIANT BRAND NAME (NO WHITE BORDER LINE ON TOP) */}
-          <div className="w-full text-center py-3 sm:py-5 border-b border-white/5">
-            <h1 className="footer-giant-title">
-              PIXELIFY
-            </h1>
+          {/* MIDDLE SECTION: BALLOON BRAND WORDMARK IN ONE STRAIGHT LINE */}
+          <div className="w-full py-3 sm:py-5 border-b border-white/5">
+            <FooterBalloons />
           </div>
 
           {/* BOTTOM SECTION: BRAND MARK & COPYRIGHT */}
