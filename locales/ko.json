@@ -1190,7 +1190,14 @@
     "paginationLabel": "리더보드 페이지",
     "previousPage": "이전 페이지",
     "nextPage": "다음 페이지",
-    "pageLabel": "페이지"
+    "pageLabel": "페이지",
+    "globeTitle": "Where our community comes from",
+    "globeSubtitle": "Every pin marks a country and the number of users who joined from it.",
+    "globeUsersUnit": "users",
+    "globeEmpty": "Country data will appear once visitors arrive.",
+    "globeUnavailable": "Interactive globe requires WebGL.",
+    "globeTotalCountries": "countries",
+    "globeCountriesHeading": "Countries"
   },
   "leaderboardActivity": {
     "navLabel": "개인 대시보드",

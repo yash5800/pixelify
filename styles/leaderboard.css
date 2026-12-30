@@ -323,6 +323,49 @@
 .lb-bottom-link a { display: inline-flex; align-items: center; gap: 7px; color: #bbb; text-decoration: none; transition: color 300ms cubic-bezier(.22, 1, .36, 1); }
 .lb-bottom-link a:hover { color: var(--accent-blue); }
 
+/* Community globe: a full, unclipped sphere with country + count pins. */
+.lb-globe { margin: 28px 38px 0; padding: 24px 26px 22px; }
+.lb-globe-heading { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+.lb-globe-heading h2 { margin: 0; color: #f2f2f2; font-family: 'Redaction 35', serif; font-size: 24px; font-weight: 400; letter-spacing: -.02em; }
+.lb-globe-heading p { margin: 5px 0 0; color: var(--ink-muted); font-size: 13px; }
+.lb-globe-summary { color: var(--ink-muted); font-size: 12px; }
+.lb-globe-summary b { color: #fff; font-family: 'Space Mono', monospace; }
+.lb-globe-body { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(210px, .65fr); align-items: center; gap: 24px; }
+.lb-globe-stage { position: relative; width: min(440px, 100%); aspect-ratio: 1; margin: 0 auto; }
+.lb-globe-canvas { max-width: 100% !important; }
+.lb-globe-fallback { display: grid; width: 100%; height: 100%; place-items: center; border: 1px dashed var(--hairline); border-radius: 50%; color: var(--ink-muted); text-align: center; font-size: 12px; }
+.lb-globe-pin {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border: 1px solid rgba(0, 153, 255, .6);
+  border-radius: 999px;
+  background: rgba(9, 9, 9, .86);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .6), 0 0 12px rgba(0, 153, 255, .25);
+  color: #fff;
+  font: 600 11px 'Space Mono', monospace;
+  line-height: 1;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  cursor: default;
+}
+.lb-globe-pin:hover { z-index: 999 !important; border-color: var(--accent-blue); background: #0d1b26; }
+.lb-globe-pin-flag { font-size: 13px; line-height: 1; }
+.lb-globe-pin-name { display: none; color: #b0b0b0; font: 500 11px Inter, sans-serif; }
+.lb-globe-pin:hover .lb-globe-pin-name { display: inline; }
+.lb-globe-list-wrap { min-width: 0; max-height: 380px; overflow-y: auto; padding-right: 6px; }
+.lb-globe-list-wrap h3 { margin: 0 0 10px; color: var(--ink-muted); font-size: 10px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; }
+.lb-globe-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.lb-globe-list li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 7px 10px; border: 1px solid var(--hairline-soft); border-radius: 10px; background: #181818; font-size: 12px; }
+.lb-globe-list-flag { font-size: 16px; line-height: 1; }
+.lb-globe-list-name { overflow: hidden; color: #ddd; text-overflow: ellipsis; white-space: nowrap; }
+.lb-globe-list li b { color: #fff; font: 600 12px 'Space Mono', monospace; }
+.lb-globe-empty { margin: 0; color: var(--ink-muted); font-size: 12px; }
+.lb-globe-list-loading { display: grid; gap: 6px; }
+.lb-globe-list-loading span { height: 34px; border-radius: 10px; background: #222; animation: lb-skeleton 1.4s ease-in-out infinite alternate; }
+
 /* My Activity uses the same neutral system, with private success states in green. */
 .activity-page { position: relative; min-height: 100vh; overflow: hidden; padding: 18px 24px 52px; }
 .activity-glow { display: none; }
@@ -432,6 +475,12 @@
   .lb-hero-art { grid-column: 2; grid-row: 1; }
   .lb-hero-copy { grid-column: 1; grid-row: 1; }
   .lb-position { margin-inline: 0; }
+  .lb-globe { margin-inline: 0; }
+}
+@media (max-width: 900px) {
+  .lb-globe-body { grid-template-columns: 1fr; gap: 18px; }
+  .lb-globe-stage { width: min(380px, 100%); }
+  .lb-globe-list-wrap { max-height: 260px; }
 }
 @media (max-width: 850px) {
   .activity-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -475,6 +524,9 @@
   .lb-position-pills { gap: 6px; margin-top: 10px; }
   .lb-position-pills span { padding: 6px 8px; font-size: 10px; }
   .lb-bottom-link { flex-direction: column; gap: 13px; margin: 18px 4px; }
+  .lb-globe { padding: 16px 14px; }
+  .lb-globe-heading h2 { font-size: 18px; }
+  .lb-globe-heading p { font-size: 11px; }
   .activity-page { padding: 10px 14px 34px; }
   .activity-nav { margin-bottom: 18px; }
   .activity-hero { grid-template-columns: 52px 1fr; gap: 13px; padding: 18px 15px; }

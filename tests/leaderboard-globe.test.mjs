@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { COUNTRY_COORDINATES } from '../lib/country-coordinates.ts';
-import { flagEmoji, projectCountryPin } from '../lib/globe-projection.ts';
+import { flagEmoji, markerSizeForCount, projectCountryPin } from '../lib/globe-projection.ts';
 import { normalizeCountryCounts } from '../lib/country-stats.ts';
 
 test('flagEmoji converts valid ISO-2 codes and rejects invalid ones', () => {
@@ -71,4 +71,12 @@ test('normalizeCountryCounts returns an empty list for null or non-array input',
   assert.deepEqual(normalizeCountryCounts(null), []);
   assert.deepEqual(normalizeCountryCounts({ countries: [] }), []);
   assert.deepEqual(normalizeCountryCounts(undefined), []);
+});
+
+test('markerSizeForCount scales linearly and handles zero or empty data', () => {
+  assert.equal(markerSizeForCount(0, 10), 0.03);
+  assert.equal(markerSizeForCount(5, 0), 0.03);
+  assert.equal(markerSizeForCount(10, 10), 0.1);
+  assert.ok(Math.abs(markerSizeForCount(5, 10) - 0.065) < 1e-9);
+  assert.ok(Number.isFinite(markerSizeForCount(NaN, 10)));
 });

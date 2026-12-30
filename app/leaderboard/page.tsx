@@ -7,6 +7,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, ArrowUp, CalendarDays, CircleHelp, Crown, RefreshCw, Star, Target, Trophy, UserRound, UsersRound } from 'lucide-react';
 import { BorderBeam } from 'border-beam';
 import { syncPendingRewards, syncVisitorIdentity } from '@/lib/visitor';
+import CommunityGlobe from '@/components/leaderboard/CommunityGlobe';
 import { useTranslation } from '@/locales';
 import '@/styles/leaderboard.css';
 
@@ -204,6 +205,8 @@ export default function LeaderboardPage() {
         <header className="lb-board-heading"><Image src="/leaderboard/crown.svg" width={52} height={40} alt="" /><div><h2 id="top-players">{lb?.topUsers || 'Top Users'}</h2><p>{lb?.topUsersSub || 'Community leaders ranked by points'}</p></div><div className="lb-periods" role="group" aria-label="Ranking period">{(['all', 'week', 'month'] as Period[]).map((value) => <button key={value} className={period === value ? 'selected' : ''} onClick={() => { setPage(1); setPeriod(value); }}>{periodName[value]}</button>)}</div></header>
         {error ? <div className="lb-state" role="alert"><p>{error}</p><button onClick={() => void load(period, page, { skeleton: true })}><RefreshCw size={15} /> {lb?.tryAgain || 'Try again'}</button></div> : !board ? <div className="lb-loading" aria-hidden="true">{Array.from({ length: 5 }, (_, i) => <span key={i} className="lb-skeleton-row"><i className="lb-skeleton-rank" /><i className="lb-skeleton-avatar" /><i className="lb-skeleton-name" /><i className="lb-skeleton-score" /></span>)}</div> : board.top.length ? <><div className="lb-player-list">{board.top.map((player, index) => <PlayerRow key={player.id} player={player} mine={player.id === visitorId} index={index} reduced={reduced} />)}</div>{board.totalPages > 1 && <nav className="lb-pagination" aria-label={lb?.paginationLabel || 'Leaderboard pages'}><button type="button" className="lb-page-arrow" aria-label={lb?.previousPage || 'Previous page'} disabled={page <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))}><ArrowLeft size={15} /></button><div className="lb-page-numbers">{getPageItems(page, board.totalPages).map((item) => typeof item === 'number' ? <button key={item} type="button" className={item === page ? 'current' : ''} aria-label={`${lb?.pageLabel || 'Page'} ${item}`} aria-current={item === page ? 'page' : undefined} onClick={() => setPage(item)}>{item}</button> : <span key={item} aria-hidden="true">…</span>)}</div><button type="button" className="lb-page-arrow" aria-label={lb?.nextPage || 'Next page'} disabled={page >= board.totalPages} onClick={() => setPage((current) => Math.min(board.totalPages, current + 1))}><ArrowRight size={15} /></button></nav>}</> : <div className="lb-state"><Crown /><strong>{lb?.emptyTitle || 'The board is ready for its first champion.'}</strong><p>{lb?.emptyText || 'Process an image to earn the first point.'}</p></div>}
       </section>
+
+      <CommunityGlobe />
 
       <section className="lb-position" aria-labelledby="your-position">
         <div className="lb-position-rank glass-panel"><div className="lb-position-title"><Target size={20} /><div><small>{lb?.yourPosition || 'Your position'}</small><h2 id="your-position">{lb?.yourPlace || 'Your place in the community'}</h2></div></div>

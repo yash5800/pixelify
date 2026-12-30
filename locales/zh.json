@@ -1190,7 +1190,14 @@
     "paginationLabel": "排行榜分页",
     "previousPage": "上一页",
     "nextPage": "下一页",
-    "pageLabel": "第"
+    "pageLabel": "第",
+    "globeTitle": "Where our community comes from",
+    "globeSubtitle": "Every pin marks a country and the number of users who joined from it.",
+    "globeUsersUnit": "users",
+    "globeEmpty": "Country data will appear once visitors arrive.",
+    "globeUnavailable": "Interactive globe requires WebGL.",
+    "globeTotalCountries": "countries",
+    "globeCountriesHeading": "Countries"
   },
   "leaderboardActivity": {
     "navLabel": "个人专属工作台",

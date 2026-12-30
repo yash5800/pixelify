@@ -1190,7 +1190,14 @@
     "paginationLabel": "लीडरबोर्ड पृष्ठ",
     "previousPage": "पिछला पृष्ठ",
     "nextPage": "अगला पृष्ठ",
-    "pageLabel": "पृष्ठ"
+    "pageLabel": "पृष्ठ",
+    "globeTitle": "Where our community comes from",
+    "globeSubtitle": "Every pin marks a country and the number of users who joined from it.",
+    "globeUsersUnit": "users",
+    "globeEmpty": "Country data will appear once visitors arrive.",
+    "globeUnavailable": "Interactive globe requires WebGL.",
+    "globeTotalCountries": "countries",
+    "globeCountriesHeading": "Countries"
   },
   "leaderboardActivity": {
     "navLabel": "प्राइवेट डैशबोर्ड",

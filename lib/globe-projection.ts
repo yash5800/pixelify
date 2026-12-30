@@ -41,3 +41,11 @@ export function projectCountryPin(
     visible: lz > 0,
   };
 }
+
+/** Maps a country's user count onto cobe's marker size range [0.03, 0.1]. */
+export function markerSizeForCount(count: number, maxCount: number): number {
+  if (!Number.isFinite(count) || count <= 0 || !Number.isFinite(maxCount) || maxCount <= 0) {
+    return 0.03;
+  }
+  return 0.03 + 0.07 * Math.min(1, count / maxCount);
+}

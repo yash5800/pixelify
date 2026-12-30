@@ -1190,7 +1190,14 @@
     "paginationLabel": "Páginas de clasificación",
     "previousPage": "Página anterior",
     "nextPage": "Página siguiente",
-    "pageLabel": "Página"
+    "pageLabel": "Página",
+    "globeTitle": "Where our community comes from",
+    "globeSubtitle": "Every pin marks a country and the number of users who joined from it.",
+    "globeUsersUnit": "users",
+    "globeEmpty": "Country data will appear once visitors arrive.",
+    "globeUnavailable": "Interactive globe requires WebGL.",
+    "globeTotalCountries": "countries",
+    "globeCountriesHeading": "Countries"
   },
   "leaderboardActivity": {
     "navLabel": "Panel privado",
