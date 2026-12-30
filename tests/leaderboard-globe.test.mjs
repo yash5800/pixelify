@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { COUNTRY_COORDINATES } from '../lib/country-coordinates.ts';
 import { flagEmoji, projectCountryPin } from '../lib/globe-projection.ts';
+import { normalizeCountryCounts } from '../lib/country-stats.ts';
 
 test('flagEmoji converts valid ISO-2 codes and rejects invalid ones', () => {
   assert.equal(flagEmoji('US'), '🇺🇸');
@@ -32,4 +33,42 @@ test('COUNTRY_COORDINATES entries have valid ISO-2 keys and finite coordinates',
     assert.equal(typeof entry.name, 'string');
     assert.ok(entry.name.length > 0);
   }
+});
+
+test('normalizeCountryCounts keeps valid rows sorted by count desc then code asc', () => {
+  const rows = [
+    { country_code: 'IN', count: '5' },
+    { country_code: 'US', count: 12 },
+    { country_code: 'DE', count: 5 },
+    { country_code: 'BR', count: 2 },
+  ];
+  assert.deepEqual(normalizeCountryCounts(rows), [
+    { countryCode: 'US', count: 12 },
+    { countryCode: 'DE', count: 5 },
+    { countryCode: 'IN', count: 5 },
+    { countryCode: 'BR', count: 2 },
+  ]);
+});
+
+test('normalizeCountryCounts drops invalid codes, counts, and rows', () => {
+  const rows = [
+    { country_code: 'XX', count: 3 },
+    { country_code: 'us', count: 3 },
+    { country_code: 'USA', count: 3 },
+    { country_code: null, count: 3 },
+    { country_code: 'FR', count: 0 },
+    { country_code: 'FR', count: -1 },
+    { country_code: 'FR', count: 'many' },
+    { country_code: 'FR', count: 1.5 },
+    null,
+    'FR',
+    { country_code: 'JP', count: 4 },
+  ];
+  assert.deepEqual(normalizeCountryCounts(rows), [{ countryCode: 'JP', count: 4 }]);
+});
+
+test('normalizeCountryCounts returns an empty list for null or non-array input', () => {
+  assert.deepEqual(normalizeCountryCounts(null), []);
+  assert.deepEqual(normalizeCountryCounts({ countries: [] }), []);
+  assert.deepEqual(normalizeCountryCounts(undefined), []);
 });
