@@ -9,6 +9,7 @@ import { useApp } from './AppProvider';
 import { useTranslation } from '@/locales';
 import { MetalBadge } from '@/components/MetalBadge';
 import CelebrationCard from './CelebrationCard';
+import NewYear2027Card from '@/components/NewYear2027Card';
 import {
   fetchPublicStats,
   getLatestPublicStats,
@@ -385,6 +386,7 @@ export default function PixelifyHero({
         </div>
 
         {showCelebration && <CelebrationCard />}
+           <NewYear2027Card />
       </section>
     </>
   );
