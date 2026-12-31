@@ -376,7 +376,7 @@
     "sample3Tag": "自然"
   },
   "footer": {
-    "slogan": "体验端侧 AI 的极速起飞",
+    "slogan": "放轻松，你的每一个像素\n都始终留在你身边。",
     "feedbackTitle": "意见反馈与商务联系",
     "feedbackDesc": "有功能建议或合作想法？欢迎随时交流",
     "productCol": "产品矩阵",
@@ -836,7 +836,10 @@
       "upscaler": "放大工具",
       "bg": "背景消除",
       "models": "模型列表",
-      "gallery": "成果展示"
+      "gallery": "成果展示",
+      "objectRemover": "物体消除",
+      "faceEnhancer": "人脸增强",
+      "photoColorizer": "照片上色"
     },
     "railNote": {
       "title": "本地端运行",
@@ -855,7 +858,7 @@
       },
       "models": {
         "title": "AI 模型",
-        "sub": "5 种模型，端侧运行"
+        "sub": "8 种模型，端侧运行"
       },
       "gallery": {
         "title": "效果图库",
@@ -872,6 +875,18 @@
       "upscale": {
         "title": "AI 放大",
         "sub": "超分辨率与纹理细节"
+      },
+      "objectRemover": {
+        "title": "物体消除",
+        "sub": "遮罩与智能填补"
+      },
+      "faceEnhancer": {
+        "title": "人脸增强",
+        "sub": "人脸修复与清晰度"
+      },
+      "photoColorizer": {
+        "title": "照片上色",
+        "sub": "AI 色彩与影调"
       }
     },
     "reset": "重置参数",
@@ -899,7 +914,14 @@
     "edgeFeather": "边缘羽化",
     "sharpness": "清晰锐度",
     "denoise": "噪点抑制",
-    "matteContrast": "遮罩对比度"
+    "matteContrast": "遮罩对比度",
+    "pagesLabel": "页面",
+    "maskFeather": "画笔羽化",
+    "inpaintBlend": "填补融合",
+    "restoreStrength": "修复强度",
+    "detailSharpness": "细节锐度",
+    "colorStrength": "色彩强度",
+    "saturation": "饱和度"
   },
   "workflowSection": {
     "toolsEyebrow": "图像后处理工作台",
@@ -1041,6 +1063,35 @@
       "processed": "3 个任务同时并行处理",
       "telemetry": "100% 端侧计算 · 零排队",
       "foot": "批量抠图"
+    },
+    "objectRemoverCard": {
+      "eyebrow": "Eren · 填补",
+      "statusRemoved": "已清除",
+      "statusOriginal": "原图",
+      "beforeBtn": "原图",
+      "afterBtn": "已消除",
+      "meta": "无痕融合 · 本地",
+      "title": "无痕抹除画面干扰",
+      "copy": "涂抹路人、水印或杂物，Eren 在浏览器内即时以匹配纹理补全背景。",
+      "foot": "物体消除"
+    },
+    "faceEnhancerCard": {
+      "eyebrow": "Visage · 自动对齐",
+      "badge": "3 张人脸 · Visage",
+      "afterBtn": "已修复 · 查看原图",
+      "beforeBtn": "原图 · 开始修复",
+      "meta": "自动对齐 · 自然肤质",
+      "title": "让模糊人像重现清晰焦点",
+      "copy": "自动人脸检测定位画面中的每张面孔，Visage 还原清晰眼神、光影与自然皮肤质感。",
+      "foot": "人脸增强"
+    },
+    "colorizerCard": {
+      "beforeLabel": "黑白",
+      "afterLabel": "已上色 · Mjolnir",
+      "meta": "Luma → Chroma · 端侧",
+      "title": "为黑白老照片赋予鲜活色彩",
+      "copy": "拖动分割线，感受 Mjolnir 在保留原有胶片颗粒与对比度的同时还原自然色彩。",
+      "foot": "照片上色"
     }
   },
   "resultsGallery": {
@@ -1050,11 +1101,18 @@
     "tabs": {
       "all": "全部作品",
       "cutouts": "主体抠图 · 背景消除",
-      "upscaler": "AI 放大 · 8× 超清细节"
+      "upscaler": "AI 放大 · 8× 超清细节",
+      "objectRemover": "物体消除",
+      "faceEnhancer": "人脸增强",
+      "photoColorizer": "照片上色"
     },
     "tags": {
       "cutout": "抠图",
-      "upscaled": "超清放大"
+      "upscaled": "超清放大",
+      "removed": "已消除",
+      "enhanced": "已增强",
+      "colorized": "已上色",
+      "before": "原图"
     }
   },
   "truckHero": {
@@ -1130,6 +1188,21 @@
         "name": "复古纪实",
         "tag": "放大",
         "description": "真实自然的人像复原，平滑去除胶片噪点与压缩失真。"
+      },
+      "objectRemover": {
+        "name": "纯净画面",
+        "tag": "物体消除",
+        "description": "在本地轻松抹除干扰元素，无缝补全画面背景。"
+      },
+      "faceEnhancer": {
+        "name": "人像修复",
+        "tag": "人脸增强",
+        "description": "端侧还原清晰五官细节、自然肤质与锐利质感。"
+      },
+      "colorizer": {
+        "name": "鲜活上色",
+        "tag": "照片上色",
+        "description": "通过自然均衡的 AI 上色让黑白画面焕发生机。"
       }
     }
   },

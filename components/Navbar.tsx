@@ -27,7 +27,7 @@ interface NavPillRect {
 
 /** Pill travel and name expansion run together for this long. */
 const PILL_SLIDE_MS = 200;
-/** Width of the More dropdown, in px. */
+/** Minimum width of the More dropdown, in px (grows to fit full tool names without ellipsis). */
 const MORE_MENU_WIDTH = 248;
 /** Balanced ease-out: keeps moving/expanding through the whole beat instead
  *  of finishing the trip in the first two frames and crawling to the target. */
@@ -471,15 +471,21 @@ export default function Navbar({
       const trigger = navBtnRefs.current.more;
       if (!trigger) return;
       const rect = trigger.getBoundingClientRect();
-      const maxLeft = window.innerWidth - MORE_MENU_WIDTH - 8;
+      const menuWidth = moreMenuRef.current?.offsetWidth || MORE_MENU_WIDTH;
+      const maxLeft = Math.max(8, window.innerWidth - menuWidth - 8);
       const left = Math.round(
-        Math.min(Math.max(8, rect.left + rect.width / 2 - MORE_MENU_WIDTH / 2), maxLeft)
+        Math.min(Math.max(8, rect.left + rect.width / 2 - menuWidth / 2), maxLeft)
       );
       setMoreMenuPos({ left, top: Math.round(rect.bottom) });
     };
     place();
+    // Re-clamp once the portaled sheet has laid out its natural width.
+    const raf = requestAnimationFrame(place);
     window.addEventListener('resize', place);
-    return () => window.removeEventListener('resize', place);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', place);
+    };
   }, [isMoreOpen]);
 
   // The header hides on scroll; a viewport-fixed sheet cannot follow it.
@@ -1013,7 +1019,13 @@ export default function Navbar({
                       onKeyDown={handleMoreMenuKeyDown}
                       onMouseEnter={handleMoreMouseEnter}
                       onMouseLeave={handleMoreMouseLeave}
-                      style={{ left: moreMenuPos.left, top: moreMenuPos.top, width: MORE_MENU_WIDTH }}
+                      style={{
+                        left: moreMenuPos.left,
+                        top: moreMenuPos.top,
+                        minWidth: MORE_MENU_WIDTH,
+                        width: 'max-content',
+                        maxWidth: 'calc(100vw - 16px)',
+                      }}
                       className="fixed z-[100] pt-2.5"
                     >
                       <div className="nav-more-menu overflow-hidden rounded-[20px] p-2.5 font-sans">
@@ -1038,7 +1050,7 @@ export default function Navbar({
                                   />
                                 </span>
                                 <span
-                                  className={`min-w-0 flex-1 truncate text-[13px] lg:text-[12.5px] xl:text-sm font-semibold leading-none tracking-[-0.01em] transition-colors duration-150 ${isActive ? 'text-white' : 'text-white/90 group-hover/more:text-white'}`}
+                                  className={`flex-1 whitespace-nowrap text-[13px] lg:text-[12.5px] xl:text-sm font-semibold leading-snug tracking-[-0.01em] transition-colors duration-150 ${isActive ? 'text-white' : 'text-white/90 group-hover/more:text-white'}`}
                                 >
                                   {itemLabel}
                                 </span>

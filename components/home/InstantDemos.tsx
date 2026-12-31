@@ -2,18 +2,29 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { ArrowRight, Loader2 } from 'lucide-react';
 import { Reveal, RevealGroup, RevealItem } from './Reveal';
 import { useApp } from '../AppProvider';
 import { useTranslation } from '@/locales';
+import { HANDOFF_PARAM, stageHandoff } from '@/lib/workspaceHandoff';
+
+type DemoType =
+  | 'bg_remove'
+  | 'upscaler'
+  | 'object_remover'
+  | 'face_enhancer'
+  | 'photo_colorizer';
+
+type DemoKey = 'sports' | 'ocean' | 'objectRemover' | 'faceEnhancer' | 'colorizer';
 
 interface DemoSample {
   id: string;
-  key: 'sports' | 'anime' | 'ocean' | 'vintage';
+  key: DemoKey;
   name: string;
   tag: string;
   src: string;
-  type: 'bg_remove' | 'upscaler';
+  type: DemoType;
   model: string;
   description: string;
   href: string;
@@ -33,17 +44,6 @@ const DEMO_SAMPLES: DemoSample[] = [
   },
   {
     id: 's2',
-    key: 'anime',
-    name: 'Anime Arts',
-    tag: 'Cutout',
-    src: '/home/demo/one-piece.webp',
-    type: 'bg_remove',
-    model: 'Chopper',
-    description: 'Anime background removal with high precision and natural hair matting.',
-    href: '/bg_remove/',
-  },
-  {
-    id: 's3',
     key: 'ocean',
     name: 'Ocean Life',
     tag: 'Upscale',
@@ -54,21 +54,44 @@ const DEMO_SAMPLES: DemoSample[] = [
     href: '/upscaler/',
   },
   {
+    id: 's3',
+    key: 'objectRemover',
+    name: 'Clean Frame',
+    tag: 'Object Remover',
+    src: '/home/demo/food.webp',
+    type: 'object_remover',
+    model: 'Eren',
+    description: 'Paint out distracting items and refill the scene seamlessly on-device.',
+    href: '/object-remover/',
+  },
+  {
     id: 's4',
-    key: 'vintage',
-    name: 'Vintage Archive',
-    tag: 'Upscale',
-    src: '/home/demo/mt-king.webp',
-    type: 'upscaler',
-    model: 'Vitality',
-    description: 'Natural portrait restoration, cleaning film grain and compression artifacts.',
-    href: '/upscaler/',
+    key: 'faceEnhancer',
+    name: 'Portrait Restore',
+    tag: 'Face Enhancer',
+    src: '/home/demo/lady.webp',
+    type: 'face_enhancer',
+    model: 'Visage',
+    description: 'Recover crisp facial detail, skin texture, and natural sharpness locally.',
+    href: '/face-enhancer/',
+  },
+  {
+    id: 's5',
+    key: 'colorizer',
+    name: 'Vivid Color',
+    tag: 'Colorizer',
+    src: '/home/demo/peter_griffin.webp',
+    type: 'photo_colorizer',
+    model: 'Mjolnir',
+    description: 'Bring monochrome frames to life with balanced, natural AI colorization.',
+    href: '/photo-colorizer/',
   },
 ];
 
 export function InstantDemos() {
+  const router = useRouter();
   const { onSelectSample } = useApp();
-  const { t } = useTranslation();
+  const { t, lang } = useTranslation();
   const idSection = t.instantDemos;
   const [loadingId, setLoadingId] = useState<string | null>(null);
 
@@ -79,7 +102,27 @@ export function InstantDemos() {
       window.dispatchEvent(new Event('pixelify:navigation-start'));
     }
     try {
-      await onSelectSample(sample.src, sample.type === 'bg_remove' ? 'bg_remove' : 'upscale');
+      if (sample.type === 'bg_remove' || sample.type === 'upscaler') {
+        await onSelectSample(sample.src, sample.type === 'bg_remove' ? 'bg_remove' : 'upscale');
+        return;
+      }
+
+      const prefix = lang && lang !== 'en' ? `/${lang}` : '';
+      const targetPath = `${prefix}${sample.href}`;
+      const res = await fetch(sample.src);
+      if (!res.ok) throw new Error('Failed to load sample');
+      const blob = await res.blob();
+      const rawName = sample.src.split('/').pop() || 'sample.webp';
+      const token = await stageHandoff(blob, rawName, blob.type || 'image/webp');
+      if (typeof window !== 'undefined') window.scrollTo(0, 0);
+      if (token) {
+        router.push(`${targetPath}?${new URLSearchParams({ [HANDOFF_PARAM]: token })}`);
+      } else {
+        router.push(targetPath);
+      }
+    } catch {
+      const prefix = lang && lang !== 'en' ? `/${lang}` : '';
+      router.push(`${prefix}${sample.href}`);
     } finally {
       setLoadingId(null);
     }
@@ -104,7 +147,7 @@ export function InstantDemos() {
           </div>
         </Reveal>
 
-        <RevealGroup className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5" stagger={0.06}>
+        <RevealGroup className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 sm:gap-5" stagger={0.06}>
           {DEMO_SAMPLES.map((sample) => {
             const sampleTrans = idSection?.samples?.[sample.key];
             const sampleName = sampleTrans?.name || sample.name;
@@ -121,6 +164,7 @@ export function InstantDemos() {
                     src={sample.src}
                     alt={sampleName}
                     loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-80 group-hover:opacity-95"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-[#141414] via-transparent to-black/30 pointer-events-none" />

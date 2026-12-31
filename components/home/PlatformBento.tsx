@@ -5,7 +5,11 @@ import Link from 'next/link';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, ArrowUpRight, Check, Clock, Infinity as InfinityIcon, Lock, ShieldCheck, WifiOff, Zap } from 'lucide-react';
 import { Reveal } from './Reveal';
-import { ImageCompare } from './ImageCompare';
+import {
+  FaceEnhancerBentoCard,
+  ObjectRemoverBentoCard,
+  PhotoColorizerBentoCard,
+} from './BentoToolCards';
 import { useTranslation } from '@/locales';
 
 interface MiniRow {
@@ -96,20 +100,6 @@ const DESIGN_TABS: MiniTab[] = [
     ],
   },
 ];
-
-/** Bars that fill to their value the first time the card is in view. */
-function MetricBar({ width, delay }: { width: number; delay: number }) {
-  return (
-    <div className="fh-metric-bar">
-      <motion.i
-        initial={{ width: 0 }}
-        whileInView={{ width: `${width}%` }}
-        viewport={{ once: true, amount: 0.6 }}
-        transition={{ duration: 1.1, delay, ease: [0.22, 1, 0.36, 1] }}
-      />
-    </div>
-  );
-}
 
 /** The card's switch is a real switch: it reports its state and moves the pill. */
 function UrlToggle() {
@@ -250,45 +240,8 @@ export function PlatformBento() {
         </Reveal>
 
         <div className="fh-bento">
-          {/* Performance / upscale */}
-          <BentoCard className="fh-bento-span-5 fh-bento-card--lg">
-            <div className="fh-bento-demo">
-              <div className="fh-metrics">
-                <div className="fh-metrics-head">
-                  <span>{t.platformBento?.speedCard?.metricsHead || 'Upscale speed'}</span>
-                  <span className="fh-badge-good">{t.platformBento?.speedCard?.badge || 'WebGPU'}</span>
-                </div>
-                <div className="fh-metric-row">
-                  <div className="fh-metric-label">
-                    <span>{t.platformBento?.speedCard?.vitality || '4× · Vitality'}</span>
-                    <b>{t.platformBento?.speedCard?.vitalityMeta || '1.9 MB model'}</b>
-                  </div>
-                  <MetricBar width={94} delay={0.05} />
-                </div>
-                <div className="fh-metric-row">
-                  <div className="fh-metric-label">
-                    <span>{t.platformBento?.speedCard?.tiled || '8× · tiled'}</span>
-                    <b>{t.platformBento?.speedCard?.tiledMeta || 'In memory'}</b>
-                  </div>
-                  <MetricBar width={78} delay={0.18} />
-                </div>
-                <div className="fh-metric-row">
-                  <div className="fh-metric-label">
-                    <span>{t.platformBento?.speedCard?.instant || '2× · instant'}</span>
-                    <b>{t.platformBento?.speedCard?.instantMeta || '1 pass'}</b>
-                  </div>
-                  <MetricBar width={56} delay={0.31} />
-                </div>
-              </div>
-            </div>
-            <div>
-              <h3 className="fh-bento-title">{t.platformBento?.speedCard?.title || 'Preview edits without the wait'}</h3>
-              <p className="fh-bento-copy">
-                {t.platformBento?.speedCard?.copy || "Hardware acceleration when the browser has it, a WASM fallback when it doesn't."}
-              </p>
-            </div>
-            <CardFoot label={t.platformBento?.speedCard?.foot || 'Upscale'} href="/upscaler/" />
-          </BentoCard>
+          {/* Object Remover (replaces Preview edits without the wait) */}
+          <ObjectRemoverBentoCard />
 
           {/* Unlimited Generations */}
           <BentoCard className="fh-bento-span-7 fh-bento-card--lg">
@@ -331,30 +284,8 @@ export function PlatformBento() {
             <CardFoot label={t.platformBento?.unlimitedCard?.foot || 'Unlimited'} href="/upscaler/" />
           </BentoCard>
 
-          {/* Cutout */}
-          <BentoCard className="fh-bento-span-5">
-            <div className="fh-bento-demo">
-              <div className="fh-cutout-demo">
-                <img
-                  src="/home/gallery/cosmetic-cutout.webp"
-                  alt="Cosmetic cutout"
-                  loading="lazy"
-                />
-              </div>
-              <div className="fh-cutout-chips">
-                <span className="fh-chip-sm is-green">Chopper</span>
-                <span className="fh-chip-sm">{t.platformBento?.cutoutCard?.chipMatte || 'Alpha matte'}</span>
-                <span className="fh-chip-sm">PNG</span>
-              </div>
-            </div>
-            <div style={{ marginTop: 18 }}>
-              <h3 className="fh-bento-title">{t.platformBento?.cutoutCard?.title || 'Preserve fine edges and detail'}</h3>
-              <p className="fh-bento-copy">
-                {t.platformBento?.cutoutCard?.copy || 'A segmentation pass for the subject, then brushes for the edges you want to keep.'}
-              </p>
-            </div>
-            <CardFoot label={t.platformBento?.cutoutCard?.foot || 'Cutout'} href="/bg_remove/" />
-          </BentoCard>
+          {/* Face Enhancer (replaces Preserve fine edges and detail) */}
+          <FaceEnhancerBentoCard />
 
           {/* Privacy */}
           <BentoCard className="fh-bento-span-3 relative overflow-hidden group flex flex-col justify-between">
@@ -551,27 +482,8 @@ export function PlatformBento() {
             <CardFoot label={t.platformBento?.speedChartCard?.foot || 'Speed'} href="/docs/" />
           </BentoCard>
 
-          {/* Before / after */}
-          <BentoCard className="fh-bento-span-6">
-            <div className="fh-bento-demo">
-              <ImageCompare
-                before="/home/shots/live-compare-before.webp"
-                after="/home/shots/live-compare-after.webp"
-                alt="A car photograph upscaled 4× with Pixelify"
-                beforeLabel={t.platformBento?.compareCard?.beforeLabel || 'Original'}
-                afterLabel={t.platformBento?.compareCard?.afterLabel || '4× · Pixel-Dance'}
-                aspect="16 / 9"
-                start={50}
-              />
-            </div>
-            <div style={{ marginTop: 18 }}>
-              <h3 className="fh-bento-title">{t.platformBento?.compareCard?.title || 'Inspect every image before and after'}</h3>
-              <p className="fh-bento-copy">
-                {t.platformBento?.compareCard?.copy || 'Drag the slider on any result and inspect the pixels at 100%, 200% or 400%.'}
-              </p>
-            </div>
-            <CardFoot label={t.platformBento?.compareCard?.foot || 'Compare'} href="/upscaler/" />
-          </BentoCard>
+          {/* Photo Colorizer (replaces Inspect every image before and after) */}
+          <PhotoColorizerBentoCard />
 
           {/* Save time and money - Batch Ready */}
           <BentoCard className="fh-bento-span-6">

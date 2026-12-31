@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Check, Cpu, Download, ExternalLink, Gauge, Pencil, Search, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { StudioDemo } from './StudioDemo';
 import { CutoutDemo } from './CutoutDemo';
+import { AiToolDemo } from './AiToolDemo';
 import { StudioRange } from './StudioRange';
 import { useTranslation } from '@/locales';
 
@@ -14,23 +15,29 @@ import { useTranslation } from '@/locales';
  * frame, and the inspector's scale, model and sliders re-run the pass.
  */
 
-const MODELS = [
-  { name: 'Vitality', meta: 'Fastest model, crisp clean edges.', tag: 'Popular', cutout: false },
-  { name: 'Pixel-Dance', meta: 'Max detail, up to 8K output.', tag: '8K', cutout: false },
-  { name: 'Alpha-Satoru', meta: 'Natural detail for portraits.', tag: 'Portraits', cutout: false },
-  { name: 'Chopper', meta: 'Fast subject segmentation.', tag: 'Fast', cutout: true },
-  { name: 'Diablo', meta: 'Studio-grade edge matting.', tag: 'Studio', cutout: true },
+type ModelKind = 'upscale' | 'cutout' | 'object_remover' | 'face_enhancer' | 'photo_colorizer';
+
+const MODELS: Array<{ name: string; meta: string; tag: string; kind: ModelKind }> = [
+  { name: 'Vitality', meta: 'Fastest model, crisp clean edges.', tag: 'Popular', kind: 'upscale' },
+  { name: 'Pixel-Dance', meta: 'Max detail, up to 8K output.', tag: '8K', kind: 'upscale' },
+  { name: 'Alpha-Satoru', meta: 'Natural detail for portraits.', tag: 'Portraits', kind: 'upscale' },
+  { name: 'Chopper', meta: 'Fast subject segmentation.', tag: 'Fast', kind: 'cutout' },
+  { name: 'Diablo', meta: 'Studio-grade edge matting.', tag: 'Studio', kind: 'cutout' },
+  { name: 'Eren', meta: 'Erase unwanted objects cleanly.', tag: 'Inpaint', kind: 'object_remover' },
+  { name: 'Visage', meta: 'Restore faces and fine detail.', tag: 'Restore', kind: 'face_enhancer' },
+  { name: 'Mjolnir', meta: 'Natural AI colorization.', tag: 'Color', kind: 'photo_colorizer' },
 ];
 
-type PageKey = 'home' | 'upscaler' | 'bg' | 'models' | 'gallery';
+type PageKey =
+  | 'home'
+  | 'upscaler'
+  | 'bg'
+  | 'object_remover'
+  | 'face_enhancer'
+  | 'photo_colorizer'
+  | 'models'
+  | 'gallery';
 
-const PAGES: { key: PageKey; label: string; count?: string }[] = [
-  { key: 'home', label: 'Home' },
-  { key: 'upscaler', label: 'Upscaler', count: '4×' },
-  { key: 'bg', label: 'BG Remover', count: 'Cut' },
-  { key: 'models', label: 'Models', count: '5' },
-  { key: 'gallery', label: 'Gallery' },
-];
 type TabKey = 'canvas' | 'models' | 'export';
 type ToolKey = 'fit' | 'zoom';
 
@@ -38,11 +45,32 @@ const ZOOMS = [100, 125, 150, 200];
 const FORMATS = ['PNG', 'WebP', 'JPG'] as const;
 type FormatKey = (typeof FORMATS)[number];
 
-const GALLERY = [
+const GALLERY: Array<{
+  src: string;
+  label: string;
+  checker?: boolean;
+  wide?: boolean;
+  position?: string;
+}> = [
   { src: '/home/gallery/virat_cutout-small.webp', label: 'Athlete cutout', checker: true },
   { src: '/home/gallery/car_japan-small.webp', label: 'Night drive upscale' },
   { src: '/home/gallery/meme_cat-small.webp', label: 'Fine animal texture' },
   { src: '/home/gallery/rajini_small.webp', label: 'Cinema superstar upscale' },
+  {
+    src: '/home/results/messi-object-removed.webp',
+    label: 'Object remover result',
+    position: 'center 20%',
+  },
+  {
+    src: '/home/results/poster-face-enhanced.webp',
+    label: 'Face enhancer result',
+    position: 'center 22%',
+  },
+  {
+    src: '/home/results/train-colorized.webp',
+    label: 'Photo colorizer result',
+    wide: true,
+  },
 ];
 
 const DEFAULTS = {
@@ -52,6 +80,12 @@ const DEFAULTS = {
   denoise: 48,
   feather: 18,
   contrast: 45,
+  maskFeather: 32,
+  inpaintBlend: 78,
+  restoreStrength: 82,
+  detailSharpness: 64,
+  colorStrength: 76,
+  saturation: 58,
   zoom: 100,
 };
 
@@ -72,28 +106,36 @@ export function StudioCanvas() {
   const [denoise, setDenoise] = useState(DEFAULTS.denoise);
   const [feather, setFeather] = useState(DEFAULTS.feather);
   const [contrast, setContrast] = useState(DEFAULTS.contrast);
+  const [maskFeather, setMaskFeather] = useState(DEFAULTS.maskFeather);
+  const [inpaintBlend, setInpaintBlend] = useState(DEFAULTS.inpaintBlend);
+  const [restoreStrength, setRestoreStrength] = useState(DEFAULTS.restoreStrength);
+  const [detailSharpness, setDetailSharpness] = useState(DEFAULTS.detailSharpness);
+  const [colorStrength, setColorStrength] = useState(DEFAULTS.colorStrength);
+  const [saturation, setSaturation] = useState(DEFAULTS.saturation);
   const [zoom, setZoom] = useState(DEFAULTS.zoom);
   const [tool, setTool] = useState<ToolKey>('fit');
   const [format, setFormat] = useState<FormatKey>('PNG');
   const [status, setStatus] = useState('');
   const [saved, setSaved] = useState<string | null>(null);
-  const [webgpuDemo, setWebgpuDemo] = useState(true);
-  const [cacheDemo, setCacheDemo] = useState(true);
-  const [precisionDemo, setPrecisionDemo] = useState(true);
-  const [engineDemo, setEngineDemo] = useState<'WebGPU' | 'WASM'>('WebGPU');
-  const [privacyDemo, setPrivacyDemo] = useState(true);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const pages: { key: PageKey; label: string; count?: string }[] = [
     { key: 'home', label: t.studioCanvas?.pages?.home || 'Home' },
     { key: 'upscaler', label: t.studioCanvas?.pages?.upscaler || 'Upscaler', count: '4×' },
     { key: 'bg', label: t.studioCanvas?.pages?.bg || 'BG Remover', count: 'Cut' },
-    { key: 'models', label: t.studioCanvas?.pages?.models || 'Models', count: '5' },
+    { key: 'object_remover', label: t.studioCanvas?.pages?.objectRemover || 'Object Remover', count: 'Fix' },
+    { key: 'face_enhancer', label: t.studioCanvas?.pages?.faceEnhancer || 'Face Enhancer', count: 'Face' },
+    { key: 'photo_colorizer', label: t.studioCanvas?.pages?.photoColorizer || 'Photo Colorizer', count: 'Color' },
+    { key: 'models', label: t.studioCanvas?.pages?.models || 'Models', count: '8' },
     { key: 'gallery', label: t.studioCanvas?.pages?.gallery || 'Gallery' },
   ];
 
   const active = MODELS.find((entry) => entry.name === model) ?? MODELS[0];
-  const isCutout = active.cutout;
+  const isCutout = active.kind === 'cutout';
+  const isAiTool =
+    active.kind === 'object_remover' ||
+    active.kind === 'face_enhancer' ||
+    active.kind === 'photo_colorizer';
 
   // The confirmation on the download button clears itself.
   useEffect(() => {
@@ -106,8 +148,14 @@ export function StudioCanvas() {
     const next = MODELS.find((entry) => entry.name === name);
     if (!next) return;
     setModel(name);
-    setPage(next.cutout ? 'bg' : 'upscaler');
-    setStatus(`${name} loaded${next.cutout ? ' — cutout tools ready' : ` at ${scale}×`}`);
+    if (next.kind === 'cutout') setPage('bg');
+    else if (next.kind === 'upscale') setPage('upscaler');
+    else setPage(next.kind);
+    setStatus(
+      next.kind === 'upscale'
+        ? `${name} loaded at ${scale}×`
+        : `${name} loaded — preview ready`
+    );
   };
 
   const pickPage = (key: PageKey) => {
@@ -118,14 +166,29 @@ export function StudioCanvas() {
       return;
     }
     if (key === 'bg') {
-      const chopper = MODELS.find((entry) => entry.cutout)!;
-      setModel(chopper.name);
+      setModel('Chopper');
       setStatus('BG Remover, Chopper loaded, alpha matte ready');
       return;
     }
-    if (!isCutout) return;
-    setModel(DEFAULTS.model);
-    setStatus('Upscaler, Vitality loaded');
+    if (key === 'object_remover') {
+      setModel('Eren');
+      setStatus('Object Remover, Eren loaded');
+      return;
+    }
+    if (key === 'face_enhancer') {
+      setModel('Visage');
+      setStatus('Face Enhancer, Visage loaded');
+      return;
+    }
+    if (key === 'photo_colorizer') {
+      setModel('Mjolnir');
+      setStatus('Photo Colorizer, Mjolnir loaded');
+      return;
+    }
+    if (key === 'upscaler' && active.kind !== 'upscale') {
+      setModel(DEFAULTS.model);
+      setStatus('Upscaler, Vitality loaded');
+    }
   };
 
   const setZoomTo = (next: number) => {
@@ -140,17 +203,18 @@ export function StudioCanvas() {
     setDenoise(DEFAULTS.denoise);
     setFeather(DEFAULTS.feather);
     setContrast(DEFAULTS.contrast);
+    setMaskFeather(DEFAULTS.maskFeather);
+    setInpaintBlend(DEFAULTS.inpaintBlend);
+    setRestoreStrength(DEFAULTS.restoreStrength);
+    setDetailSharpness(DEFAULTS.detailSharpness);
+    setColorStrength(DEFAULTS.colorStrength);
+    setSaturation(DEFAULTS.saturation);
     setZoom(DEFAULTS.zoom);
     setTool('fit');
     setFormat('PNG');
     setTab('canvas');
     setPage('upscaler');
     setSaved(null);
-    setWebgpuDemo(true);
-    setCacheDemo(true);
-    setPrecisionDemo(true);
-    setEngineDemo('WebGPU');
-    setPrivacyDemo(true);
     setStatus('Inspector reset to defaults');
   };
 
@@ -166,40 +230,65 @@ export function StudioCanvas() {
             ? 'models'
             : page === 'home'
               ? 'home'
-              : isCutout
-                ? 'cutout'
-                : 'upscale';
+              : active.kind;
 
-  const file = isCutout
-    ? `${model.toLowerCase()}-cutout.${format.toLowerCase()}`
-    : `${model.toLowerCase()}-${scale}x.${format.toLowerCase()}`;
+  const file =
+    active.kind === 'cutout'
+      ? `${model.toLowerCase()}-cutout.${format.toLowerCase()}`
+      : active.kind === 'object_remover'
+        ? `${model.toLowerCase()}-removed.${format.toLowerCase()}`
+        : active.kind === 'face_enhancer'
+          ? `${model.toLowerCase()}-enhanced.${format.toLowerCase()}`
+          : active.kind === 'photo_colorizer'
+            ? `${model.toLowerCase()}-colorized.${format.toLowerCase()}`
+            : `${model.toLowerCase()}-${scale}x.${format.toLowerCase()}`;
+
+  const outputLabel =
+    active.kind === 'cutout'
+      ? '512 × 410 mask'
+      : active.kind === 'object_remover'
+        ? '335 × 597 clean'
+        : active.kind === 'face_enhancer'
+          ? '1200 × 800 restored'
+          : active.kind === 'photo_colorizer'
+            ? '1600 × 1001 color'
+            : outputSize(scale);
 
   const download = () => {
     setSaved(file);
-    setStatus(
-      isCutout
-        ? `Downloaded ${file} — ${format} cutout from ${model}`
-        : `Downloaded ${file} — ${format} at ${scale}×, ${outputSize(scale)}`,
-    );
+    setStatus(`Downloaded ${file} — ${format} result from ${model}`);
   };
 
   const heading =
     panel === 'export'
-      ? { title: t.studioCanvas?.panelHeadings?.export?.title || 'Export', sub: `${format} · ${scale}×` }
+      ? { title: t.studioCanvas?.panelHeadings?.export?.title || 'Export', sub: `${format} · ${isAiTool || isCutout ? model : `${scale}×`}` }
       : panel === 'models'
-        ? { title: t.studioCanvas?.panelHeadings?.models?.title || 'Models', sub: t.studioCanvas?.panelHeadings?.models?.sub || '5 models, on device' }
+        ? { title: t.studioCanvas?.panelHeadings?.models?.title || 'Models', sub: t.studioCanvas?.panelHeadings?.models?.sub || '8 models, on device' }
         : panel === 'gallery'
           ? { title: t.studioCanvas?.panelHeadings?.gallery?.title || 'Gallery', sub: t.studioCanvas?.panelHeadings?.gallery?.sub || 'Recent results' }
           : panel === 'home'
             ? { title: t.studioCanvas?.panelHeadings?.home?.title || 'Settings', sub: t.studioCanvas?.panelHeadings?.home?.sub || 'Studio & engine preferences' }
             : panel === 'cutout'
               ? { title: t.studioCanvas?.panelHeadings?.cutout?.title || 'Cutout', sub: t.studioCanvas?.panelHeadings?.cutout?.sub || 'Alpha matte & edges' }
-              : { title: t.studioCanvas?.panelHeadings?.upscale?.title || 'Upscale', sub: t.studioCanvas?.panelHeadings?.upscale?.sub || 'AI resolution & details' };
+              : panel === 'object_remover'
+                ? { title: t.studioCanvas?.panelHeadings?.objectRemover?.title || 'Object Remover', sub: t.studioCanvas?.panelHeadings?.objectRemover?.sub || 'Mask & inpaint fill' }
+                : panel === 'face_enhancer'
+                  ? { title: t.studioCanvas?.panelHeadings?.faceEnhancer?.title || 'Face Enhancer', sub: t.studioCanvas?.panelHeadings?.faceEnhancer?.sub || 'Face restore & clarity' }
+                  : panel === 'photo_colorizer'
+                    ? { title: t.studioCanvas?.panelHeadings?.photoColorizer?.title || 'Photo Colorizer', sub: t.studioCanvas?.panelHeadings?.photoColorizer?.sub || 'AI chroma & tone' }
+                    : { title: t.studioCanvas?.panelHeadings?.upscale?.title || 'Upscale', sub: t.studioCanvas?.panelHeadings?.upscale?.sub || 'AI resolution & details' };
 
   const zoomIn = () => {
     const index = ZOOMS.indexOf(zoom);
     setZoomTo(ZOOMS[(index + 1) % ZOOMS.length]);
   };
+
+  const isToolPanel =
+    panel === 'upscale' ||
+    panel === 'cutout' ||
+    panel === 'object_remover' ||
+    panel === 'face_enhancer' ||
+    panel === 'photo_colorizer';
 
   return (
     <div className="fh-studio">
@@ -253,7 +342,7 @@ export function StudioCanvas() {
             className="fh-ui fh-studio-export"
             onClick={() => {
               setTab('export');
-              setStatus(`Export panel open — ${format} at ${scale}×`);
+              setStatus(`Export panel open — ${format} · ${model}`);
             }}
           >
             <Download size={11} strokeWidth={2.2} aria-hidden="true" />
@@ -264,7 +353,7 @@ export function StudioCanvas() {
 
       <div className="fh-studio-body">
         <aside className="fh-studio-rail">
-          <span className="fh-studio-rail-label">{t.studioCanvas?.pages?.home ? t.studioCanvas?.pages?.home : 'Pages'}</span>
+          <span className="fh-studio-rail-label">{t.studioCanvas?.pagesLabel || 'Pages'}</span>
           <ul className="fh-studio-rail-list">
             {pages.map((entry) => (
               <li key={entry.key} className={page === entry.key ? 'is-active' : ''}>
@@ -295,6 +384,8 @@ export function StudioCanvas() {
             <div className="fh-studio-demo">
               <CutoutDemo model={model} zoom={zoom} />
             </div>
+          ) : isAiTool ? (
+            <AiToolDemo model={model} zoom={zoom} />
           ) : (
             <StudioDemo scale={scale} model={model} zoom={zoom} />
           )}
@@ -387,9 +478,21 @@ export function StudioCanvas() {
                     key={shot.src}
                     href="#gallery"
                     aria-label={`Open ${shot.label} in the results gallery`}
-                    className={shot.checker ? 'fh-gallery-checker' : undefined}
+                    className={
+                      [
+                        shot.checker ? 'fh-gallery-checker' : '',
+                        shot.wide ? 'fh-gallery-panel-wide' : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' ') || undefined
+                    }
                   >
-                    <img src={shot.src} alt="" loading="lazy" />
+                    <img
+                      src={shot.src}
+                      alt=""
+                      loading="lazy"
+                      style={shot.position ? { objectPosition: shot.position } : undefined}
+                    />
                   </Link>
                 ))}
               </div>
@@ -510,7 +613,7 @@ export function StudioCanvas() {
                   {t.studioCanvas?.summaryModel || 'Model'} <b>{model}</b>
                 </span>
                 <span>
-                  {t.studioCanvas?.summaryOutput || 'Output'} <b>{isCutout ? '512 × 410 mask' : outputSize(scale)}</b>
+                  {t.studioCanvas?.summaryOutput || 'Output'} <b>{outputLabel}</b>
                 </span>
                 <span>
                   {t.studioCanvas?.summaryFile || 'File'} <b>{file}</b>
@@ -523,10 +626,14 @@ export function StudioCanvas() {
             </>
           ) : null}
 
-          {panel === 'upscale' || panel === 'cutout' ? (
+          {isToolPanel ? (
             <>
               <div>
-                <span className="fh-studio-row-label">{panel === 'cutout' ? (t.studioCanvas?.cutoutModelLabel || 'Cutout model') : (t.studioCanvas?.modelLabel || 'Model')}</span>
+                <span className="fh-studio-row-label">
+                  {panel === 'cutout'
+                    ? (t.studioCanvas?.cutoutModelLabel || 'Cutout model')
+                    : (t.studioCanvas?.modelLabel || 'Model')}
+                </span>
                 <button
                   type="button"
                   className="fh-ui fh-studio-select"
@@ -543,38 +650,59 @@ export function StudioCanvas() {
                 </button>
               </div>
 
-              {panel === 'cutout' ? (
-                <StudioRange label={t.studioCanvas?.edgeFeather || 'Edge feather'} value={feather} onChange={setFeather} />
-              ) : (
-                <div>
-                  <span className="fh-studio-row-label">{t.studioCanvas?.scaleFactor || 'Scale factor'}</span>
-                  <div className="fh-studio-scale" role="group" aria-label="Scale factor">
-                    {[2, 4, 8].map((entry) => (
-                      <button
-                        key={entry}
-                        type="button"
-                        className={`fh-ui${scale === entry ? ' is-active' : ''}`}
-                        aria-pressed={scale === entry}
-                        onClick={() => {
-                          setScale(entry);
-                          setStatus(`Scale ${entry}× — ${outputSize(entry)}`);
-                        }}
-                      >
-                        {entry}×
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
               {panel === 'upscale' ? (
                 <>
+                  <div>
+                    <span className="fh-studio-row-label">{t.studioCanvas?.scaleFactor || 'Scale factor'}</span>
+                    <div className="fh-studio-scale" role="group" aria-label="Scale factor">
+                      {[2, 4, 8].map((entry) => (
+                        <button
+                          key={entry}
+                          type="button"
+                          className={`fh-ui${scale === entry ? ' is-active' : ''}`}
+                          aria-pressed={scale === entry}
+                          onClick={() => {
+                            setScale(entry);
+                            setStatus(`Scale ${entry}× — ${outputSize(entry)}`);
+                          }}
+                        >
+                          {entry}×
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                   <StudioRange label={t.studioCanvas?.sharpness || 'Sharpness'} value={sharp} onChange={setSharp} />
                   <StudioRange label={t.studioCanvas?.denoise || 'Denoise'} value={denoise} onChange={setDenoise} />
                 </>
-              ) : (
-                <StudioRange label={t.studioCanvas?.matteContrast || 'Matte contrast'} value={contrast} onChange={setContrast} />
-              )}
+              ) : null}
+
+              {panel === 'cutout' ? (
+                <>
+                  <StudioRange label={t.studioCanvas?.edgeFeather || 'Edge feather'} value={feather} onChange={setFeather} />
+                  <StudioRange label={t.studioCanvas?.matteContrast || 'Matte contrast'} value={contrast} onChange={setContrast} />
+                </>
+              ) : null}
+
+              {panel === 'object_remover' ? (
+                <>
+                  <StudioRange label={t.studioCanvas?.maskFeather || 'Brush feather'} value={maskFeather} onChange={setMaskFeather} />
+                  <StudioRange label={t.studioCanvas?.inpaintBlend || 'Inpaint blend'} value={inpaintBlend} onChange={setInpaintBlend} />
+                </>
+              ) : null}
+
+              {panel === 'face_enhancer' ? (
+                <>
+                  <StudioRange label={t.studioCanvas?.restoreStrength || 'Restore strength'} value={restoreStrength} onChange={setRestoreStrength} />
+                  <StudioRange label={t.studioCanvas?.detailSharpness || 'Detail sharpness'} value={detailSharpness} onChange={setDetailSharpness} />
+                </>
+              ) : null}
+
+              {panel === 'photo_colorizer' ? (
+                <>
+                  <StudioRange label={t.studioCanvas?.colorStrength || 'Color strength'} value={colorStrength} onChange={setColorStrength} />
+                  <StudioRange label={t.studioCanvas?.saturation || 'Saturation'} value={saturation} onChange={setSaturation} />
+                </>
+              ) : null}
 
               <button type="button" className="fh-ui fh-studio-download" onClick={download}>
                 {saved ? <Check size={12} strokeWidth={2.6} aria-hidden="true" /> : <Download size={12} strokeWidth={2.2} aria-hidden="true" />}

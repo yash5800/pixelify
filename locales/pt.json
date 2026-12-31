@@ -376,7 +376,7 @@
     "sample3Tag": "Natureza"
   },
   "footer": {
-    "slogan": "Experimente a decolagem",
+    "slogan": "Fique tranquilo, seus pixels\ncontinuam com você.",
     "feedbackTitle": "Feedback e Contato",
     "feedbackDesc": "Dúvidas ou sugestões? Fale com a gente",
     "productCol": "Produto",
@@ -836,7 +836,10 @@
       "upscaler": "Upscaler",
       "bg": "Removedor de fundo",
       "models": "Modelos",
-      "gallery": "Galeria"
+      "gallery": "Galeria",
+      "objectRemover": "Removedor de objetos",
+      "faceEnhancer": "Realçador facial",
+      "photoColorizer": "Colorizador de fotos"
     },
     "railNote": {
       "title": "No dispositivo",
@@ -855,7 +858,7 @@
       },
       "models": {
         "title": "Modelos",
-        "sub": "5 modelos, no dispositivo"
+        "sub": "8 modelos, no dispositivo"
       },
       "gallery": {
         "title": "Galeria",
@@ -872,6 +875,18 @@
       "upscale": {
         "title": "Upscale",
         "sub": "Resolução e detalhes de IA"
+      },
+      "objectRemover": {
+        "title": "Removedor de objetos",
+        "sub": "Máscara e preenchimento"
+      },
+      "faceEnhancer": {
+        "title": "Realçador facial",
+        "sub": "Restauração e nitidez"
+      },
+      "photoColorizer": {
+        "title": "Colorizador de fotos",
+        "sub": "Cor e tom IA"
       }
     },
     "reset": "Redefinir",
@@ -899,7 +914,14 @@
     "edgeFeather": "Suavização de bordas",
     "sharpness": "Nitidez",
     "denoise": "Redução de ruído",
-    "matteContrast": "Contraste de máscara"
+    "matteContrast": "Contraste de máscara",
+    "pagesLabel": "Páginas",
+    "maskFeather": "Suavidade do pincel",
+    "inpaintBlend": "Mesclagem de preenchimento",
+    "restoreStrength": "Força de restauração",
+    "detailSharpness": "Nitidez de detalhe",
+    "colorStrength": "Intensidade de cor",
+    "saturation": "Saturação"
   },
   "workflowSection": {
     "toolsEyebrow": "Ferramentas de pós-processamento",
@@ -1041,6 +1063,35 @@
       "processed": "3 de 3 processados em paralelo",
       "telemetry": "100% no dispositivo · Zero filas",
       "foot": "Recorte em Lote"
+    },
+    "objectRemoverCard": {
+      "eyebrow": "Eren · Preencher",
+      "statusRemoved": "Limpo",
+      "statusOriginal": "Original",
+      "beforeBtn": "Original",
+      "afterBtn": "Removido",
+      "meta": "0px borda · local",
+      "title": "Apague distrações sem marcas",
+      "copy": "Pinte sobre pessoas, logotipos ou objetos e o Eren reconstrói o fundo com textura coerente na sua aba.",
+      "foot": "Removedor de objetos"
+    },
+    "faceEnhancerCard": {
+      "eyebrow": "Visage · Autoalinhado",
+      "badge": "3 rostos · Visage",
+      "afterBtn": "Restaurado · Ver antes",
+      "beforeBtn": "Antes · Restaurar",
+      "meta": "Autoalinhado · Pele natural",
+      "title": "Traga rostos borrados de volta ao foco",
+      "copy": "A detecção automática encontra cada retrato e o Visage restaura olhos, luz e textura natural da pele.",
+      "foot": "Realçador facial"
+    },
+    "colorizerCard": {
+      "beforeLabel": "P&B",
+      "afterLabel": "Colorida · Mjolnir",
+      "meta": "Luma → Chroma · Local",
+      "title": "Dê cores reais a fotos em preto e branco",
+      "copy": "Arraste o divisor para ver o Mjolnir transformar cenas P&B em cores equilibradas mantendo grão e contraste.",
+      "foot": "Colorizador de fotos"
     }
   },
   "resultsGallery": {
@@ -1050,11 +1101,18 @@
     "tabs": {
       "all": "Todos os trabalhos",
       "cutouts": "Recortes · Removedor de fundo",
-      "upscaler": "Upscaler de IA · Detalhe 8×"
+      "upscaler": "Upscaler de IA · Detalhe 8×",
+      "objectRemover": "Removedor de objetos",
+      "faceEnhancer": "Realçador facial",
+      "photoColorizer": "Colorizador de fotos"
     },
     "tags": {
       "cutout": "Recorte",
-      "upscaled": "Ampliada"
+      "upscaled": "Ampliada",
+      "removed": "Removido",
+      "enhanced": "Realçado",
+      "colorized": "Colorida",
+      "before": "Antes"
     }
   },
   "truckHero": {
@@ -1130,6 +1188,21 @@
         "name": "Arquivo Vintage",
         "tag": "Upscale",
         "description": "Restauração natural de retratos, limpando o grão de filme e artefatos de compressão."
+      },
+      "objectRemover": {
+        "name": "Quadro limpo",
+        "tag": "Removedor de objetos",
+        "description": "Remova elementos indesejados e preencha a cena localmente sem marcas."
+      },
+      "faceEnhancer": {
+        "name": "Restaurar retrato",
+        "tag": "Realçador facial",
+        "description": "Recupere detalhes nítidos do rosto, textura da pele e clareza natural no dispositivo."
+      },
+      "colorizer": {
+        "name": "Cor viva",
+        "tag": "Colorizador",
+        "description": "Dê vida a cenas em preto e branco com colorização IA natural e equilibrada."
       }
     }
   },
