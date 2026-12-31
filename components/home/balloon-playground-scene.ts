@@ -4,20 +4,27 @@ import { BALLOON_LETTERS } from './balloon-letter-data';
 import { buildBalloonLetter } from './balloon-letter-geometry';
 
 /**
- * Plain Three.js scene for the home-page balloon playground.
+ * Plain Three.js scene shared by the footer balloon wordmark and the generic
+ * playground variant.
  *
  * Kept outside React/Virtual DOM so the effect body stays readable: this
  * module owns the renderer, environment, letter meshes, spring simulation,
- * raycasted drag interaction, keyboard-control API, observers and disposal.
- * The only DOM it touches is the canvas and stage wrapper passed in.
+ * raycasted drag interaction, observers and disposal. The `variant` option
+ * controls layout only: the playground uses two rows on narrow stages with
+ * playful rest tilt/lift, while the footer always uses one tight straight row
+ * with zero rest tilt/lift. Interaction, auto-reset and cleanup are shared.
  */
 
 export type BalloonAnnouncement = 'selected' | 'moved' | 'homed' | 'reset';
+export type BalloonSceneVariant = 'playground' | 'footer';
 
 export interface BalloonPlaygroundSceneOptions {
   canvas: HTMLCanvasElement;
   stage: HTMLElement;
+  interactionRoot?: HTMLElement | null;
+  homeAnchor?: HTMLElement | null;
   reduceMotion: boolean;
+  variant?: BalloonSceneVariant;
   onReady: () => void;
   onFailure: () => void;
   onAnnounce: (event: BalloonAnnouncement, index?: number) => void;
@@ -64,6 +71,9 @@ export function initBalloonPlayground(
   options: BalloonPlaygroundSceneOptions
 ): BalloonPlaygroundSceneApi {
   const { canvas, stage, reduceMotion, onReady, onFailure, onAnnounce } = options;
+  const interactionRoot = options.interactionRoot ?? canvas;
+  const homeAnchor = options.homeAnchor ?? null;
+  const isFooter = options.variant === 'footer';
 
   let disposed = false;
   let failed = false;
@@ -126,19 +136,21 @@ export function initBalloonPlayground(
     build.balloon.userData.letterIndex = index;
     build.group.position.set(0, 0, 0);
     scene.add(build.group);
+    const restTilt = isFooter ? 0 : def.restTilt;
+    const restLift = isFooter ? 0 : def.restLift;
     return {
       index,
       group: build.group,
       half: build.halfExtents.clone(),
       width: build.width,
       height: build.height,
-      home: new THREE.Vector2(def.restLift * 0.5, def.restLift),
-      pos: new THREE.Vector2(def.restLift * 0.5, def.restLift),
+      home: new THREE.Vector2(restLift * 0.5, restLift),
+      pos: new THREE.Vector2(restLift * 0.5, restLift),
       vel: new THREE.Vector2(),
-      target: new THREE.Vector2(def.restLift * 0.5, def.restLift),
-      rot: new THREE.Vector3(0, 0, def.restTilt),
+      target: new THREE.Vector2(restLift * 0.5, restLift),
+      rot: new THREE.Vector3(0, 0, restTilt),
       rotVel: new THREE.Vector3(),
-      rotTarget: new THREE.Vector3(0, 0, def.restTilt),
+      rotTarget: new THREE.Vector3(0, 0, restTilt),
       tiltX: 0,
       tiltY: 0,
       z: 0,
@@ -174,8 +186,9 @@ export function initBalloonPlayground(
 
   function computeScale() {
     for (const letter of letters) {
-      const cos = Math.cos(Math.abs(BALLOON_LETTERS[letter.index].restTilt));
-      const sin = Math.sin(Math.abs(BALLOON_LETTERS[letter.index].restTilt));
+      const tilt = isFooter ? 0 : BALLOON_LETTERS[letter.index].restTilt;
+      const cos = Math.cos(Math.abs(tilt));
+      const sin = Math.sin(Math.abs(tilt));
       const hw = letter.half.x * cos + letter.half.y * sin;
       const hh = letter.half.y * cos + letter.half.x * sin;
       letter.half.set(hw, hh, letter.half.z);
@@ -193,12 +206,12 @@ export function initBalloonPlayground(
   }
 
   function layoutLetters(forceHome: boolean) {
-    const intrinsicGap = 0.16;
+    const intrinsicGap = isFooter ? 0.14 : 0.16;
     const rowGap = 0.5;
     const usableW = bounds.right - bounds.left;
     const usableH = bounds.top - bounds.bottom;
     const aspect = stageWidth / Math.max(1, stageHeight);
-    const narrow = aspect < 1.45;
+    const narrow = !isFooter && aspect < 1.45;
     const modeChanged = narrowMode !== narrow;
     narrowMode = narrow;
 
@@ -206,7 +219,50 @@ export function initBalloonPlayground(
     let scale = 1;
     const centerY = (bounds.top + bounds.bottom) / 2;
 
-    if (!narrow) {
+    if (isFooter) {
+      const total =
+        letters.reduce((sum, l) => sum + l.width, 0) +
+        intrinsicGap * (letters.length - 1);
+      const rowHeight = Math.max(...letters.map((l) => l.half.y * 2));
+      const stageRect = stage.getBoundingClientRect();
+      const anchorRect = homeAnchor ? homeAnchor.getBoundingClientRect() : null;
+      if (anchorRect && anchorRect.width > 0 && anchorRect.height > 0) {
+        const pixelsToWorldX = worldWidth / Math.max(1, stageRect.width);
+        const pixelsToWorldY = WORLD_HEIGHT / Math.max(1, stageRect.height);
+        const anchorWidth = anchorRect.width * pixelsToWorldX;
+        const anchorHeight = anchorRect.height * pixelsToWorldY;
+        const anchorCenterX =
+          (anchorRect.left +
+            anchorRect.width / 2 -
+            (stageRect.left + stageRect.width / 2)) *
+          pixelsToWorldX;
+        const anchorCenterY =
+          (stageRect.top +
+            stageRect.height / 2 -
+            (anchorRect.top + anchorRect.height / 2)) *
+          pixelsToWorldY;
+        scale = Math.min(
+          (anchorWidth * 0.96) / total,
+          (anchorHeight * 0.98) / rowHeight
+        );
+        let cursor = anchorCenterX - (total * scale) / 2;
+        homes = letters.map((letter) => {
+          const w = letter.width * scale;
+          const x = cursor + w / 2;
+          cursor += w + intrinsicGap * scale;
+          return new THREE.Vector2(x, anchorCenterY);
+        });
+      } else {
+        scale = Math.min((usableW * 0.96) / total, (usableH * 0.98) / rowHeight);
+        let cursor = -(total * scale) / 2;
+        homes = letters.map((letter) => {
+          const w = letter.width * scale;
+          const x = cursor + w / 2;
+          cursor += w + intrinsicGap * scale;
+          return new THREE.Vector2(x, centerY);
+        });
+      }
+    } else if (!narrow) {
       const total = letters.reduce((sum, l) => sum + l.width, 0) + intrinsicGap * (letters.length - 1);
       scale = Math.min((usableW * 0.86) / total, (usableH * 0.56) / 3.2, 1.75);
       let cursor = -(total * scale) / 2;
@@ -252,7 +308,7 @@ export function initBalloonPlayground(
     letters.forEach((letter, i) => {
       const def = BALLOON_LETTERS[i];
       letter.home.copy(homes[i]);
-      letter.rotTarget.set(0, 0, def.restTilt);
+      letter.rotTarget.set(0, 0, isFooter ? 0 : def.restTilt);
       letter.tiltX = 0;
       letter.tiltY = 0;
       if (resetAllLetters) {
@@ -291,12 +347,13 @@ export function initBalloonPlayground(
     camera.bottom = -WORLD_HEIGHT / 2;
     camera.updateProjectionMatrix();
 
-    const sidePad = 0.34;
+    const sidePad = isFooter ? 0.12 : 0.34;
+    const verticalPad = isFooter ? 0.12 : 0.3;
     bounds = {
       left: -worldWidth / 2 + sidePad,
       right: worldWidth / 2 - sidePad,
-      top: WORLD_HEIGHT / 2 - 0.3,
-      bottom: -WORLD_HEIGHT / 2 + 0.3,
+      top: WORLD_HEIGHT / 2 - verticalPad,
+      bottom: -WORLD_HEIGHT / 2 + verticalPad,
     };
 
     layoutLetters(false);
@@ -318,6 +375,29 @@ export function initBalloonPlayground(
   let lastTapIndex = -1;
   let lastTapTime = 0;
   let lastBounceTime = 0;
+
+  // Only suppress a link/button click when the pointerdown actually grabbed a
+  // balloon. The flag is cleared on the next macrotask so a later real click is
+  // never swallowed.
+  let suppressClick = false;
+  let suppressClickTimer: ReturnType<typeof setTimeout> | null = null;
+
+  function clearClickSuppression() {
+    suppressClick = false;
+    if (suppressClickTimer !== null) {
+      clearTimeout(suppressClickTimer);
+      suppressClickTimer = null;
+    }
+  }
+
+  function armClickSuppression() {
+    suppressClick = true;
+    if (suppressClickTimer !== null) clearTimeout(suppressClickTimer);
+    suppressClickTimer = setTimeout(() => {
+      suppressClick = false;
+      suppressClickTimer = null;
+    }, 0);
+  }
 
   // Letters spring home after five seconds without any interaction.
   const INACTIVITY_RESET_MS = 5000;
@@ -395,6 +475,8 @@ export function initBalloonPlayground(
   function updateCursor() {
     const cursor = dragIndex >= 0 ? 'grabbing' : hoverIndex >= 0 ? 'grab' : '';
     if (canvas.style.cursor !== cursor) canvas.style.cursor = cursor;
+    interactionRoot.classList.toggle('fb-cursor-grab', cursor === 'grab');
+    interactionRoot.classList.toggle('fb-cursor-grabbing', cursor === 'grabbing');
   }
 
   function setHover(index: number) {
@@ -453,7 +535,7 @@ export function initBalloonPlayground(
     letter.pendingHome = false;
     letter.homeDelay = 0;
     try {
-      canvas.setPointerCapture(e.pointerId);
+      interactionRoot.setPointerCapture(e.pointerId);
     } catch {
       /* pointer capture can fail for synthetic events */
     }
@@ -521,6 +603,7 @@ export function initBalloonPlayground(
       if (cancelled) {
         triggerPulse(letter, 0.38);
       } else {
+        armClickSuppression();
         if (notMoved) {
           if (lastTapIndex === letter.index && now - lastTapTime < 330) {
             lastTapIndex = -1;
@@ -539,7 +622,7 @@ export function initBalloonPlayground(
       }
     }
     try {
-      if (activePointer === null) canvas.releasePointerCapture(e.pointerId);
+      if (activePointer === null) interactionRoot.releasePointerCapture(e.pointerId);
     } catch {
       /* ignore */
     }
@@ -578,6 +661,13 @@ export function initBalloonPlayground(
     scheduleInactivityReset();
   }
 
+  function onClick(e: MouseEvent) {
+    if (!suppressClick) return;
+    clearClickSuppression();
+    e.preventDefault();
+    e.stopPropagation();
+  }
+
   function onContextLost(e: Event) {
     e.preventDefault();
     if (disposed || failed) return;
@@ -586,13 +676,14 @@ export function initBalloonPlayground(
     onFailure();
   }
 
-  canvas.addEventListener('pointerdown', onPointerDown);
-  canvas.addEventListener('pointermove', onPointerMove);
-  canvas.addEventListener('pointerup', onPointerUp);
-  canvas.addEventListener('pointercancel', onPointerCancel);
-  canvas.addEventListener('pointerleave', onPointerLeave);
-  canvas.addEventListener('touchstart', onTouchStart, { passive: false });
-  canvas.addEventListener('dblclick', onDoubleClick);
+  interactionRoot.addEventListener('pointerdown', onPointerDown);
+  interactionRoot.addEventListener('pointermove', onPointerMove);
+  interactionRoot.addEventListener('pointerup', onPointerUp);
+  interactionRoot.addEventListener('pointercancel', onPointerCancel);
+  interactionRoot.addEventListener('pointerleave', onPointerLeave);
+  interactionRoot.addEventListener('touchstart', onTouchStart, { passive: false });
+  interactionRoot.addEventListener('dblclick', onDoubleClick);
+  interactionRoot.addEventListener('click', onClick, true);
   canvas.addEventListener('webglcontextlost', onContextLost);
 
   // ---------------------------------------------------------------------
@@ -751,6 +842,9 @@ export function initBalloonPlayground(
       resize();
     });
     resizeObserver.observe(stage);
+    if (homeAnchor && homeAnchor !== stage) {
+      resizeObserver.observe(homeAnchor);
+    }
   }
   const onWindowResize = () => {
     if (disposed || failed) return;
@@ -806,7 +900,7 @@ export function initBalloonPlayground(
     });
     if (activePointer !== null) {
       try {
-        canvas.releasePointerCapture(activePointer);
+        interactionRoot.releasePointerCapture(activePointer);
       } catch {
         /* ignore */
       }
@@ -826,13 +920,16 @@ export function initBalloonPlayground(
     disposed = true;
     stopLoop();
     cancelInactivityReset();
-    canvas.removeEventListener('pointerdown', onPointerDown);
-    canvas.removeEventListener('pointermove', onPointerMove);
-    canvas.removeEventListener('pointerup', onPointerUp);
-    canvas.removeEventListener('pointercancel', onPointerCancel);
-    canvas.removeEventListener('pointerleave', onPointerLeave);
-    canvas.removeEventListener('touchstart', onTouchStart);
-    canvas.removeEventListener('dblclick', onDoubleClick);
+    clearClickSuppression();
+    interactionRoot.removeEventListener('pointerdown', onPointerDown);
+    interactionRoot.removeEventListener('pointermove', onPointerMove);
+    interactionRoot.removeEventListener('pointerup', onPointerUp);
+    interactionRoot.removeEventListener('pointercancel', onPointerCancel);
+    interactionRoot.removeEventListener('pointerleave', onPointerLeave);
+    interactionRoot.removeEventListener('touchstart', onTouchStart);
+    interactionRoot.removeEventListener('dblclick', onDoubleClick);
+    interactionRoot.removeEventListener('click', onClick, true);
+    interactionRoot.classList.remove('fb-cursor-grab', 'fb-cursor-grabbing');
     canvas.removeEventListener('webglcontextlost', onContextLost);
     document.removeEventListener('visibilitychange', onVisibilityChange);
     window.removeEventListener('resize', onWindowResize);

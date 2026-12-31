@@ -43,7 +43,7 @@ import {
   subscribeModelDownloads,
 } from '../services/modelDownloadScheduler';
 import { clearDownloadedModelCaches, requestPersistentModelStorage, subscribeToModelCacheCleared, allowModelAutoDownload, isModelAutoDownloadSuppressed, suppressModelAutoDownload, hasAnyCachedModels } from '../utils/modelCache';
-import { buildPresetOptions, getDefaultPreset, MAX_OUTPUT_DIM, MODELS } from '../lib/constants';
+import { buildPresetOptions, clampScaleForModel, getDefaultPreset, MAX_OUTPUT_DIM, MODELS } from '../lib/constants';
 import {
   checkUpscaleBudget,
   formatPixels,
@@ -895,7 +895,7 @@ export default function AppProvider({ children }: { children: React.ReactNode })
               options: buildPresetOptions(
                 key,
                 MODELS[key]?.defaultPreset || getDefaultPreset(key),
-                i.options
+                { ...i.options, scale: clampScaleForModel(key, i.options.scale) }
               ),
             }
             : i
@@ -922,7 +922,11 @@ export default function AppProvider({ children }: { children: React.ReactNode })
      ---------------------------------------------------------- */
   const handleItemOptionsChange = useCallback((id: string, newOptions: EnhancementOptions) => {
     setItems((prev) =>
-      prev.map((i) => (i.id === id ? { ...i, options: newOptions } : i))
+      prev.map((i) =>
+        i.id === id
+          ? { ...i, options: { ...newOptions, scale: clampScaleForModel(i.modelKey, newOptions.scale) } }
+          : i
+      )
     );
   }, []);
 
@@ -937,7 +941,11 @@ export default function AppProvider({ children }: { children: React.ReactNode })
           MODELS[i.modelKey]?.defaultPreset || getDefaultPreset(i.modelKey);
         return {
           ...i,
-          options: buildPresetOptions(i.modelKey, preset, { ...DEFAULT_OPTIONS, preset }),
+          options: buildPresetOptions(i.modelKey, preset, {
+            ...DEFAULT_OPTIONS,
+            scale: clampScaleForModel(i.modelKey, DEFAULT_OPTIONS.scale),
+            preset,
+          }),
         };
       })
     );
@@ -952,12 +960,13 @@ export default function AppProvider({ children }: { children: React.ReactNode })
       const item = items.find((i) => i.id === id);
       if (!item || item.status === 'processing') return;
 
-      const budget = checkUpscaleBudget(item.width, item.height, item.options.scale);
+      const effectiveScale = clampScaleForModel(item.modelKey, item.options.scale);
+      const budget = checkUpscaleBudget(item.width, item.height, effectiveScale);
       if (!budget.ok) {
         addToast(
           'info',
           budget.suggestedScale
-            ? `Output at ${item.options.scale}× would be ${formatPixels(budget.pixels)}. Select ${budget.suggestedScale}× to fit this device's limit.`
+            ? `Output at ${effectiveScale}× would be ${formatPixels(budget.pixels)}. Select ${budget.suggestedScale}× to fit this device's limit.`
             : 'This image exceeds the output limit for this device. Select a smaller image.'
         );
         setItems((prev) => prev.map((entry) => entry.id === id
@@ -1005,7 +1014,7 @@ export default function AppProvider({ children }: { children: React.ReactNode })
           id,
           item.img,
           item.modelKey,
-          item.options,
+          { ...item.options, scale: effectiveScale },
           (p: ProgressState) => {
             // Progress is decorative: it must never compete with typing, hover
             // or scrolling for the main thread, and it re-renders the whole

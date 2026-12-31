@@ -715,9 +715,16 @@
     "enhancingImage": "सुधार जारी:",
     "neuralActive": "न्यूरल सुपर-रिज़ॉल्यूशन सक्रिय",
     "popular": "लोकप्रिय",
-    "modelVitalityDesc": "सबसे तेज़ मॉडल, स्पष्ट और साफ किनारे।",
-    "modelPixelDanceDesc": "अधिकतम विवरण, 8K आउटपुट तक समर्थन।",
-    "modelAlphaSatoruDesc": "पोर्ट्रेट और तस्वीरों के लिए प्राकृतिक विवरण।"
+    "modelVitalityDesc": "त्वरित पूर्वावलोकन और संपादन के लिए सबसे तेज़ विकल्प।",
+    "modelPixelDanceDesc": "बड़े प्रारूप वाली 8K प्रिंटिंग के लिए निर्मित।",
+    "modelAlphaSatoruDesc": "पोर्ट्रेट के लिए चेहरे-केंद्रित पुनर्स्थापन।",
+    "new": "नया",
+    "animeModelTag": "एनीमे",
+    "modelWinkyDetailedDesc": "बारीक बनावट और सूक्ष्म किनारों को पुनः प्राप्त करता है।",
+    "modelWinkyFastDesc": "4× पर वास्तविक जैसा रंग पुनरुत्पादन।",
+    "modelNomosWebphotoDesc": "4× पर संपीड़ित वेब फ़ोटो की बारीकियाँ बेहतर करता है।",
+    "modelRealesrAnimevideoDesc": "4× पर एनीमे और सेल आर्ट की रेखाएँ स्पष्ट रखता है।",
+    "modelModernSpanimationDesc": "साफ़ एनीमे लाइन आर्ट के लिए स्मूद 2× अपस्केलिंग।"
   },
   "modelLoading": {
     "downloadingTitle": "AI मॉडल डाउनलोड हो रहे हैं",
@@ -1127,9 +1134,9 @@
     "cardUpscaleTitle": "8× अपस्केल",
     "cardUpscaleCopy": "Vitality और Pixel-Dance के साथ छोटी इमेजिस को प्रिंट-रेडी डिटेल में बदलें। तेज़, टाइल्ड और असली फ़ोटो के लिए अनुकूलित।",
     "cardUpscaleCta": "अभी अपस्केल करें",
-    "cardStudioTitle": "स्टूडियो फ़िनिश",
-    "cardStudioCopy": "बैकड्रॉप, शैडो, क्रॉप और टेक्स्ट एक ही कैनवास में। टैब छोड़े बिना फ्रेम तैयार करें और एक्सपोर्ट करें।",
-    "cardStudioCta": "स्टूडियो खोलें",
+    "cardStudioTitle": "AI रीटच",
+    "cardStudioCopy": "चेहरों को निखारें, पुरानी फ़ोटो रंगीन करें और अनचाही चीज़ें हटाएँ। आसान ऑन-डिवाइस टूल्स, कोई अपलोड नहीं।",
+    "cardStudioCta": "AI रीटच आज़माएँ",
     "dialText": "और जानें · और जानें · ",
     "dialAria": "स्टूडियो फ़ीचर्स देखें",
     "statDelivered": "फुल रिज़ॉल्यूशन में डिलीवर की गई इमेजिस"
@@ -1263,14 +1270,7 @@
     "paginationLabel": "लीडरबोर्ड पृष्ठ",
     "previousPage": "पिछला पृष्ठ",
     "nextPage": "अगला पृष्ठ",
-    "pageLabel": "पृष्ठ",
-    "globeTitle": "Where our community comes from",
-    "globeSubtitle": "Every pin marks a country and the number of users who joined from it.",
-    "globeUsersUnit": "users",
-    "globeEmpty": "Country data will appear once visitors arrive.",
-    "globeUnavailable": "Interactive globe requires WebGL.",
-    "globeTotalCountries": "countries",
-    "globeCountriesHeading": "Countries"
+    "pageLabel": "पृष्ठ"
   },
   "leaderboardActivity": {
     "navLabel": "प्राइवेट डैशबोर्ड",
@@ -1431,5 +1431,11 @@
     "announceSelected": "{letter} चुना गया",
     "announceHomed": "{letter} वापस अपनी जगह पहुंचा",
     "announceReset": "सभी अक्षर शुरुआती जगह पर रीसेट हो गए"
+  },
+  "aiToolsShowcase": {
+    "eyebrow": "और AI टूल्स",
+    "titleLead": "मिटाएँ। निखारें।",
+    "titleAccent": "रंग भरें।",
+    "lede": "आपकी पहले से मौजूद फ़ोटो के लिए तीन और ऑन-डिवाइस स्टूडियो। असली नतीजे, आपके ब्राउज़र में ही रेंडर। कोई अपलोड नहीं, कोई अकाउंट नहीं।"
   }
 }

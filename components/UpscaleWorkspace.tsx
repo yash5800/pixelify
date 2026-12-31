@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState, useMemo, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { MODELS, buildPresetOptions, getDefaultPreset } from "../lib/constants";
+import { MODELS, MODEL_PICKER_ORDER, buildPresetOptions, clampScaleForModel, getDefaultPreset, getMaxScaleForModel } from "../lib/constants";
 import { formatBytes } from "../lib/bgUtils";
 import { measureImageUrlSizes } from "../lib/downloadSizes";
 import { useFormatSizes } from "../hooks/useFormatSizes";
@@ -144,6 +144,56 @@ function ModelGlyph({ model, className = "h-4.5 w-4.5" }: { model: ModelKey; cla
     );
   }
 
+  if (model === "winky-fast") {
+    /* Lightning spark for the fast variant */
+    return (
+      <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
+        <path d="M13.5 2.5 5.5 13h5l-1 8.5L18.5 10h-5l0-7.5Z" />
+      </svg>
+    );
+  }
+
+  if (model === "winky-detailed") {
+    /* Detailed frame with corner sparkle */
+    return (
+      <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
+        <path d="M4 4h7v2H6v5H4V4Zm9 0h7v7h-2V6h-5V4ZM4 13h2v5h5v2H4v-7Zm14 0h2v7h-7v-2h5v-5Z" />
+        <circle cx="12" cy="12" r="2.4" />
+        <rect x="11.2" y="6.8" width="1.6" height="2.2" rx="0.8" opacity="0.65" />
+        <rect x="11.2" y="15" width="1.6" height="2.2" rx="0.8" opacity="0.65" />
+      </svg>
+    );
+  }
+
+  if (model === "nomos-webphoto") {
+    /* Camera aperture / photo frame */
+    return (
+      <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
+        <rect x="3" y="5" width="18" height="14" rx="3" opacity="0.3" />
+        <circle cx="12" cy="12" r="3.6" />
+        <circle cx="17.2" cy="8.2" r="1.1" opacity="0.85" />
+      </svg>
+    );
+  }
+
+  if (model === "realesr-animevideo") {
+    /* Crisp cel-line sparkle */
+    return (
+      <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
+        <path d="M12 2.5 14.2 9.8 21.5 12 14.2 14.2 12 21.5 9.8 14.2 2.5 12 9.8 9.8 12 2.5Z" />
+      </svg>
+    );
+  }
+
+  if (model === "modern-spanimation") {
+    /* Clean 2x vector/line-art diamond */
+    return (
+      <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
+        <path d="M12 3.5 20.5 12 12 20.5 3.5 12 12 3.5Zm0 4.2L7.7 12 12 16.3 16.3 12 12 7.7Z" />
+      </svg>
+    );
+  }
+
   /* alpha-satoru - layered restoration stack */
   return (
     <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
@@ -204,10 +254,12 @@ function ModelDropdown({
   const toggleOpen = () => {
     if (!open && dropdownRef.current) {
       const rect = dropdownRef.current.getBoundingClientRect();
-      const menuH = 184;
+      const modelCount = MODEL_PICKER_ORDER.length;
+      const menuH = Math.min(modelCount * 54 + 14, window.innerHeight - 24);
       const below = rect.bottom + 8 + menuH <= window.innerHeight - 8;
+      const top = below ? rect.bottom + 8 : rect.top - menuH - 8;
       setMenuPos({
-        top: below ? rect.bottom + 8 : rect.top - menuH - 8,
+        top: Math.max(8, top),
         left: rect.left,
         width: rect.width,
       });
@@ -217,28 +269,59 @@ function ModelDropdown({
 
   const MODEL_METADATA: Record<
     ModelKey,
-    { label: string; full: string; desc: string; popular?: boolean }
+    { label: string; full: string; desc: string; popular?: boolean; tag?: string }
   > = {
     vitality: {
       label: "Vitality",
       full: MODELS.vitality?.name || "Vitality",
-      desc: t.upscaleWorkspace?.modelVitalityDesc || "Fastest model, crisp clean edges.",
+      desc: t.upscaleWorkspace?.modelVitalityDesc || "Fastest option for quick previews and edits.",
       popular: true,
     },
     'pixel-dance': {
       label: "Pixel-Dance",
       full: MODELS['pixel-dance']?.name || "Pixel-Dance",
-      desc: t.upscaleWorkspace?.modelPixelDanceDesc || "Max detail, up to 8K output.",
+      desc: t.upscaleWorkspace?.modelPixelDanceDesc || "Built for large-format 8K printing.",
     },
     'alpha-satoru': {
       label: "Alpha-Satoru",
       full: MODELS['alpha-satoru']?.name || "Alpha-Satoru",
-      desc: t.upscaleWorkspace?.modelAlphaSatoruDesc || "Natural detail for portraits & photos.",
+      desc: t.upscaleWorkspace?.modelAlphaSatoruDesc || "Face-focused restoration for portraits.",
+    },
+    'winky-detailed': {
+      label: "Chameleon Ultra",
+      full: MODELS['chameleon-ultra']?.name || "Chameleon Ultra",
+      desc: t.upscaleWorkspace?.modelWinkyDetailedDesc || "Recovers fine textures and subtle edges.",
+      tag: t.upscaleWorkspace?.new || "New",
+    },
+    'winky-fast': {
+      label: "Chameleon",
+      full: MODELS['chameleon']?.name || "Chameleon",
+      desc: t.upscaleWorkspace?.modelWinkyFastDesc || "True-to-life color reproduction at 4×.",
+      tag: t.upscaleWorkspace?.new || "New",
+    },
+    'nomos-webphoto': {
+      label: "Samo Neo",
+      full: MODELS['samo neo']?.name || "Samo Neo",
+      desc: t.upscaleWorkspace?.modelNomosWebphotoDesc || "Cleans compressed web photos at 4×.",
+      tag: t.upscaleWorkspace?.animeModelTag || "Anime",
+    },
+    'realesr-animevideo': {
+      label: "Alpha-Emina",
+      full: MODELS['alpha-emina']?.name || "Alpha-Emina",
+      desc: t.upscaleWorkspace?.modelRealesrAnimevideoDesc || "Sharp 4× upscaling for anime and cel art.",
+      tag: t.upscaleWorkspace?.animeModelTag || "Anime",
+    },
+    'modern-spanimation': {
+      label: "Sylvie Modern",
+      full: MODELS['sylvie modern']?.name || "Sylvie Modern",
+      desc: t.upscaleWorkspace?.modelModernSpanimationDesc || "Gentle 2× polish for clean line art.",
+      tag: t.upscaleWorkspace?.animeModelTag || "Anime",
     },
   };
 
   const renderRow = (key: ModelKey, isSelected: boolean, onClick: () => void) => {
     const meta = MODEL_METADATA[key];
+    const isAnimeModel = key === 'nomos-webphoto' || key === 'realesr-animevideo' || key === 'modern-spanimation';
 
     return (
       <button
@@ -267,10 +350,15 @@ function ModelDropdown({
           </div>
         </div>
 
-        {/* RIGHT: POPULAR TAG (top right) + CHECK */}
+        {/* RIGHT: TAGS (top right) + CHECK */}
         {meta.popular && (
           <span className="shrink-0 rounded-full bg-[#00FF85] px-2 py-0.5 text-[9.5px] font-bold tracking-wide text-[#052e16]">
             {t.upscaleWorkspace?.popular || "Popular"}
+          </span>
+        )}
+        {meta.tag && (
+          <span className={`shrink-0 rounded-full px-2 py-0.5 text-[9.5px] font-bold tracking-wide ${isAnimeModel ? "bg-[#FACC15] text-[#422006]" : "bg-[#38BDF8] text-[#082f49]"}`}>
+            {meta.tag}
           </span>
         )}
         {isSelected && <Check className="h-3.5 w-3.5 shrink-0 text-white" />}
@@ -306,10 +394,10 @@ function ModelDropdown({
         <div
           ref={menuRef}
           role="listbox"
-          style={{ position: "fixed", top: menuPos.top, left: menuPos.left, width: menuPos.width }}
-          className="fixed z-[90] flex flex-col gap-0.5 rounded-[14px] border border-[#262626] bg-[#141414] p-1.5 shadow-[0_16px_40px_rgba(0,0,0,0.6)] animate-in fade-in slide-in-from-top-2 duration-150"
+          style={{ position: "fixed", top: menuPos.top, left: menuPos.left, width: menuPos.width, maxHeight: "calc(100vh - 16px)" }}
+          className="fixed z-[90] flex flex-col gap-0.5 overflow-y-auto rounded-[14px] border border-[#262626] bg-[#141414] p-1.5 shadow-[0_16px_40px_rgba(0,0,0,0.6)] animate-in fade-in slide-in-from-top-2 duration-150"
         >
-          {(Object.keys(MODELS) as ModelKey[]).map((key) =>
+          {MODEL_PICKER_ORDER.map((key) =>
             renderRow(key, key === selectedKey, () => {
               onChange(key);
               setOpen(false);
@@ -704,6 +792,8 @@ export default function UpscaleWorkspace({
   const options = activeItem.options;
   const busy = isProcessing || isLoading;
   const model = MODELS[modelKey];
+  const maxScale = getMaxScaleForModel(modelKey);
+  const effectiveScale = clampScaleForModel(modelKey, options.scale);
 
   // Header Reset is disabled when enhancement controls already match
   // what Reset would restore (the model's default preset values).
@@ -757,13 +847,35 @@ export default function UpscaleWorkspace({
      SCALE SELECTION
      ---------------------------------------------------------- */
   const selectScale = (scale: ScaleFactor) => {
-    if (busy) return;
+    if (busy || scale > maxScale) return;
 
     onOptionsChange(activeItem.id, {
       ...options,
       scale,
     });
   };
+
+  const scaleControls = (
+    <div className="flex gap-1 rounded-[10px] bg-[#1b1b1e] p-1">
+      {([2, 4, 8] as ScaleFactor[]).map((s) => {
+        const restricted = s > maxScale;
+        const active = effectiveScale === s;
+        return (
+          <button
+            key={s}
+            type="button"
+            onClick={() => selectScale(s)}
+            disabled={busy || restricted}
+            aria-pressed={active}
+            title={restricted ? `This model only supports up to ${maxScale}×` : undefined}
+            className={`h-[36px] flex-1 cursor-pointer rounded-[8px] text-[14px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/25 disabled:cursor-not-allowed disabled:opacity-30 ${active ? "bg-[#333339] text-white" : "text-[#9a9aa0] hover:text-white"}`}
+          >
+            {s}x
+          </button>
+        );
+      })}
+    </div>
+  );
 
   /* ----------------------------------------------------------
      CANCEL PROCESSING → aborts the in-flight upscale run
@@ -1043,7 +1155,7 @@ export default function UpscaleWorkspace({
             "
           >
             <ImageCircleIcon className="h-4 w-4 text-black" />
-            <span>{busy ? (t.upscaleWorkspace?.btnEnhancing || "Enhancing…") : `${t.upscaleWorkspace?.btnUpscale || t.uploadArea?.upscaleTitle || "Upscale"} ${options.scale}x`}</span>
+            <span>{busy ? (t.upscaleWorkspace?.btnEnhancing || "Enhancing…") : `${t.upscaleWorkspace?.btnUpscale || t.uploadArea?.upscaleTitle || "Upscale"} ${effectiveScale}x`}</span>
           </button>
 
           {isProcessing && (
@@ -1189,24 +1301,7 @@ export default function UpscaleWorkspace({
                               onChange={(key) => onModelChange(activeItem.id, key)}
                               disabled={busy}
                             />
-                            <div className="flex gap-1 rounded-[10px] bg-[#1b1b1e] p-1">
-                          {[2, 4, 8].map((s) => {
-                            if (s === 8 && model?.maxScale && model.maxScale < 8) return null;
-                            const active = options.scale === (s as ScaleFactor);
-                            return (
-                              <button
-                                key={s}
-                                type="button"
-                                onClick={() => selectScale(s as ScaleFactor)}
-                                disabled={busy}
-                                aria-pressed={active}
-                                className={`h-[36px] flex-1 cursor-pointer rounded-[8px] text-[14px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/25 disabled:cursor-not-allowed disabled:opacity-30 ${active ? "bg-[#333339] text-white" : "text-[#9a9aa0] hover:text-white"}`}
-                              >
-                                {s}x
-                              </button>
-                            );
-                          })}
-                        </div>
+                            {scaleControls}
                             <button
                               type="button"
                               onClick={() => setAdvancedOpen(true)}
@@ -1401,24 +1496,7 @@ export default function UpscaleWorkspace({
                               onChange={(key) => onModelChange(activeItem.id, key)}
                               disabled={busy}
                             />
-                            <div className="flex gap-1 rounded-[10px] bg-[#1b1b1e] p-1">
-                          {[2, 4, 8].map((s) => {
-                            if (s === 8 && model?.maxScale && model.maxScale < 8) return null;
-                            const active = options.scale === (s as ScaleFactor);
-                            return (
-                              <button
-                                key={s}
-                                type="button"
-                                onClick={() => selectScale(s as ScaleFactor)}
-                                disabled={busy}
-                                aria-pressed={active}
-                                className={`h-[36px] flex-1 cursor-pointer rounded-[8px] text-[14px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/25 disabled:cursor-not-allowed disabled:opacity-30 ${active ? "bg-[#333339] text-white" : "text-[#9a9aa0] hover:text-white"}`}
-                              >
-                                {s}x
-                              </button>
-                            );
-                          })}
-                        </div>
+                            {scaleControls}
                             <button
                               type="button"
                               onClick={() => setAdvancedOpen(true)}

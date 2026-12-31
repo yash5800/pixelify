@@ -715,9 +715,16 @@
     "enhancingImage": "개선 중:",
     "neuralActive": "뉴럴 초해상도 엔진 실행 중",
     "popular": "인기",
-    "modelVitalityDesc": "가장 빠른 속도, 선명하고 깔끔한 윤곽.",
-    "modelPixelDanceDesc": "극대화된 디테일, 최대 8K 해상도 지원.",
-    "modelAlphaSatoruDesc": "인물 및 일반 사진에 최적화된 자연스러운 디테일."
+    "animeModelTag": "애니메이션",
+    "modelVitalityDesc": "빠른 미리보기와 편집을 위한 가장 빠른 모델.",
+    "modelPixelDanceDesc": "대형 8K 인쇄를 위해 설계.",
+    "modelAlphaSatoruDesc": "인물 사진을 위한 얼굴 중심 복원.",
+    "new": "신규",
+    "modelWinkyDetailedDesc": "미세한 질감과 섬세한 윤곽을 복원.",
+    "modelWinkyFastDesc": "4배 확대에서 생생한 색상을 충실히 재현.",
+    "modelNomosWebphotoDesc": "압축된 웹 사진의 세부 묘사를 4배로 복원.",
+    "modelRealesrAnimevideoDesc": "애니메이션과 셀 아트의 선을 선명하게 4배 확대.",
+    "modelModernSpanimationDesc": "깔끔한 애니메이션 선화를 부드럽게 2배 확대."
   },
   "modelLoading": {
     "downloadingTitle": "AI 모델 다운로드 중",
@@ -1127,9 +1134,9 @@
     "cardUpscaleTitle": "8× 업스케일",
     "cardUpscaleCopy": "작은 이미지를 Vitality와 Pixel-Dance로 인쇄 가능한 초고화질로 복원합니다. 빠르고 타일링 처리된 실사 최적화.",
     "cardUpscaleCta": "지금 업스케일",
-    "cardStudioTitle": "스튜디오 피니시",
-    "cardStudioCopy": "배경, 그림자, 자르기, 텍스트 배치를 하나의 캔버스에서 완성하고 탭을 나가지 않고 바로 내보내세요.",
-    "cardStudioCta": "스튜디오 열기",
+    "cardStudioTitle": "AI 리터치",
+    "cardStudioCopy": "얼굴을 선명하게, 오래된 사진에 색을 입히고, 불필요한 물체를 지워 보세요. 업로드 없는 간단한 온디바이스 도구입니다.",
+    "cardStudioCta": "AI 리터치 사용해 보기",
     "dialText": "더 알아보기 · 더 알아보기 · ",
     "dialAria": "스튜디오 기능 탐색",
     "statDelivered": "풀 해상도로 완성된 이미지"
@@ -1263,14 +1270,7 @@
     "paginationLabel": "리더보드 페이지",
     "previousPage": "이전 페이지",
     "nextPage": "다음 페이지",
-    "pageLabel": "페이지",
-    "globeTitle": "Where our community comes from",
-    "globeSubtitle": "Every pin marks a country and the number of users who joined from it.",
-    "globeUsersUnit": "users",
-    "globeEmpty": "Country data will appear once visitors arrive.",
-    "globeUnavailable": "Interactive globe requires WebGL.",
-    "globeTotalCountries": "countries",
-    "globeCountriesHeading": "Countries"
+    "pageLabel": "페이지"
   },
   "leaderboardActivity": {
     "navLabel": "개인 대시보드",
@@ -1431,5 +1431,11 @@
     "announceSelected": "{letter} 선택됨",
     "announceHomed": "{letter} 제자리로 돌아감",
     "announceReset": "모든 글자를 시작 위치로 되돌렸습니다"
+  },
+  "aiToolsShowcase": {
+    "eyebrow": "더 많은 AI 도구",
+    "titleLead": "지우고, 개선하고.",
+    "titleAccent": "채색하세요.",
+    "lede": "이미 가진 사진을 위한 온디바이스 스튜디오 세 가지. 실제 결과물을 브라우저에서 바로 렌더링하며 업로드도 계정도 필요 없습니다."
   }
 }

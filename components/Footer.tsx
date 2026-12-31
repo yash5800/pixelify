@@ -64,7 +64,7 @@ export default function Footer({ onTabChange }: FooterProps) {
       </div>
 
       <footer className="w-full border-t border-white/10 pt-8 sm:pt-10 pb-8 sm:pb-10 bg-neutral-950/80 backdrop-blur-2xl relative z-10 select-none">
-        <div className="max-w-7xl mx-auto px-5 sm:px-10 flex flex-col gap-14 sm:gap-20">
+        <div className="max-w-7xl mx-auto px-5 sm:px-10 flex flex-col gap-8 sm:gap-10">
 
           {/* TOP SECTION: HEADLINE & LINK COLUMNS */}
           <div className="flex flex-col items-start justify-between gap-10 lg:flex-row lg:gap-12">
@@ -165,7 +165,7 @@ export default function Footer({ onTabChange }: FooterProps) {
           </div>
 
           {/* MIDDLE SECTION: BALLOON BRAND WORDMARK IN ONE STRAIGHT LINE */}
-          <div className="w-full py-3 sm:py-5 border-b border-white/5">
+          <div className="w-full border-b border-white/5">
             <FooterBalloons />
           </div>
 

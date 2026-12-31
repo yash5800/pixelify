@@ -715,9 +715,16 @@
     "enhancingImage": "正在增强",
     "neuralActive": "神经超分辨率引擎运行中",
     "popular": "最常用",
-    "modelVitalityDesc": "速度最快，边缘干净清晰。",
-    "modelPixelDanceDesc": "极致细节，支持最高 8K 输出。",
-    "modelAlphaSatoruDesc": "人像和真实照片的自然细节再现。"
+    "modelVitalityDesc": "最快选项，适合快速预览与编辑。",
+    "modelPixelDanceDesc": "专为大画幅 8K 打印打造。",
+    "modelAlphaSatoruDesc": "面向人像的面部修复。",
+    "new": "新",
+    "animeModelTag": "动漫",
+    "modelWinkyDetailedDesc": "恢复细腻纹理与精致边缘。",
+    "modelWinkyFastDesc": "4 倍放大下忠实还原真实色彩。",
+    "modelNomosWebphotoDesc": "以 4 倍修复压缩网络照片的细节。",
+    "modelRealesrAnimevideoDesc": "以 4 倍清晰放大动漫与赛璐珞线条。",
+    "modelModernSpanimationDesc": "为清晰的动漫线稿进行柔和的 2 倍放大。"
   },
   "modelLoading": {
     "downloadingTitle": "正在下载 AI 模型",
@@ -1127,9 +1134,9 @@
     "cardUpscaleTitle": "8× 超分放大",
     "cardUpscaleCopy": "借助 Vitality 与 Pixel-Dance 模型将低分辨率图像重建为可直接印刷的高清质感。专为真实摄影优化。",
     "cardUpscaleCta": "立即放大",
-    "cardStudioTitle": "工作室精修",
-    "cardStudioCopy": "背景更换、柔和阴影、比例裁剪与文字排版汇聚一屏。无需离开页面即可完成设计导出。",
-    "cardStudioCta": "进入工作室",
+    "cardStudioTitle": "AI 智能修图",
+    "cardStudioCopy": "让人脸更清晰、老照片自然上色、擦除多余物体。简单好用的本地工具，无需上传。",
+    "cardStudioCta": "试试 AI 修图",
     "dialText": "探索更多精彩 · 探索更多精彩 · ",
     "dialAria": "探索工作室功能",
     "statDelivered": "已交付的高清全分辨率图像"
@@ -1263,14 +1270,7 @@
     "paginationLabel": "排行榜分页",
     "previousPage": "上一页",
     "nextPage": "下一页",
-    "pageLabel": "第",
-    "globeTitle": "Where our community comes from",
-    "globeSubtitle": "Every pin marks a country and the number of users who joined from it.",
-    "globeUsersUnit": "users",
-    "globeEmpty": "Country data will appear once visitors arrive.",
-    "globeUnavailable": "Interactive globe requires WebGL.",
-    "globeTotalCountries": "countries",
-    "globeCountriesHeading": "Countries"
+    "pageLabel": "第"
   },
   "leaderboardActivity": {
     "navLabel": "个人专属工作台",
@@ -1431,5 +1431,11 @@
     "announceSelected": "已选中 {letter}",
     "announceHomed": "{letter} 已弹回原位",
     "announceReset": "所有字母已重置到起始位置"
+  },
+  "aiToolsShowcase": {
+    "eyebrow": "更多 AI 工具",
+    "titleLead": "擦除。增强。",
+    "titleAccent": "上色。",
+    "lede": "为你已有的照片再添三个端侧工作室。真实结果，直接在浏览器中渲染，无需上传，无需账号。"
   }
 }

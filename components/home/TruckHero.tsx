@@ -118,6 +118,50 @@ export function TruckHero() {
       </div>
 
       <div className="ts-cards">
+        <article className="ts-card ts-card--paper">
+          <div className="ts-card-head">
+            <span className="ts-card-icon">
+              <svg
+                width="17"
+                height="17"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <rect x="3" y="4" width="18" height="16" rx="3" />
+                <circle cx="9" cy="10" r="2" />
+                <path d="M5.8 17c1.4-2 3.2-3 5.5-3 1.5 0 2.9.5 4.2 1.4" />
+                <path d="m17.8 6.3.6 1.5 1.5.6-1.5.6-.6 1.5-.6-1.5-1.5-.6 1.5-.6.6-1.5Z" />
+              </svg>
+            </span>
+            <h3>{t.truckHero?.cardStudioTitle || 'AI Retouch'}</h3>
+          </div>
+          <p>
+            {t.truckHero?.cardStudioCopy || 'Enhance faces, colorize old photos and remove unwanted objects — simple on-device tools, no upload needed.'}
+          </p>
+          <div className="ts-card-foot">
+            <Link className="ts-card-pill" href="/face-enhancer/">
+              {t.truckHero?.cardStudioCta || 'Try AI retouch'}
+            </Link>
+            <span className="ts-card-arrow" aria-hidden="true">
+              <svg
+                width="12"
+                height="12"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
+                <path d="M7 17 17 7M7 7h10v10" />
+              </svg>
+            </span>
+          </div>
+        </article>
+
         <article className="ts-card ts-card--coral">
           <div className="ts-card-head">
             <span className="ts-card-icon">
@@ -196,56 +240,6 @@ export function TruckHero() {
           <div className="ts-card-foot">
             <Link className="ts-card-pill" href="/upscaler/">
               {t.truckHero?.cardUpscaleCta || 'Upscale now'}
-            </Link>
-            <span className="ts-card-arrow" aria-hidden="true">
-              <svg
-                width="12"
-                height="12"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-              >
-                <path d="M7 17 17 7M7 7h10v10" />
-              </svg>
-            </span>
-          </div>
-        </article>
-
-        <article className="ts-card ts-card--paper">
-          <div className="ts-card-head">
-            <span className="ts-card-icon">
-              <svg
-                width="17"
-                height="17"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.7"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="m12 3 1.7 4.3L18 9l-4.3 1.7L12 15l-1.7-4.3L6 9l4.3-1.7L12 3Z" />
-                <path d="m18.5 15 .9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9.9-2.1Z" />
-              </svg>
-            </span>
-            <h3>
-              {t.truckHero?.cardStudioTitle || (
-                <>
-                  Studio
-                  <br />
-                  Finish
-                </>
-              )}
-            </h3>
-          </div>
-          <p>
-            {t.truckHero?.cardStudioCopy || 'Backdrops, shadows, crops and type live in one canvas. Compose the frame and export it without leaving the tab.'}
-          </p>
-          <div className="ts-card-foot">
-            <Link className="ts-card-pill" href="/bg_remove/">
-              {t.truckHero?.cardStudioCta || 'Open studio'}
             </Link>
             <span className="ts-card-arrow" aria-hidden="true">
               <svg

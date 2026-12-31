@@ -337,7 +337,10 @@
   animation-delay: 0.52s;
 }
 
-.ts-hero .ts-card:nth-child(2) .ts-card-foot,
+.ts-hero .ts-card:nth-child(2) .ts-card-foot {
+  left: 30px;
+}
+
 .ts-hero .ts-card:nth-child(3) .ts-card-foot {
   display: none;
 }
@@ -362,7 +365,7 @@
 
 .ts-hero .ts-card-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 11px;
   position: relative;
   z-index: 1;
@@ -382,7 +385,7 @@
 }
 
 .ts-hero .ts-card h3 {
-  margin: 2px 0 0;
+  margin: 0;
   font-size: 19px;
   font-weight: 650;
   line-height: 1.05;

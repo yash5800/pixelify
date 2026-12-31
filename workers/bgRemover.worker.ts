@@ -762,9 +762,10 @@ async function loadOrtRuntime(): Promise<any> {
       const ort = await nativeImport(ORT_BUNDLE_URL) as any;
       const mod = ort.default ?? ort;
       if (mod?.env?.wasm) {
+        // Must match the pinned webgpu bundle (asyncify build exports webgpuInit).
         mod.env.wasm.wasmPaths = {
-          mjs: `${ORT_BASE_CDN}ort-wasm-simd-threaded.jsep.mjs`,
-          wasm: `${ORT_BASE_CDN}ort-wasm-simd-threaded.jsep.wasm`,
+          mjs: `${ORT_BASE_CDN}ort-wasm-simd-threaded.asyncify.mjs`,
+          wasm: `${ORT_BASE_CDN}ort-wasm-simd-threaded.asyncify.wasm`,
         };
         const cores = (self.navigator as any)?.hardwareConcurrency ?? 4;
         const isolated = (self as any).crossOriginIsolated === true;

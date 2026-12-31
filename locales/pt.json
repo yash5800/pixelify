@@ -715,9 +715,16 @@
     "enhancingImage": "Aprimorando",
     "neuralActive": "Super-Resolução Neural Ativa",
     "popular": "Popular",
-    "modelVitalityDesc": "Modelo mais rápido, bordas nítidas e limpas.",
-    "modelPixelDanceDesc": "Detalhe máximo, saída de até 8K.",
-    "modelAlphaSatoruDesc": "Detalhes naturais para retratos e fotografias."
+    "modelVitalityDesc": "A opção mais rápida para prévias e edições.",
+    "modelPixelDanceDesc": "Feito para impressão em grande formato 8K.",
+    "modelAlphaSatoruDesc": "Restauração focada em rostos para retratos.",
+    "new": "Novo",
+    "animeModelTag": "Anime",
+    "modelWinkyDetailedDesc": "Recupera texturas finas e bordas sutis.",
+    "modelWinkyFastDesc": "Reprodução fiel das cores em 4×.",
+    "modelNomosWebphotoDesc": "Recupera detalhes em fotos web comprimidas em 4×.",
+    "modelRealesrAnimevideoDesc": "Mantém nítidos os traços de anime e cel em 4×.",
+    "modelModernSpanimationDesc": "Ampliação suave em 2× para linhas limpas de anime."
   },
   "modelLoading": {
     "downloadingTitle": "Baixando modelos de IA",
@@ -1127,9 +1134,9 @@
     "cardUpscaleTitle": "Upscale de 8×",
     "cardUpscaleCopy": "Transforme imagens pequenas em detalhes prontos para impressão com Vitality e Pixel-Dance. Rápido, em blocos e ajustado para fotos reais.",
     "cardUpscaleCta": "Ampliar agora",
-    "cardStudioTitle": "Acabamento de Estúdio",
-    "cardStudioCopy": "Fundos, sombras, cortes e textos reunidos em uma só tela. Componha o quadro e exporte sem sair da aba.",
-    "cardStudioCta": "Abrir estúdio",
+    "cardStudioTitle": "Retoque com IA",
+    "cardStudioCopy": "Melhore rostos, colorize fotos antigas e remova objetos indesejados. Ferramentas simples no seu dispositivo, sem enviar arquivos.",
+    "cardStudioCta": "Testar retoque IA",
     "dialText": "Explore mais · Explore mais · ",
     "dialAria": "Explorar o estúdio",
     "statDelivered": "Imagens entregues em resolução total"
@@ -1263,14 +1270,7 @@
     "paginationLabel": "Páginas do placar",
     "previousPage": "Página anterior",
     "nextPage": "Próxima página",
-    "pageLabel": "Página",
-    "globeTitle": "Where our community comes from",
-    "globeSubtitle": "Every pin marks a country and the number of users who joined from it.",
-    "globeUsersUnit": "users",
-    "globeEmpty": "Country data will appear once visitors arrive.",
-    "globeUnavailable": "Interactive globe requires WebGL.",
-    "globeTotalCountries": "countries",
-    "globeCountriesHeading": "Countries"
+    "pageLabel": "Página"
   },
   "leaderboardActivity": {
     "navLabel": "Painel privado",
@@ -1431,5 +1431,11 @@
     "announceSelected": "{letter} selecionada",
     "announceHomed": "{letter} voltou para casa",
     "announceReset": "Todas as letras foram redefinidas para as posições iniciais"
+  },
+  "aiToolsShowcase": {
+    "eyebrow": "Mais ferramentas de IA",
+    "titleLead": "Apague. Melhore.",
+    "titleAccent": "Colorize.",
+    "lede": "Mais três estúdios no dispositivo para as fotos que você já tem. Resultados reais, renderizados no seu navegador. Sem envios nem conta."
   }
 }

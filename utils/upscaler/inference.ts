@@ -1,4 +1,5 @@
 import type { LiteRtRuntime, UpscalerAccelerator } from './runtime';
+import { createOnnxSession, loadOnnxUpscalerRuntime, type OnnxRuntime } from './onnxRuntime';
 import { MODELS } from '../../lib/constants';
 import type { ModelKey } from '../../types';
 import {
@@ -35,10 +36,12 @@ const resumeWaiters = new Map<
 >();
 export interface LiteRtSession {
   model: any;
+  ort?: OnnxRuntime;
   worker?: Worker;
   pending?: Map<number, { resolve: (value: any) => void; reject: (error: Error) => void }>;
   inputDetails: any[];
   outputDetails: any[];
+  __runtime?: 'litert' | 'onnx';
   __engine: UpscalerAccelerator;
   __fallback: boolean;
   __fallbackReason?: string;
@@ -47,9 +50,17 @@ export interface LiteRtSession {
   release: () => void;
 }
 
-async function canUseWebGPU(runtime: LiteRtRuntime): Promise<boolean> {
+function isOnnxModel(key: ModelKey): boolean {
+  return MODELS[key].runtime === 'onnx' || /\.onnx(?:$|\?)/i.test(MODELS[key].file);
+}
+
+function hasDynamicShape(inputDetails: any[], outputDetails: any[]): boolean {
+  return [...inputDetails, ...outputDetails].some((detail: any) => Array.from(detail.shape as ArrayLike<number>).some((dim) => dim < 1));
+}
+
+async function hasHardwareWebGPU(): Promise<boolean> {
   const gpu = typeof navigator === 'undefined' ? undefined : (navigator as Navigator & { gpu?: any }).gpu;
-  if (!await runtime.isWebGPUSupported() || !gpu) return false;
+  if (!gpu) return false;
   try {
     const adapter = await gpu.requestAdapter();
     if (!adapter || adapter.isFallbackAdapter) return false;
@@ -59,6 +70,11 @@ async function canUseWebGPU(runtime: LiteRtRuntime): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+async function canUseWebGPU(runtime: LiteRtRuntime): Promise<boolean> {
+  if (!await runtime.isWebGPUSupported()) return false;
+  return hasHardwareWebGPU();
 }
 
 function modelUrl(path: string): string {
@@ -75,7 +91,7 @@ function getCandidateUrls(path: string): string[] {
     try {
       const parsed = new URL(primary);
       const filename = parsed.pathname.split('/').pop();
-      if (filename && filename.endsWith('.tflite')) {
+      if (filename && (filename.endsWith('.tflite') || filename.endsWith('.onnx'))) {
         const local = new URL(`/models/${filename}`, location.origin);
         local.searchParams.set('litert', MODEL_ASSET_REVISION);
         // Prefer same-origin assets so a remote override or CDN outage cannot
@@ -354,10 +370,6 @@ export async function isUpscalerModelCached(key: ModelKey): Promise<boolean> {
 
 const describeError = (error: unknown) => error instanceof Error ? error.message : String(error);
 
-function hasDynamicShape(inputDetails: any[], outputDetails: any[]): boolean {
-  return [...inputDetails, ...outputDetails].some((detail: any) => Array.from(detail.shape as ArrayLike<number>).some((dim) => dim < 1));
-}
-
 interface WorkerPlumbing {
   worker: Worker;
   request: (message: Record<string, unknown>, transfer?: Transferable[]) => Promise<any>;
@@ -394,10 +406,45 @@ function spawnInferenceWorker(): WorkerPlumbing | null {
   return { worker, request, pending };
 }
 
+/** Concrete tile shapes for the dynamic-shape ONNX upscaler models. */
+function onnxTileDetails(key: ModelKey) {
+  const m = MODELS[key];
+  const channels = m.color === 'rgb' ? 3 : 1;
+  const tile = m.tileSize;
+  return {
+    inputShape: [1, channels, tile, tile],
+    outputShape: [1, channels, tile * m.scale, tile * m.scale],
+  };
+}
+
 /** Compiles a session that lives entirely on the page thread (no worker). */
 async function compileMainThreadSession(
-  runtime: LiteRtRuntime, bytes: Uint8Array, key: ModelKey, accelerator: UpscalerAccelerator,
+  runtime: LiteRtRuntime | null, bytes: Uint8Array, key: ModelKey, accelerator: UpscalerAccelerator,
 ): Promise<LiteRtSession> {
+  if (isOnnxModel(key)) {
+    const ort = await loadOnnxUpscalerRuntime();
+    const model: any = await createOnnxSession(ort, bytes, accelerator);
+    try {
+      const { inputShape, outputShape } = onnxTileDetails(key);
+      const inputDetails = [{ name: model.inputNames?.[0] || 'input', shape: inputShape, type: 'float32' }];
+      const outputDetails = [{ name: model.outputNames?.[0] || 'output', shape: outputShape, type: 'float32' }];
+      return {
+        model,
+        ort,
+        inputDetails,
+        outputDetails,
+        __runtime: 'onnx',
+        __engine: accelerator,
+        __fallback: false,
+        __modelKey: key,
+        release: () => { void model.release?.(); },
+      };
+    } catch (error) {
+      void model.release?.();
+      throw error;
+    }
+  }
+  if (!runtime) throw new Error(`LiteRT runtime is required for model ${key}.`);
   const model: any = await runtime.loadAndCompile(bytes, { accelerator });
   try {
     const inputDetails = model.getInputDetails();
@@ -409,6 +456,7 @@ async function compileMainThreadSession(
       model,
       inputDetails,
       outputDetails,
+      __runtime: 'litert',
       __engine: accelerator,
       __fallback: false,
       __modelKey: key,
@@ -422,18 +470,30 @@ async function compileMainThreadSession(
 
 /** Compiles a session that keeps compilation AND execution inside the worker; the page thread only shuttles tile buffers. */
 async function createWorkerSession(
-  runtime: LiteRtRuntime, bytes: Uint8Array, key: ModelKey, accelerator: UpscalerAccelerator,
+  runtime: LiteRtRuntime | null, bytes: Uint8Array, key: ModelKey, accelerator: UpscalerAccelerator,
 ): Promise<LiteRtSession> {
   const plumbing = spawnInferenceWorker();
   if (!plumbing) throw new Error('Module workers are unavailable in this browser.');
   const { worker, request, pending } = plumbing;
+  const onnx = isOnnxModel(key);
   let session: LiteRtSession | undefined;
   try {
     const modelBytesCopy = bytes.slice();
-    const ready = await request({ type: 'init', bytes: modelBytesCopy.buffer, accelerator }, [modelBytesCopy.buffer]);
+    const initMessage: Record<string, unknown> = {
+      type: 'init',
+      bytes: modelBytesCopy.buffer,
+      accelerator,
+      engine: onnx ? 'onnx' : 'litert',
+    };
+    if (onnx) {
+      const { inputShape, outputShape } = onnxTileDetails(key);
+      initMessage.inputShape = inputShape;
+      initMessage.outputShape = outputShape;
+    }
+    const ready = await request(initMessage, [modelBytesCopy.buffer]);
     const inputDetails = ready.inputDetails;
     const outputDetails = ready.outputDetails;
-    if (hasDynamicShape(inputDetails, outputDetails)) {
+    if (!onnx && hasDynamicShape(inputDetails, outputDetails)) {
       throw new Error(`LiteRT.js requires fixed input and output dimensions. ${key} contains a dynamic tensor shape; export this model with fixed dimensions.`);
     }
     session = {
@@ -442,6 +502,7 @@ async function createWorkerSession(
       pending,
       inputDetails,
       outputDetails,
+      __runtime: onnx ? 'onnx' : 'litert',
       __engine: accelerator,
       __fallback: false,
       __modelKey: key,
@@ -453,6 +514,23 @@ async function createWorkerSession(
       // tens to hundreds of MB — for the whole session even though the worker
       // already owns its own copy.
       const mainBytes = await modelBytes(MODELS[key].file, key, 'user');
+      if (onnx) {
+        const mainSession = await compileMainThreadSession(null, mainBytes, key, 'wasm');
+        worker?.postMessage({ type: 'release' });
+        worker?.terminate();
+        pending.clear();
+        session!.model = mainSession.model;
+        session!.ort = mainSession.ort;
+        session!.worker = undefined;
+        session!.pending = undefined;
+        session!.inputDetails = mainSession.inputDetails;
+        session!.outputDetails = mainSession.outputDetails;
+        session!.__engine = 'wasm';
+        session!.__fallback = true;
+        session!.__fallbackReason = reason instanceof Error ? reason.message : String(reason);
+        return;
+      }
+      if (!runtime) throw new Error(`LiteRT runtime is required for model ${key}.`);
       const mainModel: any = await runtime.loadAndCompile(mainBytes, { accelerator: 'wasm' });
       const mainInputs = mainModel.getInputDetails();
       const mainOutputs = mainModel.getOutputDetails();
@@ -490,11 +568,12 @@ async function createWorkerSession(
  *   4. WASM on the page thread (browsers without module workers)
  */
 export async function createSession(
-  runtime: LiteRtRuntime, key: ModelKey, preferred?: UpscalerAccelerator,
+  runtime: LiteRtRuntime | null, key: ModelKey, preferred?: UpscalerAccelerator,
   onProgress?: ModelLoadProgress, signal?: AbortSignal,
   priority: ModelDownloadPriority = 'user',
 ): Promise<LiteRtSession> {
   onProgress?.(0);
+  const onnx = isOnnxModel(key);
   const bytes = await modelBytes(MODELS[key].file, key, priority, (pct) => onProgress?.(Math.round(pct * .85)), signal);
   let lastError: unknown;
   let fallbackReason: string | undefined;
@@ -508,10 +587,10 @@ export async function createSession(
     } catch (error) {
       lastError = error;
       fallbackReason = `Worker WebGPU unavailable for ${key}: ${describeError(error)}`;
-      console.warn(`LiteRT WebGPU init failed inside the inference worker for ${key}; retrying with the page-thread GPU.`, error);
+      console.warn(`${onnx ? 'ONNX' : 'LiteRT'} WebGPU init failed inside the inference worker for ${key}; retrying with the page-thread GPU.`, error);
     }
 
-    if (await canUseWebGPU(runtime)) {
+    if (onnx ? await hasHardwareWebGPU() : (runtime ? await canUseWebGPU(runtime) : false)) {
       try {
         const session = await compileMainThreadSession(runtime, bytes, key, 'webgpu');
         session.__fallback = true;
@@ -521,7 +600,7 @@ export async function createSession(
       } catch (error) {
         lastError = error;
         fallbackReason = `WebGPU compile failed for ${key}: ${describeError(error)}`;
-        console.warn(`LiteRT WebGPU compile failed for ${key}; retrying with WASM.`, error);
+        console.warn(`${onnx ? 'ONNX' : 'LiteRT'} WebGPU compile failed for ${key}; retrying with WASM.`, error);
       }
     }
   }
@@ -534,7 +613,7 @@ export async function createSession(
     return session;
   } catch (error) {
     lastError = error;
-    console.warn(`LiteRT WASM worker setup failed for ${key}; retrying on the page thread.`, error);
+    console.warn(`${onnx ? 'ONNX' : 'LiteRT'} WASM worker setup failed for ${key}; retrying on the page thread.`, error);
   }
 
   try {
@@ -544,7 +623,7 @@ export async function createSession(
     onProgress?.(100);
     return session;
   } catch (fallbackError) {
-    throw fallbackError instanceof Error ? fallbackError : (lastError instanceof Error ? lastError : new Error(`Could not compile LiteRT model: ${key}`));
+    throw fallbackError instanceof Error ? fallbackError : (lastError instanceof Error ? lastError : new Error(`Could not compile ${onnx ? 'ONNX' : 'LiteRT'} model: ${key}`));
   }
 }
 
@@ -583,12 +662,31 @@ async function executeTile(
       return new Float32Array(response.data);
     } catch (error) {
       if (!session.fallbackToMainThread) throw error;
-      console.warn(`LiteRT worker inference failed for ${session.__modelKey}; retrying this model on LiteRT WASM in the page thread.`, error);
+      const label = session.__runtime === 'onnx' ? 'ONNX' : 'LiteRT';
+      console.warn(`${label} worker inference failed for ${session.__modelKey}; retrying this model on WASM in the page thread.`, error);
       await session.fallbackToMainThread(error);
       return rebuild();
     }
   }
 
+  if (session.__runtime === 'onnx') {
+    const ort = session.ort;
+    if (!ort) throw new Error('ONNX runtime is unavailable for this session.');
+    const inputTensor = new ort.Tensor('float32', tensorData, shape);
+    let outputs: any;
+    try {
+      outputs = await session.model.run({ [inputName]: inputTensor });
+      const outputTensor = Array.isArray(outputs) ? outputs[0] : outputs[session.outputDetails[0].name];
+      const result = new Float32Array(outputTensor.data as Float32Array);
+      return result;
+    } finally {
+      inputTensor.dispose?.();
+      if (outputs && !Array.isArray(outputs)) Object.values(outputs).forEach((tensor: any) => tensor?.dispose?.());
+      else if (Array.isArray(outputs)) outputs.forEach((tensor: any) => tensor?.dispose?.());
+    }
+  }
+
+  if (!runtime) throw new Error('LiteRT runtime is unavailable for this session.');
   const inputTensor = new runtime.Tensor(tensorData, shape, 'float32');
   let outputs: any;
   try {

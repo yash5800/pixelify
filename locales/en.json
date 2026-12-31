@@ -715,9 +715,16 @@
     "enhancingImage": "Enhancing",
     "neuralActive": "Neural Super-Resolution Active",
     "popular": "Popular",
-    "modelVitalityDesc": "Fastest model, crisp clean edges.",
-    "modelPixelDanceDesc": "Max detail, up to 8K output.",
-    "modelAlphaSatoruDesc": "Natural detail for portraits & photos."
+    "modelVitalityDesc": "Fastest option for quick previews and edits.",
+    "modelPixelDanceDesc": "Built for large-format 8K printing.",
+    "modelAlphaSatoruDesc": "Face-focused restoration for portraits.",
+    "new": "New",
+    "animeModelTag": "Anime",
+    "modelWinkyDetailedDesc": "Recovers fine textures and subtle edges.",
+    "modelWinkyFastDesc": "True-to-life color reproduction at 4×.",
+    "modelNomosWebphotoDesc": "Restores fine detail in compressed web photos at 4×.",
+    "modelRealesrAnimevideoDesc": "Keeps anime and cel-art lines crisp at 4×.",
+    "modelModernSpanimationDesc": "Smooth 2× upscaling for clean anime line art."
   },
   "modelLoading": {
     "downloadingTitle": "Downloading AI models",
@@ -1127,9 +1134,9 @@
     "cardUpscaleTitle": "8× Upscale",
     "cardUpscaleCopy": "Resolve small frames into print-ready detail with Vitality and Pixel-Dance. Fast, tiled and shaped for real photos.",
     "cardUpscaleCta": "Upscale now",
-    "cardStudioTitle": "Studio Finish",
-    "cardStudioCopy": "Backdrops, shadows, crops and type live in one canvas. Compose the frame and export it without leaving the tab.",
-    "cardStudioCta": "Open studio",
+    "cardStudioTitle": "AI Retouch",
+    "cardStudioCopy": "Enhance faces, colorize old photos and remove unwanted objects — simple on-device tools, no upload needed.",
+    "cardStudioCta": "Try AI retouch",
     "dialText": "Explore more · Explore more · ",
     "dialAria": "Explore the studio",
     "statDelivered": "Images delivered at full resolution"
@@ -1263,14 +1270,7 @@
     "paginationLabel": "Leaderboard pages",
     "previousPage": "Previous page",
     "nextPage": "Next page",
-    "pageLabel": "Page",
-    "globeTitle": "Where our community comes from",
-    "globeSubtitle": "Every pin marks a country and the number of users who joined from it.",
-    "globeUsersUnit": "users",
-    "globeEmpty": "Country data will appear once visitors arrive.",
-    "globeUnavailable": "Interactive globe requires WebGL.",
-    "globeTotalCountries": "countries",
-    "globeCountriesHeading": "Countries"
+    "pageLabel": "Page"
   },
   "leaderboardActivity": {
     "navLabel": "Private dashboard",
@@ -1431,5 +1431,11 @@
     "announceSelected": "{letter} selected",
     "announceHomed": "{letter} bounced home",
     "announceReset": "All letters reset to their starting positions"
+  },
+  "aiToolsShowcase": {
+    "eyebrow": "More AI Tools",
+    "titleLead": "Erase. Enhance.",
+    "titleAccent": "Enlucidor.",
+    "lede": "Three more on-device studios for the photos you already have. Real results, rendered in your browser. No uploads, no account."
   }
 }

@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { MODELS } from '../lib/constants';
+import { clampScaleForModel, MODELS } from '../lib/constants';
 import {
   extractYCbCr,
   extractRGB,
@@ -61,7 +61,7 @@ export function useUpscale({ runtimeRef, sessionRef }: UseUpscaleParams): UseUps
       options: EnhancementOptions,
       onProgress: (p: ProgressState) => void,
     ): Promise<UpscaleResult> => {
-      const scale = options.scale;
+      const scale = clampScaleForModel(modelKey, options.scale);
       const finalW = Math.round(img.width * scale);
       const finalH = Math.round(img.height * scale);
 
@@ -146,15 +146,16 @@ export function useUpscale({ runtimeRef, sessionRef }: UseUpscaleParams): UseUps
       await new Promise((r) => setTimeout(r, 100));
       checkCancelled();
 
+      const m = MODELS[modelKey];
+      const isOnnx = m.runtime === 'onnx';
       let runtime = runtimeRef.current;
-      if (!runtime) {
+      if (!runtime && !isOnnx) {
         reportProgress({ percent: 12, text: 'Initializing LiteRT.js...', stepIndex: 1, totalSteps: steps.length });
         runtime = await loadLiteRT();
         runtimeRef.current = runtime;
       }
 
       let session = sessionRef.current;
-      const m = MODELS[modelKey];
 
       // CRITICAL: Guarantee the session matches the selected modelKey!
       if (!session || (session as any).__modelKey !== modelKey) {
@@ -183,16 +184,18 @@ export function useUpscale({ runtimeRef, sessionRef }: UseUpscaleParams): UseUps
       let outW = finalW;
       let outH = finalH;
 
-      if (runtime && session) {
+      if (session) {
         // Mark the session as in use. If the user switches models mid-run, the
         // swap defers the release until this run stops touching the worker.
         let sessionInUse = session;
         beginSessionUse(sessionInUse);
         try {
-          // Native 4x models. Run 1 pass for 4x and 2x (downscaled after).
-          // Allow 2 passes for 8x only on small images (<= 256px) to avoid massive OOM explosion.
-          const canDo2Passes = scale >= 8 && img.width <= 256 && img.height <= 256;
-          const numPasses = canDo2Passes ? 2 : 1;
+          // Run 2 neural passes only for 8× on 4×+ models when the source is small
+          // enough to fit safely in memory.
+          const numPasses =
+            m.scale >= 4 && scale >= 8 && img.width <= 256 && img.height <= 256
+              ? 2
+              : 1;
 
           const tc = document.createElement('canvas');
           tc.width = img.width;

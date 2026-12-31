@@ -1,5 +1,13 @@
 export type Step = 'upload' | 'config' | 'processing' | 'result';
-export type ModelKey = 'vitality' | 'pixel-dance' | 'alpha-satoru';
+export type ModelKey =
+  | 'vitality'
+  | 'pixel-dance'
+  | 'alpha-satoru'
+  | 'winky-detailed'
+  | 'winky-fast'
+  | 'nomos-webphoto'
+  | 'realesr-animevideo'
+  | 'modern-spanimation';
 export type BgModelKey = 'chopper' | 'diablo';
 export type ScaleFactor = 2 | 4 | 8;
 export type ViewTab =
@@ -34,6 +42,8 @@ export interface ModelConfig {
   tileSize: number;
   scale: number;
   color: 'y' | 'rgb';
+  /** Inference runtime used to execute the model. Defaults to LiteRT.js. */
+  runtime?: 'litert' | 'onnx';
   size: string;
   badges: ModelBadges;
   description: string;

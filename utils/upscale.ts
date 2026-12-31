@@ -182,7 +182,8 @@ export async function runPass(
         const pixel = y * tileFull + x;
         for (let c = 0; c < ch; c++) {
           const src = outputHwc ? pixel * ch + c : c * tileFull * tileFull + pixel;
-          target[dst + c] = rawOut[src];
+          const val = rawOut[src];
+          target[dst + c] = val < 0 ? 0 : val > 1 ? 1 : val;
         }
       }
     }

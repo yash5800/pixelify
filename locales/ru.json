@@ -715,9 +715,16 @@
     "enhancingImage": "Улучшение",
     "neuralActive": "Нейронное суперразрешение активно",
     "popular": "Популярно",
-    "modelVitalityDesc": "Самая быстрая модель, четкие и чистые края.",
-    "modelPixelDanceDesc": "Максимальная детализация, вывод до 8K.",
-    "modelAlphaSatoruDesc": "Естественная детализация для портретов и фото."
+    "modelVitalityDesc": "Самый быстрый вариант для предпросмотра и правок.",
+    "modelPixelDanceDesc": "Создано для широкоформатной печати в 8K.",
+    "modelAlphaSatoruDesc": "Восстановление лиц для портретов.",
+    "new": "Новое",
+    "animeModelTag": "Аниме",
+    "modelWinkyDetailedDesc": "Восстанавливает мелкие текстуры и тонкие контуры.",
+    "modelWinkyFastDesc": "Естественная передача цвета при увеличении в 4×.",
+    "modelNomosWebphotoDesc": "Восстанавливает детали сжатых веб-фото при увеличении в 4×.",
+    "modelRealesrAnimevideoDesc": "Сохраняет чёткие линии аниме и цел-арта при увеличении в 4×.",
+    "modelModernSpanimationDesc": "Мягкое увеличение в 2× для чётких линий аниме."
   },
   "modelLoading": {
     "downloadingTitle": "Загрузка AI моделей",
@@ -1127,9 +1134,9 @@
     "cardUpscaleTitle": "Апскейл 8×",
     "cardUpscaleCopy": "Превращайте небольшие кадры в четкие детали для печати с Vitality и Pixel-Dance. Быстро, тайлами и адаптировано для реальных фото.",
     "cardUpscaleCta": "Увеличить сейчас",
-    "cardStudioTitle": "Студийная отделка",
-    "cardStudioCopy": "Фоны, тени, кадрирование и шрифты на одном холсте. Создавайте кадр и экспортируйте, не покидая вкладку.",
-    "cardStudioCta": "Открыть студию",
+    "cardStudioTitle": "ИИ-ретушь",
+    "cardStudioCopy": "Улучшайте лица, раскрашивайте старые фото и удаляйте лишние объекты. Простые инструменты на устройстве, без загрузки.",
+    "cardStudioCta": "Попробовать ИИ-ретушь",
     "dialText": "Узнать больше · Узнать больше · ",
     "dialAria": "Изучить возможности студии",
     "statDelivered": "Изображений создано в полном разрешении"
@@ -1263,14 +1270,7 @@
     "paginationLabel": "Страницы рейтинга",
     "previousPage": "Предыдущая страница",
     "nextPage": "Следующая страница",
-    "pageLabel": "Страница",
-    "globeTitle": "Where our community comes from",
-    "globeSubtitle": "Every pin marks a country and the number of users who joined from it.",
-    "globeUsersUnit": "users",
-    "globeEmpty": "Country data will appear once visitors arrive.",
-    "globeUnavailable": "Interactive globe requires WebGL.",
-    "globeTotalCountries": "countries",
-    "globeCountriesHeading": "Countries"
+    "pageLabel": "Страница"
   },
   "leaderboardActivity": {
     "navLabel": "Личный дашборд",
@@ -1431,5 +1431,11 @@
     "announceSelected": "{letter} выбрана",
     "announceHomed": "{letter} вернулась на место",
     "announceReset": "Все буквы возвращены на исходные места"
+  },
+  "aiToolsShowcase": {
+    "eyebrow": "Другие инструменты ИИ",
+    "titleLead": "Сотрите. Улучшите.",
+    "titleAccent": "Раскрасьте.",
+    "lede": "Ещё три студии на вашем устройстве для уже имеющихся фотографий. Настоящие результаты, обработанные прямо в браузере. Без загрузок и аккаунта."
   }
 }

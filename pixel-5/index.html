@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Reply.Bot — Friendly Customer Support Assistant · Pixel 5</title>
+  <meta name="description" content="Pixel 5 exact recreation of the Reply.Bot landing page animation with interactive 3D robot." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700;800;900&display=block" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="stage" class="stage">
+    <div class="stage-glow" aria-hidden="true"></div>
+
+    <!-- Presentation chrome -->
+    <header class="case-bar">
+      <div class="case-left">
+        <svg class="bookmark" viewBox="0 0 24 30" aria-hidden="true">
+          <path d="M2 1.5h20a1.5 1.5 0 0 1 1.5 1.5v25.1a.8.8 0 0 1-1.28.64L12 21.9 1.78 28.74A.8.8 0 0 1 .5 28.1V3A1.5 1.5 0 0 1 2 1.5Z" fill="#fff"/>
+        </svg>
+        <span>CASE UI/UX</span>
+      </div>
+      <div class="case-right">
+        <span>KRIS ANFALOVA</span>
+        <svg class="heart" viewBox="0 0 32 30" aria-hidden="true">
+          <path d="M16 28.8 3.4 16.4C-2.1 10.8 1.6 1.7 9.1 1.7c3.1 0 5.4 1.6 6.9 3.7 1.5-2.1 3.8-3.7 6.9-3.7 7.5 0 11.2 9.1 5.7 14.7L16 28.8Z" fill="#fff"/>
+        </svg>
+      </div>
+    </header>
+
+    <!-- Landing page card -->
+    <main class="landing-card" id="landing-card">
+      <nav class="site-nav reveal-nav" aria-label="Primary">
+        <div class="brand">
+          <svg class="brand-mark" viewBox="0 0 48 52" aria-hidden="true">
+            <defs>
+              <linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#f04cb4"/>
+                <stop offset="1" stop-color="#b81f7e"/>
+              </linearGradient>
+            </defs>
+            <path d="M24 2 44 13.2v25.6L24 50 4 38.8V13.2L24 2Z" fill="url(#brandGrad)"/>
+            <path d="M24 12.5 34.5 18.7v12.6L24 37.5l-10.5-6.2V18.7L24 12.5Z" fill="none" stroke="#fff" stroke-width="3.2" stroke-linejoin="round"/>
+            <path d="M13.5 18.7 24 25l10.5-6.3M24 25v12.5" fill="none" stroke="#fff" stroke-width="3.2" stroke-linejoin="round"/>
+          </svg>
+          <span class="brand-name">Reply.Bot</span>
+        </div>
+
+        <div class="nav-pill">
+          <a class="nav-item active" href="#home" aria-current="page">Home</a>
+          <a class="nav-item" href="#features">Features</a>
+          <a class="nav-item" href="#strategies">Strategies</a>
+          <a class="nav-item" href="#pricing">Pricing</a>
+          <a class="nav-item" href="#security">Security</a>
+          <a class="nav-item" href="#support">Support</a>
+        </div>
+
+        <div class="nav-actions">
+          <a class="login" href="#login">Login</a>
+          <a class="signup" href="#signup">Sign Up</a>
+        </div>
+      </nav>
+
+      <div class="hero-index reveal-index">(01)</div>
+
+      <h1 class="hero-headline" aria-label="Friendly Customer Support Assistant">
+        <span class="headline-line line-1" data-text="FRIENDLY" data-start="0.55"></span>
+        <span class="headline-line line-2" data-text="CUSTOMER" data-start="0.68"></span>
+        <span class="headline-line line-3" data-text="SUPPORT" data-start="0.92"></span>
+        <span class="headline-line line-4" data-text="ASSISTANT" data-start="1.42"></span>
+      </h1>
+
+      <div class="stats stats-1 reveal-stats-1">
+        <div class="avatars" aria-hidden="true">
+          <span class="avatar a1"></span>
+          <span class="avatar a2"></span>
+          <span class="avatar a3"></span>
+        </div>
+        <div class="stat-text">
+          <div class="stat-value">18,732</div>
+          <div class="stat-label">active businesses</div>
+        </div>
+      </div>
+
+      <div class="stats stats-2 reveal-stats-2">
+        <div class="stat-text">
+          <div class="stat-value">3,256,789</div>
+          <div class="stat-label">tickets resolved</div>
+        </div>
+      </div>
+
+      <div class="ticker" aria-hidden="true">
+        <div class="ticker-track" id="ticker-track"></div>
+      </div>
+
+      <div class="hero-copy reveal-copy">
+        <p>Friendly customer support botsthat<br/>resolve issues while your team rests</p>
+        <p class="muted">No credit card required.</p>
+      </div>
+
+      <div class="cta-row reveal-cta">
+        <a class="cta" href="#automate">
+          <span>Automate support</span>
+          <span class="cta-arrow" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6" fill="none" stroke="#151515" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </span>
+        </a>
+        <span class="trial-note" aria-hidden="true">
+          <svg viewBox="0 0 20 20"><path d="M4 3h12v14h-3v-4H7v4H4V3Z" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+          14-day free trial
+        </span>
+      </div>
+    </main>
+
+    <!-- 3D robot layer -->
+    <canvas id="robot-canvas" width="1800" height="1350" aria-label="Animated 3D support robot"></canvas>
+  </div>
+
+  <script>
+    window.addEventListener('error', (e) => {
+      const d = document.createElement('pre');
+      d.style.cssText = 'position:fixed;top:0;left:0;z-index:9999;background:red;color:#fff;font:14px monospace';
+      d.textContent = 'JS ERROR: ' + e.message.slice(0, 300) + ' @' + e.filename + ':' + e.lineno;
+      document.body.appendChild(d);
+      navigator.sendBeacon('/err', 'JS ERROR: ' + e.message.slice(-150) + ' @' + e.filename + ':' + e.lineno + ':' + e.colno + ' STACK:' + (e.error && e.error.stack || '').slice(-300));
+    });
+    window.addEventListener('unhandledrejection', (e) => {
+      const d = document.createElement('pre');
+      d.style.cssText = 'position:fixed;top:0;left:0;z-index:9999;background:red;color:#fff;font:14px monospace';
+      d.textContent = 'REJECT: ' + (e.reason && e.reason.message || e.reason);
+      document.body.appendChild(d);
+    });
+  </script>
+  <script src="./robot-engine.js"></script>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

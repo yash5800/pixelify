@@ -1,4 +1,4 @@
-import type { EnhancementOptions, ModelConfig, ModelKey, BackgroundPrompt, BgModelKey } from '../types';
+import type { EnhancementOptions, ModelConfig, ModelKey, BackgroundPrompt, BgModelKey, ScaleFactor } from '../types';
 
 /* ==========================================================================
    REAL PRESET CONFIGURATIONS
@@ -135,6 +135,196 @@ export const PRESET_SETTINGS: Record<ModelKey, Record<string, PresetSettings>> =
       contrast: 55,
     },
   },
+  'winky-detailed': {
+    Balanced: {
+      sharpness: 50,
+      denoise: 50,
+      faceEnhancement: 50,
+      colorLevel: 50,
+      hdrLevel: 50,
+      brightness: 50,
+      contrast: 50,
+    },
+    Photography: {
+      sharpness: 58,
+      denoise: 48,
+      faceEnhancement: 55,
+      colorLevel: 56,
+      hdrLevel: 55,
+      brightness: 51,
+      contrast: 54,
+    },
+    Landscape: {
+      sharpness: 66,
+      denoise: 40,
+      faceEnhancement: 50,
+      colorLevel: 68,
+      hdrLevel: 66,
+      brightness: 50,
+      contrast: 58,
+    },
+    Artwork: {
+      sharpness: 60,
+      denoise: 58,
+      faceEnhancement: 50,
+      colorLevel: 64,
+      hdrLevel: 54,
+      brightness: 52,
+      contrast: 54,
+    },
+  },
+  'winky-fast': {
+    Balanced: {
+      sharpness: 50,
+      denoise: 50,
+      faceEnhancement: 50,
+      colorLevel: 50,
+      hdrLevel: 50,
+      brightness: 50,
+      contrast: 50,
+    },
+    Fast: {
+      sharpness: 56,
+      denoise: 52,
+      faceEnhancement: 50,
+      colorLevel: 52,
+      hdrLevel: 52,
+      brightness: 50,
+      contrast: 53,
+    },
+    Crisp: {
+      sharpness: 74,
+      denoise: 38,
+      faceEnhancement: 50,
+      colorLevel: 56,
+      hdrLevel: 56,
+      brightness: 52,
+      contrast: 60,
+    },
+    Illustration: {
+      sharpness: 68,
+      denoise: 64,
+      faceEnhancement: 50,
+      colorLevel: 66,
+      hdrLevel: 52,
+      brightness: 54,
+      contrast: 56,
+    },
+  },
+  'nomos-webphoto': {
+    Balanced: {
+      sharpness: 50,
+      denoise: 50,
+      faceEnhancement: 50,
+      colorLevel: 50,
+      hdrLevel: 50,
+      brightness: 50,
+      contrast: 50,
+    },
+    Photography: {
+      sharpness: 58,
+      denoise: 56,
+      faceEnhancement: 54,
+      colorLevel: 55,
+      hdrLevel: 54,
+      brightness: 51,
+      contrast: 54,
+    },
+    Portrait: {
+      sharpness: 52,
+      denoise: 62,
+      faceEnhancement: 72,
+      colorLevel: 54,
+      hdrLevel: 52,
+      brightness: 53,
+      contrast: 52,
+    },
+    Landscape: {
+      sharpness: 64,
+      denoise: 46,
+      faceEnhancement: 50,
+      colorLevel: 64,
+      hdrLevel: 62,
+      brightness: 50,
+      contrast: 56,
+    },
+  },
+  'realesr-animevideo': {
+    Balanced: {
+      sharpness: 50,
+      denoise: 50,
+      faceEnhancement: 50,
+      colorLevel: 50,
+      hdrLevel: 50,
+      brightness: 50,
+      contrast: 50,
+    },
+    Anime: {
+      sharpness: 66,
+      denoise: 60,
+      faceEnhancement: 50,
+      colorLevel: 64,
+      hdrLevel: 54,
+      brightness: 52,
+      contrast: 56,
+    },
+    Crisp: {
+      sharpness: 74,
+      denoise: 44,
+      faceEnhancement: 50,
+      colorLevel: 56,
+      hdrLevel: 54,
+      brightness: 51,
+      contrast: 58,
+    },
+    Fast: {
+      sharpness: 56,
+      denoise: 52,
+      faceEnhancement: 50,
+      colorLevel: 52,
+      hdrLevel: 52,
+      brightness: 50,
+      contrast: 53,
+    },
+  },
+  'modern-spanimation': {
+    Balanced: {
+      sharpness: 50,
+      denoise: 50,
+      faceEnhancement: 50,
+      colorLevel: 50,
+      hdrLevel: 50,
+      brightness: 50,
+      contrast: 50,
+    },
+    Illustration: {
+      sharpness: 64,
+      denoise: 62,
+      faceEnhancement: 50,
+      colorLevel: 64,
+      hdrLevel: 52,
+      brightness: 52,
+      contrast: 55,
+    },
+    Crisp: {
+      sharpness: 72,
+      denoise: 42,
+      faceEnhancement: 50,
+      colorLevel: 55,
+      hdrLevel: 54,
+      brightness: 51,
+      contrast: 58,
+    },
+    Fast: {
+      sharpness: 55,
+      denoise: 50,
+      faceEnhancement: 50,
+      colorLevel: 52,
+      hdrLevel: 50,
+      brightness: 50,
+      contrast: 52,
+    },
+  },
 };
 
 /**
@@ -175,6 +365,18 @@ export function getDefaultPreset(modelKey: ModelKey): string {
   return modelKey === 'vitality' ? 'Standard' : 'Balanced';
 }
 
+/** Maximum scale factor allowed for a given model (defaults to 8×). */
+export function getMaxScaleForModel(modelKey: ModelKey): ScaleFactor {
+  const max = MODELS[modelKey]?.maxScale ?? 8;
+  return (max <= 2 ? 2 : max <= 4 ? 4 : 8) as ScaleFactor;
+}
+
+/** Clamps a requested scale factor to what the selected model supports. */
+export function clampScaleForModel(modelKey: ModelKey, scale: ScaleFactor): ScaleFactor {
+  const max = getMaxScaleForModel(modelKey);
+  return (scale > max ? max : scale) as ScaleFactor;
+}
+
 /** Upscaler models default to local same-origin /models/ copies with support
  *  for optional CDN / Hugging Face remote overrides via env. */
 const RAW_MODEL_BASE_URL = process.env.MODEL_BASE_URL || process.env.NEXT_PUBLIC_MODEL_BASE_URL || '/models/';
@@ -186,6 +388,18 @@ function resolveModelUrl(envUrl: string | undefined, defaultFilename: string): s
   // Hugging Face /blob/ serves an HTML preview page; /resolve/ serves the raw binary
   return url.replace('/blob/', '/resolve/');
 }
+
+/** Display order in the upscaler model picker. */
+export const MODEL_PICKER_ORDER: ModelKey[] = [
+  'vitality',
+  'winky-fast',
+  'winky-detailed',
+  'realesr-animevideo',
+  'modern-spanimation',
+  'nomos-webphoto',
+  'pixel-dance',
+  'alpha-satoru',
+];
 
 export const MODELS: Record<ModelKey, ModelConfig> = {
   vitality: {
@@ -262,6 +476,146 @@ export const MODELS: Record<ModelKey, ModelConfig> = {
     recommendation: 'Best for portraits, professional photos, high-res prints, and 8K displays.',
     maxScale: 8,
     presets: ['Balanced', 'Portrait', 'Landscape', 'Artwork'],
+    defaultPreset: 'Balanced',
+    features: {
+      faceRestore: true,
+      colorEnhance: true,
+      hdrBoost: true,
+    },
+  },
+  'winky-detailed': {
+    name: 'Winky Detailed (ONNX / 4×)',
+    file: resolveModelUrl(
+      process.env.HF_WINKY_DETAILED_MODEL || process.env.NEXT_PUBLIC_HF_WINKY_DETAILED_MODEL || process.env.HG_WINKY_DETAILED_MODEL,
+      'WinkyUpscaler2-Detailed_x4_dynamic.onnx'
+    ),
+    tileSize: 128,
+    scale: 4,
+    color: 'rgb',
+    runtime: 'onnx',
+    size: '40.9MB',
+    badges: {
+      quality: 'High-Detail Restoration',
+      time: '~280ms/tile',
+      req: 'WebGPU / WASM',
+    },
+    description:
+      'Winky Detailed is a high-capacity 4× super-resolution network that reconstructs fine textures, sharp edges, and realistic photographic detail.',
+    recommendation: 'Best for photos, landscapes, artwork, and prints where maximum reconstruction quality matters.',
+    maxScale: 8,
+    presets: ['Balanced', 'Photography', 'Landscape', 'Artwork'],
+    defaultPreset: 'Balanced',
+    features: {
+      faceRestore: true,
+      colorEnhance: true,
+      hdrBoost: true,
+    },
+  },
+  'winky-fast': {
+    name: 'Winky Fast (ONNX / 4×)',
+    file: resolveModelUrl(
+      process.env.HF_WINKY_FAST_MODEL || process.env.NEXT_PUBLIC_HF_WINKY_FAST_MODEL || process.env.HG_WINKY_FAST_MODEL,
+      'WinkyUpscaler2-Fast_x4_dynamic.onnx'
+    ),
+    tileSize: 128,
+    scale: 4,
+    color: 'rgb',
+    runtime: 'onnx',
+    size: '6.5MB',
+    badges: {
+      quality: 'Fast & Clean 4×',
+      time: '~60ms/tile',
+      req: 'WebGPU / WASM',
+    },
+    description:
+      'Winky Fast is a compact 4× super-resolution model tuned for quick, clean upscaling with a small download footprint.',
+    recommendation: 'Best for quick previews, illustrations, and batch-style upscaling on any device.',
+    maxScale: 8,
+    presets: ['Balanced', 'Fast', 'Crisp', 'Illustration'],
+    defaultPreset: 'Balanced',
+    features: {
+      faceRestore: true,
+      colorEnhance: true,
+      hdrBoost: true,
+    },
+  },
+  'nomos-webphoto': {
+    name: 'Nomos WebPhoto (ONNX / 4×)',
+    file: resolveModelUrl(
+      process.env.HF_NOMOS_WEBPHOTO_MODEL || process.env.NEXT_PUBLIC_HF_NOMOS_WEBPHOTO_MODEL || process.env.HG_NOMOS_WEBPHOTO_MODEL,
+      '4xNomosWebPhoto_RealPLKSR.onnx'
+    ),
+    tileSize: 128,
+    scale: 4,
+    color: 'rgb',
+    runtime: 'onnx',
+    size: '29.9MB',
+    badges: {
+      quality: 'Web Photo Cleanup',
+      time: '~220ms/tile',
+      req: 'WebGPU / WASM',
+    },
+    description:
+      'Nomos WebPhoto (RealPLKSR) is a 4× photo restoration model trained to clean JPEG compression, web re-encoding artifacts, and soft photographic details.',
+    recommendation: 'Best for compressed web photos, social downloads, and real-world photography.',
+    maxScale: 8,
+    presets: ['Balanced', 'Photography', 'Portrait', 'Landscape'],
+    defaultPreset: 'Balanced',
+    features: {
+      faceRestore: true,
+      colorEnhance: true,
+      hdrBoost: true,
+    },
+  },
+  'realesr-animevideo': {
+    name: 'RealESR AnimeVideo (ONNX / 4×)',
+    file: resolveModelUrl(
+      process.env.HF_REALESR_ANIMEVIDEO_MODEL || process.env.NEXT_PUBLIC_HF_REALESR_ANIMEVIDEO_MODEL || process.env.HG_REALESR_ANIMEVIDEO_MODEL,
+      'realesr_animevideov3.onnx'
+    ),
+    tileSize: 128,
+    scale: 4,
+    color: 'rgb',
+    runtime: 'onnx',
+    size: '2.5MB',
+    badges: {
+      quality: 'Sharp 4× Anime',
+      time: '~45ms/tile',
+      req: 'WebGPU / WASM',
+    },
+    description:
+      'RealESR AnimeVideo v3 is a fast 4× super-resolution network designed for crisp anime frames, cel shading, and 2D artwork.',
+    recommendation: 'Best for anime stills, cel animation, cartoons, and illustrated frames.',
+    maxScale: 8,
+    presets: ['Balanced', 'Anime', 'Crisp', 'Fast'],
+    defaultPreset: 'Balanced',
+    features: {
+      faceRestore: true,
+      colorEnhance: true,
+      hdrBoost: true,
+    },
+  },
+  'modern-spanimation': {
+    name: 'Modern Spanimation (ONNX / 2×)',
+    file: resolveModelUrl(
+      process.env.HF_MODERN_SPANIMATION_MODEL || process.env.NEXT_PUBLIC_HF_MODERN_SPANIMATION_MODEL || process.env.HG_MODERN_SPANIMATION_MODEL,
+      '2x_ModernSpanimationV1.onnx'
+    ),
+    tileSize: 128,
+    scale: 2,
+    color: 'rgb',
+    runtime: 'onnx',
+    size: '2.9MB',
+    badges: {
+      quality: 'Clean 2× Line Art',
+      time: '~50ms/tile',
+      req: 'WebGPU / WASM',
+    },
+    description:
+      'Modern Spanimation v1 is a lightweight 2× upscaler tuned for clean line art, flat shading, and gentle animation restoration.',
+    recommendation: 'Best for 2× animation frames, line art, comics, and clean 2D illustrations.',
+    maxScale: 2,
+    presets: ['Balanced', 'Illustration', 'Crisp', 'Fast'],
     defaultPreset: 'Balanced',
     features: {
       faceRestore: true,

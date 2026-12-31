@@ -715,9 +715,16 @@
     "enhancingImage": "処理中：",
     "neuralActive": "ニューラル超解像エンジン稼働中",
     "popular": "人気",
-    "modelVitalityDesc": "最速モデル、クリアで引き締まった輪郭。",
-    "modelPixelDanceDesc": "最高ディテール、最大8K解像度対応。",
-    "modelAlphaSatoruDesc": "ポートレートや写真の自然な質感を再現。"
+    "modelVitalityDesc": "すばやいプレビューと編集に最適な最速モデル。",
+    "modelPixelDanceDesc": "大判8Kプリント向けに設計。",
+    "modelAlphaSatoruDesc": "ポートレート向けの顔に特化した補正。",
+    "new": "新着",
+    "animeModelTag": "アニメ",
+    "modelWinkyDetailedDesc": "細かな質感と繊細な輪郭を復元。",
+    "modelWinkyFastDesc": "4倍でリアルな色彩を忠実に再現。",
+    "modelNomosWebphotoDesc": "圧縮されたWeb写真の細部を4倍で復元。",
+    "modelRealesrAnimevideoDesc": "アニメやセル画の線をくっきり4倍拡大。",
+    "modelModernSpanimationDesc": "きれいなアニメ線画をなめらかに2倍拡大。"
   },
   "modelLoading": {
     "downloadingTitle": "AIモデルをダウンロード中",
@@ -1127,9 +1134,9 @@
     "cardUpscaleTitle": "8× アップスケール",
     "cardUpscaleCopy": "VitalityとPixel-Danceにより、小さな画像を印刷品質の鮮明さへ再構成。高速かつ実写写真に最適化。",
     "cardUpscaleCta": "今すぐ拡大",
-    "cardStudioTitle": "スタジオフィニッシュ",
-    "cardStudioCopy": "背景、影、クロップ、文字入れがひとつのキャンバスに集約。タブを離れることなく完成させて書き出し可能。",
-    "cardStudioCta": "スタジオを開く",
+    "cardStudioTitle": "AIレタッチ",
+    "cardStudioCopy": "顔を鮮明にし、古い写真に色を付け、不要なものを消す。アップロード不要のやさしいオンデバイスツール。",
+    "cardStudioCta": "AIレタッチを試す",
     "dialText": "もっと詳しく · もっと詳しく · ",
     "dialAria": "スタジオの機能を探索",
     "statDelivered": "フル解像度で書き出された画像"
@@ -1263,14 +1270,7 @@
     "paginationLabel": "ランキングのページ",
     "previousPage": "前のページ",
     "nextPage": "次のページ",
-    "pageLabel": "ページ",
-    "globeTitle": "Where our community comes from",
-    "globeSubtitle": "Every pin marks a country and the number of users who joined from it.",
-    "globeUsersUnit": "users",
-    "globeEmpty": "Country data will appear once visitors arrive.",
-    "globeUnavailable": "Interactive globe requires WebGL.",
-    "globeTotalCountries": "countries",
-    "globeCountriesHeading": "Countries"
+    "pageLabel": "ページ"
   },
   "leaderboardActivity": {
     "navLabel": "専用ダッシュボード",
@@ -1431,5 +1431,11 @@
     "announceSelected": "{letter} を選択しました",
     "announceHomed": "{letter} が元の位置に戻りました",
     "announceReset": "すべての文字を開始位置に戻しました"
+  },
+  "aiToolsShowcase": {
+    "eyebrow": "そのほかのAIツール",
+    "titleLead": "消去。補正。",
+    "titleAccent": "カラー化。",
+    "lede": "お手持ちの写真のための、オンデバイスのスタジオがあと3つ。実際の結果をブラウザ内でレンダリング。アップロードもアカウントも不要です。"
   }
 }

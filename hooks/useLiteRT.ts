@@ -126,7 +126,7 @@ export function useLiteRT(): UseLiteRTReturn {
     const loadPromise = (async () => {
       let transferStarted = false;
       try {
-        if (!runtimeRef.current) await initLiteRT();
+        if (!runtimeRef.current && MODELS[key]?.runtime !== 'onnx') await initLiteRT();
         // Session compilation is real work even when the model bytes are
         // cached. Track it as preparation; only expose a percentage when the
         // model file itself needs to transfer.
