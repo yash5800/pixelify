@@ -3,199 +3,181 @@
 import { useState } from 'react';
 import { Reveal } from './Reveal';
 import { useTranslation } from '@/locales';
+import { AmbientPosterWall } from './AmbientPosterWall';
+import {
+  RESULTS,
+  WALL_ROWS,
+  type GalleryCategory,
+  type GalleryItem,
+  type GalleryTag,
+} from './galleryData';
 
-interface GalleryItem {
-  src: string;
-  alt: string;
-  title: string;
-  meta: string;
-  tag: 'Cutout' | 'Upscaled';
-  category: 'bgremove' | 'upscaler';
-  aspectRatio: string;
-  checker?: boolean;
-  position?: string;
+type TabKey = 'all' | GalleryCategory;
+
+function getTagLabel(tag: GalleryTag, t: ReturnType<typeof useTranslation>['t']): string {
+  switch (tag) {
+    case 'Cutout':
+      return t.resultsGallery?.tags?.cutout || 'Cutout';
+    case 'Upscaled':
+      return t.resultsGallery?.tags?.upscaled || 'Upscaled';
+    case 'Removed':
+      return t.resultsGallery?.tags?.removed || 'Removed';
+    case 'Enhanced':
+      return t.resultsGallery?.tags?.enhanced || 'Enhanced';
+    case 'Colorized':
+      return t.resultsGallery?.tags?.colorized || 'Colorized';
+  }
 }
 
-const RESULTS: GalleryItem[] = [
-  {
-    src: '/home/gallery/editorial.webp',
-    alt: 'High-fashion editorial portrait upscaled 4× with Pixelify',
-    title: 'Editorial Fashion',
-    meta: 'Alpha-Satoru · 4×',
-    tag: 'Upscaled',
-    category: 'upscaler',
-    aspectRatio: '3 / 4',
-    position: 'center 24%',
-  },
-  {
-    src: '/home/gallery/spidy-cutout.webp',
-    alt: 'Spider-Man hero cutout on transparent background by Pixelify',
-    title: 'Stay In Action',
-    meta: 'Chopper · alpha matte',
-    tag: 'Cutout',
-    category: 'bgremove',
-    aspectRatio: '4 / 3',
-    checker: true,
-  },
-  {
-    src: '/home/gallery/rajini.webp',
-    alt: 'Superstar cinema portrait upscaled 4× with Pixelify',
-    title: 'Cinema Superstar',
-    meta: 'Vitality · 4×',
-    tag: 'Upscaled',
-    category: 'upscaler',
-    aspectRatio: '4 / 3.2',
-    position: 'center 20%',
-  },
-  {
-    src: '/home/gallery/shoes-cutout.webp',
-    alt: 'Commercial running shoe cutout on transparent background by Pixelify',
-    title: 'Product Shot',
-    meta: 'Chopper · alpha matte',
-    tag: 'Cutout',
-    category: 'bgremove',
-    aspectRatio: '4 / 5',
-    checker: true,
-  },
-  {
-    src: '/home/gallery/model.webp',
-    alt: 'Studio portrait under gel lighting upscaled 4× with Pixelify',
-    title: 'Gel Lighting',
-    meta: 'Vitality · 4×',
-    tag: 'Upscaled',
-    category: 'upscaler',
-    aspectRatio: '3 / 4',
-    position: 'center 16%',
-  },
-  {
-    src: '/home/gallery/car_japan.webp',
-    alt: 'Japanese sports car photographed at night and upscaled 4× with Pixelify',
-    title: 'Night Street Drive',
-    meta: 'Pixel-Dance · 4×',
-    tag: 'Upscaled',
-    category: 'upscaler',
-    aspectRatio: '16 / 10',
-    position: 'center 52%',
-  },
-  {
-    src: '/home/gallery/model2-cutout.webp',
-    alt: 'Studio fashion model cutout on transparent background by Pixelify',
-    title: 'Studio Model',
-    meta: 'Diablo · alpha matte',
-    tag: 'Cutout',
-    category: 'bgremove',
-    aspectRatio: '3 / 4',
-    checker: true,
-  },
-  {
-    src: '/home/gallery/onset.webp',
-    alt: 'Cinematographer and crew on set upscaled 4× with Pixelify',
-    title: 'On Set Cinema',
-    meta: 'Pixel-Dance · 4×',
-    tag: 'Upscaled',
-    category: 'upscaler',
-    aspectRatio: '3 / 4',
-    position: 'center 30%',
-  },
-  {
-    src: '/home/gallery/bruce_lee-cutout.webp',
-    alt: 'Martial arts action still cut out on transparent background',
-    title: 'Martial Arts Still',
-    meta: 'Diablo · alpha matte',
-    tag: 'Cutout',
-    category: 'bgremove',
-    aspectRatio: '16 / 11',
-    checker: true,
-  },
-  {
-    src: '/home/gallery/last_of_us.webp',
-    alt: 'Cinematic character frame upscaled 4× with Pixelify',
-    title: 'Gaming Frame',
-    meta: 'Pixel-Dance · 4×',
-    tag: 'Upscaled',
-    category: 'upscaler',
-    aspectRatio: '3 / 4.4',
-  },
-  {
-    src: '/home/gallery/st-cutout.webp',
-    alt: 'Stranger Things sci-fi character ensemble cutout on transparent background',
-    title: 'Sci-Fi Character',
-    meta: 'Diablo · alpha matte',
-    tag: 'Cutout',
-    category: 'bgremove',
-    aspectRatio: '3 / 4',
-    checker: true,
-  },
-  {
-    src: '/home/gallery/anime.webp',
-    alt: 'Anime character art upscaled 4× with Pixelify',
-    title: 'Anime Character',
-    meta: 'Alpha-Satoru · 4×',
-    tag: 'Upscaled',
-    category: 'upscaler',
-    aspectRatio: '3 / 4',
-  },
-  {
-    src: '/home/gallery/meme_cat.webp',
-    alt: 'Fine animal fur detail photo upscaled 4× with Pixelify',
-    title: 'Animal Texture',
-    meta: 'Pixel-Dance · 4×',
-    tag: 'Upscaled',
-    category: 'upscaler',
-    aspectRatio: '16 / 11',
-    position: 'center 30%',
-  },
-  {
-    src: '/home/gallery/bd-cutout.webp',
-    alt: 'Film hero action still cutout on transparent background',
-    title: 'Action Still',
-    meta: 'Chopper · alpha matte',
-    tag: 'Cutout',
-    category: 'bgremove',
-    aspectRatio: '16 / 11',
-    checker: true,
-  },
-  {
-    src: '/home/gallery/old_photo2.webp',
-    alt: 'Historic portrait photo restored and upscaled 4× with Pixelify',
-    title: 'Historic Portrait',
-    meta: 'Alpha-Satoru · 4×',
-    tag: 'Upscaled',
-    category: 'upscaler',
-    aspectRatio: '3 / 4',
-  },
-  {
-    src: '/home/gallery/anime2.webp',
-    alt: 'Detailed digital illustration enhanced 4× with Pixelify',
-    title: 'Digital Illustration',
-    meta: 'Vitality · 4×',
-    tag: 'Upscaled',
-    category: 'upscaler',
-    aspectRatio: '3 / 3.8',
-  },
-  {
-    src: '/home/gallery/dark-cutout.webp',
-    alt: 'Dark sci-fi character cutout on transparent background by Pixelify',
-    title: 'Dark Cinematic',
-    meta: 'Diablo · alpha matte',
-    tag: 'Cutout',
-    category: 'bgremove',
-    aspectRatio: '16 / 12.5',
-    checker: true,
-  },
-];
+function getTagClass(tag: GalleryTag): string {
+  switch (tag) {
+    case 'Cutout':
+      return 'fh-gallery-tag fh-gallery-tag--cutout';
+    case 'Removed':
+      return 'fh-gallery-tag fh-gallery-tag--removed';
+    case 'Enhanced':
+      return 'fh-gallery-tag fh-gallery-tag--enhanced';
+    case 'Colorized':
+      return 'fh-gallery-tag fh-gallery-tag--colorized';
+    default:
+      return 'fh-gallery-tag';
+  }
+}
 
 /** Framer-style results gallery with on-device AI renders. */
 export function ResultsGallery() {
   const { t } = useTranslation();
-  const [activeTab, setActiveTab] = useState<'all' | 'bgremove' | 'upscaler'>('all');
+  const [activeTab, setActiveTab] = useState<TabKey>('all');
+  const [peekingSrc, setPeekingSrc] = useState<string | null>(null);
 
-  const filteredResults = activeTab === 'all'
-    ? RESULTS
-    : RESULTS.filter((item) => item.category === activeTab);
+  const countFor = (cat: GalleryCategory) =>
+    RESULTS.filter((r) => r.category === cat).length;
+
+  const filteredResults =
+    activeTab === 'all'
+      ? RESULTS
+      : RESULTS.filter((item) => item.category === activeTab);
+
+  const handleTabChange = (tab: TabKey) => {
+    setActiveTab(tab);
+    setPeekingSrc(null);
+  };
+
+  const tabs: Array<{ key: TabKey; label: string; count: number; activeClass: string }> = [
+    {
+      key: 'all',
+      label: t.resultsGallery?.tabs?.all || 'All Work',
+      count: RESULTS.length,
+      activeClass: 'bg-[#0099ff] text-white shadow-[0_0_18px_rgba(0,153,255,0.4)]',
+    },
+    {
+      key: 'bgremove',
+      label: t.resultsGallery?.tabs?.cutouts || 'Cutouts · BG Remover',
+      count: countFor('bgremove'),
+      activeClass: 'bg-emerald-500 text-white shadow-[0_0_18px_rgba(16,185,129,0.4)]',
+    },
+    {
+      key: 'upscaler',
+      label: t.resultsGallery?.tabs?.upscaler || 'AI Upscaler · 8× Detail',
+      count: countFor('upscaler'),
+      activeClass: 'bg-[#0099ff] text-white shadow-[0_0_18px_rgba(0,153,255,0.4)]',
+    },
+    {
+      key: 'object_remover',
+      label: t.resultsGallery?.tabs?.objectRemover || 'Object Remover',
+      count: countFor('object_remover'),
+      activeClass: 'bg-cyan-500 text-white shadow-[0_0_18px_rgba(6,182,212,0.4)]',
+    },
+    {
+      key: 'face_enhancer',
+      label: t.resultsGallery?.tabs?.faceEnhancer || 'Face Enhancer',
+      count: countFor('face_enhancer'),
+      activeClass: 'bg-[#6a4cf5] text-white shadow-[0_0_18px_rgba(106,76,245,0.45)]',
+    },
+    {
+      key: 'colorizer',
+      label: t.resultsGallery?.tabs?.photoColorizer || 'Photo Colorizer',
+      count: countFor('colorizer'),
+      activeClass: 'bg-[#d44df0] text-white shadow-[0_0_18px_rgba(212,77,240,0.45)]',
+    },
+  ];
+
+  const isSingle = activeTab !== 'all' && filteredResults.length === 1;
+  const beforeLabel = t.resultsGallery?.tags?.before || 'Before';
+
+  const renderCard = (item: GalleryItem) => {
+    const hasCompare = Boolean(item.beforeSrc);
+    const isPeeking = hasCompare && peekingSrc === item.src;
+
+    return (
+      <div
+        key={item.src}
+        className={`fh-gallery-item${item.checker ? ' fh-gallery-checker' : ''}${
+          hasCompare ? ' fh-gallery-item--compare' : ''
+        }`}
+        style={{ aspectRatio: item.aspectRatio }}
+        data-peek={isPeeking ? 'true' : undefined}
+        tabIndex={hasCompare ? 0 : undefined}
+        role={hasCompare ? 'button' : undefined}
+        aria-label={hasCompare ? `${item.title} — hover or tap to view original` : undefined}
+        aria-pressed={hasCompare ? isPeeking : undefined}
+        onClick={
+          hasCompare
+            ? () => setPeekingSrc((prev) => (prev === item.src ? null : item.src))
+            : undefined
+        }
+        onKeyDown={
+          hasCompare
+            ? (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setPeekingSrc((prev) => (prev === item.src ? null : item.src));
+                }
+              }
+            : undefined
+        }
+      >
+        <img
+          src={item.src}
+          alt={item.alt}
+          loading="lazy"
+          decoding="async"
+          className={hasCompare ? 'fh-gallery-after-img' : undefined}
+          style={item.position ? { objectPosition: item.position } : undefined}
+        />
+
+        {hasCompare && item.beforeSrc && (
+          <>
+            <img
+              src={item.beforeSrc}
+              alt={`${item.title} original before ${item.meta.split(' · ')[0]}`}
+              loading="lazy"
+              decoding="async"
+              className="fh-gallery-before-img"
+              style={item.position ? { objectPosition: item.position } : undefined}
+            />
+            <span className="fh-gallery-before-pill" aria-hidden="true">
+              {beforeLabel}
+            </span>
+          </>
+        )}
+
+        <div className="fh-gallery-label">
+          <div>
+            <strong>{item.title}</strong>
+            <span>{item.meta}</span>
+          </div>
+          <span className={getTagClass(item.tag)}>{getTagLabel(item.tag, t)}</span>
+        </div>
+      </div>
+    );
+  };
 
   return (
-    <section className="fh-section fh-gallery" id="gallery">
+    <section
+      className={`fh-section fh-gallery${activeTab === 'all' ? ' fh-gallery--wall' : ''}`}
+      id="gallery"
+    >
       <div className="fh-container" style={{ maxWidth: '1280px' }}>
         <Reveal className="fh-section-header">
           <div className="fh-section-header-copy">
@@ -209,69 +191,39 @@ export function ResultsGallery() {
 
         {/* Filter Navigation Tabs */}
         <div className="flex items-center justify-center gap-2 mb-10 flex-wrap">
-          <button
-            type="button"
-            onClick={() => setActiveTab('all')}
-            className={`px-4 py-2 rounded-full text-xs font-medium transition-all cursor-pointer ${
-              activeTab === 'all'
-                ? 'bg-[#0099ff] text-white shadow-[0_0_18px_rgba(0,153,255,0.4)]'
-                : 'bg-white/[0.04] text-white/70 hover:bg-white/[0.08] hover:text-white border border-white/10'
-            }`}
-          >
-            {t.resultsGallery?.tabs?.all || 'All Work'} <span className="opacity-60 ml-1">({RESULTS.length})</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('bgremove')}
-            className={`px-4 py-2 rounded-full text-xs font-medium transition-all cursor-pointer ${
-              activeTab === 'bgremove'
-                ? 'bg-emerald-500 text-white shadow-[0_0_18px_rgba(16,185,129,0.4)]'
-                : 'bg-white/[0.04] text-white/70 hover:bg-white/[0.08] hover:text-white border border-white/10'
-            }`}
-          >
-            {t.resultsGallery?.tabs?.cutouts || 'Cutouts · BG Remover'} <span className="opacity-60 ml-1">({RESULTS.filter((r) => r.category === 'bgremove').length})</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('upscaler')}
-            className={`px-4 py-2 rounded-full text-xs font-medium transition-all cursor-pointer ${
-              activeTab === 'upscaler'
-                ? 'bg-[#0099ff] text-white shadow-[0_0_18px_rgba(0,153,255,0.4)]'
-                : 'bg-white/[0.04] text-white/70 hover:bg-white/[0.08] hover:text-white border border-white/10'
-            }`}
-          >
-            {t.resultsGallery?.tabs?.upscaler || 'AI Upscaler · 8× Detail'} <span className="opacity-60 ml-1">({RESULTS.filter((r) => r.category === 'upscaler').length})</span>
-          </button>
-        </div>
-
-        <div className="fh-gallery-masonry" key={activeTab}>
-          {filteredResults.map((item) => (
-            <div
-              key={item.src}
-              className={`fh-gallery-item ${item.checker ? 'fh-gallery-checker' : ''}`}
-              style={{
-                aspectRatio: item.aspectRatio,
-              }}
+          {tabs.map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => handleTabChange(tab.key)}
+              className={`px-4 py-2 rounded-full text-xs font-medium transition-colors duration-200 cursor-pointer ${
+                activeTab === tab.key
+                  ? tab.activeClass
+                  : 'bg-white/[0.04] text-white/70 hover:bg-white/[0.08] hover:text-white border border-white/10'
+              }`}
             >
-              <img
-                src={item.src}
-                alt={item.alt}
-                loading="lazy"
-                style={item.position ? { objectPosition: item.position } : undefined}
-              />
-              <div className="fh-gallery-label">
-                <div>
-                  <strong>{item.title}</strong>
-                  <span>{item.meta}</span>
-                </div>
-                <span className={`fh-gallery-tag ${item.tag === 'Cutout' ? 'fh-gallery-tag--cutout' : ''}`}>
-                  {item.tag === 'Cutout' ? (t.resultsGallery?.tags?.cutout || 'Cutout') : (t.resultsGallery?.tags?.upscaled || 'Upscaled')}
-                </span>
-              </div>
-            </div>
+              {tab.label} <span className="opacity-60 ml-1">({tab.count})</span>
+            </button>
           ))}
         </div>
       </div>
+
+      {activeTab === 'all' ? (
+        <AmbientPosterWall rows={WALL_ROWS} />
+      ) : (
+        <div className="fh-container" style={{ maxWidth: '1280px' }}>
+          <div
+            className={
+              isSingle
+                ? 'fh-gallery-masonry fh-gallery-masonry--single'
+                : 'fh-gallery-masonry'
+            }
+            key={activeTab}
+          >
+            {filteredResults.map(renderCard)}
+          </div>
+        </div>
+      )}
     </section>
   );
 }

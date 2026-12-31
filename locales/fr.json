@@ -376,7 +376,7 @@
     "sample3Tag": "Nature"
   },
   "footer": {
-    "slogan": "Passez à la vitesse supérieure",
+    "slogan": "Respirez, vos pixels\nrestent avec vous.",
     "feedbackTitle": "Retours & Contact",
     "feedbackDesc": "Une suggestion ou un problème ? Contactez-nous",
     "productCol": "Produit",
@@ -836,7 +836,10 @@
       "upscaler": "Upscaler",
       "bg": "Suppresseur d'arrière-plan",
       "models": "Modèles",
-      "gallery": "Galerie"
+      "gallery": "Galerie",
+      "objectRemover": "Suppresseur d’objets",
+      "faceEnhancer": "Améliorateur visage",
+      "photoColorizer": "Coloriseur photo"
     },
     "railNote": {
       "title": "Sur l'appareil",
@@ -855,7 +858,7 @@
       },
       "models": {
         "title": "Modèles",
-        "sub": "5 modèles, sur l'appareil"
+        "sub": "8 modèles, sur l’appareil"
       },
       "gallery": {
         "title": "Galerie",
@@ -872,6 +875,18 @@
       "upscale": {
         "title": "Upscale",
         "sub": "Résolution IA et détails"
+      },
+      "objectRemover": {
+        "title": "Suppresseur d’objets",
+        "sub": "Masque et comblement"
+      },
+      "faceEnhancer": {
+        "title": "Améliorateur visage",
+        "sub": "Restauration et netteté"
+      },
+      "photoColorizer": {
+        "title": "Coloriseur photo",
+        "sub": "Couleur et ton IA"
       }
     },
     "reset": "Réinitialiser",
@@ -899,7 +914,14 @@
     "edgeFeather": "Adoucissement des contours",
     "sharpness": "Netteté",
     "denoise": "Débruitage",
-    "matteContrast": "Contraste du masque"
+    "matteContrast": "Contraste du masque",
+    "pagesLabel": "Pages",
+    "maskFeather": "Contour du pinceau",
+    "inpaintBlend": "Fusion du comblement",
+    "restoreStrength": "Intensité de restauration",
+    "detailSharpness": "Netteté des détails",
+    "colorStrength": "Intensité couleur",
+    "saturation": "Saturation"
   },
   "workflowSection": {
     "toolsEyebrow": "Outils de post-traitement",
@@ -1041,6 +1063,35 @@
       "processed": "3 sur 3 traités en parallèle",
       "telemetry": "100 % sur l'appareil · Zéro file",
       "foot": "Détourage par lot"
+    },
+    "objectRemoverCard": {
+      "eyebrow": "Eren · Comblement",
+      "statusRemoved": "Effacé",
+      "statusOriginal": "Original",
+      "beforeBtn": "Original",
+      "afterBtn": "Supprimé",
+      "meta": "0px trace · local",
+      "title": "Effacez les distractions",
+      "copy": "Brossez personnes, logos ou objets et Eren reconstruit l’arrière-plan avec une texture cohérente dans votre onglet.",
+      "foot": "Suppresseur d’objets"
+    },
+    "faceEnhancerCard": {
+      "eyebrow": "Visage · Alignement auto",
+      "badge": "3 visages · Visage",
+      "afterBtn": "Restauré · Voir avant",
+      "beforeBtn": "Avant · Restaurer",
+      "meta": "Alignement auto · Peau naturelle",
+      "title": "Redonnez de la netteté aux visages flous",
+      "copy": "La détection automatique repère chaque portrait et Visage restaure regard, lumière et grain de peau naturel.",
+      "foot": "Améliorateur visage"
+    },
+    "colorizerCard": {
+      "beforeLabel": "N&B",
+      "afterLabel": "Colorisée · Mjolnir",
+      "meta": "Luma → Chroma · Local",
+      "title": "Donnez des couleurs vivantes aux photos N&B",
+      "copy": "Glissez le curseur pour voir Mjolnir transformer le monochrome en couleurs équilibrées tout en gardant le grain d’origine.",
+      "foot": "Coloriseur photo"
     }
   },
   "resultsGallery": {
@@ -1050,11 +1101,18 @@
     "tabs": {
       "all": "Tous les travaux",
       "cutouts": "Détourages · Suppresseur de fond",
-      "upscaler": "Upscaler IA · Détail 8×"
+      "upscaler": "Upscaler IA · Détail 8×",
+      "objectRemover": "Suppresseur d’objets",
+      "faceEnhancer": "Améliorateur de visage",
+      "photoColorizer": "Coloriseur photo"
     },
     "tags": {
       "cutout": "Détourage",
-      "upscaled": "Agrandie"
+      "upscaled": "Agrandie",
+      "removed": "Supprimé",
+      "enhanced": "Amélioré",
+      "colorized": "Colorisée",
+      "before": "Avant"
     }
   },
   "truckHero": {
@@ -1130,6 +1188,21 @@
         "name": "Archive vintage",
         "tag": "Upscale",
         "description": "Restauration naturelle de portraits, atténuation du grain argentique et des artefacts de compression."
+      },
+      "objectRemover": {
+        "name": "Image épurée",
+        "tag": "Suppresseur d’objets",
+        "description": "Effacez les éléments gênants et comblez la scène localement sans trace."
+      },
+      "faceEnhancer": {
+        "name": "Restauration portrait",
+        "tag": "Améliorateur visage",
+        "description": "Retrouvez la finesse des traits, la texture de la peau et la netteté sur l’appareil."
+      },
+      "colorizer": {
+        "name": "Couleur vive",
+        "tag": "Coloriseur",
+        "description": "Donnez vie aux images monochromes avec une colorisation IA naturelle et équilibrée."
       }
     }
   },

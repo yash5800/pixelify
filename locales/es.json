@@ -376,7 +376,7 @@
     "sample3Tag": "Naturaleza"
   },
   "footer": {
-    "slogan": "Experimenta el despegue",
+    "slogan": "Tranquilo, tus píxeles\nse quedan contigo.",
     "feedbackTitle": "Comparte tu opinión y contacto",
     "feedbackDesc": "¿Sugerencias o dudas? Escríbenos",
     "productCol": "Producto",
@@ -836,7 +836,10 @@
       "upscaler": "Escalador",
       "bg": "Eliminador de fondo",
       "models": "Modelos",
-      "gallery": "Galería"
+      "gallery": "Galería",
+      "objectRemover": "Eliminador de objetos",
+      "faceEnhancer": "Mejorador facial",
+      "photoColorizer": "Colorizador de fotos"
     },
     "railNote": {
       "title": "En el dispositivo",
@@ -855,7 +858,7 @@
       },
       "models": {
         "title": "Modelos",
-        "sub": "5 modelos, en el dispositivo"
+        "sub": "8 modelos, en el dispositivo"
       },
       "gallery": {
         "title": "Galería",
@@ -872,6 +875,18 @@
       "upscale": {
         "title": "Escalar",
         "sub": "Resolución y detalles IA"
+      },
+      "objectRemover": {
+        "title": "Eliminador de objetos",
+        "sub": "Máscara y relleno IA"
+      },
+      "faceEnhancer": {
+        "title": "Mejorador facial",
+        "sub": "Restauración y claridad"
+      },
+      "photoColorizer": {
+        "title": "Colorizador de fotos",
+        "sub": "Color y tono IA"
       }
     },
     "reset": "Restablecer",
@@ -899,7 +914,14 @@
     "edgeFeather": "Desvanecimiento de bordes",
     "sharpness": "Nitidez",
     "denoise": "Reducción de ruido",
-    "matteContrast": "Contraste de máscara"
+    "matteContrast": "Contraste de máscara",
+    "pagesLabel": "Páginas",
+    "maskFeather": "Suavizado de pincel",
+    "inpaintBlend": "Mezcla de relleno",
+    "restoreStrength": "Intensidad de restauración",
+    "detailSharpness": "Nitidez de detalle",
+    "colorStrength": "Intensidad de color",
+    "saturation": "Saturación"
   },
   "workflowSection": {
     "toolsEyebrow": "Herramientas de postprocesamiento",
@@ -1041,6 +1063,35 @@
       "processed": "3 de 3 procesados en paralelo",
       "telemetry": "100% en el dispositivo · Cero colas",
       "foot": "Recorte por lotes"
+    },
+    "objectRemoverCard": {
+      "eyebrow": "Eren · Relleno",
+      "statusRemoved": "Limpio",
+      "statusOriginal": "Original",
+      "beforeBtn": "Original",
+      "afterBtn": "Eliminado",
+      "meta": "0px unión · local",
+      "title": "Borra distracciones sin rastro",
+      "copy": "Pasa el pincel sobre personas, logos u objetos y Eren reconstruye el fondo con textura coherente dentro de tu navegador.",
+      "foot": "Eliminador de objetos"
+    },
+    "faceEnhancerCard": {
+      "eyebrow": "Visage · Autoalineado",
+      "badge": "3 rostros · Visage",
+      "afterBtn": "Restaurado · Ver antes",
+      "beforeBtn": "Antes · Restaurar",
+      "meta": "Autoalineado · Piel natural",
+      "title": "Devuelve el enfoque a rostros borrosos",
+      "copy": "La detección automática localiza cada retrato y Visage restaura mirada, luz y textura natural de la piel.",
+      "foot": "Mejorador facial"
+    },
+    "colorizerCard": {
+      "beforeLabel": "B/N",
+      "afterLabel": "Colorizada · Mjolnir",
+      "meta": "Luma → Croma · Local",
+      "title": "Da color natural a fotos en blanco y negro",
+      "copy": "Arrastra el divisor para ver cómo Mjolnir añade color equilibrado preservando el grano y contraste originales.",
+      "foot": "Colorizador de fotos"
     }
   },
   "resultsGallery": {
@@ -1050,11 +1101,18 @@
     "tabs": {
       "all": "Todos los trabajos",
       "cutouts": "Recortes · Eliminador de fondo",
-      "upscaler": "Escalador IA · Detalle 8×"
+      "upscaler": "Escalador IA · Detalle 8×",
+      "objectRemover": "Eliminador de objetos",
+      "faceEnhancer": "Mejorador facial",
+      "photoColorizer": "Colorizador de fotos"
     },
     "tags": {
       "cutout": "Recorte",
-      "upscaled": "Escalado"
+      "upscaled": "Escalado",
+      "removed": "Eliminado",
+      "enhanced": "Mejorado",
+      "colorized": "Colorizada",
+      "before": "Antes"
     }
   },
   "truckHero": {
@@ -1130,6 +1188,21 @@
         "name": "Archivo vintage",
         "tag": "Escalado",
         "description": "Restauración natural de retratos, limpiando el grano de película y artefactos de compresión."
+      },
+      "objectRemover": {
+        "name": "Escena limpia",
+        "tag": "Eliminador de objetos",
+        "description": "Borra elementos que distraen y rellena la escena sin costuras en tu dispositivo."
+      },
+      "faceEnhancer": {
+        "name": "Restaurar retrato",
+        "tag": "Mejorador facial",
+        "description": "Recupera detalles faciales nítidos, textura natural de la piel y claridad localmente."
+      },
+      "colorizer": {
+        "name": "Color vivo",
+        "tag": "Colorizador",
+        "description": "Da vida a escenas en blanco y negro con colorización IA natural y equilibrada."
       }
     }
   },

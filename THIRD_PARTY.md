@@ -102,3 +102,18 @@ carry with the closest catalog family (see `FONT_SUBSTITUTIONS` in
 system emoji font (`Noto Color Emoji`), which is intentionally excluded
 from `fontDependencies`. Per-family license texts remain available from
 Google Fonts for the exact families in use.
+
+## Showcase & Demo Sample Imagery — Collective Attribution
+
+Gallery, demo and landing-page sample images under `public/home/` (and
+tool-specific sample folders) include stills, artwork, portraits, animated
+frames, promotional visuals and photography originating from the film,
+television and streaming, animation, gaming, sports, fashion and photography
+industries, along with archival and stock collections.
+
+All copyrights, trademarks, characters and likenesses remain the property of
+their respective studios, creators, photographers, athletes, brands and rights
+holders, credited collectively here and on `/terms/#sample-credits`. Pixelify
+claims no ownership or endorsement and uses these samples solely to
+demonstrate its on-device AI tools. Rights holders seeking removal or
+specific attribution may reach out through `/contact/`.

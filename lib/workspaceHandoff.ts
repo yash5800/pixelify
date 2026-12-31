@@ -100,17 +100,20 @@ export async function stageHandoff(
   }
 }
 
-/** Short-lived cache of recently taken handoffs so React 18 StrictMode's
- *  double effect invocation in dev mode resolves the same blob instead of
- *  showing "Could not restore handoff image". */
+/** Short-lived cache of recently taken handoffs and in-flight reads so React 18
+ *  StrictMode's double effect invocation in dev mode resolves the exact same blob
+ *  instead of deleting it in invocation #1 and returning null to invocation #2. */
 const RECENT_TAKEN_TTL_MS = 15_000;
 const recentTakenHandoffs = new Map<
   string,
   { blob: Blob; name: string; type: string; takenAt: number }
 >();
+const inFlightHandoffs = new Map<
+  string,
+  Promise<{ blob: Blob; name: string; type: string } | null>
+>();
 
-/** Removes and returns a staged result (safe under StrictMode double-mount). */
-export async function takeHandoff(
+async function readAndDeleteHandoff(
   token: string
 ): Promise<{ blob: Blob; name: string; type: string } | null> {
   const now = Date.now();
@@ -152,6 +155,19 @@ export async function takeHandoff(
   } finally {
     db.close();
   }
+}
+
+/** Removes and returns a staged result (safe under StrictMode double-mount). */
+export function takeHandoff(
+  token: string
+): Promise<{ blob: Blob; name: string; type: string } | null> {
+  const existing = inFlightHandoffs.get(token);
+  if (existing) return existing;
+  const promise = readAndDeleteHandoff(token).finally(() => {
+    inFlightHandoffs.delete(token);
+  });
+  inFlightHandoffs.set(token, promise);
+  return promise;
 }
 
 /** True when a workspace supports receiving a handed-off image on mount. */

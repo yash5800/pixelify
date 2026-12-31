@@ -376,7 +376,7 @@
     "sample3Tag": "自然"
   },
   "footer": {
-    "slogan": "次世代の画像体験をあなたの手元に",
+    "slogan": "安心して。あなたのピクセルは\nいつもあなたの手元に。",
     "feedbackTitle": "ご意見・お問い合わせ",
     "feedbackDesc": "改善のご要望や不具合報告などお気軽にご連絡ください",
     "productCol": "プロダクト",
@@ -836,7 +836,10 @@
       "upscaler": "アップスケーラー",
       "bg": "背景削除",
       "models": "モデル一覧",
-      "gallery": "ギャラリー"
+      "gallery": "ギャラリー",
+      "objectRemover": "オブジェクト消去",
+      "faceEnhancer": "顔高画質化",
+      "photoColorizer": "写真カラー化"
     },
     "railNote": {
       "title": "オンデバイス処理",
@@ -855,7 +858,7 @@
       },
       "models": {
         "title": "モデル",
-        "sub": "5種類のオンデバイスモデル"
+        "sub": "8種類のオンデバイスモデル"
       },
       "gallery": {
         "title": "ギャラリー",
@@ -872,6 +875,18 @@
       "upscale": {
         "title": "アップスケール",
         "sub": "AI解像度とディテール"
+      },
+      "objectRemover": {
+        "title": "オブジェクト消去",
+        "sub": "マスクと補完生成"
+      },
+      "faceEnhancer": {
+        "title": "顔高画質化",
+        "sub": "顔復元と鮮明度"
+      },
+      "photoColorizer": {
+        "title": "写真カラー化",
+        "sub": "AIカラーと階調"
       }
     },
     "reset": "リセット",
@@ -899,7 +914,14 @@
     "edgeFeather": "境界線のぼかし",
     "sharpness": "シャープネス",
     "denoise": "ノイズ除去",
-    "matteContrast": "マットコントラスト"
+    "matteContrast": "マットコントラスト",
+    "pagesLabel": "ページ",
+    "maskFeather": "ブラシぼかし",
+    "inpaintBlend": "補完ブレンド",
+    "restoreStrength": "復元強度",
+    "detailSharpness": "ディテール鮮明度",
+    "colorStrength": "カラー強度",
+    "saturation": "彩度"
   },
   "workflowSection": {
     "toolsEyebrow": "後処理スタジオツール",
@@ -1041,6 +1063,35 @@
       "processed": "3件を並列処理完了",
       "telemetry": "100% オンデバイス · 待機列ゼロ",
       "foot": "バッチ切り抜き"
+    },
+    "objectRemoverCard": {
+      "eyebrow": "Eren · 補完",
+      "statusRemoved": "消去済",
+      "statusOriginal": "元画像",
+      "beforeBtn": "元画像",
+      "afterBtn": "消去後",
+      "meta": "境界自然 · ローカル",
+      "title": "不要なものを自然に消去",
+      "copy": "人物やロゴ、映り込みをなぞるだけで、Eren がブラウザ内で背景を自然に補完します。",
+      "foot": "オブジェクト消去"
+    },
+    "faceEnhancerCard": {
+      "eyebrow": "Visage · 自動整列",
+      "badge": "3人検出 · Visage",
+      "afterBtn": "復元後 · 処理前を見る",
+      "beforeBtn": "処理前 · 復元する",
+      "meta": "自動整列 · 自然な肌質",
+      "title": "ぼやけた顔をくっきり復元",
+      "copy": "自動顔検出がすべての人物を捉え、Visage が瞳・光・自然な肌の質感を蘇らせます。",
+      "foot": "顔高画質化"
+    },
+    "colorizerCard": {
+      "beforeLabel": "白黒",
+      "afterLabel": "カラー化 · Mjolnir",
+      "meta": "Luma → Chroma · 端末内",
+      "title": "モノクロ写真に自然な彩りを",
+      "copy": "スライダーを動かして、粒子とコントラストを残したまま Mjolnir が色付ける様子を確認できます。",
+      "foot": "写真カラー化"
     }
   },
   "resultsGallery": {
@@ -1050,11 +1101,18 @@
     "tabs": {
       "all": "すべての作品",
       "cutouts": "切り抜き · 背景削除",
-      "upscaler": "AIアップスケーラー · 8×ディテール"
+      "upscaler": "AIアップスケーラー · 8×ディテール",
+      "objectRemover": "オブジェクト消去",
+      "faceEnhancer": "顔高画質化",
+      "photoColorizer": "写真カラー化"
     },
     "tags": {
       "cutout": "切り抜き",
-      "upscaled": "アップスケール"
+      "upscaled": "アップスケール",
+      "removed": "消去済み",
+      "enhanced": "高画質化",
+      "colorized": "カラー化",
+      "before": "処理前"
     }
   },
   "truckHero": {
@@ -1130,6 +1188,21 @@
         "name": "ヴィンテージアーカイブ",
         "tag": "アップスケール",
         "description": "フィルム粒子や圧縮ノイズを自然に補正するポートレート復元。"
+      },
+      "objectRemover": {
+        "name": "クリーンフレーム",
+        "tag": "オブジェクト消去",
+        "description": "不要なものをなぞって消し、端末内で背景を自然に補完します。"
+      },
+      "faceEnhancer": {
+        "name": "ポートレート復元",
+        "tag": "顔高画質化",
+        "description": "顔のディテール、肌の質感、自然なシャープさをローカルで復元します。"
+      },
+      "colorizer": {
+        "name": "鮮やかカラー",
+        "tag": "カラー化",
+        "description": "モノクロ画像を自然でバランスの良いAIカラー化で鮮やかによみがえらせます。"
       }
     }
   },

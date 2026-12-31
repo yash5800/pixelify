@@ -2254,6 +2254,308 @@
   color: #34d399;
 }
 
+.fh-gallery-tag--removed {
+  border-color: rgba(6, 182, 212, 0.38);
+  background: rgba(6, 182, 212, 0.14);
+  color: #22d3ee;
+}
+
+.fh-gallery-tag--enhanced {
+  border-color: rgba(106, 76, 245, 0.45);
+  background: rgba(106, 76, 245, 0.16);
+  color: #a78bfa;
+}
+
+.fh-gallery-tag--colorized {
+  border-color: rgba(212, 77, 240, 0.42);
+  background: rgba(212, 77, 240, 0.14);
+  color: #f0abfc;
+}
+
+/* Section seam when All Work wall is active: no border line, SVG arc flows seamlessly into PixelifyStory. */
+.fh-gallery--wall {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+/* Fade PixelifyStory's vignette softly at the very top edge so there is no dark horizontal step against #090909. */
+.fh-gallery--wall + .pixelify-story .pixelify-vignette {
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 22%, #000 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, #000 22%, #000 100%);
+}
+
+/* Single-item tab centering (e.g. Face Enhancer with 1 sample pair). */
+.fh-gallery-masonry--single {
+  column-count: 1 !important;
+  display: flex;
+  justify-content: center;
+}
+
+.fh-gallery-masonry--single .fh-gallery-item {
+  width: 100%;
+  max-width: 520px;
+  margin-bottom: 0;
+}
+
+/* Before/after hover reveal (3 new tool folders only).
+   Both layers share the exact same scale(1.035) and 0.7s var(--fh-ease)
+   as BG Remover / AI Upscaler so they zoom synchronously as one frame. */
+.fh-gallery-item--compare {
+  cursor: pointer;
+}
+
+.fh-gallery-item--compare:focus-visible {
+  outline: 2px solid var(--fh-blue);
+  outline-offset: 3px;
+}
+
+.fh-gallery-item--compare .fh-gallery-label {
+  z-index: 4;
+}
+
+.fh-gallery-item--compare::after {
+  z-index: 3;
+}
+
+.fh-gallery-item--compare .fh-gallery-after-img {
+  transform: scale(1);
+  transition: transform 0.7s var(--fh-ease), filter 0.4s ease;
+}
+
+.fh-gallery-before-img {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transform: scale(1);
+  pointer-events: none;
+  transition:
+    opacity 0.5s var(--fh-ease),
+    transform 0.7s var(--fh-ease),
+    filter 0.4s ease;
+}
+
+.fh-gallery-before-pill {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  z-index: 4;
+  padding: 4px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 999px;
+  background: rgba(10, 10, 12, 0.72);
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  backdrop-filter: blur(8px);
+  opacity: 0;
+  transform: translateY(-4px);
+  pointer-events: none;
+  transition:
+    opacity 0.35s var(--fh-ease),
+    transform 0.35s var(--fh-ease);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .fh-gallery-item--compare:hover .fh-gallery-after-img,
+  .fh-gallery-item--compare:hover .fh-gallery-before-img {
+    transform: scale(1.035);
+  }
+
+  .fh-gallery-item--compare:hover .fh-gallery-before-img {
+    opacity: 1;
+  }
+
+  .fh-gallery-item--compare:hover .fh-gallery-before-pill {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.fh-gallery-item--compare:focus-visible .fh-gallery-after-img,
+.fh-gallery-item--compare:focus-visible .fh-gallery-before-img,
+.fh-gallery-item--compare[data-peek='true'] .fh-gallery-after-img,
+.fh-gallery-item--compare[data-peek='true'] .fh-gallery-before-img {
+  transform: scale(1.035);
+}
+
+.fh-gallery-item--compare:focus-visible .fh-gallery-before-img,
+.fh-gallery-item--compare[data-peek='true'] .fh-gallery-before-img {
+  opacity: 1;
+}
+
+.fh-gallery-item--compare:focus-visible .fh-gallery-before-pill,
+.fh-gallery-item--compare[data-peek='true'] .fh-gallery-before-pill {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* --------------------------------------------------------------------------
+   4b. Netflix-style Tilted Synchronized Ambient Poster Wall (All Work)
+   -------------------------------------------------------------------------- */
+
+.fh-wall-outer {
+  position: relative;
+  width: 100%;
+}
+
+.fh-wall-viewport {
+  --fh-wall-card-h: clamp(188px, 18.5vw, 270px);
+  --fh-wall-gap: calc(var(--fh-wall-card-h) * 0.065);
+  position: relative;
+  width: 100vw;
+  height: clamp(720px, 78vw, 1180px);
+  margin-inline: calc(50% - 50vw);
+  overflow: hidden;
+  background: var(--fh-canvas);
+  user-select: none;
+  pointer-events: none;
+  cursor: default;
+}
+
+@media (max-width: 767px) {
+  .fh-wall-viewport {
+    --fh-wall-card-h: 170px;
+    height: 700px;
+  }
+}
+
+.fh-wall-stage {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max-content;
+  transform: translate(-50%, -50%) perspective(1400px) rotateX(8deg) rotateZ(-6deg);
+  transform-origin: center center;
+  will-change: transform;
+}
+
+.fh-wall-grid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fh-wall-gap);
+  width: max-content;
+}
+
+.fh-wall-row {
+  display: flex;
+  width: max-content;
+}
+
+/* Static staggered brick offsets (fractions of one card height). */
+.fh-wall-row--offset-0 { transform: translateX(0); }
+.fh-wall-row--offset-1 { transform: translateX(calc(var(--fh-wall-card-h) * -0.45)); }
+.fh-wall-row--offset-2 { transform: translateX(calc(var(--fh-wall-card-h) * -0.18)); }
+.fh-wall-row--offset-3 { transform: translateX(calc(var(--fh-wall-card-h) * -0.68)); }
+
+@keyframes fhWallRowScroll {
+  from {
+    transform: translate3d(16.666667%, 0, 0);
+  }
+  to {
+    transform: translate3d(-16.666667%, 0, 0);
+  }
+}
+
+/* Every row runs at exact identical px/s velocity (duration computed from its natural ratio sum). */
+.fh-wall-row-track {
+  display: flex;
+  width: max-content;
+  animation-name: fhWallRowScroll;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+
+.fh-wall-copy {
+  display: flex;
+  gap: var(--fh-wall-gap);
+  padding-right: var(--fh-wall-gap);
+  flex: none;
+}
+
+.fh-wall-card {
+  position: relative;
+  flex: none;
+  height: var(--fh-wall-card-h);
+  width: auto;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--fh-surface);
+}
+
+/* Explicit higher specificity so checkerboard is NEVER overridden by .fh-wall-card background. */
+.fh-wall-card.fh-gallery-checker {
+  background:
+    linear-gradient(45deg, #24242b 25%, transparent 25%, transparent 75%, #24242b 75%),
+    linear-gradient(45deg, #24242b 25%, #121216 25%, #121216 75%, #24242b 75%);
+  background-position: 0 0, 10px 10px;
+  background-size: 20px 20px;
+}
+
+.fh-wall-card img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.fh-wall-card--checker img {
+  padding: 8px 10px;
+  filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.65));
+}
+
+.fh-wall-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(9, 9, 9, 0.92) 0%, rgba(9, 9, 9, 0.14) 10%, rgba(9, 9, 9, 0) 20%, rgba(9, 9, 9, 0) 80%, rgba(9, 9, 9, 0.45) 93%, rgba(9, 9, 9, 0.94) 100%),
+    linear-gradient(90deg, rgba(9, 9, 9, 0.85) 0%, rgba(9, 9, 9, 0.14) 14%, rgba(9, 9, 9, 0) 28%, rgba(9, 9, 9, 0) 72%, rgba(9, 9, 9, 0.14) 86%, rgba(9, 9, 9, 0.85) 100%);
+  background-color: rgba(0, 0, 0, 0.20);
+}
+
+/* Single unified SVG curved bottom horizon divider + seamless downward bloom.
+   Overlaps the bottom edge of .fh-wall-viewport and extends downward into clean #090909 space. */
+.fh-wall-horizon {
+  --fh-horizon-h: clamp(110px, 5.4vw, 110px);
+  position: relative;
+  width: 100vw;
+  margin-inline: calc(50% - 50vw);
+  margin-top: calc(var(--fh-horizon-h) * -0.585);
+  height: var(--fh-horizon-h);
+  z-index: 3;
+  pointer-events: none;
+}
+
+.fh-wall-horizon-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fh-wall-row-track {
+    animation: none;
+    transform: translate3d(0, 0, 0);
+  }
+
+  .fh-gallery-item--compare .fh-gallery-after-img,
+  .fh-gallery-item--compare .fh-gallery-before-img,
+  .fh-gallery-before-pill {
+    transform: none !important;
+    transition: opacity 200ms ease;
+  }
+}
+
 /* --------------------------------------------------------------------------
    5. Proof / use cases
    -------------------------------------------------------------------------- */
@@ -3745,9 +4047,20 @@
   background: #141418;
 }
 
+.fh-gallery-panel a.fh-gallery-panel-wide {
+  grid-column: span 2;
+  aspect-ratio: 16 / 10;
+}
+
 .fh-gallery-panel a.fh-gallery-checker img {
   object-fit: contain;
   padding: 6px;
+}
+
+.fh-studio-frame--portrait {
+  max-width: 280px;
+  width: 100%;
+  margin-inline: auto;
 }
 
 .fh-gallery-panel img {

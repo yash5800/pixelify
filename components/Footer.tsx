@@ -68,13 +68,17 @@ export default function Footer({ onTabChange }: FooterProps) {
           {/* TOP SECTION: HEADLINE & LINK COLUMNS */}
           <div className="flex flex-col items-start justify-between gap-10 lg:flex-row lg:gap-12">
             {/* LEFT HEADLINE */}
-            <div className="max-w-sm flex flex-col gap-3 sm:gap-4">
-              <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight leading-tight">
-                {t.footer.slogan}
+            <div className="flex flex-col gap-3 sm:gap-4 shrink-0 max-w-full">
+              <h2 className="text-[clamp(1.05rem,4.6vw,1.875rem)] font-extrabold text-white tracking-tight leading-tight">
+                {t.footer.slogan.split('\n').map((line, index) => (
+                  <span key={index} className="block whitespace-nowrap">
+                    {line}
+                  </span>
+                ))}
               </h2>
 
               {/* CONTACT & FEEDBACK CALLOUT */}
-              <div className="pt-1 sm:pt-2">
+              <div className="pt-1 sm:pt-2 w-full max-w-sm">
                 <Link
                   href={getLangHref('/contact')}
                   className="group flex items-center justify-between gap-3 p-2.5 sm:p-3 rounded-xl border border-white/10 bg-white/[0.03] hover:bg-white/[0.08] hover:border-white/25 transition-all duration-300 shadow-sm hover:shadow-[0_0_20px_rgba(255,255,255,0.06)] max-w-sm"

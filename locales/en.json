@@ -376,7 +376,7 @@
     "sample3Tag": "Wildlife"
   },
   "footer": {
-    "slogan": "Experience liftoff",
+    "slogan": "Relax, your pixels\nstay right with you.",
     "feedbackTitle": "Share Feedback & Contact",
     "feedbackDesc": "Suggestions, issues or ideas? Reach out",
     "productCol": "Product",
@@ -836,7 +836,10 @@
       "upscaler": "Upscaler",
       "bg": "BG Remover",
       "models": "Models",
-      "gallery": "Gallery"
+      "gallery": "Gallery",
+      "objectRemover": "Object Remover",
+      "faceEnhancer": "Face Enhancer",
+      "photoColorizer": "Photo Colorizer"
     },
     "railNote": {
       "title": "On-device",
@@ -855,7 +858,7 @@
       },
       "models": {
         "title": "Models",
-        "sub": "5 models, on device"
+        "sub": "8 models, on device"
       },
       "gallery": {
         "title": "Gallery",
@@ -872,6 +875,18 @@
       "upscale": {
         "title": "Upscale",
         "sub": "AI resolution & details"
+      },
+      "objectRemover": {
+        "title": "Object Remover",
+        "sub": "Mask & inpaint fill"
+      },
+      "faceEnhancer": {
+        "title": "Face Enhancer",
+        "sub": "Face restore & clarity"
+      },
+      "photoColorizer": {
+        "title": "Photo Colorizer",
+        "sub": "AI chroma & tone"
       }
     },
     "reset": "Reset",
@@ -899,7 +914,14 @@
     "edgeFeather": "Edge feather",
     "sharpness": "Sharpness",
     "denoise": "Denoise",
-    "matteContrast": "Matte contrast"
+    "matteContrast": "Matte contrast",
+    "pagesLabel": "Pages",
+    "maskFeather": "Brush feather",
+    "inpaintBlend": "Inpaint blend",
+    "restoreStrength": "Restore strength",
+    "detailSharpness": "Detail sharpness",
+    "colorStrength": "Color strength",
+    "saturation": "Saturation"
   },
   "workflowSection": {
     "toolsEyebrow": "Post-Processing Tools",
@@ -1041,6 +1063,35 @@
       "processed": "3 of 3 processed in parallel",
       "telemetry": "100% On-Device · Zero Queue",
       "foot": "Batch Cutout"
+    },
+    "objectRemoverCard": {
+      "eyebrow": "Eren · Inpaint",
+      "statusRemoved": "Cleared",
+      "statusOriginal": "Original",
+      "beforeBtn": "Original",
+      "afterBtn": "Removed",
+      "meta": "0px seam · local",
+      "title": "Erase distractions cleanly",
+      "copy": "Brush over people, logos, or clutter and Eren refills the background cleanly with matching texture right inside your tab.",
+      "foot": "Object Remover"
+    },
+    "faceEnhancerCard": {
+      "eyebrow": "Visage · Auto-align",
+      "badge": "3 faces · Visage",
+      "afterBtn": "Restored · Tap for before",
+      "beforeBtn": "Before · Tap to restore",
+      "meta": "Auto-align · Natural skin",
+      "title": "Bring blurry faces back into focus",
+      "copy": "Automatic face detection finds every portrait in the frame and Visage restores crisp eyes, lighting, and skin texture.",
+      "foot": "Face Enhancer"
+    },
+    "colorizerCard": {
+      "beforeLabel": "B&W",
+      "afterLabel": "Colorized · Mjolnir",
+      "meta": "Luma → Chroma · On-device",
+      "title": "Give monochrome photos lifelike color",
+      "copy": "Drag the divider to watch Mjolnir turn black-and-white frames into balanced, natural color while keeping original grain and contrast.",
+      "foot": "Photo Colorizer"
     }
   },
   "resultsGallery": {
@@ -1050,11 +1101,18 @@
     "tabs": {
       "all": "All Work",
       "cutouts": "Cutouts · BG Remover",
-      "upscaler": "AI Upscaler · 8× Detail"
+      "upscaler": "AI Upscaler · 8× Detail",
+      "objectRemover": "Object Remover",
+      "faceEnhancer": "Face Enhancer",
+      "photoColorizer": "Photo Colorizer"
     },
     "tags": {
       "cutout": "Cutout",
-      "upscaled": "Upscaled"
+      "upscaled": "Upscaled",
+      "removed": "Removed",
+      "enhanced": "Enhanced",
+      "colorized": "Colorized",
+      "before": "Before"
     }
   },
   "truckHero": {
@@ -1130,6 +1188,21 @@
         "name": "Vintage Archive",
         "tag": "Upscale",
         "description": "Natural portrait restoration, cleaning film grain and compression artifacts."
+      },
+      "objectRemover": {
+        "name": "Clean Frame",
+        "tag": "Object Remover",
+        "description": "Paint out distracting items and refill the scene seamlessly on-device."
+      },
+      "faceEnhancer": {
+        "name": "Portrait Restore",
+        "tag": "Face Enhancer",
+        "description": "Recover crisp facial detail, skin texture, and natural sharpness locally."
+      },
+      "colorizer": {
+        "name": "Vivid Color",
+        "tag": "Colorizer",
+        "description": "Bring monochrome frames to life with balanced, natural AI colorization."
       }
     }
   },

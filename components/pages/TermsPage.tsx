@@ -13,6 +13,7 @@ const TOC = [
   { id: 'acceptable', label: 'Acceptable use' },
   { id: 'ai-output', label: 'AI output' },
   { id: 'ip', label: 'Intellectual property' },
+  { id: 'sample-credits', label: 'Sample imagery credits' },
   { id: 'disclaimers', label: 'Disclaimers' },
   { id: 'liability', label: 'Liability' },
   { id: 'changes', label: 'Changes & termination' },
@@ -27,7 +28,7 @@ export default function TermsPage({ onTabChange }: Props) {
       title="Terms of Service"
       description="The agreement covering your use of Pixelify. It is deliberately short and in plain
       language: use the tools, don't abuse them, and understand what an AI reconstruction is."
-      updated="Last updated: October 12, 2026"
+      updated="Last updated: December 30, 2026"
       toc={TOC}
       documentTitle="Terms of Service: Pixelify"
       metaDescription="Pixelify's terms of service: acceptable use, ownership of your images, AI output
@@ -142,7 +143,32 @@ export default function TermsPage({ onTabChange }: Props) {
         </P>
       </Section>
 
-      <Section id="disclaimers" num={7} title="Disclaimers">
+      <Section id="sample-credits" num={7} title="Sample imagery & third-party credits">
+        <P>
+          Showcase galleries, demo previews and landing pages across Pixelify feature sample
+          imagery — including stills, artwork, portraits, animated frames, promotional visuals and
+          photography — originating from the film, television and streaming, animation, gaming,
+          sports, fashion and photography industries, as well as historical archives and stock
+          collections.
+        </P>
+        <P>
+          We gratefully credit all respective studios, production houses, broadcasters, artists,
+          photographers, athletes, brands and rights holders collectively. All copyrights,
+          trademarks, characters and likenesses remain the property of their respective owners.
+          Pixelify is not affiliated with, sponsored by, or endorsed by any of them, and claims no
+          ownership over any third-party sample imagery.
+        </P>
+        <P>
+          These images are shown solely for illustrative demonstration of Pixelify&apos;s on-device
+          AI tools (background removal, upscaling, object removal, face enhancement and photo
+          colorization) and are not offered for redistribution or commercial reuse. If you are a
+          rights holder or creator and would like an image removed or given specific attribution,
+          please reach out via <a href="/contact/">Contact support</a> and we will address your
+          request promptly.
+        </P>
+      </Section>
+
+      <Section id="disclaimers" num={8} title="Disclaimers">
         <Callout title="The service is provided as-is">
           <p>
             To the maximum extent permitted by law, Pixelify is provided "as is" and "as available",
@@ -159,7 +185,7 @@ export default function TermsPage({ onTabChange }: Props) {
         </P>
       </Section>
 
-      <Section id="liability" num={8} title="Limitation of liability">
+      <Section id="liability" num={9} title="Limitation of liability">
         <P>
           To the maximum extent permitted by applicable law, neither Pixelify nor its contributors
           will be liable for any indirect, incidental, special, consequential or punitive damages,
@@ -178,7 +204,7 @@ export default function TermsPage({ onTabChange }: Props) {
         </P>
       </Section>
 
-      <Section id="changes" num={9} title="Changes & termination">
+      <Section id="changes" num={10} title="Changes & termination">
         <P>
           We may update these Terms from time to time. The current version always lives on this
           page with its date at the top; material changes will be announced on the products page
@@ -193,7 +219,7 @@ export default function TermsPage({ onTabChange }: Props) {
         </P>
       </Section>
 
-      <Section id="law" num={10} title="Governing law">
+      <Section id="law" num={11} title="Governing law">
         <P>
           Pixelify is used worldwide. These Terms are interpreted under general principles of
           contract law applicable to a free, globally available web service, without regard to
@@ -208,7 +234,7 @@ export default function TermsPage({ onTabChange }: Props) {
         </P>
       </Section>
 
-      <Section id="contact" num={11} title="Contact">
+      <Section id="contact" num={12} title="Contact">
         <P>
           Questions about these Terms, or anything about how the service works, can be sent directly
           through our contact page:
