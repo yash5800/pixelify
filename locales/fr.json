@@ -720,11 +720,11 @@
     "modelAlphaSatoruDesc": "Restauration dédiée aux visages pour les portraits.",
     "new": "Nouveau",
     "animeModelTag": "Anime",
-    "modelWinkyDetailedDesc": "Récupère les textures fines et les contours subtils.",
-    "modelWinkyFastDesc": "Reproduction fidèle des couleurs en 4×.",
-    "modelNomosWebphotoDesc": "Restaure les détails des photos web compressées en 4×.",
-    "modelRealesrAnimevideoDesc": "Garde les traits d'anime et de cellulo nets en 4×.",
-    "modelModernSpanimationDesc": "Agrandissement 2× doux pour les traits d'anime nets."
+    "modelChameleonUltraDesc": "Récupère les textures fines et les contours subtils.",
+    "modelChameleonDesc": "Reproduction fidèle des couleurs en 4×.",
+    "modelSamoNeoDesc": "Nettoie les photos web compressées en 4×.",
+    "modelAlphaEminaDesc": "Agrandissement net en 4× pour l'anime et le cellulo.",
+    "modelSylvieModernDesc": "Retouche douce en 2× pour des traits nets."
   },
   "modelLoading": {
     "downloadingTitle": "Téléchargement des modèles IA",

@@ -720,11 +720,11 @@
     "modelPixelDanceDesc": "대형 8K 인쇄를 위해 설계.",
     "modelAlphaSatoruDesc": "인물 사진을 위한 얼굴 중심 복원.",
     "new": "신규",
-    "modelWinkyDetailedDesc": "미세한 질감과 섬세한 윤곽을 복원.",
-    "modelWinkyFastDesc": "4배 확대에서 생생한 색상을 충실히 재현.",
-    "modelNomosWebphotoDesc": "압축된 웹 사진의 세부 묘사를 4배로 복원.",
-    "modelRealesrAnimevideoDesc": "애니메이션과 셀 아트의 선을 선명하게 4배 확대.",
-    "modelModernSpanimationDesc": "깔끔한 애니메이션 선화를 부드럽게 2배 확대."
+    "modelChameleonUltraDesc": "미세한 질감과 섬세한 윤곽을 복원.",
+    "modelChameleonDesc": "4배 확대에서 생생한 색상을 충실히 재현.",
+    "modelSamoNeoDesc": "압축된 웹 사진을 4배로 깨끗하게 정리.",
+    "modelAlphaEminaDesc": "애니메이션과 셀 아트를 선명하게 4배 업스케일.",
+    "modelSylvieModernDesc": "깔끔한 선화를 부드럽게 2배 다듬기."
   },
   "modelLoading": {
     "downloadingTitle": "AI 모델 다운로드 중",

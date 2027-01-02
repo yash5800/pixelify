@@ -720,11 +720,11 @@
     "modelAlphaSatoruDesc": "Restauração focada em rostos para retratos.",
     "new": "Novo",
     "animeModelTag": "Anime",
-    "modelWinkyDetailedDesc": "Recupera texturas finas e bordas sutis.",
-    "modelWinkyFastDesc": "Reprodução fiel das cores em 4×.",
-    "modelNomosWebphotoDesc": "Recupera detalhes em fotos web comprimidas em 4×.",
-    "modelRealesrAnimevideoDesc": "Mantém nítidos os traços de anime e cel em 4×.",
-    "modelModernSpanimationDesc": "Ampliação suave em 2× para linhas limpas de anime."
+    "modelChameleonUltraDesc": "Recupera texturas finas e bordas sutis.",
+    "modelChameleonDesc": "Reprodução fiel das cores em 4×.",
+    "modelSamoNeoDesc": "Limpa fotos web comprimidas em 4×.",
+    "modelAlphaEminaDesc": "Ampliação nítida em 4× para anime e arte cel.",
+    "modelSylvieModernDesc": "Polimento suave em 2× para linhas limpas."
   },
   "modelLoading": {
     "downloadingTitle": "Baixando modelos de IA",

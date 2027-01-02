@@ -3,11 +3,11 @@ export type ModelKey =
   | 'vitality'
   | 'pixel-dance'
   | 'alpha-satoru'
-  | 'winky-detailed'
-  | 'winky-fast'
-  | 'nomos-webphoto'
-  | 'realesr-animevideo'
-  | 'modern-spanimation';
+  | 'chameleon'
+  | 'chameleon-ultra'
+  | 'samo-neo'
+  | 'alpha-emina'
+  | 'sylvie-modern';
 export type BgModelKey = 'chopper' | 'diablo';
 export type ScaleFactor = 2 | 4 | 8;
 export type ViewTab =

@@ -720,11 +720,11 @@
     "modelAlphaSatoruDesc": "ポートレート向けの顔に特化した補正。",
     "new": "新着",
     "animeModelTag": "アニメ",
-    "modelWinkyDetailedDesc": "細かな質感と繊細な輪郭を復元。",
-    "modelWinkyFastDesc": "4倍でリアルな色彩を忠実に再現。",
-    "modelNomosWebphotoDesc": "圧縮されたWeb写真の細部を4倍で復元。",
-    "modelRealesrAnimevideoDesc": "アニメやセル画の線をくっきり4倍拡大。",
-    "modelModernSpanimationDesc": "きれいなアニメ線画をなめらかに2倍拡大。"
+    "modelChameleonUltraDesc": "細かな質感と繊細な輪郭を復元。",
+    "modelChameleonDesc": "4倍でリアルな色彩を忠実に再現。",
+    "modelSamoNeoDesc": "圧縮されたWeb写真を4倍できれいに補正。",
+    "modelAlphaEminaDesc": "アニメやセル画をシャープに4倍拡大。",
+    "modelSylvieModernDesc": "きれいな線画をやさしく2倍に仕上げ。"
   },
   "modelLoading": {
     "downloadingTitle": "AIモデルをダウンロード中",

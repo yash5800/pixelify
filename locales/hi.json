@@ -720,11 +720,11 @@
     "modelAlphaSatoruDesc": "पोर्ट्रेट के लिए चेहरे-केंद्रित पुनर्स्थापन।",
     "new": "नया",
     "animeModelTag": "एनीमे",
-    "modelWinkyDetailedDesc": "बारीक बनावट और सूक्ष्म किनारों को पुनः प्राप्त करता है।",
-    "modelWinkyFastDesc": "4× पर वास्तविक जैसा रंग पुनरुत्पादन।",
-    "modelNomosWebphotoDesc": "4× पर संपीड़ित वेब फ़ोटो की बारीकियाँ बेहतर करता है।",
-    "modelRealesrAnimevideoDesc": "4× पर एनीमे और सेल आर्ट की रेखाएँ स्पष्ट रखता है।",
-    "modelModernSpanimationDesc": "साफ़ एनीमे लाइन आर्ट के लिए स्मूद 2× अपस्केलिंग।"
+    "modelChameleonUltraDesc": "बारीक बनावट और सूक्ष्म किनारों को पुनः प्राप्त करता है।",
+    "modelChameleonDesc": "4× पर वास्तविक जैसा रंग पुनरुत्पादन।",
+    "modelSamoNeoDesc": "4× पर संपीड़ित वेब फ़ोटो को साफ़ करता है।",
+    "modelAlphaEminaDesc": "एनीमे और सेल आर्ट के लिए शार्प 4× अपस्केलिंग।",
+    "modelSylvieModernDesc": "साफ़ लाइन आर्ट के लिए सौम्य 2× पॉलिश।"
   },
   "modelLoading": {
     "downloadingTitle": "AI मॉडल डाउनलोड हो रहे हैं",

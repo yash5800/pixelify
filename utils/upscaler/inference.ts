@@ -92,11 +92,15 @@ function getCandidateUrls(path: string): string[] {
       const parsed = new URL(primary);
       const filename = parsed.pathname.split('/').pop();
       if (filename && (filename.endsWith('.tflite') || filename.endsWith('.onnx'))) {
-        const local = new URL(`/models/${filename}`, location.origin);
-        local.searchParams.set('litert', MODEL_ASSET_REVISION);
-        // Prefer same-origin assets so a remote override or CDN outage cannot
-        // delay a model that is already shipped with the app.
-        urls.push(local.href);
+        // Only shipped LiteRT models prefer a same-origin copy. ONNX upscalers
+        // are remote-only so a stale file in public/models is never fetched.
+        if (filename.endsWith('.tflite')) {
+          const local = new URL(`/models/${filename}`, location.origin);
+          local.searchParams.set('litert', MODEL_ASSET_REVISION);
+          // Prefer same-origin assets so a remote override or CDN outage cannot
+          // delay a model that is already shipped with the app.
+          urls.push(local.href);
+        }
         if (!urls.includes(primary)) urls.push(primary);
         const hf = new URL(`https://huggingface.co/Joker5800/pixelify/resolve/main/${filename}`);
         hf.searchParams.set('litert', MODEL_ASSET_REVISION);

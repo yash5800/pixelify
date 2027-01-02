@@ -720,11 +720,11 @@
     "modelAlphaSatoruDesc": "Восстановление лиц для портретов.",
     "new": "Новое",
     "animeModelTag": "Аниме",
-    "modelWinkyDetailedDesc": "Восстанавливает мелкие текстуры и тонкие контуры.",
-    "modelWinkyFastDesc": "Естественная передача цвета при увеличении в 4×.",
-    "modelNomosWebphotoDesc": "Восстанавливает детали сжатых веб-фото при увеличении в 4×.",
-    "modelRealesrAnimevideoDesc": "Сохраняет чёткие линии аниме и цел-арта при увеличении в 4×.",
-    "modelModernSpanimationDesc": "Мягкое увеличение в 2× для чётких линий аниме."
+    "modelChameleonUltraDesc": "Восстанавливает мелкие текстуры и тонкие контуры.",
+    "modelChameleonDesc": "Естественная передача цвета при увеличении в 4×.",
+    "modelSamoNeoDesc": "Очищает сжатые веб-фото при увеличении в 4×.",
+    "modelAlphaEminaDesc": "Чёткое увеличение в 4× для аниме и цел-арта.",
+    "modelSylvieModernDesc": "Бережная обработка в 2× для чистых контуров."
   },
   "modelLoading": {
     "downloadingTitle": "Загрузка AI моделей",

@@ -720,11 +720,11 @@
     "modelAlphaSatoruDesc": "面向人像的面部修复。",
     "new": "新",
     "animeModelTag": "动漫",
-    "modelWinkyDetailedDesc": "恢复细腻纹理与精致边缘。",
-    "modelWinkyFastDesc": "4 倍放大下忠实还原真实色彩。",
-    "modelNomosWebphotoDesc": "以 4 倍修复压缩网络照片的细节。",
-    "modelRealesrAnimevideoDesc": "以 4 倍清晰放大动漫与赛璐珞线条。",
-    "modelModernSpanimationDesc": "为清晰的动漫线稿进行柔和的 2 倍放大。"
+    "modelChameleonUltraDesc": "恢复细腻纹理与精致边缘。",
+    "modelChameleonDesc": "4 倍放大下忠实还原真实色彩。",
+    "modelSamoNeoDesc": "以 4 倍清理压缩网络照片。",
+    "modelAlphaEminaDesc": "为动漫与赛璐珞艺术提供锐利的 4 倍放大。",
+    "modelSylvieModernDesc": "为干净的线稿提供柔和的 2 倍修饰。"
   },
   "modelLoading": {
     "downloadingTitle": "正在下载 AI 模型",

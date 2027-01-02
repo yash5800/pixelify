@@ -135,7 +135,7 @@ export const PRESET_SETTINGS: Record<ModelKey, Record<string, PresetSettings>> =
       contrast: 55,
     },
   },
-  'winky-detailed': {
+  'chameleon-ultra': {
     Balanced: {
       sharpness: 50,
       denoise: 50,
@@ -173,7 +173,7 @@ export const PRESET_SETTINGS: Record<ModelKey, Record<string, PresetSettings>> =
       contrast: 54,
     },
   },
-  'winky-fast': {
+  'chameleon': {
     Balanced: {
       sharpness: 50,
       denoise: 50,
@@ -211,7 +211,7 @@ export const PRESET_SETTINGS: Record<ModelKey, Record<string, PresetSettings>> =
       contrast: 56,
     },
   },
-  'nomos-webphoto': {
+  'samo-neo': {
     Balanced: {
       sharpness: 50,
       denoise: 50,
@@ -249,7 +249,7 @@ export const PRESET_SETTINGS: Record<ModelKey, Record<string, PresetSettings>> =
       contrast: 56,
     },
   },
-  'realesr-animevideo': {
+  'alpha-emina': {
     Balanced: {
       sharpness: 50,
       denoise: 50,
@@ -287,7 +287,7 @@ export const PRESET_SETTINGS: Record<ModelKey, Record<string, PresetSettings>> =
       contrast: 53,
     },
   },
-  'modern-spanimation': {
+  'sylvie-modern': {
     Balanced: {
       sharpness: 50,
       denoise: 50,
@@ -377,14 +377,18 @@ export function clampScaleForModel(modelKey: ModelKey, scale: ScaleFactor): Scal
   return (scale > max ? max : scale) as ScaleFactor;
 }
 
-/** Upscaler models default to local same-origin /models/ copies with support
- *  for optional CDN / Hugging Face remote overrides via env. */
+/** Upscaler models accept optional CDN / Hugging Face remote overrides via env.
+ *  Local LiteRT models fall back to same-origin /models/; ONNX models default to
+ *  their Hugging Face URLs. */
 const RAW_MODEL_BASE_URL = process.env.MODEL_BASE_URL || process.env.NEXT_PUBLIC_MODEL_BASE_URL || '/models/';
 const MODEL_BASE_URL = RAW_MODEL_BASE_URL.endsWith('/') ? RAW_MODEL_BASE_URL : `${RAW_MODEL_BASE_URL}/`;
 
 /** Resolves model URL with fallback and automatically converts HF /blob/ to /resolve/ */
-function resolveModelUrl(envUrl: string | undefined, defaultFilename: string): string {
-  const url = envUrl?.trim() || `${MODEL_BASE_URL}${defaultFilename}`;
+function resolveModelUrl(envUrl: string | undefined, defaultFilenameOrUrl: string): string {
+  const fallback = /^https?:\/\//i.test(defaultFilenameOrUrl)
+    ? defaultFilenameOrUrl
+    : `${MODEL_BASE_URL}${defaultFilenameOrUrl}`;
+  const url = envUrl?.trim() || fallback;
   // Hugging Face /blob/ serves an HTML preview page; /resolve/ serves the raw binary
   return url.replace('/blob/', '/resolve/');
 }
@@ -392,11 +396,11 @@ function resolveModelUrl(envUrl: string | undefined, defaultFilename: string): s
 /** Display order in the upscaler model picker. */
 export const MODEL_PICKER_ORDER: ModelKey[] = [
   'vitality',
-  'winky-fast',
-  'winky-detailed',
-  'realesr-animevideo',
-  'modern-spanimation',
-  'nomos-webphoto',
+  'chameleon',
+  'chameleon-ultra',
+  'alpha-emina',
+  'sylvie-modern',
+  'samo-neo',
   'pixel-dance',
   'alpha-satoru',
 ];
@@ -483,11 +487,11 @@ export const MODELS: Record<ModelKey, ModelConfig> = {
       hdrBoost: true,
     },
   },
-  'winky-detailed': {
-    name: 'Winky Detailed (ONNX / 4×)',
+  'chameleon-ultra': {
+    name: 'Chameleon Ultra (ONNX / 4×)',
     file: resolveModelUrl(
-      process.env.HF_WINKY_DETAILED_MODEL || process.env.NEXT_PUBLIC_HF_WINKY_DETAILED_MODEL || process.env.HG_WINKY_DETAILED_MODEL,
-      'WinkyUpscaler2-Detailed_x4_dynamic.onnx'
+      process.env.HF_CHAMELEON_ULTRA_MODEL || process.env.NEXT_PUBLIC_HF_CHAMELEON_ULTRA_MODEL || process.env.HG_CHAMELEON_ULTRA_MODEL,
+      'https://huggingface.co/Joker5800/pixelify/blob/main/ChameleonUltra.onnx'
     ),
     tileSize: 128,
     scale: 4,
@@ -500,7 +504,7 @@ export const MODELS: Record<ModelKey, ModelConfig> = {
       req: 'WebGPU / WASM',
     },
     description:
-      'Winky Detailed is a high-capacity 4× super-resolution network that reconstructs fine textures, sharp edges, and realistic photographic detail.',
+      'Chameleon Ultra is a high-capacity 4× super-resolution network that recovers fine textures, subtle edges, and realistic photographic detail.',
     recommendation: 'Best for photos, landscapes, artwork, and prints where maximum reconstruction quality matters.',
     maxScale: 8,
     presets: ['Balanced', 'Photography', 'Landscape', 'Artwork'],
@@ -511,11 +515,11 @@ export const MODELS: Record<ModelKey, ModelConfig> = {
       hdrBoost: true,
     },
   },
-  'winky-fast': {
-    name: 'Winky Fast (ONNX / 4×)',
+  'chameleon': {
+    name: 'Chameleon (ONNX / 4×)',
     file: resolveModelUrl(
-      process.env.HF_WINKY_FAST_MODEL || process.env.NEXT_PUBLIC_HF_WINKY_FAST_MODEL || process.env.HG_WINKY_FAST_MODEL,
-      'WinkyUpscaler2-Fast_x4_dynamic.onnx'
+      process.env.HF_CHAMELEON_MODEL || process.env.NEXT_PUBLIC_HF_CHAMELEON_MODEL || process.env.HG_CHAMELEON_MODEL,
+      'https://huggingface.co/Joker5800/pixelify/blob/main/Chameleon.onnx'
     ),
     tileSize: 128,
     scale: 4,
@@ -528,7 +532,7 @@ export const MODELS: Record<ModelKey, ModelConfig> = {
       req: 'WebGPU / WASM',
     },
     description:
-      'Winky Fast is a compact 4× super-resolution model tuned for quick, clean upscaling with a small download footprint.',
+      'Chameleon is a compact 4× super-resolution model tuned for true-to-life color reproduction with a small download footprint.',
     recommendation: 'Best for quick previews, illustrations, and batch-style upscaling on any device.',
     maxScale: 8,
     presets: ['Balanced', 'Fast', 'Crisp', 'Illustration'],
@@ -539,11 +543,11 @@ export const MODELS: Record<ModelKey, ModelConfig> = {
       hdrBoost: true,
     },
   },
-  'nomos-webphoto': {
-    name: 'Nomos WebPhoto (ONNX / 4×)',
+  'samo-neo': {
+    name: 'Samo Neo (ONNX / 4×)',
     file: resolveModelUrl(
-      process.env.HF_NOMOS_WEBPHOTO_MODEL || process.env.NEXT_PUBLIC_HF_NOMOS_WEBPHOTO_MODEL || process.env.HG_NOMOS_WEBPHOTO_MODEL,
-      '4xNomosWebPhoto_RealPLKSR.onnx'
+      process.env.HF_SAMO_NEO_MODEL || process.env.NEXT_PUBLIC_HF_SAMO_NEO_MODEL || process.env.HG_SAMO_NEO_MODEL,
+      'https://huggingface.co/Joker5800/pixelify/blob/main/SamoNeo.onnx'
     ),
     tileSize: 128,
     scale: 4,
@@ -556,7 +560,7 @@ export const MODELS: Record<ModelKey, ModelConfig> = {
       req: 'WebGPU / WASM',
     },
     description:
-      'Nomos WebPhoto (RealPLKSR) is a 4× photo restoration model trained to clean JPEG compression, web re-encoding artifacts, and soft photographic details.',
+      'Samo Neo is a 4× photo restoration model tuned to clean compressed web photos, JPEG artifacts, and soft photographic details.',
     recommendation: 'Best for compressed web photos, social downloads, and real-world photography.',
     maxScale: 8,
     presets: ['Balanced', 'Photography', 'Portrait', 'Landscape'],
@@ -567,11 +571,11 @@ export const MODELS: Record<ModelKey, ModelConfig> = {
       hdrBoost: true,
     },
   },
-  'realesr-animevideo': {
-    name: 'RealESR AnimeVideo (ONNX / 4×)',
+  'alpha-emina': {
+    name: 'Alpha-Emina (ONNX / 4×)',
     file: resolveModelUrl(
-      process.env.HF_REALESR_ANIMEVIDEO_MODEL || process.env.NEXT_PUBLIC_HF_REALESR_ANIMEVIDEO_MODEL || process.env.HG_REALESR_ANIMEVIDEO_MODEL,
-      'realesr_animevideov3.onnx'
+      process.env.HF_ALPHA_EMINA_MODEL || process.env.NEXT_PUBLIC_HF_ALPHA_EMINA_MODEL || process.env.HG_ALPHA_EMINA_MODEL,
+      'https://huggingface.co/Joker5800/pixelify/blob/main/Alpha-Emina.onnx'
     ),
     tileSize: 128,
     scale: 4,
@@ -584,7 +588,7 @@ export const MODELS: Record<ModelKey, ModelConfig> = {
       req: 'WebGPU / WASM',
     },
     description:
-      'RealESR AnimeVideo v3 is a fast 4× super-resolution network designed for crisp anime frames, cel shading, and 2D artwork.',
+      'Alpha-Emina is a fast 4× super-resolution network built for sharp anime and cel art, crisp linework, and 2D artwork.',
     recommendation: 'Best for anime stills, cel animation, cartoons, and illustrated frames.',
     maxScale: 8,
     presets: ['Balanced', 'Anime', 'Crisp', 'Fast'],
@@ -595,11 +599,11 @@ export const MODELS: Record<ModelKey, ModelConfig> = {
       hdrBoost: true,
     },
   },
-  'modern-spanimation': {
-    name: 'Modern Spanimation (ONNX / 2×)',
+  'sylvie-modern': {
+    name: 'Sylvie Modern (ONNX / 2×)',
     file: resolveModelUrl(
-      process.env.HF_MODERN_SPANIMATION_MODEL || process.env.NEXT_PUBLIC_HF_MODERN_SPANIMATION_MODEL || process.env.HG_MODERN_SPANIMATION_MODEL,
-      '2x_ModernSpanimationV1.onnx'
+      process.env.HF_SYLVIE_MODERN_MODEL || process.env.NEXT_PUBLIC_HF_SYLVIE_MODERN_MODEL || process.env.HG_SYLVIE_MODERN_MODEL,
+      'https://huggingface.co/Joker5800/pixelify/blob/main/SylvieModern.onnx'
     ),
     tileSize: 128,
     scale: 2,
@@ -612,7 +616,7 @@ export const MODELS: Record<ModelKey, ModelConfig> = {
       req: 'WebGPU / WASM',
     },
     description:
-      'Modern Spanimation v1 is a lightweight 2× upscaler tuned for clean line art, flat shading, and gentle animation restoration.',
+      'Sylvie Modern is a lightweight 2× upscaler tuned for gentle polish on clean line art, flat shading, and animation frames.',
     recommendation: 'Best for 2× animation frames, line art, comics, and clean 2D illustrations.',
     maxScale: 2,
     presets: ['Balanced', 'Illustration', 'Crisp', 'Fast'],

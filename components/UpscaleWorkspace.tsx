@@ -144,7 +144,7 @@ function ModelGlyph({ model, className = "h-4.5 w-4.5" }: { model: ModelKey; cla
     );
   }
 
-  if (model === "winky-fast") {
+  if (model === "chameleon") {
     /* Lightning spark for the fast variant */
     return (
       <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
@@ -153,7 +153,7 @@ function ModelGlyph({ model, className = "h-4.5 w-4.5" }: { model: ModelKey; cla
     );
   }
 
-  if (model === "winky-detailed") {
+  if (model === "chameleon-ultra") {
     /* Detailed frame with corner sparkle */
     return (
       <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
@@ -165,7 +165,7 @@ function ModelGlyph({ model, className = "h-4.5 w-4.5" }: { model: ModelKey; cla
     );
   }
 
-  if (model === "nomos-webphoto") {
+  if (model === "samo-neo") {
     /* Camera aperture / photo frame */
     return (
       <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
@@ -176,7 +176,7 @@ function ModelGlyph({ model, className = "h-4.5 w-4.5" }: { model: ModelKey; cla
     );
   }
 
-  if (model === "realesr-animevideo") {
+  if (model === "alpha-emina") {
     /* Crisp cel-line sparkle */
     return (
       <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
@@ -185,7 +185,7 @@ function ModelGlyph({ model, className = "h-4.5 w-4.5" }: { model: ModelKey; cla
     );
   }
 
-  if (model === "modern-spanimation") {
+  if (model === "sylvie-modern") {
     /* Clean 2x vector/line-art diamond */
     return (
       <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
@@ -287,41 +287,41 @@ function ModelDropdown({
       full: MODELS['alpha-satoru']?.name || "Alpha-Satoru",
       desc: t.upscaleWorkspace?.modelAlphaSatoruDesc || "Face-focused restoration for portraits.",
     },
-    'winky-detailed': {
+    'chameleon-ultra': {
       label: "Chameleon Ultra",
       full: MODELS['chameleon-ultra']?.name || "Chameleon Ultra",
-      desc: t.upscaleWorkspace?.modelWinkyDetailedDesc || "Recovers fine textures and subtle edges.",
+      desc: t.upscaleWorkspace?.modelChameleonUltraDesc || "Recovers fine textures and subtle edges.",
       tag: t.upscaleWorkspace?.new || "New",
     },
-    'winky-fast': {
+    'chameleon': {
       label: "Chameleon",
       full: MODELS['chameleon']?.name || "Chameleon",
-      desc: t.upscaleWorkspace?.modelWinkyFastDesc || "True-to-life color reproduction at 4×.",
+      desc: t.upscaleWorkspace?.modelChameleonDesc || "True-to-life color reproduction at 4×.",
       tag: t.upscaleWorkspace?.new || "New",
     },
-    'nomos-webphoto': {
+    'samo-neo': {
       label: "Samo Neo",
-      full: MODELS['samo neo']?.name || "Samo Neo",
-      desc: t.upscaleWorkspace?.modelNomosWebphotoDesc || "Cleans compressed web photos at 4×.",
+      full: MODELS['samo-neo']?.name || "Samo Neo",
+      desc: t.upscaleWorkspace?.modelSamoNeoDesc || "Cleans compressed web photos at 4×.",
       tag: t.upscaleWorkspace?.animeModelTag || "Anime",
     },
-    'realesr-animevideo': {
+    'alpha-emina': {
       label: "Alpha-Emina",
       full: MODELS['alpha-emina']?.name || "Alpha-Emina",
-      desc: t.upscaleWorkspace?.modelRealesrAnimevideoDesc || "Sharp 4× upscaling for anime and cel art.",
+      desc: t.upscaleWorkspace?.modelAlphaEminaDesc || "Sharp 4× upscaling for anime and cel art.",
       tag: t.upscaleWorkspace?.animeModelTag || "Anime",
     },
-    'modern-spanimation': {
+    'sylvie-modern': {
       label: "Sylvie Modern",
-      full: MODELS['sylvie modern']?.name || "Sylvie Modern",
-      desc: t.upscaleWorkspace?.modelModernSpanimationDesc || "Gentle 2× polish for clean line art.",
+      full: MODELS['sylvie-modern']?.name || "Sylvie Modern",
+      desc: t.upscaleWorkspace?.modelSylvieModernDesc || "Gentle 2× polish for clean line art.",
       tag: t.upscaleWorkspace?.animeModelTag || "Anime",
     },
   };
 
   const renderRow = (key: ModelKey, isSelected: boolean, onClick: () => void) => {
     const meta = MODEL_METADATA[key];
-    const isAnimeModel = key === 'nomos-webphoto' || key === 'realesr-animevideo' || key === 'modern-spanimation';
+    const isAnimeModel = key === 'samo-neo' || key === 'alpha-emina' || key === 'sylvie-modern';
 
     return (
       <button

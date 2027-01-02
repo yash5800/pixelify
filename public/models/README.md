@@ -1,15 +1,16 @@
 # Model Assets
 
-## BG Remover (Chopper)
+## Local fallback assets
 
-The only model assets served from this folder are the Chopper configs:
-
+- `Vitality.tflite` is the same-origin LiteRT upscaler fallback.
 - `studioludens/chopper/config.json`
 - `studioludens/chopper/preprocessor_config.json`
 
-LiteRT upscaler weights (Vitality, Pixel-Dance, Alpha-Satoru) are resolved by
-`lib/constants.ts` (local `/models/` or an optional CDN override) and are not
-stored in this folder.
+The ONNX upscaler weights (Chameleon, Chameleon Ultra, Samo Neo, Alpha-Emina,
+Sylvie Modern) are not stored in this folder. They are fetched from
+`https://huggingface.co/Joker5800/pixelify/resolve/main/`, cached in the
+`litert-upscaler-models-v2` Cache API bucket, and can be overridden per model
+via env URLs in `lib/constants.ts`.
 
 ---
 

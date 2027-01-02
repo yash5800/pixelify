@@ -720,11 +720,11 @@
     "modelAlphaSatoruDesc": "Face-focused restoration for portraits.",
     "new": "New",
     "animeModelTag": "Anime",
-    "modelWinkyDetailedDesc": "Recovers fine textures and subtle edges.",
-    "modelWinkyFastDesc": "True-to-life color reproduction at 4×.",
-    "modelNomosWebphotoDesc": "Restores fine detail in compressed web photos at 4×.",
-    "modelRealesrAnimevideoDesc": "Keeps anime and cel-art lines crisp at 4×.",
-    "modelModernSpanimationDesc": "Smooth 2× upscaling for clean anime line art."
+    "modelChameleonUltraDesc": "Recovers fine textures and subtle edges.",
+    "modelChameleonDesc": "True-to-life color reproduction at 4×.",
+    "modelSamoNeoDesc": "Cleans compressed web photos at 4×.",
+    "modelAlphaEminaDesc": "Sharp 4× upscaling for anime and cel art.",
+    "modelSylvieModernDesc": "Gentle 2× polish for clean line art."
   },
   "modelLoading": {
     "downloadingTitle": "Downloading AI models",
